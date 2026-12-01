@@ -1024,6 +1024,7 @@ ci_gate() {   # ci_gate <sha> <ref as typed>
   [ -f "$SCRIPT_DIR/ci_gate.py" ] || die "deploy/ci_gate.py is missing next to this script - cannot check the tests" 1
   local -a genv=("CI_GATE_REPO=$(gate_repo)" "CI_GATE_REQUIRED=$(env_get CI_GATE_REQUIRED)")
   [ -z "${ENVV[CI_GATE_KNOWN_RED]+x}" ] || genv+=("CI_GATE_KNOWN_RED=$(env_get CI_GATE_KNOWN_RED)")
+  [ -z "${ENVV[CI_GATE_TOKEN]+x}" ] || genv+=("CI_GATE_TOKEN=$(env_get CI_GATE_TOKEN)")   # private repository: read-only token
   local js rc=0 verdict detail newest red hint=""
   js="$(env "${genv[@]}" python3 "$SCRIPT_DIR/ci_gate.py" check "$sha")" || rc=$?
   verdict="$(printf '%s' "$js" | json_get verdict)"

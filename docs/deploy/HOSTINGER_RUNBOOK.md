@@ -612,6 +612,7 @@ Settings (optional, in `.env`; the defaults need nothing):
 # CI_GATE_REPO=owner/name             # default: read from the clone's origin URL (github.com)
 # CI_GATE_REQUIRED="ci.yml:lint ci.yml:backend ci.yml:backend-lookahead ci.yml:frontend staging-stack.yml:acceptance staging-stack.yml:rollback staging-stack.yml:offsite"
 # CI_GATE_KNOWN_RED="staging-stack.yml:load-500"   # set it empty to require load-500 too
+# CI_GATE_TOKEN=...   # the repository is private: a read-only token (Actions, Checks, Contents read; this repository only)
 ```
 
 Every main commit gets a result: main pushes run in a concurrency group of their own commit (they used to share

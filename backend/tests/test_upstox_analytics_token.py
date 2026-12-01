@@ -466,7 +466,9 @@ def test_l5_expiry_warning_is_private_to_its_addressee():
                                                encrypted_payload=encrypt_text(creds.model_dump_json(), tenant_id, PURPOSE_BROKER_CREDENTIAL)))
             await session.commit()
         async with _session_factory() as session:
-            assert await ua.send_expiry_warnings(session, datetime(2026, 11, 28, 9, 0, tzinfo=IST)) == 1
+            # The run warns every credential in the shared test database; other tests' tokens (issued at the wall clock) can
+            # fall in the window too, so this tenant's own row is counted below, not the run's total.
+            assert await ua.send_expiry_warnings(session, datetime(2026, 11, 28, 9, 0, tzinfo=IST)) >= 1
         async with _session_factory() as session:
             return list(await session.scalars(select(NotificationRecord.user_id).where(
                 NotificationRecord.tenant_id == tenant_id, private_to_addressee())))

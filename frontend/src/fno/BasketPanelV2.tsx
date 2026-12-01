@@ -816,9 +816,14 @@ export function BasketBody({ legs, numbers, problems, settings, settingsFailed =
   );
 }
 
-/** Owner 1 Dec: the current expiry - the nearest in the chain's list (the list holds today's and later ones), or null. */
-export function currentExpiry(expiries: readonly ChainExpiry[]): string | null {
-  return expiries.map((e) => e.date).sort()[0] ?? null;
+/** Owner 1 Dec: the current expiry - the nearest in the chain's list on or after today (IST), or null (then the chain's own).
+ *  A list read earlier can still hold an expiry that has passed: it is never the current one. */
+export function currentExpiry(expiries: readonly ChainExpiry[], today: string = istToday()): string | null {
+  return expiries.map((e) => e.date).filter((d) => d >= today).sort()[0] ?? null;
+}
+
+function istToday(now: Date = new Date()): string {
+  return now.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });          // YYYY-MM-DD
 }
 
 export function expiryWord(date: string): string {

@@ -396,8 +396,11 @@ describe("owner 1 Dec: each leg picks its expiry; Done and Clear the basket act 
 
 describe("owner 1 Dec: \"Default current expiry\"", () => {
   it("the current expiry is the nearest in the chain's list; a ready strategy is built on it, not on the expiry the chain shows", () => {
-    expect(currentExpiry([{ date: "2026-12-08", kind: "weekly" }, { date: "2026-12-01", kind: "weekly" }, { date: "2026-12-29", kind: "monthly" }])).toBe("2026-12-01");
-    expect(currentExpiry([])).toBeNull();
+    const list = [{ date: "2026-12-08", kind: "weekly" as const }, { date: "2026-12-01", kind: "weekly" as const }, { date: "2026-12-29", kind: "monthly" as const }];
+    expect(currentExpiry(list, "2026-12-01")).toBe("2026-12-01");                     // on an expiry day: today's
+    expect(currentExpiry(list, "2026-12-02")).toBe("2026-12-08");                     // a passed expiry is never the current one
+    expect(currentExpiry(list, "2027-01-05")).toBeNull();                             // all passed: the chain's own is used
+    expect(currentExpiry([], "2026-12-01")).toBeNull();
     expect(panelSource).toContain("const current = currentExpiry(chain.expiries) ?? live.expiry;");
     expect(panelSource).toContain("readyStrategy(name, { underlying: chain.symbol, expiry: base.expiry, rows: base.rows,");
   });

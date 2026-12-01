@@ -258,16 +258,23 @@ export default function BasketPanelV2({ open, onClose, chain, store = defaultBas
   async function ready(name: StrategyName) {
     if (pick === null || !live?.expiry) { setNote({ tone: "warn", text: "The chain is not loaded yet." }); return; }
     if (legs.length && !(await confirmBox.ask("Replace your basket?", `The ${legs.length} leg${legs.length === 1 ? "" : "s"} in your basket give way to a ${name}.`, "Replace basket"))) return;
+    // Owner 1 Dec ("Default current expiry"): a ready strategy is built on the current expiry (the nearest in the list), not
+    // on whichever expiry the chain shows; each leg's Expiry choice then changes it. Without the list: the chain's own.
+    const current = currentExpiry(chain.expiries) ?? live.expiry;
+    let base: { expiry: string; rows: LiveChain["rows"] } = { expiry: live.expiry, rows };
+    if (current !== live.expiry && chain.loadChain) {
+      try { base = { expiry: current, rows: (await chain.loadChain(current)).rows }; } catch { base = { expiry: live.expiry, rows }; }
+    }
     let next: { expiry: string; rows: LiveChain["rows"] } | null = null;
     if (name === "Calendar") {
-      const later = chain.expiries.map((e) => e.date).filter((d) => d > (live.expiry ?? "")).sort()[0];
+      const later = chain.expiries.map((e) => e.date).filter((d) => d > base.expiry).sort()[0];
       if (later && chain.loadChain) {
         try { next = { expiry: later, rows: (await chain.loadChain(later)).rows }; } catch { next = null; }
       }
     }
     // M68 PR-2 / PR-3 (TS1-023 / 029): no hidden width / lots / 50 % sold-leg stop while his settings are not read - say so
     if (settings === null) { setNote({ tone: "warn", text: settingsFailed ? SETTINGS_FAILED : SETTINGS_LOADING }); return; }
-    const built = readyStrategy(name, { underlying: chain.symbol, expiry: live.expiry, rows, around: pick, settings, next });
+    const built = readyStrategy(name, { underlying: chain.symbol, expiry: base.expiry, rows: base.rows, around: pick, settings, next });
     if (built.problem) { setNote({ tone: "warn", text: built.problem }); return; }
     store.replace(built.legs);
     setNote({ tone: "done", text: `${name} around ${formatNumber(pick, 0)}: ${built.legs.length} leg${built.legs.length === 1 ? "" : "s"}. Edit any leg before you execute.` });
@@ -807,6 +814,11 @@ export function BasketBody({ legs, numbers, problems, settings, settingsFailed =
       </div>
     </>
   );
+}
+
+/** Owner 1 Dec: the current expiry - the nearest in the chain's list (the list holds today's and later ones), or null. */
+export function currentExpiry(expiries: readonly ChainExpiry[]): string | null {
+  return expiries.map((e) => e.date).sort()[0] ?? null;
 }
 
 export function expiryWord(date: string): string {

@@ -11,7 +11,7 @@ import {
   aboutMoney, basketAsk, basketProblems, BUYER_STRATEGIES, builderHandoff, contractLabel, legsOf, payoffSentence, readyStrategy, remainingLegs, resultHeadline,
   saveBaskets, savedOf, STRATEGIES, strategiesFor, stopFor, strikeStep, type StrategyInputs,
 } from "./basketModel";
-import { BasketBody, ConfirmView, ResultView, type BodyHandlers } from "./BasketPanelV2";
+import { BasketBody, ConfirmView, ResultView, currentExpiry, type BodyHandlers } from "./BasketPanelV2";
 import panelSource from "./BasketPanelV2.tsx?raw";
 import tradingSource from "./ChainTradingV2.tsx?raw";
 
@@ -391,5 +391,14 @@ describe("owner 1 Dec: each leg picks its expiry; Done and Clear the basket act 
   it("Done and Clear the basket go back to the basket - the embedded panel never stays on the result", () => {
     expect(panelSource).toContain("onClear={() => { store.clear(); finish(); }} onClose={finish}");
     expect(panelSource).toMatch(/function finish\(\) \{\s*setStep\(\{ kind: "edit" \}\);\s*onClose\(\);/);
+  });
+});
+
+describe("owner 1 Dec: \"Default current expiry\"", () => {
+  it("the current expiry is the nearest in the chain's list; a ready strategy is built on it, not on the expiry the chain shows", () => {
+    expect(currentExpiry([{ date: "2026-12-08", kind: "weekly" }, { date: "2026-12-01", kind: "weekly" }, { date: "2026-12-29", kind: "monthly" }])).toBe("2026-12-01");
+    expect(currentExpiry([])).toBeNull();
+    expect(panelSource).toContain("const current = currentExpiry(chain.expiries) ?? live.expiry;");
+    expect(panelSource).toContain("readyStrategy(name, { underlying: chain.symbol, expiry: base.expiry, rows: base.rows,");
   });
 });

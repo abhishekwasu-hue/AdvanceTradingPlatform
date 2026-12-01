@@ -11,6 +11,7 @@ passed, was skipped, or is on the KNOWN-RED list. Settings (atp.sh passes them f
     CI_GATE_REQUIRED   workflow-file:job pairs that must pass, space or comma separated
     CI_GATE_KNOWN_RED  workflow-file:job pairs that are known to fail on main and do not block (documented in
                        docs/deploy/HOSTINGER_RUNBOOK.md section 8a; today: the 500-user load test, LD-9)
+    CI_GATE_TOKEN      optional read-only token for a private repository (sent on curl's stdin, never in its arguments)
     CI_GATE_API        API base (default https://api.github.com; tests point the fake curl at it)
 
 Every call goes through `curl` on PATH (the host already needs it). Prints one JSON line:
@@ -64,9 +65,13 @@ class Api:
     def get(self, path: str) -> dict:
         self.calls += 1
         url = f"{self.base}/repos/{self.repo}/{path}"
+        # Owner 1 Dec: the repository went private, so the API answers 404 without a token. CI_GATE_TOKEN (.env, a read-only
+        # token: Checks + Actions + Contents read on this repository) goes to curl on stdin (`-H @-`), never in its arguments.
+        token = (os.environ.get("CI_GATE_TOKEN") or "").strip()
+        cmd = ["curl", "-fsSL", "--max-time", "20", "-H", "Accept: application/vnd.github+json",
+               "-H", "X-GitHub-Api-Version: 2022-11-28"] + (["-H", "@-"] if token else []) + [url]
         try:
-            res = subprocess.run(["curl", "-fsSL", "--max-time", "20", "-H", "Accept: application/vnd.github+json",
-                                  "-H", "X-GitHub-Api-Version: 2022-11-28", url],
+            res = subprocess.run(cmd, input=f"Authorization: Bearer {token}\n" if token else None,
                                  capture_output=True, text=True, timeout=40)
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise Unreachable(str(exc)) from exc

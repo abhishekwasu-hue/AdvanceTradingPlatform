@@ -29,6 +29,9 @@ st = json.load(open(os.environ["FAKE_GH"]))
 url = sys.argv[-1]
 with open(os.environ["FAKE_GH"] + ".log", "a") as fh:
     fh.write(" ".join(sys.argv[1:]) + "\n")
+if "@-" in sys.argv:
+    with open(os.environ["FAKE_GH"] + ".stdin", "a") as fh:
+        fh.write(sys.stdin.read())
 if st.get("down"):
     print("curl: (28) Operation timed out", file=sys.stderr); sys.exit(28)
 path, _, query = url.split("/repos/example/atp/", 1)[1].partition("?")
@@ -74,7 +77,7 @@ def gh(tmp_path):
     def check(runs, sha=SHA, down=False, **env):
         state.write_text(json.dumps({"runs": runs, "down": down}))
         e = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "FAKE_GH": str(state), "CI_GATE_REPO": "example/atp", **env}
-        for k in ("CI_GATE_REQUIRED", "CI_GATE_KNOWN_RED", "CI_GATE_API"):
+        for k in ("CI_GATE_REQUIRED", "CI_GATE_KNOWN_RED", "CI_GATE_API", "CI_GATE_TOKEN"):
             if k not in env:
                 e.pop(k, None)
         res = subprocess.run([sys.executable, str(GATE), "check", sha], env=e, capture_output=True, text=True, timeout=60)
@@ -172,3 +175,11 @@ def test_the_audit_row_for_an_untested_deploy_keeps_the_chain_and_takes_the_reas
     monkeypatch.setattr(sys, "stdin", io.StringIO("\n"))
     assert deploy_audit.main(["deploy_audit.py", "deploy_untested", SHA]) == 2        # no reason: nothing written
     assert len(deploy_audit.clean_reason("x" * 500)) == 200
+
+
+def test_a_private_repository_is_read_with_the_token_on_stdin_never_in_the_arguments(gh, tmp_path):
+    """Owner 1 Dec: the repository went private; CI_GATE_TOKEN (.env) is sent as a header on curl's stdin."""
+    res = gh({SHA: green(10)}, CI_GATE_TOKEN="tok-123")
+    assert res.returncode == 0 and res.json["verdict"] == "pass"
+    assert all("tok-123" not in c and "@-" in c for c in res.calls)
+    assert (tmp_path / "gh.json.stdin").read_text().count("Authorization: Bearer tok-123") == len(res.calls)

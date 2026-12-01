@@ -25,7 +25,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit.log import write_audit_log
 from app.brokers.base import BrokerInterface
-from app.core.enums import NotificationSeverity, NotificationType
+from app.brokers.models import BrokerOrderStatus
+from app.core.enums import NotificationSeverity, NotificationType, OrderSide
 from app.db.models import BrokerAccountRecord, StrategyDeploymentRecord, Tenant, TradeRecord
 from app.notifications.service import notify
 from app.observability.metrics import RECONCILIATIONS
@@ -125,10 +126,82 @@ async def _settle(
         )
 
 
+CLOSED_AT_BROKER = "Closed at the broker (found by reconciliation)"
+_FILLED = {"COMPLETE", "COMPLETED", "FILLED", "TRADED", "EXECUTED"}
+
+
+def closing_fills(trade: TradeRecord, book: Sequence[BrokerOrderStatus]) -> list[BrokerOrderStatus]:
+    """The filled orders in the broker's book that close `trade`: its symbol, the opposite side, filled, and placed at or after
+    its entry (an order whose time the broker does not give proves nothing). Pure."""
+    closing = OrderSide.SELL if trade.direction == "LONG" else OrderSide.BUY
+    entry = trade.entry_time if trade.entry_time is None or trade.entry_time.tzinfo else trade.entry_time.replace(tzinfo=timezone.utc)
+    return [o for o in book
+            if o.symbol == trade.symbol and o.transaction_type == closing and (o.status or "").upper() in _FILLED
+            and float(o.filled_quantity or 0) > 0 and o.average_price
+            and o.placed_at is not None and entry is not None and o.placed_at >= entry]
+
+
+async def book_closed_at_broker(session: AsyncSession, adapter: BrokerInterface, report: ReconciliationReport,
+                                trades: Sequence[TradeRecord], *, user_id: int | None = None) -> list[int]:
+    """Owner 1 Dec ("manual SENSEX trade broker madhun close kela tari ATP madhe LIVE disto"): a LIVE position the broker no
+    longer holds (MISSING_AT_BROKER) is booked closed - nothing is sent - when the broker's order book proves how: filled
+    orders on the closing side covering its whole quantity. Booked at their average fill price; the row turns MATCHED.
+
+    Left for a person (flagged, as before) when the proof is not there: an ATP exit already in flight (the monitor books
+    that), mixed long / short rows on the symbol, an order still working on the symbol, no closing fill in today's book (a
+    close on an earlier day), or an unreadable book. Its standing protective stop, if any, is cancelled at the broker (a
+    stop left behind would open a new position when it fires). Returns the ids booked."""
+    from app.trading.position_monitor import close_position
+    missing = [i for i in report.items if i.status == ReconciliationStatus.MISSING_AT_BROKER]
+    if not missing:
+        return []
+    try:
+        book = list(await adapter.get_order_book())
+    except Exception as exc:  # noqa: BLE001 - no proof: the row stays flagged for a person
+        logger.warning("Reconciliation: order book unavailable, closed-at-broker rows left flagged: %s", exc)
+        return []
+    by_id = {t.id: t for t in trades}
+    booked: list[int] = []
+    for item in missing:
+        legs = [by_id[i] for i in item.internal_trade_ids if i in by_id and by_id[i].exit_time is None]
+        if not legs or any(t.exit_order_id for t in legs) or len({t.direction for t in legs}) != 1:
+            continue
+        stops = {t.sl_order_id for t in legs if t.sl_order_id}
+        if any(o.symbol == item.symbol and (o.status or "").upper() not in _OVER and o.order_id not in stops for o in book):
+            continue                       # something still works on the symbol: not proven over
+        if any(o.order_id in stops and float(o.filled_quantity or 0) > 0 for o in book):
+            continue                       # ATP's own stop filled: the monitor books that exit, at the stop's fill
+        fills = [o for o in closing_fills(min(legs, key=lambda t: t.id), book) if o.order_id not in stops]
+        filled = sum(float(o.filled_quantity) for o in fills)
+        if filled + 1e-9 < sum(float(t.quantity) for t in legs):
+            continue
+        price = sum(float(o.average_price or 0) * float(o.filled_quantity) for o in fills) / filled
+        for trade in sorted(legs, key=lambda t: t.id):
+            if trade.sl_order_id and any(o.order_id == trade.sl_order_id and (o.status or "").upper() not in _OVER for o in book):
+                try:
+                    await adapter.cancel_order(trade.sl_order_id)
+                except Exception as exc:  # noqa: BLE001 - said in the audit; the person cancels it at the broker
+                    logger.warning("Reconciliation: stop %s of trade %s not cancelled: %s", trade.sl_order_id, trade.id, exc)
+                    await write_audit_log(session, trade.tenant_id, user_id, "closed_at_broker_stop_left",
+                                          f"trade {trade.id}: stop {trade.sl_order_id} not cancelled ({exc})"[:500])
+            outcome = await close_position(session, trade, price, CLOSED_AT_BROKER, user_id=user_id, closed_at_broker=True)
+            if outcome.closed:
+                booked.append(trade.id)
+                await write_audit_log(session, trade.tenant_id, user_id, "closed_at_broker",
+                                      f"trade {trade.id} {trade.symbol}: booked at {price:,.2f} from the broker's own closing fill(s)")
+        if all(t.exit_time is not None for t in legs):
+            item.status = ReconciliationStatus.MATCHED
+            item.detail = f"Closed at the broker: booked at {price:,.2f}"
+    if booked:
+        report.mismatched_count = sum(1 for i in report.items if i.status != ReconciliationStatus.MATCHED)
+    return booked
+
+
 async def run_reconciliation(
     session: AsyncSession, tenant: Tenant, broker_name: str, adapter: BrokerInterface, *,
     user_id: Optional[int] = None, source: str = "api", live_only: bool = True,
     account: Optional[BrokerAccountRecord] = None, include_unassigned: Optional[bool] = None, settle: bool = True,
+    flag_failure: bool = True,
 ) -> ReconciliationReport:
     """One reconciliation run for `tenant` against `broker_name`; commits. Raises whatever the
     broker raised when positions cannot be fetched - after flagging the tenant, because "cannot
@@ -149,6 +222,9 @@ async def run_reconciliation(
     except Exception as exc:
         RECONCILIATIONS.labels(source=source, outcome="error").inc()
         await write_audit_log(session, tenant.id, user_id, "position_reconciliation_failed", f"{label}: {exc}"[:500])
+        if not flag_failure:
+            await session.commit()        # owner 1 Dec: the regular LIVE check's miss is retried next time, not flagged
+            raise
         await mark_broker_uncertain(session, tenant, f"{label} positions unavailable: {exc}", user_id=user_id)
         await session.commit()
         await notify(
@@ -184,6 +260,7 @@ async def run_reconciliation(
         f"{label} ({source}): {report.mismatched_count} mismatch(es) across {len(report.items)} symbol(s)",
     )
     tenant.last_reconciled_at = datetime.now(timezone.utc)
+    await book_closed_at_broker(session, adapter, report, trades, user_id=user_id)
     await _note_still_open(adapter, report, trades, read_at)
     RECONCILIATIONS.labels(source=source, outcome="clean" if report.mismatched_count == 0 else "mismatch").inc()
 
@@ -274,12 +351,14 @@ def merge_reports(broker_name: str, reports: Sequence[ReconciliationReport]) -> 
 
 async def reconcile_accounts(
     session: AsyncSession, tenant: Tenant, pairs: Iterable[Tuple[BrokerAccountRecord, BrokerInterface]], *,
-    user_id: Optional[int] = None, source: str = "worker",
+    user_id: int | None = None, source: str = "worker", settle: bool = True,
 ) -> List[ReconciliationReport]:
     """Phase AL: reconcile every (account, its session) pair and settle the tenant flag once on the
     joint result: clean everywhere clears it, any mismatch sets it with every account's lines. An
     account whose positions cannot be fetched has already flagged the tenant inside
-    `run_reconciliation`; the flag is then left standing whatever the other accounts say."""
+    `run_reconciliation`; the flag is then left standing whatever the other accounts say.
+    `settle=False` (owner 1 Dec, the worker's regular check while LIVE positions are open): the runs only book what the
+    broker proves closed; the tenant flag is left as it is."""
     reports: List[ReconciliationReport] = []
     failed: List[str] = []
     from app.db.savepoint import guarded
@@ -291,11 +370,11 @@ async def reconcile_accounts(
             # never leaves the shared session aborted for the tenant's square-off and monitoring.
             async with guarded(session, keep=(tenant, account)):
                 reports.append(await run_reconciliation(session, tenant, account.broker_name, adapter, user_id=user_id, source=source,
-                                                        account=account, settle=False))
+                                                        account=account, settle=False, flag_failure=settle))
         except Exception as exc:  # noqa: BLE001 - flagged, audited and notified by run_reconciliation
             failed.append(label)
             logger.warning("Tenant %s: reconciliation of %s failed: %s", tenant_id, label, exc)
-    if not reports and not failed:
+    if not settle or (not reports and not failed):
         return reports
     if failed:
         return reports

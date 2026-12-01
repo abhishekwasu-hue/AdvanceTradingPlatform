@@ -242,6 +242,14 @@ async def _guard_one(session: AsyncSession, tenant: Tenant, broker: BrokerInterf
                      user_id: Optional[int], source: str, product: str) -> None:
     """One position of `verify_protective_stops`: re-arm its stop when the book has none standing."""
     counts["checked"] += 1
+    from app.trading.position_monitor import has_own_stop
+    if not has_own_stop(trade):
+        # Owner 1 Dec / M96-Q1: a position he sent without a stop of his own (a sold option's 0, a bought option's one-tick
+        # stand-in - e.g. a basket hedge) never had a broker stop; one is not invented here. A SELL stop at one tick on a
+        # basket hedge fires at the exchange and leaves the basket's short without its hedge.
+        counts.setdefault("no_own_stop", 0)
+        counts["no_own_stop"] += 1
+        return
     order = book.get(trade.sl_order_id) if trade.sl_order_id else None
     status = (order.status or "").upper() if order is not None else ""
     if status in _STANDING:

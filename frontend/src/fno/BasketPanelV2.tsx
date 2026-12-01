@@ -258,16 +258,23 @@ export default function BasketPanelV2({ open, onClose, chain, store = defaultBas
   async function ready(name: StrategyName) {
     if (pick === null || !live?.expiry) { setNote({ tone: "warn", text: "The chain is not loaded yet." }); return; }
     if (legs.length && !(await confirmBox.ask("Replace your basket?", `The ${legs.length} leg${legs.length === 1 ? "" : "s"} in your basket give way to a ${name}.`, "Replace basket"))) return;
+    // Owner 1 Dec ("Default current expiry"): a ready strategy is built on the current expiry (the nearest in the list), not
+    // on whichever expiry the chain shows; each leg's Expiry choice then changes it. Without the list: the chain's own.
+    const current = currentExpiry(chain.expiries) ?? live.expiry;
+    let base: { expiry: string; rows: LiveChain["rows"] } = { expiry: live.expiry, rows };
+    if (current !== live.expiry && chain.loadChain) {
+      try { base = { expiry: current, rows: (await chain.loadChain(current)).rows }; } catch { base = { expiry: live.expiry, rows }; }
+    }
     let next: { expiry: string; rows: LiveChain["rows"] } | null = null;
     if (name === "Calendar") {
-      const later = chain.expiries.map((e) => e.date).filter((d) => d > (live.expiry ?? "")).sort()[0];
+      const later = chain.expiries.map((e) => e.date).filter((d) => d > base.expiry).sort()[0];
       if (later && chain.loadChain) {
         try { next = { expiry: later, rows: (await chain.loadChain(later)).rows }; } catch { next = null; }
       }
     }
     // M68 PR-2 / PR-3 (TS1-023 / 029): no hidden width / lots / 50 % sold-leg stop while his settings are not read - say so
     if (settings === null) { setNote({ tone: "warn", text: settingsFailed ? SETTINGS_FAILED : SETTINGS_LOADING }); return; }
-    const built = readyStrategy(name, { underlying: chain.symbol, expiry: live.expiry, rows, around: pick, settings, next });
+    const built = readyStrategy(name, { underlying: chain.symbol, expiry: base.expiry, rows: base.rows, around: pick, settings, next });
     if (built.problem) { setNote({ tone: "warn", text: built.problem }); return; }
     store.replace(built.legs);
     setNote({ tone: "done", text: `${name} around ${formatNumber(pick, 0)}: ${built.legs.length} leg${built.legs.length === 1 ? "" : "s"}. Edit any leg before you execute.` });
@@ -281,6 +288,31 @@ export default function BasketPanelV2({ open, onClose, chain, store = defaultBas
     const price = quote?.ltp && quote.ltp > 0 ? quote.ltp : leg.price;
     store.update(id, { strike, label: null, price, iv: quote?.iv ?? leg.iv ?? null,
       stopLoss: leg.side === "SELL" && settings ? stopFor(price, settings.stop_pct) ?? leg.stopLoss : leg.stopLoss });
+  }
+
+  /** Owner 1 Dec: each leg picks its own expiry; the price comes from that expiry's chain (else his own price stays). */
+  async function changeExpiry(id: string, expiry: string) {
+    const leg = legs.find((l) => l.id === id);
+    if (!leg || leg.expiry === expiry) return;
+    let chainRows: LiveChain["rows"];
+    try {
+      chainRows = expiry === live?.expiry ? rows : chain.loadChain ? (await chain.loadChain(expiry)).rows : [];
+    } catch {
+      chainRows = [];
+    }
+    const row = leg.right === "FUT" ? undefined : chainRows.find((r) => r.strike === leg.strike);
+    const quote = row ? (leg.right === "CE" ? row.call : row.put) : null;
+    const price = quote?.ltp && quote.ltp > 0 ? quote.ltp : null;
+    store.update(id, { expiry, label: null, price, iv: quote?.iv ?? null,
+      stopLoss: leg.side === "SELL" && settings && price !== null ? stopFor(price, settings.stop_pct) ?? leg.stopLoss : leg.stopLoss });
+    if (price === null) setNote({ tone: "warn", text: `No price for ${legLabel({ ...leg, expiry, label: null })} yet: enter the price, or pick the strike on that expiry's chain.` });
+  }
+
+  /** Owner 1 Dec: "Done" / "Clear the basket" after placing - back to the basket (in the Terminal and the desk the panel
+   *  stays on the page, so closing alone changed nothing). */
+  function finish() {
+    setStep({ kind: "edit" });
+    onClose();
   }
 
   async function confirm(subset?: NewLeg[]) {
@@ -413,6 +445,7 @@ export default function BasketPanelV2({ open, onClose, chain, store = defaultBas
     onAround: setAround,
     onProduct: setProduct,
     onStrike: moveStrike,
+    onExpiry: (id, expiry) => { void changeExpiry(id, expiry); },
     onReview: () => { void confirm(); },
     onFlip: () => legs.forEach((l) => store.update(l.id, { side: l.side === "BUY" ? "SELL" : "BUY" })),
     onClear: () => { void confirmBox.ask("Remove every leg from the basket?", "The basket starts empty again.", "Remove legs").then((ok) => { if (ok) store.clear(); }); },
@@ -430,6 +463,7 @@ export default function BasketPanelV2({ open, onClose, chain, store = defaultBas
           {step.kind === "edit" && (
             <BasketBody legs={legs} numbers={numbers} problems={problems} settings={settings} settingsFailed={settingsFailed} rows={rows} pick={pick} atm={atm} spot={spot}
               product={product} note={note} tool={tool} saved={saved} saveName={saveName} idPrefix={idPrefix} on={handlers} budget={budget} checks={checks} strategies={strategies}
+              expiries={chain.expiries}
               mode={modeOn ? { node: <OrderModeChoice mode={mode} onMode={setMode} live={liveState} testId="basket-mode"
                 brokerApp={legs.length > 0 && !lotsProblems(legs).length ? (
                   <BrokerAppAction info={brokerInfo} testId="basket" facts={facts} prefill={async () => (await kiteLink()).form} />
@@ -457,7 +491,7 @@ export default function BasketPanelV2({ open, onClose, chain, store = defaultBas
           )}
           {step.kind === "done" && (
             <ResultView result={step.result} onRemaining={() => { void confirm(remainingLegs(step.legs, step.result)); }} onEdit={() => setStep({ kind: "edit" })}
-              onClear={() => { store.clear(); onClose(); }} onClose={onClose} api={api} />
+              onClear={() => { store.clear(); finish(); }} onClose={finish} api={api} />
           )}
     </>
   );
@@ -506,6 +540,8 @@ export interface BodyHandlers {
   onAround: (strike: number) => void;
   onProduct: (p: Product) => void;
   onStrike: (id: string, strike: number) => void;
+  /** Owner 1 Dec: a leg's own expiry. */
+  onExpiry?: (id: string, expiry: string) => void;
   onReview: () => void;
   onFlip: () => void;
   onClear: () => void;
@@ -550,7 +586,9 @@ export function whatIfLegs(legs: readonly BasketLeg[], numbers: BasketNumbers): 
   return w && w.ok ? [...w.open_legs, ...chartLegs(legs, numbers)] : chartLegs(legs, numbers);
 }
 
-export function BasketBody({ legs, numbers, problems, settings, settingsFailed = false, rows, pick, atm, spot, product, note, tool, saved, saveName, idPrefix, on, budget, compare, checks, exits, whatif, mode, strategies = STRATEGIES }: {
+export function BasketBody({ legs, numbers, problems, settings, settingsFailed = false, rows, pick, atm, spot, product, note, tool, saved, saveName, idPrefix, on, budget, compare, checks, exits, whatif, mode, strategies = STRATEGIES, expiries = [] }: {
+  /** Owner 1 Dec: the expiries a leg can pick (the chain's list). */
+  expiries?: readonly ChainExpiry[];
   /** The ready strategies offered (default: the usual list). */
   strategies?: readonly StrategyName[];
   legs: readonly BasketLeg[]; numbers: BasketNumbers | null; problems: string[]; settings: BasketSettings | null; rows: LiveChain["rows"];
@@ -627,7 +665,7 @@ export function BasketBody({ legs, numbers, problems, settings, settingsFailed =
           )}
           <ol className="space-y-space-2" data-basket="legs">
             {legs.map((l, i) => (
-              <LegRow key={l.id} leg={l} n={i + 1} lotSize={numbers?.lot_sizes[i] ?? null} idPrefix={`${idPrefix}-${i}`} on={on} />
+              <LegRow key={l.id} leg={l} n={i + 1} lotSize={numbers?.lot_sizes[i] ?? null} idPrefix={`${idPrefix}-${i}`} on={on} expiries={expiries} />
             ))}
           </ol>
         </section>
@@ -778,8 +816,20 @@ export function BasketBody({ legs, numbers, problems, settings, settingsFailed =
   );
 }
 
-function LegRow({ leg: l, n, lotSize, idPrefix, on }: { leg: BasketLeg; n: number; lotSize: number | null; idPrefix: string; on: BodyHandlers }) {
+/** Owner 1 Dec: the current expiry - the nearest in the chain's list (the list holds today's and later ones), or null. */
+export function currentExpiry(expiries: readonly ChainExpiry[]): string | null {
+  return expiries.map((e) => e.date).sort()[0] ?? null;
+}
+
+export function expiryWord(date: string): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  return Number.isNaN(d.getTime()) ? date : d.toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+}
+
+function LegRow({ leg: l, n, lotSize, idPrefix, on, expiries = [] }: { leg: BasketLeg; n: number; lotSize: number | null; idPrefix: string; on: BodyHandlers;
+  expiries?: readonly ChainExpiry[] }) {
   const buy = l.side === "BUY";
+  const choices = expiries.some((e) => e.date === l.expiry) ? expiries : [{ date: l.expiry, kind: "weekly" as const }, ...expiries];
   return (
     <li className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-space-2 gap-y-space-2 rounded-control border border-subtle px-space-3 py-space-2"
       data-leg={n} data-side={l.side}>
@@ -797,6 +847,14 @@ function LegRow({ leg: l, n, lotSize, idPrefix, on }: { leg: BasketLeg; n: numbe
         className="flex h-11 w-11 items-center justify-center rounded-control text-fg-muted hover:bg-surface-2 hover:text-fg">
         <X size={16} aria-hidden />
       </button>
+      {on.onExpiry && choices.length > 1 && (
+        <div className="col-span-3 flex items-center gap-space-2 text-t12 text-fg-muted">
+          <span aria-hidden>Expiry</span>
+          <Combobox id={`${idPrefix}-expiry`} label={`Expiry of leg ${n}`} value={l.expiry} className="min-w-0 flex-1" dataAttrs={{ "data-leg-expiry": "true" }}
+            onChange={(v) => on.onExpiry?.(l.id, v)}
+            options={choices.map((e) => ({ value: e.date, label: `${expiryWord(e.date)}${e.kind === "monthly" ? " (monthly)" : ""}` }))} />
+        </div>
+      )}
       <div className="col-span-3 grid grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] items-end gap-space-2">
         <div className="flex items-center gap-space-1" aria-label={`Lots of leg ${n}`}>
           <button type="button" aria-label={`One lot less on leg ${n}`} disabled={l.lots === null || l.lots <= 1} onClick={() => l.lots !== null && on.onLeg(l.id, { lots: Math.max(1, l.lots - 1) })}

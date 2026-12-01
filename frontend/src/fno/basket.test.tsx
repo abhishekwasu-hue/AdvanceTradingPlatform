@@ -11,7 +11,7 @@ import {
   aboutMoney, basketAsk, basketProblems, BUYER_STRATEGIES, builderHandoff, contractLabel, legsOf, payoffSentence, readyStrategy, remainingLegs, resultHeadline,
   saveBaskets, savedOf, STRATEGIES, strategiesFor, stopFor, strikeStep, type StrategyInputs,
 } from "./basketModel";
-import { BasketBody, ConfirmView, ResultView, type BodyHandlers } from "./BasketPanelV2";
+import { BasketBody, ConfirmView, ResultView, currentExpiry, type BodyHandlers } from "./BasketPanelV2";
 import panelSource from "./BasketPanelV2.tsx?raw";
 import tradingSource from "./ChainTradingV2.tsx?raw";
 
@@ -361,5 +361,44 @@ describe("owner F1: no product saved - the basket pre-selects none", () => {
     const picked = body([leg()], { product: "NRML" });
     expect(picked.html).not.toContain('data-basket="product-unset"');
     expect(picked.html).not.toMatch(/disabled=""[^>]*data-basket="execute"|data-basket="execute"[^>]*disabled=""/);
+  });
+});
+
+describe("owner 1 Dec: each leg picks its expiry; Done and Clear the basket act in the Terminal and the desk", () => {
+  const expiries = [{ date: EXPIRY, kind: "weekly" as const }, { date: "2026-11-10", kind: "weekly" as const }, { date: "2026-11-24", kind: "monthly" as const }];
+
+  it("a leg's expiry is a choice from the chain's list; picking one asks the panel to reprice that leg", () => {
+    const on = { ...handlers(), onExpiry: vi.fn() };
+    const node = (
+      <BasketBody legs={[leg({ id: "a" })]} numbers={null} problems={[]} settings={null} rows={chainRows()} pick={24500} atm={24500} spot={24480}
+        product="MIS" note={null} tool={null} saved={null} saveName="" idPrefix="b" on={on} expiries={expiries} />
+    );
+    const els = elements(node);
+    const picker = els.find((e) => (e.props as { label?: string }).label === "Expiry of leg 1")!.props as
+      { value: string; onChange: (v: string) => void; options: { value: string; label: string }[] };
+    expect(picker.value).toBe(EXPIRY);
+    expect(picker.options.map((o) => o.label)).toEqual(["3 Nov", "10 Nov", "24 Nov (monthly)"]);
+    expect(text(renderToStaticMarkup(node))).toContain("Expiry");
+    picker.onChange("2026-11-10");
+    expect(on.onExpiry).toHaveBeenCalledWith("a", "2026-11-10");
+  });
+
+  it("without a list (or a single expiry) no picker is shown", () => {
+    const { els } = body([leg()]);
+    expect(els.some((e) => (e.props as { label?: string }).label === "Expiry of leg 1")).toBe(false);
+  });
+
+  it("Done and Clear the basket go back to the basket - the embedded panel never stays on the result", () => {
+    expect(panelSource).toContain("onClear={() => { store.clear(); finish(); }} onClose={finish}");
+    expect(panelSource).toMatch(/function finish\(\) \{\s*setStep\(\{ kind: "edit" \}\);\s*onClose\(\);/);
+  });
+});
+
+describe("owner 1 Dec: \"Default current expiry\"", () => {
+  it("the current expiry is the nearest in the chain's list; a ready strategy is built on it, not on the expiry the chain shows", () => {
+    expect(currentExpiry([{ date: "2026-12-08", kind: "weekly" }, { date: "2026-12-01", kind: "weekly" }, { date: "2026-12-29", kind: "monthly" }])).toBe("2026-12-01");
+    expect(currentExpiry([])).toBeNull();
+    expect(panelSource).toContain("const current = currentExpiry(chain.expiries) ?? live.expiry;");
+    expect(panelSource).toContain("readyStrategy(name, { underlying: chain.symbol, expiry: base.expiry, rows: base.rows,");
   });
 });

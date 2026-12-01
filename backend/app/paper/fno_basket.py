@@ -345,8 +345,8 @@ def _smart_rows(outcome: Any, legs: Sequence[LegAsk], results: Dict[int, Dict[st
     return rows
 
 
-async def live_margin_refusal(session: AsyncSession, user: User, rows: Sequence[Dict[str, Any]], product: str | None,
-                              broker: Any = None) -> Tuple[Optional[str], bool]:
+async def live_margin_refusal(session: AsyncSession, user: User, rows: Sequence[dict[str, Any]], product: str | None,
+                              broker: Any = None) -> tuple[str | None, bool]:
     """Owner 1 Dec ("live order place hotana brokercha capital aadhi check vhayla pahije"): before the FIRST leg of a LIVE
     basket goes out, the WHOLE basket's margin - his broker's own basket margin, the hedge benefit counted - against his
     broker's available margin (his margin safety % when he switched it on). Returns (refusal or None, checked):
@@ -391,7 +391,7 @@ async def live_margin_refusal(session: AsyncSession, user: User, rows: Sequence[
 async def execute_smart(session: AsyncSession, user: User, legs: Sequence[LegAsk], *, product: str | None, basket_ref: str,
                         price_lookup: Optional[fno_ticket.PriceLookup], now: Optional[datetime] = None,
                         origin: str = fno_ticket.ORIGIN_AUTOMATIC, mode: str = fno_ticket.MODE,
-                        live: fno_ticket.LiveRoute | None = None, margin_checked: bool = False) -> Dict[str, Any]:
+                        live: fno_ticket.LiveRoute | None = None, margin_checked: bool = False) -> dict[str, Any]:
     """Execute basket through the smart-execution engine: hedges first, and the first leg that does not fill stops the
     run (TM-11: no SELL before every hedge is filled) with the INCOMPLETE state and its two choices."""
     from app.execution import smart_execution

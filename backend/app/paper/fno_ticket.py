@@ -674,7 +674,7 @@ async def assess(session: AsyncSession, user: User, ask: OrderAsk, *, price_look
 async def place(session: AsyncSession, user: User, ask: OrderAsk, *, price_lookup: Optional[PriceLookup],
                 now: Optional[datetime] = None, origin: str = ORIGIN_AUTOMATIC, approval_action_id: int | None = None,
                 journal_source: str = "MANUAL", margin_reader: Optional[MarginReader] = None, broker: Any = None,
-                account_id: int | None = None, margin_checked: bool = False) -> Dict[str, Any]:
+                account_id: int | None = None, margin_checked: bool = False) -> dict[str, Any]:
     """Checks the ticket again at the live price and places ONE order through the ordinary pipeline, or says why not.
     PAPER never reaches a broker. M75 W-8: a trigger plan's fire comes here too (journal source PLAN; an approved plan
     order with its proposal id) - the same checks, PAPER.

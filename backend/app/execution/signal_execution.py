@@ -158,7 +158,7 @@ async def execute_signal_for_user(
     max_quantity: Optional[float] = None, risk_cap_amount: Optional[float] = None, exchange: Optional[str] = None,
     manual_contract_spec: Optional[ContractSpec] = None, manual_contract_meta: Optional[dict] = None,
     paper_execution: str = "direct", freeze_quantity: Optional[int] = None,
-    protective_stop: bool = True, limit_price: Optional[float] = None, exact_quantity: bool = False,
+    protective_stop: bool = True, limit_price: float | None = None, exact_quantity: bool = False,
     margin_checked: bool = False,
 ) -> Tuple[ExecutionResult, OrderRecord]:
     """The full logged-in execution path a pre-formed `Signal` goes through, regardless of where

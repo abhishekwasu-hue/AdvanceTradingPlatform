@@ -1376,7 +1376,7 @@ async def _scale_out(session: AsyncSession, trade: TradeRecord, price: float) ->
 NO_OWN_STOP = 0.05          # a bought option's stop at or below one index-option tick is "no stop of his own" (fno_ticket.position_stop)
 
 
-def basket_key(trade: TradeRecord) -> Optional[str]:
+def basket_key(trade: TradeRecord) -> str | None:
     """The manual basket a leg belongs to (TT-8's stored group), or None. A deployment structure (leg_group_id) is not one."""
     if trade.leg_group_id:
         return None
@@ -1395,20 +1395,20 @@ def has_own_stop(trade: TradeRecord) -> bool:
     return True
 
 
-def unhedging(trade: TradeRecord, basket_legs: List[TradeRecord]) -> bool:
+def unhedging(trade: TradeRecord, basket_legs: list[TradeRecord]) -> bool:
     """True when closing this leg alone would leave a sold leg of its basket without it: a bought leg, with a sold leg of
     the same basket still open."""
     from app.execution.group_exits import is_short
     return not is_short(trade) and any(is_short(l) and l.id != trade.id and l.exit_time is None for l in basket_legs)
 
 
-async def _close_basket(session: AsyncSession, trade: TradeRecord, basket_legs: List[TradeRecord], price: float, reason: str,
-                        price_lookup: PriceLookup, venues: Dict[int, str], *, broker: Optional[BrokerInterface],
-                        user_id: Optional[int], underlying_price: Optional[float]) -> List[CloseOutcome]:
+async def _close_basket(session: AsyncSession, trade: TradeRecord, basket_legs: list[TradeRecord], price: float, reason: str,
+                        price_lookup: PriceLookup, venues: dict[int, str], *, broker: BrokerInterface | None,
+                        user_id: int | None, underlying_price: float | None) -> list[CloseOutcome]:
     """An automatic exit reached a hedge leg of a basket: the WHOLE basket closes (close_group: the sold legs first, and the
     hedges are held while a sold leg has not closed). The exit is never blocked (ADR-0004); it is never a hedge alone."""
     legs = [l for l in basket_legs if l.exit_time is None]
-    prices: Dict[int, float] = {trade.id: price}
+    prices: dict[int, float] = {trade.id: price}
     for leg in legs:
         if leg.id in prices:
             continue
@@ -1463,7 +1463,7 @@ async def monitor_open_positions(
             logger.error("Monitoring group %s failed: %s", group_id, exc)
             outcomes.extend(CloseOutcome(trade_id=i, closed=False, warnings=[f"Monitoring failed: {exc}"]) for i in leg_ids)
         marked = marked or any(leg.mark_time is not None for leg in legs)
-    baskets: Dict[str, List[TradeRecord]] = {}
+    baskets: dict[str, list[TradeRecord]] = {}
     for trade in open_trades:
         key = basket_key(trade)
         if key:

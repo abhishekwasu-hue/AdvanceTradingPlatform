@@ -130,7 +130,7 @@ CLOSED_AT_BROKER = "Closed at the broker (found by reconciliation)"
 _FILLED = {"COMPLETE", "COMPLETED", "FILLED", "TRADED", "EXECUTED"}
 
 
-def closing_fills(trade: TradeRecord, book: Sequence[BrokerOrderStatus]) -> List[BrokerOrderStatus]:
+def closing_fills(trade: TradeRecord, book: Sequence[BrokerOrderStatus]) -> list[BrokerOrderStatus]:
     """The filled orders in the broker's book that close `trade`: its symbol, the opposite side, filled, and placed at or after
     its entry (an order whose time the broker does not give proves nothing). Pure."""
     closing = OrderSide.SELL if trade.direction == "LONG" else OrderSide.BUY
@@ -142,7 +142,7 @@ def closing_fills(trade: TradeRecord, book: Sequence[BrokerOrderStatus]) -> List
 
 
 async def book_closed_at_broker(session: AsyncSession, adapter: BrokerInterface, report: ReconciliationReport,
-                                trades: Sequence[TradeRecord], *, user_id: Optional[int] = None) -> List[int]:
+                                trades: Sequence[TradeRecord], *, user_id: int | None = None) -> list[int]:
     """Owner 1 Dec ("manual SENSEX trade broker madhun close kela tari ATP madhe LIVE disto"): a LIVE position the broker no
     longer holds (MISSING_AT_BROKER) is booked closed - nothing is sent - when the broker's order book proves how: filled
     orders on the closing side covering its whole quantity. Booked at their average fill price; the row turns MATCHED.
@@ -161,7 +161,7 @@ async def book_closed_at_broker(session: AsyncSession, adapter: BrokerInterface,
         logger.warning("Reconciliation: order book unavailable, closed-at-broker rows left flagged: %s", exc)
         return []
     by_id = {t.id: t for t in trades}
-    booked: List[int] = []
+    booked: list[int] = []
     for item in missing:
         legs = [by_id[i] for i in item.internal_trade_ids if i in by_id and by_id[i].exit_time is None]
         if not legs or any(t.exit_order_id for t in legs) or len({t.direction for t in legs}) != 1:
@@ -351,7 +351,7 @@ def merge_reports(broker_name: str, reports: Sequence[ReconciliationReport]) -> 
 
 async def reconcile_accounts(
     session: AsyncSession, tenant: Tenant, pairs: Iterable[Tuple[BrokerAccountRecord, BrokerInterface]], *,
-    user_id: Optional[int] = None, source: str = "worker", settle: bool = True,
+    user_id: int | None = None, source: str = "worker", settle: bool = True,
 ) -> List[ReconciliationReport]:
     """Phase AL: reconcile every (account, its session) pair and settle the tenant flag once on the
     joint result: clean everywhere clears it, any mismatch sets it with every account's lines. An

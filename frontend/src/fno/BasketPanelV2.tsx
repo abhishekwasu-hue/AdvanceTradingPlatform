@@ -294,7 +294,7 @@ export default function BasketPanelV2({ open, onClose, chain, store = defaultBas
   async function changeExpiry(id: string, expiry: string) {
     const leg = legs.find((l) => l.id === id);
     if (!leg || leg.expiry === expiry) return;
-    let chainRows: LiveChain["rows"] = [];
+    let chainRows: LiveChain["rows"];
     try {
       chainRows = expiry === live?.expiry ? rows : chain.loadChain ? (await chain.loadChain(expiry)).rows : [];
     } catch {

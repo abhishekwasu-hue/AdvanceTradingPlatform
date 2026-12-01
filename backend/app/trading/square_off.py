@@ -65,8 +65,11 @@ async def square_off_due(
         cut = own[trade.user_id].square_off_at(family)
         if cut is None or (now_ist is not None and now_ist.time() < cut):
             continue   # M68 D1: his own time not set (or not reached) - ATP closes nothing; his broker's MIS close is a fact
-        if trade.leg_group_id:
-            groups.setdefault(trade.leg_group_id, []).append(trade)
+        # Owner 1 Dec: a manual basket's legs close together too (shorts first, hedges held while a short is open) -
+        # never a hedge first and alone.
+        key = trade.leg_group_id or pm.basket_key(trade)
+        if key:
+            groups.setdefault(key, []).append(trade)
             continue
         try:
             price = await price_lookup(trade.symbol, venues[trade.id])

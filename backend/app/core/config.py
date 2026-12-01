@@ -1098,6 +1098,9 @@ EXIT_CLAIM_INFLIGHT_SECONDS = _bounded_int("EXIT_CLAIM_INFLIGHT_SECONDS", 120, 1
 EXIT_ADOPT_CLOCK_SKEW_SECONDS = _bounded_int("EXIT_ADOPT_CLOCK_SKEW_SECONDS", 5, 0, 120)
 EXIT_WAIT_ALERT_CHECKS = _bounded_int("EXIT_WAIT_ALERT_CHECKS", 5, 1, 1000)
 EXIT_ALERT_COOLDOWN_SECONDS = _bounded_int("EXIT_ALERT_COOLDOWN_SECONDS", 1800, 60, 86400)
+# Owner 1 Dec: a LIVE position closed by hand in the broker app must not stay open in ATP. While a tenant holds an open LIVE
+# position, reconciliation runs at most this often (seconds) even when nothing is uncertain (operational setting).
+RECONCILE_LIVE_EVERY_SECONDS = _bounded_int("RECONCILE_LIVE_EVERY_SECONDS", 180, 60, 3600)
 # - STOP_GUARD_ALERT_COOLDOWN_SECONDS: the stop guard's failure alerts repeat at most once per this many seconds.
 # - STOP_GUARD_MAX_EXIT_ATTEMPTS: immediate exits the stop guard sends for one position before it stops and alerts.
 STOP_GUARD_ALERT_COOLDOWN_SECONDS = _bounded_int("STOP_GUARD_ALERT_COOLDOWN_SECONDS", 1800, 60, 86400)

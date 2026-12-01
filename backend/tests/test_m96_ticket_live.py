@@ -47,7 +47,9 @@ class _Spy(_FakeBroker):
         self.built = 0
 
     async def get_margins(self):
-        return {"equity": {"available_margin": 10_000_000.0, "used_margin": 0.0}}
+        # The broker interface answers MarginInfo (app/brokers/base.py); the ticket's LIVE margin check reads it.
+        from app.brokers.models import MarginInfo
+        return MarginInfo(available_cash=10_000_000.0, available_margin=10_000_000.0, used_margin=0.0, total_margin=10_000_000.0)
 
 
 def _own_credential(t) -> None:

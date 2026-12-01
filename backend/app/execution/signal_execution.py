@@ -125,6 +125,26 @@ async def _bot_lots(session: AsyncSession, deployment_id: int | None) -> int | N
     return int(lots) if lots else None
 
 
+def short_margin_reason(asked: float, allowed: float, note: str) -> str:
+    """Owner 1 Dec: the plain refusal when his broker's margin covers less than the quantity he asked for."""
+    return (f"Not placed: not enough margin at your broker for the whole order - it covers {allowed:g} of the {asked:g} "
+            f"asked ({note}). Nothing was sent; add funds or place fewer lots.")
+
+
+async def _refuse_margin(session: AsyncSession, user: User, order: OrderRecord, symbol: str, mode: str, reason: str) -> OrderRecord:
+    """The margin refusal on the order trail, as the other LIVE margin refusals are recorded."""
+    order.reasons_json = json.dumps([reason])
+    order = await transition_order(session, order, OrderStatus.REJECTED, detail=reason)
+    logger.warning("Order rejected - margin short of the asked quantity: %s", reason)
+    ORDERS.labels(mode=mode, status=order.status).inc()
+    await notify(
+        session, user.tenant_id, NotificationType.RISK_REJECTION,
+        title=f"Order rejected: {symbol}", message=reason,
+        severity=NotificationSeverity.WARNING, user_id=user.id, related_order_id=order.id,
+    )
+    return order
+
+
 @by_default_releases_slot
 async def execute_signal_for_user(
     session: AsyncSession, user: User, *, mode: str, strategy_id: str, signal: Signal,
@@ -138,7 +158,8 @@ async def execute_signal_for_user(
     max_quantity: Optional[float] = None, risk_cap_amount: Optional[float] = None, exchange: Optional[str] = None,
     manual_contract_spec: Optional[ContractSpec] = None, manual_contract_meta: Optional[dict] = None,
     paper_execution: str = "direct", freeze_quantity: Optional[int] = None,
-    protective_stop: bool = True, limit_price: Optional[float] = None,
+    protective_stop: bool = True, limit_price: float | None = None, exact_quantity: bool = False,
+    margin_checked: bool = False,
 ) -> Tuple[ExecutionResult, OrderRecord]:
     """The full logged-in execution path a pre-formed `Signal` goes through, regardless of where
     it came from (the platform's own strategy engine via /paper-execute, a TradingView webhook
@@ -168,6 +189,13 @@ async def execute_signal_for_user(
     option chain's order ticket, app/paper/fno_ticket.py): the signal is already on the contract (its premium levels),
     the spec carries the instrument master's lot and tick size, and the meta is stored on the position (kind, exchange,
     expiry, lot size). No underlying levels are stored, so the position exits on its own premium stop or by hand.
+
+    Owner 1 Dec (LIVE margin): `exact_quantity` - the caller asked for exactly `max_quantity` (a ticket / basket leg's own
+    lots). A LIVE order whose broker margin does not cover ALL of it is REFUSED with the numbers, never sent smaller (a
+    basket leg sent smaller would break the basket's hedge ratio). `margin_checked`: a LIVE basket leg whose WHOLE basket
+    was just checked against his broker's available margin with the broker's own basket margin (the hedge benefit
+    counted, `fno_basket.live_margin_refusal`) - the per-leg check, which prices a sold leg as if it were naked, is not
+    repeated; the broker still checks it at placement.
 
     TM-1: `paper_execution` "adapter" fills a PAPER entry through the PaperExecutionAdapter (a BrokerInterface over the
     same fill and cost model) instead of PaperBroker directly; the default "direct" keeps every other path as it was.
@@ -395,12 +423,16 @@ async def execute_signal_for_user(
         # Phase AS: a swing position is a delivery / carry-forward one, entry and stop alike. M68 TS1-009: the margin
         # probes ask the margin of the order's own product (NRML margin differs from MIS); `holding` is set here.
         entry_product = product_for(holding, contract.kind.value if contract is not None else "UNDERLYING", order_exchange)
-        if execution_mode == ExecutionMode.LIVE and not is_write:
+        if execution_mode == ExecutionMode.LIVE and not is_write and not margin_checked:
             probe = margin_probe_for(
                 contract, symbol=signal.symbol, exchange=order_exchange,
                 side=OrderSide.BUY if signal.direction == SignalDirection.LONG else OrderSide.SELL,
                 unit=float(contract_spec.lot_size) if contract_spec is not None else 1.0, unit_price=signal.entry,
             )
+            if contract is None and (manual_contract_meta or {}).get("instrument_kind") == "OPTION" and signal.direction == SignalDirection.LONG:
+                # Owner 1 Dec: a bought option from the ticket / basket costs exactly its premium - known without the broker's
+                # calculator, so its margin is always checked (before: unchecked when the calculator gave no number).
+                probe["exact_cash"] = True
             try:
                 margin_cap, margin_note = await live_margin_cap(broker, **probe, product=entry_product,
                                                                 share=effective_risk_config.margin_share())
@@ -417,10 +449,14 @@ async def execute_signal_for_user(
                 )
                 return ExecutionResult(executed=False, reasons=[reason]), order
             pre_notes.append(margin_note)
+            if margin_cap is not None and exact_quantity and ticket_quantity is not None and margin_cap + 1e-9 < float(ticket_quantity):
+                reason = short_margin_reason(float(ticket_quantity), margin_cap, margin_note)
+                order = await _refuse_margin(session, user, order, signal.symbol, mode, reason)
+                return ExecutionResult(executed=False, reasons=[reason]), order
             if margin_cap is not None:
                 max_quantity = margin_cap if max_quantity is None else min(max_quantity, margin_cap)
 
-        if is_write and execution_mode == ExecutionMode.LIVE:
+        if is_write and execution_mode == ExecutionMode.LIVE and not margin_checked:
             # Writing needs the broker's margin number; an unknown requirement is a refusal.
             try:
                 cap_lots, note = await written_lot_cap(broker, contract, effective_risk_config.margin_share(), product=entry_product)
@@ -431,6 +467,10 @@ async def execute_signal_for_user(
                 ORDERS.labels(mode=mode, status=order.status).inc()
                 return ExecutionResult(executed=False, reasons=[reason]), order
             cap_quantity = cap_lots * contract.lot_size
+            if exact_quantity and ticket_quantity is not None and cap_quantity + 1e-9 < float(ticket_quantity):
+                reason = short_margin_reason(float(ticket_quantity), cap_quantity, note)
+                order = await _refuse_margin(session, user, order, signal.symbol, mode, reason)
+                return ExecutionResult(executed=False, reasons=[reason]), order
             max_quantity = cap_quantity if max_quantity is None else min(max_quantity, cap_quantity)
             if plan is not None:
                 plan.notes.append(note)

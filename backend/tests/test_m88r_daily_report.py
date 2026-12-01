@@ -306,3 +306,28 @@ def test_settings_rows_live_in_platform_controls_only(seeded):
         async with _session_factory() as session:
             return await session.get(PlatformControlRecord, S.KEY)
     assert _run(go()) is not None
+
+
+def test_owner_1_dec_each_index_carries_its_daily_chart_and_the_pdf_draws_it(seeded, tmp_path):
+    """Owner 1 Dec ("1 yes"): a Daily chart per index in the report - the last Daily bars are stored with the report (not
+    in the AI's table) and the PDF draws them with the index's stored areas."""
+    from app.daily_report import inputs
+    from app.daily_report.pdf import index_chart, report_pdf
+    from app.study.palette import palette
+    ai = Scripted(json.dumps(CLEAN))
+    _id, status, _error, content, _requests, _ = _report(ai)
+    report = json.loads(content)
+    idx = report["index"][0]
+    bars = idx["chart"]
+    assert status == "ok" and 1 < len(bars) <= inputs.CHART_BARS and all(len(b) == 5 for b in bars)
+    assert bars[-1][4] == idx["close"]                                    # the chart ends on the report's own close
+    assert all("chart" not in s for s in report["stocks"])               # stocks carry no chart
+    assert "chart" not in ai.prompts[0] and str(bars[0][0]) not in ai.prompts[0]
+    img = index_chart(idx, palette())
+    assert img is not None and img.size[1] == 520
+    img.save(tmp_path / "chart.png")
+    with_chart = report_pdf(report)
+    without = report_pdf({**report, "index": [{k: v for k, v in idx.items() if k != "chart"}]})
+    assert with_chart.startswith(b"%PDF") and len(with_chart) > len(without)
+    assert b"NIFTY 50 Daily chart, last close 2026-11-06" in with_chart
+    assert index_chart({k: v for k, v in idx.items() if k != "chart"}, palette()) is None   # a report stored before: no chart

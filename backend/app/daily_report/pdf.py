@@ -48,6 +48,9 @@ def _render(pages: Sequence[P.Page], pal: Any, foot: str) -> list[P.Rendered]:
             fy += P.SIZE_SMALL * P.LINE_GAP
         ops.append(P.Op("text", (P.PAGE_W - P.MARGIN, P.FOOTER_TOP + 14, P.SIZE_SMALL, 0), pal.text_muted, number, align="right"))
         for op in ops:
+            if op.kind == "image" and op.image is not None:
+                img.paste(op.image, (int(op.box[0]), int(op.box[1])))
+                continue
             if op.kind == "text":
                 P._draw_text(draw, op)  # noqa: SLF001 - the study writer's own text drawing
                 x, y, size, _ = op.box
@@ -57,6 +60,23 @@ def _render(pages: Sequence[P.Page], pal: Any, foot: str) -> list[P.Rendered]:
                 draw.rectangle((math.floor(x0), math.floor(y0), math.ceil(x1) - 1, math.ceil(y1) - 1), fill=op.colour, outline=op.outline)
         out.append(P.Rendered(img, text))
     return out
+
+
+CHART_H = 520
+
+
+def index_chart(idx: Mapping[str, Any], pal: Any) -> Image.Image | None:
+    """Owner 1 Dec: the index's Daily chart (the bars stored with the report) with its stored areas; None without bars (a
+    report stored before the charts, or no Daily file)."""
+    from app.study.chart import render_chart
+    bars = [b for b in idx.get("chart") or [] if isinstance(b, (list, tuple)) and len(b) >= 5]
+    if not bars:
+        return None
+    areas = [{"low": a.get("low"), "high": a.get("high"), "role": "demand" if a.get("kind") == "demand" else "supply",
+              "timeframe": a.get("timeframe") or "", "state": a.get("state") or ""} for a in idx.get("areas") or []]
+    img, _ = render_chart({"bars": bars, "tf": "1d"}, areas=areas, drawings=[], protected=None, reference=None, pal=pal,
+                          width=P.PAGE_W - 2 * P.MARGIN, height=CHART_H)
+    return img
 
 
 def report_pdf(report: Mapping[str, Any]) -> bytes:
@@ -76,6 +96,10 @@ def report_pdf(report: Mapping[str, Any]) -> bytes:
                                     for a in idx.get("areas") or []) or NOT_AVAILABLE),
                 ("Futures OI change", f"{_num(idx.get('fut_oi_change_pct'), sign=True)} %" if idx.get("fut_oi_change_pct") is not None else NOT_AVAILABLE),
                 ("PCR", _num(idx.get("pcr")))])
+        picture = index_chart(idx, pal)
+        if picture is not None:
+            lay.para(f"{idx['symbol']} Daily chart, last close {day}", colour=pal.text_muted)
+            lay.picture(picture)
         lay.end_section()
     for key in ("index_read", "breadth_read", "sectors_read"):
         lay.heading(TITLES[key])

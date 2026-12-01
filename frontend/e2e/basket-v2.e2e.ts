@@ -231,8 +231,10 @@ test.describe("Basket panel v2 flows", () => {
     const panel = await bullPut(page);
     await expect(panel.locator("[data-practice-frame]")).toContainText("PAPER");
     await expect(panel.locator("[data-basket='settings-note']")).toContainText("From your Trade settings");
-    await expect(panel.locator("[data-leg='1'] [data-leg-label]")).toHaveText("NIFTY 03 NOV 24300 PE");
-    await expect(panel.locator("[data-leg='2'] [data-leg-label]")).toHaveText("NIFTY 03 NOV 24500 PE");
+    // Owner 1 Dec ("Default current expiry"): the ready strategy is built on the current expiry - on this expiry day
+    // (27 Oct) today's - not on the next one the chain opened on.
+    await expect(panel.locator("[data-leg='1'] [data-leg-label]")).toHaveText("NIFTY 27 OCT 24300 PE");
+    await expect(panel.locator("[data-leg='2'] [data-leg-label]")).toHaveText("NIFTY 27 OCT 24500 PE");
     await expect(panel.locator("[data-leg='2'] [data-leg-stop]")).toHaveValue("255");
     await expect(panel.locator("[data-figure='max-loss']")).toContainText("−₹11,400.00");
     await expect(panel.locator("[data-figure='breakevens']")).toContainText("24,452");

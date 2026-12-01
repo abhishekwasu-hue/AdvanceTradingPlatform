@@ -345,10 +345,53 @@ def _smart_rows(outcome: Any, legs: Sequence[LegAsk], results: Dict[int, Dict[st
     return rows
 
 
+async def live_margin_refusal(session: AsyncSession, user: User, rows: Sequence[Dict[str, Any]], product: str | None,
+                              broker: Any = None) -> Tuple[Optional[str], bool]:
+    """Owner 1 Dec ("live order place hotana brokercha capital aadhi check vhayla pahije"): before the FIRST leg of a LIVE
+    basket goes out, the WHOLE basket's margin - his broker's own basket margin, the hedge benefit counted - against his
+    broker's available margin (his margin safety % when he switched it on). Returns (refusal or None, checked):
+    * the broker's number known and covered: (None, True) - every leg then goes without the per-leg check, which prices a
+      sold leg as if naked and could refuse the short after the hedges filled;
+    * known and NOT covered: (the plain refusal with both numbers, True) - nothing is sent;
+    * the available margin cannot be read: a refusal (uncertain fails safe, as the single order's check);
+    * the broker gives no basket number: (None, False) - each leg keeps its own margin check, as before."""
+    from app.brokers.models import BrokerOrderRequest
+    from app.core.enums import OrderSide
+    from app.core.models import RiskConfig
+    from app.execution import smart_execution
+    from app.risk_engine.routes import get_tenant_risk_config
+    if product is None or not rows or any(not r.get("contract") or not r.get("units") for r in rows):
+        return None, False
+    broker = broker if broker is not None and hasattr(broker, "get_basket_margin") else await own_broker(session, user)
+    if broker is None:
+        return None, False
+    orders = [BrokerOrderRequest(symbol=r["contract"]["tradingsymbol"], exchange=r["contract"]["exchange"],
+                                 transaction_type=OrderSide.BUY if r["side"] == "BUY" else OrderSide.SELL,
+                                 quantity=float(r["units"]), product=product) for r in rows]
+    answer = await smart_execution.broker_basket_margin(broker, orders)
+    required = None if not answer or answer.get("required") is None else float(answer["required"])
+    if required is None or required <= 0:
+        return None, False
+    try:
+        margins = await broker.get_margins()
+    except Exception as exc:  # noqa: BLE001 - uncertain fails safe: nothing is sent
+        logger.warning("FNO basket: available margin not read (%s)", type(exc).__name__)
+        return ("Not placed: your broker's available margin could not be read just now, so the basket was not sent. "
+                "Try again in a moment."), True
+    available = float(margins.available_margin or margins.available_cash or 0.0)
+    share = (await get_tenant_risk_config(user.tenant_id, session) or RiskConfig()).margin_share()
+    usable = available * share
+    if required > usable + 1e-6:
+        part = "" if share >= 1.0 else f" ({share * 100:g}% of {available:,.0f} by your margin safety setting)"
+        return (f"Not placed: this basket needs {required:,.0f} margin at your broker (with the hedge benefit), and "
+                f"{usable:,.0f} is available{part}. Nothing was sent; add funds or reduce the lots."), True
+    return None, True
+
+
 async def execute_smart(session: AsyncSession, user: User, legs: Sequence[LegAsk], *, product: str | None, basket_ref: str,
                         price_lookup: Optional[fno_ticket.PriceLookup], now: Optional[datetime] = None,
                         origin: str = fno_ticket.ORIGIN_AUTOMATIC, mode: str = fno_ticket.MODE,
-                        live: fno_ticket.LiveRoute | None = None) -> Dict[str, Any]:
+                        live: fno_ticket.LiveRoute | None = None, margin_checked: bool = False) -> Dict[str, Any]:
     """Execute basket through the smart-execution engine: hedges first, and the first leg that does not fill stops the
     run (TM-11: no SELL before every hedge is filled) with the INCOMPLETE state and its two choices."""
     from app.execution import smart_execution
@@ -358,7 +401,8 @@ async def execute_smart(session: AsyncSession, user: User, legs: Sequence[LegAsk
 
     async def place(index: int, seq: int):
         result = await fno_ticket.place(session, holder["user"], _ask(legs[index], product, f"{basket_ref}-{seq}", mode), price_lookup=price_lookup,
-                                        now=now, origin=origin, margin_reader=fno_ticket.read_broker_margin, **_route(live))
+                                        now=now, origin=origin, margin_reader=fno_ticket.read_broker_margin, **_route(live),
+                                        margin_checked=margin_checked)
         holder["user"] = await session.get(User, user_id) or holder["user"]    # a rollback in the pipeline expires it
         results[index] = result
         return result.get("status") == "PLACED", list(result.get("reasons") or []), result
@@ -488,9 +532,18 @@ async def _execute(session: AsyncSession, user: User, legs: Sequence[LegAsk], *,
                  "reasons": r["errors"] + r["refusals"], "filled": None, "order_id": None, "trade_id": None} for r in check["legs"]]
         return {"mode": mode, "status": "REFUSED", "reasons": reasons, "legs": refused, "placed": 0, "next_steps": [
             "Nothing was placed. Fix what it says and try again."]}
+    margin_checked = False
+    if is_live:
+        # Owner 1 Dec: his broker's margin for the WHOLE basket is checked before the first leg goes out.
+        short, margin_checked = await live_margin_refusal(session, user, check["legs"], product, live.broker if live is not None else None)
+        if short is not None:
+            refused = [{"seq": r["seq"], "leg": r["leg"], "label": r["label"], "side": r["side"], "lots": r["lots"], "status": "NOT_PLACED",
+                        "reasons": [short], "filled": None, "order_id": None, "trade_id": None} for r in check["legs"]]
+            return {"mode": mode, "status": "REFUSED", "reasons": [short], "legs": refused, "placed": 0,
+                    "next_steps": ["Nothing was placed. Add funds at your broker or reduce the lots, then try again."]}
     if smart:
         result = await execute_smart(session, user, legs, product=product, basket_ref=basket_ref, price_lookup=price_lookup, now=now,
-                                     origin=origin, mode=mode, live=live)
+                                     origin=origin, mode=mode, live=live, margin_checked=margin_checked)
         await _group(session, user, basket_ref, result["legs"])
         return result
     rows: List[Dict[str, Any]] = []
@@ -506,7 +559,8 @@ async def _execute(session: AsyncSession, user: User, legs: Sequence[LegAsk], *,
                          "order_id": None, "trade_id": None, "reasons": [why]})
             continue
         result = await fno_ticket.place(session, user, _ask(leg, product, f"{basket_ref}-{seq}", mode), price_lookup=price_lookup, now=now,
-                                        origin=origin, margin_reader=fno_ticket.read_broker_margin, **_route(live))
+                                        origin=origin, margin_reader=fno_ticket.read_broker_margin, **_route(live),
+                                        margin_checked=margin_checked)
         user = await session.get(User, user_id) or user        # a rollback inside the pipeline (a repeated tap) expires it
         status = result.get("status", "FAILED")
         if status != "PLACED" and leg.side == "BUY":

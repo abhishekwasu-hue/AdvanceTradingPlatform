@@ -994,6 +994,7 @@ async def close_position(
     session: AsyncSession, trade: TradeRecord, exit_price: float, reason: str, *,
     broker: Optional[BrokerInterface] = None, user_id: Optional[int] = None, now: Optional[datetime] = None,
     stop_dead: bool = False, underlying_price: Optional[float] = None, resume_only: bool = False,
+    closed_at_broker: bool = False,
 ) -> CloseOutcome:
     """Closes one open position. PAPER: books the exit at `exit_price`. LIVE: squares off at the
     broker first (see module docstring) and books the realised fill; if the broker leg fails the
@@ -1001,7 +1002,10 @@ async def close_position(
     position may still exist at the exchange. Commits on success and raises an EXIT notification.
 
     `resume_only` (LIVE, the monitor): only finish an exit this position already sent - book its fill, or send the rest
-    of one that part-filled - never a whole new exit."""
+    of one that part-filled - never a whole new exit.
+
+    `closed_at_broker` (owner 1 Dec, reconciliation only): the broker already holds no position and its order book shows
+    the closing fill made outside ATP (his broker app) - nothing is sent; the record is booked at that fill's price."""
     outcome = CloseOutcome(trade_id=trade.id, closed=False)
     if trade.exit_time is not None:
         outcome.warnings.append("Position is already closed")
@@ -1010,7 +1014,7 @@ async def close_position(
     realised_price = exit_price
     if resume_only and trade.mode != ExecutionMode.LIVE.value:
         return outcome
-    if trade.mode == ExecutionMode.LIVE.value:
+    if trade.mode == ExecutionMode.LIVE.value and not closed_at_broker:
         if broker is None:
             outcome.warnings.append("LIVE position needs an authenticated broker session to exit - left open")
             return outcome
@@ -1366,6 +1370,57 @@ async def _scale_out(session: AsyncSession, trade: TradeRecord, price: float) ->
                         warnings=[f"Scale-out: {lots} of {held} lots closed"])
 
 
+# Owner 1 Dec (basket legs): "long position exit jhali but short position continue aahe - asa hota kama naye, karan te basket
+# aahe ani te margin use karte". A manual basket's legs (app/paper/fno_groups.py: `group_meta` basket_group, no leg_group_id)
+# keep their own stops, but an automatic exit never closes a bought (hedge) leg alone while a sold leg of its basket is open.
+NO_OWN_STOP = 0.05          # a bought option's stop at or below one index-option tick is "no stop of his own" (fno_ticket.position_stop)
+
+
+def basket_key(trade: TradeRecord) -> Optional[str]:
+    """The manual basket a leg belongs to (TT-8's stored group), or None. A deployment structure (leg_group_id) is not one."""
+    if trade.leg_group_id:
+        return None
+    from app.paper.fno_groups import stored_group
+    return stored_group(trade)
+
+
+def has_own_stop(trade: TradeRecord) -> bool:
+    """False for a position carrying the platform's "no stop" stand-in: 0 (a sold option / any position) or, for a bought
+    option, one tick (fno_ticket.position_stop: the whole premium is at risk). DEF-0 D7 / M96-Q1."""
+    stop = float(trade.stop_loss or 0.0)
+    if stop <= 0:
+        return False
+    if (trade.instrument_kind or "").upper() == "OPTION" and trade.direction == "LONG":
+        return stop > NO_OWN_STOP + 1e-9
+    return True
+
+
+def unhedging(trade: TradeRecord, basket_legs: List[TradeRecord]) -> bool:
+    """True when closing this leg alone would leave a sold leg of its basket without it: a bought leg, with a sold leg of
+    the same basket still open."""
+    from app.execution.group_exits import is_short
+    return not is_short(trade) and any(is_short(l) and l.id != trade.id and l.exit_time is None for l in basket_legs)
+
+
+async def _close_basket(session: AsyncSession, trade: TradeRecord, basket_legs: List[TradeRecord], price: float, reason: str,
+                        price_lookup: PriceLookup, venues: Dict[int, str], *, broker: Optional[BrokerInterface],
+                        user_id: Optional[int], underlying_price: Optional[float]) -> List[CloseOutcome]:
+    """An automatic exit reached a hedge leg of a basket: the WHOLE basket closes (close_group: the sold legs first, and the
+    hedges are held while a sold leg has not closed). The exit is never blocked (ADR-0004); it is never a hedge alone."""
+    legs = [l for l in basket_legs if l.exit_time is None]
+    prices: Dict[int, float] = {trade.id: price}
+    for leg in legs:
+        if leg.id in prices:
+            continue
+        try:
+            prices[leg.id] = await price_lookup(leg.symbol, venues.get(leg.id) or leg.exchange or "NFO")
+        except Exception as exc:  # noqa: BLE001 - that leg is left open this pass (a short without a quote holds its hedges)
+            logger.warning("Basket exit: no price for %s (trade %s): %s", leg.symbol, leg.id, exc)
+    logger.info("Trade %s (%s): an automatic exit on a basket hedge closes the whole basket %s", trade.id, reason, basket_key(trade))
+    return await close_group(session, legs, prices, f"{reason} - whole basket", broker=broker, user_id=user_id,
+                             underlying_price=underlying_price)
+
+
 async def monitor_open_positions(
     session: AsyncSession, tenant_id: int, price_lookup: PriceLookup, *,
     broker: Optional[BrokerInterface] = None, user_id: Optional[int] = None, families: Optional[set] = None,
@@ -1408,8 +1463,13 @@ async def monitor_open_positions(
             logger.error("Monitoring group %s failed: %s", group_id, exc)
             outcomes.extend(CloseOutcome(trade_id=i, closed=False, warnings=[f"Monitoring failed: {exc}"]) for i in leg_ids)
         marked = marked or any(leg.mark_time is not None for leg in legs)
+    baskets: Dict[str, List[TradeRecord]] = {}
     for trade in open_trades:
-        if trade.leg_group_id:
+        key = basket_key(trade)
+        if key:
+            baskets.setdefault(key, []).append(trade)
+    for trade in open_trades:
+        if trade.leg_group_id or trade.exit_time is not None:      # closed earlier in this sweep with its whole basket
             continue
         try:
             price = await price_lookup(trade.symbol, venues[trade.id])
@@ -1432,6 +1492,11 @@ async def monitor_open_positions(
                         trade_broker = broker if trade.mode == ExecutionMode.LIVE.value else None
                         if trade.mode == ExecutionMode.LIVE.value and trade_broker is None:
                             trade_broker = await broker_for_trade(session, trade)
+                        legs = baskets.get(basket_key(trade) or "", [])
+                        if unhedging(trade, legs):
+                            outcomes.extend(await _close_basket(session, trade, legs, price, time_reason, price_lookup, venues,
+                                                                broker=broker, user_id=user_id, underlying_price=None))
+                            continue
                         outcomes.append(await close_position(session, trade, price, time_reason, broker=trade_broker, user_id=user_id))
                         continue
                 underlying_price = None
@@ -1461,6 +1526,13 @@ async def monitor_open_positions(
                 if exit_approval is not None and not approval_policy.is_protective(reason) and exit_approval(trade):
                     asks.append((trade, reason, price))          # asked after the sweep: no question ever delays another exit
                     outcomes.append(CloseOutcome(trade_id=trade.id, closed=False, warnings=[f"{reason}: waiting for \"Exit now?\" approval"]))
+                    continue
+                legs = baskets.get(basket_key(trade) or "", [])
+                if unhedging(trade, legs):
+                    if reason == "Premium floor" and not has_own_stop(trade):
+                        continue       # the one-tick stand-in is no stop of his: a basket hedge never goes on it
+                    outcomes.extend(await _close_basket(session, trade, legs, exit_price, reason, price_lookup, venues,
+                                                        broker=broker, user_id=user_id, underlying_price=underlying_price))
                     continue
                 trade_broker = broker if trade.mode == ExecutionMode.LIVE.value else None
                 if trade.mode == ExecutionMode.LIVE.value and trade_broker is None:

@@ -268,6 +268,19 @@ def _history_source(market_data: MarketDataService, strategy: object) -> MarketD
     return longer
 
 
+async def live_reconcile_due(session: AsyncSession, tenant: Tenant, now: datetime) -> bool:
+    """Owner 1 Dec: while the tenant holds an open LIVE position, reconcile every RECONCILE_LIVE_EVERY_SECONDS even when nothing
+    is uncertain - a position he closed in his broker app is then booked closed (reconciliation.book_closed_at_broker)."""
+    last = tenant.last_reconciled_at
+    if last is not None:
+        last = last if last.tzinfo else last.replace(tzinfo=timezone.utc)
+        if (now - last).total_seconds() < app_config.RECONCILE_LIVE_EVERY_SECONDS:
+            return False
+    found = await session.scalar(select(TradeRecord.id).where(
+        TradeRecord.tenant_id == tenant.id, TradeRecord.mode == "LIVE", TradeRecord.exit_time.is_(None)).limit(1))
+    return found is not None
+
+
 class TradingWorker:
     def __init__(
         self, session_factory: async_sessionmaker, *, cycle_seconds: int = WORKER_CYCLE_SECONDS,
@@ -1649,13 +1662,17 @@ class TradingWorker:
         # Phase AL: every account against its own session, settled together - a position in one
         # account is never "missing" because another account was asked.
         tenant_row = await session.get(Tenant, tenant_id)
-        if prepare and tenant_row is not None and tenant_row.broker_uncertain_since is not None:
+        uncertain = tenant_row is not None and tenant_row.broker_uncertain_since is not None
+        if prepare and tenant_row is not None and (uncertain or await live_reconcile_due(session, tenant_row, now)):
+            # Owner 1 Dec: the regular check while LIVE positions are open books what the broker proves closed and leaves
+            # the tenant flag as it is (settle=False); while uncertain it settles the flag, as before.
             pairs = [(a, adapters[_adapter_key(a.broker_name, a.account_label)]) for a in accounts
                      if a.status == "ACTIVE" and _adapter_key(a.broker_name, a.account_label) in adapters]
             if pairs:
                 try:
                     async with guarded(session, keep=(tenant_row,)):
-                        reports = await reconcile_accounts(session, tenant_row, pairs, user_id=user_id, source="worker")
+                        reports = await reconcile_accounts(session, tenant_row, pairs, user_id=user_id, source="worker",
+                                                           settle=uncertain)
                         report.reconciled += 1 if reports else 0
                 except Exception as exc:  # noqa: BLE001 - flagged and audited by the service; exits below still run
                     logger.warning("Tenant %s: reconciliation while uncertain failed: %s", tenant_id, exc)
@@ -1663,7 +1680,7 @@ class TradingWorker:
                 try:
                     async with guarded(session, keep=(tenant_row,)):
                         await run_reconciliation(session, tenant_row, live_broker_name or live_broker.name, live_broker,
-                                                 user_id=user_id, source="worker")
+                                                 user_id=user_id, source="worker", settle=uncertain, flag_failure=uncertain)
                         report.reconciled += 1
                 except Exception as exc:  # noqa: BLE001 - flagged and audited by the service
                     logger.warning("Tenant %s: reconciliation while uncertain failed: %s", tenant_id, exc)

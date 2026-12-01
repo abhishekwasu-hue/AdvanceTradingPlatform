@@ -674,7 +674,7 @@ async def assess(session: AsyncSession, user: User, ask: OrderAsk, *, price_look
 async def place(session: AsyncSession, user: User, ask: OrderAsk, *, price_lookup: Optional[PriceLookup],
                 now: Optional[datetime] = None, origin: str = ORIGIN_AUTOMATIC, approval_action_id: int | None = None,
                 journal_source: str = "MANUAL", margin_reader: Optional[MarginReader] = None, broker: Any = None,
-                account_id: int | None = None) -> Dict[str, Any]:
+                account_id: int | None = None, margin_checked: bool = False) -> Dict[str, Any]:
     """Checks the ticket again at the live price and places ONE order through the ordinary pipeline, or says why not.
     PAPER never reaches a broker. M75 W-8: a trigger plan's fire comes here too (journal source PLAN; an approved plan
     order with its proposal id) - the same checks, PAPER.
@@ -740,7 +740,9 @@ async def place(session: AsyncSession, user: User, ask: OrderAsk, *, price_looku
             # refuses an ENTRY there too), in the broker account that holds the position (its exits go there).
             broker=broker, account_id=account_id,
             # The broker-side stop is his own only: no stop of his on the ticket = no stop order at the broker.
-            protective_stop=ask.stop_loss is not None)
+            protective_stop=ask.stop_loss is not None,
+            # Owner 1 Dec: LIVE checks his broker's margin for ALL the lots he asked, else refuses - never sends fewer.
+            exact_quantity=mode == LIVE, margin_checked=margin_checked and mode == LIVE)
     except Exception as exc:  # noqa: BLE001 - shown to the person; the order trail holds what the pipeline recorded
         logger.exception("FNO ticket order failed for user %s", user.id)
         await session.rollback()

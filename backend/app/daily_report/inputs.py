@@ -29,6 +29,7 @@ from app.market_data.calendar import IST
 from app.market_lake.bhavcopy_backfill import bar_end
 
 HISTORY_DAYS = 730                   # Daily history read per symbol (about two years: the Weekly structure needs it)
+CHART_BARS = 120                     # owner 1 Dec: the Daily bars an index's chart in the report shows (about six months; display only)
 FO_SOURCE = "nse_bhav:fo"
 FO_NAME = {name.upper(): sym for sym, name in INDEX_SYMBOLS.items()}       # "NIFTY 50" -> "NIFTY"
 AREA_WORDS = {"RESISTANCE_SUPPLY": "supply", "SUPPORT_DEMAND": "demand"}
@@ -187,6 +188,10 @@ async def symbol_row(session: AsyncSession, item: Item, day: date, recent_bars: 
         swing_high_pct=pct(close, structure["d"]["swing_high"]), swing_low_pct=pct(close, structure["d"]["swing_low"]),
         areas=await _areas(session, item.symbol, end, close),
         **await fo_figures(session, item, day))
+    if item.kind == "INDEX":
+        # Owner 1 Dec ("1 yes": a Daily chart per index in the report): the last Daily bars, stored with the report so the PDF
+        # draws the same chart every time. [epoch seconds, open, high, low, close]; not part of the AI's table.
+        base["chart"] = [[int(r.ts.timestamp()), _r(r.open), _r(r.high), _r(r.low), _r(r.close)] for r in rows[-CHART_BARS:]]
     return base
 
 

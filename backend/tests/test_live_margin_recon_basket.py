@@ -26,9 +26,9 @@ from app.reconciliation.models import ReconciliationStatus
 from app.trading import position_monitor as pm
 from app.trading import stop_guard
 from tests.test_auth_api import _session_factory
-from tests.test_fno2_basket import condor  # noqa: F401 - the fixture
-from tests.test_m96_ticket_live import _Spy, _orders, _ref, _switches, setup  # noqa: F401 - the fixture
 from tests.test_fno1_chain_ticket import _body, _place, _price
+from tests.test_fno2_basket import condor  # noqa: F401 - the fixture
+from tests.test_m96_ticket_live import _orders, _ref, _Spy, _switches, setup  # noqa: F401 - the fixture
 from tests.test_tt8_basket_group import _basket, _trades
 
 

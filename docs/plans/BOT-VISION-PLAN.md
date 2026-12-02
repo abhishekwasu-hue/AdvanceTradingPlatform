@@ -85,6 +85,24 @@ measured on his own answer key, never a promise.
 | T5 | **The exam (no-regression gate).** A fixed set of charts with known correct readings: K-A..K-E, the book answer keys, the golden cases, and his ✅ charts older than three months. Every prompt or model change runs the exam offline and is scored per item (trend, area, pattern, commitment, scenarios). A change goes live only if it scores at least as well as the current one on every section. The scores go on the R6 card. | Steady improvement, never a silent step back. | `backend/evals` harness (exists: runner + baselines) with a private answer key |
 | T6 | **Feedback loop.** His ✅ / ❌ (one tap on Telegram) and the market's outcome (which scenario the price proved) are stored per call. Every ❌ with his one-line reason becomes an exam item (T5), and with his ✅ a new example (T3). Weak sections on the card show what to teach next. | It learns from its mistakes on his charts. | private store + R6 card |
 
+**T7 Self-learning memory (owner 2 Dec: "it saves its own analysis and makes fewer mistakes from it").**
+The AI keeps its own record and learns from it without waiting for him on every case:
+1. **Save.** Every AI reading is stored with the chart's facts at that bar, its scenarios with their cancel levels and
+   its plan words. These are his data in his private store; they never leave it.
+2. **Judge by the market.** Later closed bars decide each reading automatically: which scenario the price proved,
+   whether a cancel level was hit first, whether the area held. There is no look-ahead: a reading is judged only on
+   bars after its own bar. The result is right / wrong / not decided yet.
+3. **Its own lesson.** For every wrong reading the AI writes a short lesson in a fixed form: "I read <pattern> at
+   <position>; the market did <what>; the sign I missed was <structure fact>". The lesson is checked like any answer
+   (T4: it must not contradict a book RULE or his method pack; numbers come from the chart).
+4. **Recall.** For a new chart, the lessons from the most similar past cases (same pattern and position, same kind of
+   area) are put into the call next to his ✅ examples, marked "AI's own lesson" so they never pass as his approval.
+5. **Live only through the exam.** New lessons wait in a "trial" set. Each week the exam (T5) runs with and without
+   them; the trial set goes live only if the score rises with no section falling. A lesson that hurts the score is
+   dropped. So self-training can only improve the AI, never drift it.
+6. **He stays in charge.** The R6 card lists the week's new lessons; one tap removes any lesson. His ✅ / ❌ always
+   overrides the AI's own judgement of a case.
+
 Model choice: the same exam is run on each provider / model he can use, and the card shows each one's score per rupee;
 he picks the model.
 
@@ -116,6 +134,6 @@ he picks the model.
    area / setup? Default: allow always; the plan line reads "No setup now: reading only".
 4. Q4 AI as a filter on his alerts ("alert me only when the AI agrees"), per bot? Default: off; the verdict is shown on
    every alert.
-5. Q5 Teaching examples: only charts HE marked ✅ go into the examples and the exam, or also the engine's own correct
-   past readings (the market proved them)? Default: only his ✅; the engine's proved readings go into the exam only,
-   never into the examples.
+5. Q5 Teaching examples: only charts HE marked ✅ go into the examples, and the market-proved readings go into the
+   exam. Updated default after "self training": the AI's own lessons (T7) are also used, marked as the AI's own, and
+   only after they pass the exam; one tap removes any lesson.

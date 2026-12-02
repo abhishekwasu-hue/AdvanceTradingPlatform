@@ -95,7 +95,7 @@ README_HISTORY.md. INBOX.md (every instruction, verbatim) and DECISIONS.md are a
 | - | Copilot chat feel: a real conversation when an AI key is connected, no empty template sent (20 Nov) | DECISIONS.md 20 Nov (CP-CHAT) | CP-CHAT | in progress |
 | - | Terminal "Conclusion" panel: one view of chart, OI, positions, orders, his signals and events (20 Nov) | DECISIONS.md 20 Nov (TERM-CON), ../plans/terminal-conclusion-PLAN.md | TERM-CON | merged, flag OFF |
 | - | AMW A1 as a trading bot: PAPER by default, live-chart auto drawing (2 Dec) | ATP_ORDER_AMW_A1_BOT.md | AMW-BOT | plan |
-| - | Vision button on each bot: logic on the chart, AI-annotated chart + plan on Telegram (2 Dec) | ../plans/BOT-VISION-PLAN.md | BOT-VISION | plan |
+| - | Vision button on each bot: logic on the chart, AI-annotated chart + plan on Telegram (2 Dec) | ../plans/BOT-VISION-PLAN.md | BOT-VISION | building |
 | - | Other projects on the ATP host share its Caddy (5 Nov) | ../deploy/HOSTINGER_RUNBOOK.md 5a | OPS-SHARE | done |
 
 Other closed rows (Upstox OAuth redirect, broker field map, `users.ai_language`): README_HISTORY.md.

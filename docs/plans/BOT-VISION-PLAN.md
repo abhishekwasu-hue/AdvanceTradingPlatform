@@ -2,7 +2,7 @@
 
 Owner (2 Dec, Terminal "Bots & signals" screenshot): a Vision button on the bot. Click: the chosen bot's logic is
 drawn on the chart, the chart goes to the AI, and the AI's fully annotated chart plus the trade plan come on
-Telegram. "Make the plan first." Status: PLAN ONLY, nothing built until the owner says go.
+Telegram. "Make the plan first." Status: APPROVED 2 Dec ("Go ahead") with the defaults Q1-Q5; building V1.
 
 ## What exists today (audited)
 

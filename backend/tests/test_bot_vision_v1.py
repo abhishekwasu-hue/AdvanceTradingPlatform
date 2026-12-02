@@ -5,7 +5,7 @@
 - no bars -> available false with a plain reason (never a made-up chart);
 - an open trade's stop / target are labelled as HIS settings ("Your stop" / "Your target"); v2 plots map to the same shape.
 """
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import numpy as np
@@ -66,7 +66,7 @@ def test_no_bars_is_a_plain_reason(monkeypatch):
 
 
 def _trade(entry_min, exit_min=None, reason=None, side=SignalDirection.LONG):
-    t0 = datetime(2026, 9, 1, 4, 0, tzinfo=timezone.utc)
+    t0 = datetime(2026, 9, 1, 4, 0, tzinfo=UTC)
     return SimpleNamespace(direction=side, entry_time=t0 + timedelta(minutes=entry_min), entry_price=101.234,
                            exit_time=None if exit_min is None else t0 + timedelta(minutes=exit_min),
                            exit_price=None if exit_min is None else 102.0, exit_reason=reason, stop_loss=99.5, target1=104.0)
@@ -79,7 +79,7 @@ def test_trade_marks_entries_exits_and_his_own_levels():
     assert position == {"side": "long", "entry_time": markers[2]["t"], "entry": 101.23, "stop": 99.5, "target": 104.0}
     assert [lv["text"] for lv in levels] == ["Entry", "Your stop", "Your target"]
     # a trade before the drawn bars leaves no marker
-    later = datetime(2026, 9, 1, 4, 10, tzinfo=timezone.utc).isoformat()
+    later = datetime(2026, 9, 1, 4, 10, tzinfo=UTC).isoformat()
     m2, _, _ = D.trade_marks([_trade(5, 6, "STOP_HIT")], first_t=later)
     assert m2 == []
 

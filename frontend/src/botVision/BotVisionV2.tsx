@@ -2,6 +2,7 @@ import { Eye, Sparkles } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Sheet } from "../components/primitives/Dialog";
 import { cx } from "../components/primitives/cx";
+import { Details } from "../ui/Details";
 import { CHART_TF, drawablesToReading, drawnSummary, fetchDrawables, fetchVision, requestVision, visionChip, visionDone,
   type Drawables, type VisionRequest } from "./botVision";
 
@@ -71,7 +72,8 @@ export function AiReadingV2({ deploymentId, ask, poll }: { deploymentId: number;
     const id = window.setInterval(() => {
       tries += 1;
       if (tries > VISION_POLL_TRIES) { window.clearInterval(id); return; }
-      poll(deploymentId, req.id).then((next) => { setReq(next); if (visionDone(next)) window.clearInterval(id); }).catch(() => undefined);
+      poll(deploymentId, req.id).then((next) => { setError(null); setReq(next); if (visionDone(next)) window.clearInterval(id); })
+        .catch(() => setError("Could not check the AI's progress just now. Trying again."));
     }, VISION_POLL_MS);
     return () => window.clearInterval(id);
   }, [req, deploymentId, poll]);
@@ -90,7 +92,9 @@ export function AiReadingV2({ deploymentId, ask, poll }: { deploymentId: number;
         </button>
         {chip.text && <span data-ai-chip className={cx("text-t12 font-semibold", chip.tone === "up" ? "text-up" : chip.tone === "warn" ? "text-warn" : "text-fg-muted")}>{chip.text}</span>}
       </div>
-      <p className="text-t12 text-fg-muted">On your own AI key. It reads the chart, judges the bot and your levels, and sends the marked chart to your Telegram. It never places or changes an order.</p>
+      <Details id={`ai-reading-${deploymentId}`} label="How it works" className="text-t12 text-fg-muted">
+        <p>On your own AI key. It reads the chart, judges the bot and your levels, and sends the marked chart to your Telegram. It never places or changes an order.</p>
+      </Details>
       {error && <p className="text-t13 text-warn" data-ai-error>{error}</p>}
       {req?.report && (
         <ul data-ai-report className="space-y-space-1 text-t13 text-fg">

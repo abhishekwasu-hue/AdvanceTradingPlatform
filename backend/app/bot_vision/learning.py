@@ -26,6 +26,7 @@ from app.db.models import BotVisionReadingRecord, User, VisionReportRecord
 JUDGE_MAX_BARS = 300                 # a reading the market has not decided within this many closed bars is "undecided"
 JUDGE_BATCH = 20
 RECALL_MAX = 3
+EXAMPLES_MAX = 3
 OUTCOMES = ("open", "right", "wrong", "undecided")
 
 
@@ -105,6 +106,20 @@ async def recall(session: AsyncSession, user_id: int, symbol: str, timeframe: st
         BotVisionReadingRecord.timeframe == timeframe, BotVisionReadingRecord.lesson_state == "live")
         .order_by(BotVisionReadingRecord.id.desc()).limit(RECALL_MAX))
     return [str(x) for x in rows if x]
+
+
+async def examples(session: AsyncSession, user_id: int, symbol: str, timeframe: str, pattern: str | None = None) -> list[str]:
+    """T3: up to EXAMPLES_MAX of his own readings on this chart that HE marked right (✅), the same pattern first."""
+    rows = list(await session.scalars(select(BotVisionReadingRecord).where(
+        BotVisionReadingRecord.user_id == user_id, BotVisionReadingRecord.symbol == symbol,
+        BotVisionReadingRecord.timeframe == timeframe, BotVisionReadingRecord.feedback == "agree")
+        .order_by(BotVisionReadingRecord.id.desc()).limit(20)))
+    rows.sort(key=lambda r: (0 if pattern and r.pattern == pattern else 1))
+    out = []
+    for r in rows[:EXAMPLES_MAX]:
+        parts = [f"trend {r.trend}" if r.trend else "", r.pattern or "", f"compared with the bot: {r.compare}" if r.compare else ""]
+        out.append("; ".join(p for p in parts if p))
+    return [x for x in out if x]
 
 
 async def scorecard(session: AsyncSession, user: User, *, days: int = 7, now: datetime | None = None) -> dict[str, Any]:

@@ -101,9 +101,11 @@ async def audit(session: AsyncSession, row: VisionReportRecord, *, client: Any =
         VA._finish(row, VA.STATUS_SKIPPED, reason=byok.REASON_NO_KEY)
     else:
         bot = drawables.get("bot") or {}
-        lessons = await L.recall(session, owner.id, str(bot.get("symbol") or record.symbol), str(bot.get("timeframe") or ""))
+        chart_key = (str(bot.get("symbol") or record.symbol), str(bot.get("timeframe") or ""))
+        lessons = await L.recall(session, owner.id, *chart_key)
+        examples = await L.examples(session, owner.id, *chart_key)
         text, error, cost = await VA._call_provider(session, row, owner, provider, model, None, png, client=client, now=now,
-                                                    system=AI.SYSTEM, user_text=AI.context_text(drawables, sw, lessons),
+                                                    system=AI.SYSTEM, user_text=AI.context_text(drawables, sw, lessons, examples),
                                                     max_tokens=AI.MAX_TOKENS, prompt_version=AI.PROMPT_VERSION)
         row.cost_usd = float(cost or 0.0)
         parsed = AI.parse(text, sw) if error is None else None

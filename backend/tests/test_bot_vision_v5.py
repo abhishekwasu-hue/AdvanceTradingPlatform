@@ -50,6 +50,7 @@ def test_lessons_go_into_the_context_only_when_given():
     sw = [{"id": "S1", "kind": "high", "price": 1.0}]
     assert "lessons" not in AI.context_text(d, sw)
     assert "I read the trend as up" in AI.context_text(d, sw, ["I read the trend as up with x"])
+    assert "marked right" in AI.context_text(d, sw, examples=["trend up; a flat"])
 
 
 def _answer(sw):
@@ -96,8 +97,16 @@ def test_reading_saved_judged_feedback_lesson_and_recall(monkeypatch):
         lesson = card.json()["lessons"][0]
         assert lesson["state"] == "trial" and lesson["id"] == rid
 
+        async def examples():
+            async with _session_factory() as session:
+                return await L.examples(session, t["user_id"], lesson["symbol"], lesson["timeframe"])
+        assert _run(examples()) == []
+        fb = client.post(f"/api/bot-vision/readings/{rid}/feedback", json={"verdict": "agree"}, headers=t["headers"])
+        assert fb.status_code == 200 and fb.json()["feedback"] == "agree"
+        assert _run(examples()) == ["trend down; a pullback; compared with the bot: agree"]      # T3: his ✅ reading
         fb = client.post(f"/api/bot-vision/readings/{rid}/feedback", json={"verdict": "disagree"}, headers=t["headers"])
         assert fb.status_code == 200 and fb.json()["feedback"] == "disagree"
+        assert _run(examples()) == []
         assert client.post(f"/api/bot-vision/readings/{rid}/feedback", json={"verdict": "maybe"}, headers=t["headers"]).status_code == 422
 
         # a trial lesson is NOT used; after "Use" the next call carries it

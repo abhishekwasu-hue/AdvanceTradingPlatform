@@ -71,7 +71,8 @@ def _json(text: str | None) -> dict[str, Any] | None:
     return out if isinstance(out, dict) else None
 
 
-def context_text(drawables: dict[str, Any], sw: Sequence[dict[str, Any]], lessons: Sequence[str] = ()) -> str:
+def context_text(drawables: dict[str, Any], sw: Sequence[dict[str, Any]], lessons: Sequence[str] = (),
+                 examples: Sequence[str] = ()) -> str:
     """T2: the facts the engine knows, with the chart. Numbers here are ATP's own (his bot's levels, the swings)."""
     bot = drawables.get("bot") or {}
     lines = [f"Bot: {bot.get('name') or bot.get('strategy_id')} on {bot.get('symbol')} ({bot.get('timeframe')} bars).",
@@ -85,6 +86,9 @@ def context_text(drawables: dict[str, Any], sw: Sequence[dict[str, Any]], lesson
     lines.append(f"The bot's entries on these bars: {len(entries)}.")
     for z in drawables.get("zones") or []:
         lines.append(f"Area its rules read: {z.get('text')} {min(z['low'], z['high']):,.2f}-{max(z['low'], z['high']):,.2f}.")
+    if examples:                                   # T3: his own readings of this chart that he marked right
+        lines.append("Readings of this chart the trader marked right (his way of reading; not rules): "
+                     + " | ".join(str(x)[:200] for x in examples))
     if lessons:                                    # T7.4: his approved lessons from the AI's own past misreads on this chart
         lines.append("Your own lessons from past readings of this chart that the market proved wrong (weigh them; they are "
                      "not rules): " + " | ".join(str(x)[:300] for x in lessons))

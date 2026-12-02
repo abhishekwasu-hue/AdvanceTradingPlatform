@@ -114,8 +114,8 @@ he picks the model.
    for a proposal, with the AI only judging ✅ / ⚠️ / ❌. Default: yes. The AI never proposes its own levels.
 3. Q3 When there is no setup: allow the button anyway (a reading of the current chart), or only when the bot has an
    area / setup? Default: allow always; the plan line reads "No setup now: reading only".
+4. Q4 AI as a filter on his alerts ("alert me only when the AI agrees"), per bot? Default: off; the verdict is shown on
+   every alert.
 5. Q5 Teaching examples: only charts HE marked ✅ go into the examples and the exam, or also the engine's own correct
    past readings (the market proved them)? Default: only his ✅; the engine's proved readings go into the exam only,
    never into the examples.
-4. Q4 AI as a filter on his alerts ("alert me only when the AI agrees"), per bot? Default: off; the verdict is shown on
-   every alert.

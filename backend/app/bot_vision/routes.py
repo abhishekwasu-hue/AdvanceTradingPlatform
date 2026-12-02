@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -75,3 +75,12 @@ async def lesson(reading_id: int, body: LessonIn, user: User = Depends(get_curre
     rec.lesson_state = "live" if body.action == "use" else "removed"
     await session.commit()
     return L.reading_view(rec) or {}
+
+
+@router.get("/notes")
+async def notes(deployment_id: int | None = Query(default=None, ge=1), trade_id: int | None = Query(default=None, ge=1),
+                user: User = Depends(get_current_user), session: AsyncSession = Depends(get_session)) -> dict:
+    """V6: the caller's own watchman (R4) and trade-review (R5) notes for one bot or one trade, newest first."""
+    from app.bot_vision.service import notes_for
+    await _gate(session, user)
+    return {"notes": await notes_for(session, user, deployment_id=deployment_id, trade_id=trade_id)}

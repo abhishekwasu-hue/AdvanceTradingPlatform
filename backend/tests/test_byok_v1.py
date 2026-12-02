@@ -446,7 +446,7 @@ def test_prefs_validate_caps_models_and_providers(flag_on):
     status = saved.json()
     assert status["enabled"] is True and status["provider"] == "openai" and status["active"] is True
     assert status["caps"]["daily_cap_usd"] == 0.5 and status["caps"]["monthly_cap_usd"] == 4
-    assert status["audit"] == {"proposals": True, "scan_alerts": True, "daily_review": False}
+    assert status["audit"] == {"proposals": True, "scan_alerts": True, "daily_review": False, "bot_watch": False, "bot_review": False}
     assert status["channels"] == {"telegram": True, "in_app": False}
     openai_row = next(p for p in status["providers"] if p["provider"] == "openai")
     assert openai_row["model"] == "gpt-4o-mini" and openai_row["model_pinned"] is True

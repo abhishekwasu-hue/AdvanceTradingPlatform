@@ -19,6 +19,8 @@ import { OwnListsV2 } from "./OwnListsV2";
 import { journalTarget } from "./recall";
 import { MyStudiesV2 } from "../study/MyStudiesV2";
 import SimilarSetupsV2 from "./SimilarSetupsV2";
+import { BotNotesV2 } from "../botVision/BotVisionV2";
+import { useFeatures } from "../ui/useFeatures";
 import { DailyCardV2, MonthlyV2, PeriodSwitchV2, WeeklyExtrasV2, shiftDay, shiftMonth, type Load, type ReviewPeriod } from "./ReviewsV2";
 import { PlansV2 } from "./PlansV2";
 import { ProofV2 } from "./ProofV2";
@@ -60,6 +62,7 @@ export default function JournalPageV2({ api = defaultApi, shareCard = false, rec
   /** M76 MP-5 (flag trade_warnings): the weekly review shows the check-card lines he pressed Place with. */
   acceptedOn?: boolean;
 }) {
+  const botNotesOn = useFeatures().on("bot_vision_button");   // BOT-VISION V6 R5: the AI review of a closed bot trade
   const toast = useToast();
   // M75 NAV-5a: the router's address (the journal in an in-place panel has its own).
   const here = useAddress();
@@ -274,7 +277,8 @@ export default function JournalPageV2({ api = defaultApi, shareCard = false, rec
         )}
       </div>
       <EntrySheetV2 target={sheet} api={api} customTags={customTags} onClose={() => setSheet(null)} onChanged={refresh}
-        extra={recallOn ? (e) => (e.kind === "trade" ? <SimilarSetupsV2 kind="trade" id={e.id} /> : null) : undefined} />
+        extra={recallOn || botNotesOn ? (e) => (e.kind === "trade" ? (
+          <>{recallOn && <SimilarSetupsV2 kind="trade" id={e.id} />}{botNotesOn && <BotNotesV2 tradeId={e.id} />}</>) : null) : undefined} />
       <ImportTradesSheetV2 open={importOpen} api={api} onClose={() => setImportOpen(false)} onImported={refresh} />
       <ManualTradeSheetV2 open={manualOpen} api={api} onClose={() => setManualOpen(false)} onSaved={(e) => { refresh(); setSheet({ kind: "manual", id: e.id }); }} />
     </div>

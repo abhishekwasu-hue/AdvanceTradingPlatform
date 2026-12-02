@@ -176,3 +176,80 @@ def report(parsed: dict[str, Any], drawables: dict[str, Any], provider: str, mod
         lines.append(f"Plan in words: {parsed['words']}")
     lines.append(f"AI on your own key ({provider} {model}). Comment only - it never places, blocks or changes an order.")
     return "\n".join(lines[:12])
+
+
+# --- V6: R4 watchman on an open bot trade, R5 review of a closed one -------------------------------------------------
+
+_ROLE = ("You are a chart reader working for one trader. You only comment: you cannot approve, reject, place, close, cancel "
+         "or change anything, and nothing you write is executed. ")
+PROMPT_VERSION_WATCH, PROMPT_VERSION_REVIEW = "bot-watch-v1", "bot-review-v1"
+SYSTEM_WATCH = (
+    _ROLE + "The trader's bot has an open trade. Read the closed bars since its entry: does the structure the trade rests on "
+    "still hold? " + METHOD +
+    ' Answer with ONE JSON object and nothing else: {"state": "holds|weakening|broken", "why": "..."}. '
+    "The why is at most 16 plain English words with NO numbers and no prices.")
+SYSTEM_REVIEW = (
+    _ROLE + "The trader's bot closed a trade. Review it on the chart: was the entry by the method, what did the market do "
+    "after it, and one lesson in structure words. " + METHOD +
+    ' Answer with ONE JSON object and nothing else: {"entry": "by_method|partly|against", "market": "...", "lesson": "..."}. '
+    "Each text is at most 16 plain English words with NO numbers and no prices.")
+WATCH_STATES = {"holds": "✅ holds", "weakening": "⚠️ weakening", "broken": "❌ broken"}
+REVIEW_ENTRY = {"by_method": "✅ by the method", "partly": "⚠️ partly by the method", "against": "❌ against the method"}
+
+
+def trade_text(drawables: dict[str, Any], sw: Sequence[dict[str, Any]], trade: Any) -> str:
+    """The facts of HIS trade (ATP's own numbers) for the watchman / the review."""
+    bot = drawables.get("bot") or {}
+    side = "long" if str(getattr(trade, "direction", "")).upper().endswith("LONG") else "short"
+    lines = [f"Bot: {bot.get('name') or bot.get('strategy_id')} on {bot.get('symbol')} ({bot.get('timeframe')} bars).",
+             "Swings on the chart (label, kind, price): " + "; ".join(f"{s['id']} {s['kind']} {s['price']:,.2f}" for s in sw),
+             f"The trade: {side}, entry {getattr(trade, 'entry_price', None)} at {getattr(trade, 'entry_time', None)}, "
+             f"his stop {getattr(trade, 'stop_loss', None)}, his target {getattr(trade, 'target1', None)}."]
+    if getattr(trade, "exit_time", None) is not None:
+        result = "a gain" if (getattr(trade, "pnl", 0) or 0) > 0 else "a loss" if (getattr(trade, "pnl", 0) or 0) < 0 else "flat"
+        lines.append(f"Closed at {getattr(trade, 'exit_price', None)} ({str(getattr(trade, 'exit_reason', '') or '').replace('_', ' ').lower()}), {result}.")
+    return "\n".join(lines)
+
+
+def parse_watch(text: str | None) -> dict[str, Any] | None:
+    raw = _json(text)
+    state = _word((raw or {}).get("state"), WATCH_STATES)
+    return {"state": state, "why": clean((raw or {}).get("why"))} if state else None
+
+
+def parse_review(text: str | None) -> dict[str, Any] | None:
+    raw = _json(text)
+    entry = _word((raw or {}).get("entry"), REVIEW_ENTRY)
+    if raw is None or (entry is None and not raw.get("lesson")):
+        return None
+    return {"entry": entry, "market": clean(raw.get("market")), "lesson": clean(raw.get("lesson"))}
+
+
+def _footer(provider: str, model: str) -> str:
+    return f"AI on your own key ({provider} {model}). Comment only - it never places, closes, blocks or changes an order."
+
+
+def report_watch(parsed: dict[str, Any], drawables: dict[str, Any], provider: str, model: str) -> str:
+    bot = drawables.get("bot") or {}
+    lines = [f"👁 Watchman · {bot.get('name')} · {bot.get('symbol')} {bot.get('timeframe')}: structure {WATCH_STATES[parsed['state']]}"]
+    if parsed.get("why"):
+        lines.append(parsed["why"])
+    return "\n".join([*lines, _footer(provider, model)])
+
+
+def watch_state(report_text: str | None) -> str | None:
+    """The state a stored watchman report gave (holds / weakening / broken)."""
+    m = re.search(r"structure \S+ (holds|weakening|broken)", report_text or "")
+    return m.group(1) if m else None
+
+
+def report_review(parsed: dict[str, Any], drawables: dict[str, Any], provider: str, model: str) -> str:
+    bot = drawables.get("bot") or {}
+    lines = [f"📝 Trade review · {bot.get('name')} · {bot.get('symbol')} {bot.get('timeframe')}"]
+    if parsed.get("entry"):
+        lines.append(f"Entry: {REVIEW_ENTRY[parsed['entry']]}")
+    if parsed.get("market"):
+        lines.append(f"Market after: {parsed['market']}")
+    if parsed.get("lesson"):
+        lines.append(f"Lesson: {parsed['lesson']}")
+    return "\n".join([*lines, _footer(provider, model)])

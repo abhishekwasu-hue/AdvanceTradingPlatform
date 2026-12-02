@@ -2128,6 +2128,12 @@ test.describe("v2 terminal Conclusion: the Chart glance (owner 2 Dec)", () => {
 
 // --- BOT-VISION V2 (owner 2 Dec): the Vision button on each bot draws its own logic on its own chart ----------------------
 const BOT_VISION_SHOTS = process.env.BOT_VISION_SHOTS;
+const NOTE_FOOT = "AI on your own key (anthropic claude-haiku-5-5). Comment only - it never places, closes, blocks or changes an order.";
+const BOT_NOTES = [
+  { id: 52, kind: "bot_watch", trade_id: 11, status: "ok", reason: null, telegram: null, provider: "anthropic", model: "claude-haiku-5-5",
+    created_at: null, report: `👁 Watchman · Opening Range Breakout · NIFTY 50 15m: structure ⚠️ weakening\nprice stalls under the seller area with smaller bodies\n${NOTE_FOOT}` },
+  { id: 50, kind: "bot_review", trade_id: 9, status: "ok", reason: null, telegram: null, provider: "anthropic", model: "claude-haiku-5-5",
+    created_at: null, report: `📝 Trade review · Opening Range Breakout · NIFTY 50 15m\nEntry: ✅ by the method\nMarket after: a pullback then the fall resumed\nLesson: wait for the commitment candle at the area\n${NOTE_FOOT}` }];
 const SCORE_PART = { calls: 4, skipped: 1, cost_usd: 0.06, agree: 3, partly: 1, disagree: 0, right: 3, wrong: 1, open: 0, undecided: 0,
   you_agree: 2, you_disagree: 1 };
 const SCORECARD = { week: SCORE_PART, all: SCORE_PART, days: 7, lessons: [
@@ -2156,6 +2162,7 @@ test.describe("v2 terminal BOT-VISION V2: the Vision button", () => {
           await m63Routes(p);
           await p.route(/\/api(?:\/v1)?\/deployments\/7\/drawables$/, (r) => { asked += 1; return r.fulfill({ json: DRAWABLES }); });
           await p.route(/\/api(?:\/v1)?\/bot-vision\/scorecard$/, (r) => r.fulfill({ json: SCORECARD }));
+          await p.route(/\/api(?:\/v1)?\/bot-vision\/notes\?deployment_id=7$/, (r) => r.fulfill({ json: { notes: BOT_NOTES } }));
           await p.route(/\/api(?:\/v1)?\/bot-vision\/readings\/9\/feedback$/, (r) => r.fulfill({ json: { id: 9, outcome: "open", feedback: "agree",
             lesson: null, lesson_state: "none" } }));
           await p.route(/\/api(?:\/v1)?\/bot-vision\/readings\/5\/lesson$/, (r) => r.fulfill({ json: { id: 5, outcome: "wrong", feedback: null,
@@ -2206,9 +2213,16 @@ test.describe("v2 terminal BOT-VISION V2: the Vision button", () => {
         await expect(score.locator("[data-ai-lesson='trial']")).toHaveCount(1);
         await score.locator("[data-ai-lesson='trial'] button", { hasText: "Use it" }).click();
         await expect(score.locator("[data-ai-lesson='live']")).toHaveCount(2);
+        // V6: the watchman's latest state and the last trade review on this bot
+        const notesBox = view.locator("[data-bot-notes]");
+        await expect(notesBox.locator("[data-bot-note='bot_watch']")).toContainText("structure ⚠️ weakening");
+        await expect(notesBox.locator("[data-bot-note='bot_review']")).toContainText("Lesson: wait for the commitment candle");
         await score.scrollIntoViewIfNeeded();
         if (width < 600) await expectPhoneLayout(page);
         if (BOT_VISION_SHOTS) await page.screenshot({ path: `${BOT_VISION_SHOTS}/score-${width}-${theme}.png` });
+        await notesBox.scrollIntoViewIfNeeded();
+        if (width < 600) await expectPhoneLayout(page);
+        if (BOT_VISION_SHOTS) await page.screenshot({ path: `${BOT_VISION_SHOTS}/notes-${width}-${theme}.png` });
       });
     }
   }

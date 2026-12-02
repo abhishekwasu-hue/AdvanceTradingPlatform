@@ -43,6 +43,8 @@ class AuditScope(BaseModel):
     proposals: Optional[bool] = None
     scan_alerts: Optional[bool] = None
     daily_review: Optional[bool] = None
+    bot_watch: Optional[bool] = None        # BOT-VISION V6 R4: the watchman on his bots' open trades
+    bot_review: Optional[bool] = None       # BOT-VISION V6 R5: a review of each closed bot trade
 
 
 class Channels(BaseModel):

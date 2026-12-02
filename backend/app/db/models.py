@@ -2875,6 +2875,9 @@ class UserVisionPrefsRecord(Base):
     audit_proposals: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=true())
     audit_scan_alerts: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
     audit_daily_review: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
+    # BOT-VISION V6: R4 the watchman on his bots' open trades (each new closed bar), R5 a review of each closed bot trade.
+    audit_bot_watch: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
+    audit_bot_review: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
     channel_telegram: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
     channel_in_app: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=true())
     created_at: Mapped[datetime] = mapped_column(_TZ_DATETIME, default=_utcnow, nullable=False)

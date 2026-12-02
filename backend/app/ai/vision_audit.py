@@ -89,7 +89,9 @@ STATUS_PENDING, STATUS_RUNNING, STATUS_OK, STATUS_SKIPPED, STATUS_FAILED = "pend
 FLAG_V3 = "vision_byok_v3"
 KIND_PROPOSAL, KIND_SCAN, KIND_DAILY = "proposal", "scan_alert", "daily_review"
 KIND_BOT_VIEW = "bot_view"                # BOT-VISION V3: the Vision button on one of his bots (app/bot_vision/service.py)
-KINDS = (KIND_PROPOSAL, KIND_SCAN, KIND_DAILY, KIND_BOT_VIEW)
+KIND_BOT_WATCH, KIND_BOT_REVIEW = "bot_watch", "bot_review"   # BOT-VISION V6: R4 watchman, R5 post-trade review
+BOT_KINDS = (KIND_BOT_VIEW, KIND_BOT_WATCH, KIND_BOT_REVIEW)
+KINDS = (KIND_PROPOSAL, KIND_SCAN, KIND_DAILY, *BOT_KINDS)
 DAILY_STALE_AFTER = timedelta(hours=12)   # a daily review not audited within this is dropped (the next day queues anew)
 IST = ZoneInfo("Asia/Kolkata")
 FINAL = (STATUS_OK, STATUS_SKIPPED, STATUS_FAILED)
@@ -404,7 +406,8 @@ async def enqueue_for_proposal(session: AsyncSession, action: AiActionRecord, *,
 # --- BYOK-V3: scan alerts and the daily review (queueing; no network) ----------------------------------------------------
 
 def _wants(prefs: Optional[UserVisionPrefsRecord], kind: str) -> bool:
-    scope = {KIND_PROPOSAL: "audit_proposals", KIND_SCAN: "audit_scan_alerts", KIND_DAILY: "audit_daily_review"}[kind]
+    scope = {KIND_PROPOSAL: "audit_proposals", KIND_SCAN: "audit_scan_alerts", KIND_DAILY: "audit_daily_review",
+             KIND_BOT_WATCH: "audit_bot_watch", KIND_BOT_REVIEW: "audit_bot_review"}[kind]
     return prefs is not None and bool(prefs.enabled) and bool(getattr(prefs, scope)) and bool(prefs.channel_in_app or prefs.channel_telegram)
 
 
@@ -663,7 +666,7 @@ def _finish(row: VisionReportRecord, status: str, *, reason: Optional[str] = Non
 
 async def _audit(session: AsyncSession, row: VisionReportRecord, *, client: Optional[Any], telegram: Optional[httpx.AsyncClient],
                  loader: Optional[CandleLoader], now: datetime) -> None:
-    if row.subject_kind == KIND_BOT_VIEW:
+    if row.subject_kind in BOT_KINDS:
         from app.bot_vision.service import audit as bot_view_audit
         await bot_view_audit(session, row, client=client, telegram=telegram, now=now)
         return

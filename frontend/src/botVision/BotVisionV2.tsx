@@ -3,8 +3,8 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { Sheet } from "../components/primitives/Dialog";
 import { cx } from "../components/primitives/cx";
 import { Details } from "../ui/Details";
-import { CHART_TF, drawablesToReading, drawnSummary, fetchDrawables, fetchScorecard, fetchVision, requestVision, rightShare,
-  sendFeedback, setLesson, visionChip, visionDone, type Drawables, type Scorecard, type VisionReading, type VisionRequest } from "./botVision";
+import { CHART_TF, drawablesToReading, drawnSummary, fetchDrawables, fetchNotes, fetchScorecard, fetchVision, requestVision, rightShare,
+  sendFeedback, setLesson, visionChip, visionDone, type BotNote, type Drawables, type Scorecard, type VisionReading, type VisionRequest } from "./botVision";
 
 const EmbeddedChartV2 = lazy(() => import("../chart/EmbeddedChartV2"));
 
@@ -20,9 +20,9 @@ export function VisionButtonV2({ onClick, name }: { onClick: () => void; name: s
 
 /** The Bot view: the bot's own chart (its symbol, its timeframe) with its logic drawn read-only, and a line of what is drawn. */
 export function BotVisionSheetV2({ deploymentId, name, onClose, load = fetchDrawables, ask = requestVision, poll = fetchVision,
-  score = fetchScorecard }: {
+  score = fetchScorecard, notes = fetchNotes }: {
   deploymentId: number | null; name: string; onClose: () => void; load?: typeof fetchDrawables;
-  ask?: typeof requestVision; poll?: typeof fetchVision; score?: typeof fetchScorecard;
+  ask?: typeof requestVision; poll?: typeof fetchVision; score?: typeof fetchScorecard; notes?: typeof fetchNotes;
 }) {
   const [data, setData] = useState<Drawables | null>(null);
   const [failed, setFailed] = useState(false);
@@ -46,6 +46,7 @@ export function BotVisionSheetV2({ deploymentId, name, onClose, load = fetchDraw
               className={cx("text-t13", data.available ? "text-fg" : "text-fg-muted")}>{drawnSummary(data)}</p>
             {data.available && deploymentId !== null && <AiReadingV2 deploymentId={deploymentId} ask={ask} poll={poll} />}
             {data.available && <ScorecardV2 load={score} />}
+            {data.available && deploymentId !== null && <BotNotesV2 deploymentId={deploymentId} load={notes} />}
             {data.available && (
               <Suspense fallback={<p className="text-t13 text-fg-muted">Loading the chart…</p>}>
                 <EmbeddedChartV2 symbol={data.bot.symbol} exchange={data.bot.exchange} timeframe={CHART_TF[data.bot.timeframe]}
@@ -181,6 +182,38 @@ export function ScorecardV2({ load = fetchScorecard, lesson = setLesson }: { loa
       )}
       <Details id="ai-score-how" label="How it learns" className="text-t12 text-fg-muted">
         <p>Each reading names the swing that would cancel it. The bars after the reading decide: the other scenario's swing broken first means right, its own swing broken first means wrong. A wrong reading writes a lesson; it is used in later readings of that chart only after you tap Use it.</p>
+      </Details>
+    </section>
+  );
+}
+
+/** BOT-VISION V6 (R4 / R5): the AI's notes on one bot or one trade - the watchman's state and the post-trade review. */
+export function BotNotesV2({ deploymentId, tradeId, load = fetchNotes }: { deploymentId?: number; tradeId?: number; load?: typeof fetchNotes }) {
+  const [notes, setNotes] = useState<BotNote[] | null>(null);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    let live = true;
+    load({ deploymentId, tradeId }).then((r) => { if (live) setNotes(r.notes); }).catch(() => { if (live) setError(true); });
+    return () => { live = false; };
+  }, [deploymentId, tradeId, load]);
+  if (error) return <p className="text-t12 text-fg-muted" data-bot-notes="error">The AI notes could not be read just now.</p>;
+  const done = (notes ?? []).filter((n) => n.status === "ok" && n.report);
+  if (!done.length) return null;
+  const review = done.find((n) => n.kind === "bot_review");
+  const watch = done.find((n) => n.kind === "bot_watch");
+  return (
+    <section aria-label="AI notes" data-bot-notes className="space-y-space-1 rounded-panel border border-subtle bg-surface-2 p-space-2">
+      <h3 className="text-t13 font-semibold text-fg">AI notes</h3>
+      {[watch, review].filter((n): n is BotNote => !!n).map((n) => {
+        const lines = (n.report ?? "").split("\n");
+        return (
+          <ul key={n.id} data-bot-note={n.kind} className="space-y-space-1 text-t13 text-fg">
+            {lines.slice(0, -1).map((line, i) => <li key={i} className={i === 0 ? "font-semibold" : undefined}>{line}</li>)}
+          </ul>
+        );
+      })}
+      <Details id="bot-notes-how" label="About these notes" className="text-t12 text-fg-muted">
+        <p>{done[0].report?.split("\n").slice(-1)[0]} Turn them on or off in Settings, Advanced, Background chart reviews.</p>
       </Details>
     </section>
   );

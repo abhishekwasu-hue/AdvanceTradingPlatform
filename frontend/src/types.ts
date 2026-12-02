@@ -1903,7 +1903,9 @@ export interface ByokProviderStatus {
   month_spend_usd: number;
 }
 
-export interface ByokAuditScope { proposals: boolean; scan_alerts: boolean; daily_review: boolean }
+export interface ByokAuditScope { proposals: boolean; scan_alerts: boolean; daily_review: boolean;
+  /** BOT-VISION V6: R4 the watchman on his bots' open trades, R5 the review of each closed bot trade. */
+  bot_watch?: boolean; bot_review?: boolean }
 export interface ByokChannels { telegram: boolean; in_app: boolean }
 
 export interface ByokStatus {

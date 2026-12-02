@@ -688,6 +688,10 @@ export const api = {
   /** Z3 "Exit now" (approval-only or the PAPER account on): closes a PAPER position at once at the live price, else the last price seen. */
   exitNow: (tradeId: number) => request<ExitNowResponse>(`/positions/${tradeId}/exit-now`, { method: "POST" }),
 
+  /** Owner 2 Dec: a LIVE position he closed in his broker app - recorded closed at HIS price once his broker holds none. */
+  closedAtBroker: (tradeId: number, exitPrice: number) =>
+    request<MarkPriceResponse>(`/positions/${tradeId}/closed-at-broker`, { method: "POST", body: JSON.stringify({ exit_price: exitPrice }) }),
+
   markPrice: (tradeId: number, currentPrice: number) =>
     request<MarkPriceResponse>(`/positions/${tradeId}/mark-price`, {
       method: "POST",

@@ -18,7 +18,7 @@ governs (master prompt safety rules 8 and 18).
 """
 import logging
 from datetime import datetime, timezone
-from typing import Iterable, List, Optional, Sequence, Tuple
+from typing import Any, Iterable, List, Optional, Sequence, Tuple
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -127,6 +127,18 @@ async def _settle(
 
 
 CLOSED_AT_BROKER = "Closed at the broker (found by reconciliation)"
+CLOSED_AT_BROKER_SEEN = "Closed at the broker (found by reconciliation, last price seen)"
+MISSING_CONFIRM_SECONDS = 120          # a second broker read this much later must still show none (operational)
+_MISSING_SINCE: dict[int, datetime] = {}     # trade id -> the first read that found it gone (worker memory; a restart re-confirms)
+
+
+def _missing_confirmed(legs: Sequence[TradeRecord], now: datetime) -> bool:
+    """True once every leg was found gone at the broker by an earlier read at least MISSING_CONFIRM_SECONDS ago."""
+    ready = True
+    for trade in legs:
+        first = _MISSING_SINCE.setdefault(trade.id, now)
+        ready = ready and (now - first).total_seconds() >= MISSING_CONFIRM_SECONDS
+    return ready
 _FILLED = {"COMPLETE", "COMPLETED", "FILLED", "TRADED", "EXECUTED"}
 
 
@@ -153,6 +165,10 @@ async def book_closed_at_broker(session: AsyncSession, adapter: BrokerInterface,
     stop left behind would open a new position when it fires). Returns the ids booked."""
     from app.trading.position_monitor import close_position
     missing = [i for i in report.items if i.status == ReconciliationStatus.MISSING_AT_BROKER]
+    missing_ids = {i for item in missing for i in item.internal_trade_ids}
+    for trade in trades:
+        if trade.id in _MISSING_SINCE and trade.id not in missing_ids:
+            _MISSING_SINCE.pop(trade.id, None)           # held again (or matched): the confirmation starts over
     if not missing:
         return []
     try:
@@ -162,6 +178,8 @@ async def book_closed_at_broker(session: AsyncSession, adapter: BrokerInterface,
         return []
     by_id = {t.id: t for t in trades}
     booked: list[int] = []
+    now = datetime.now(timezone.utc)
+    untracked = any(i.status == ReconciliationStatus.UNTRACKED_AT_BROKER for i in report.items)
     for item in missing:
         legs = [by_id[i] for i in item.internal_trade_ids if i in by_id and by_id[i].exit_time is None]
         if not legs or any(t.exit_order_id for t in legs) or len({t.direction for t in legs}) != 1:
@@ -173,10 +191,20 @@ async def book_closed_at_broker(session: AsyncSession, adapter: BrokerInterface,
             continue                       # ATP's own stop filled: the monitor books that exit, at the stop's fill
         fills = [o for o in closing_fills(min(legs, key=lambda t: t.id), book) if o.order_id not in stops]
         filled = sum(float(o.filled_quantity) for o in fills)
-        if filled + 1e-9 < sum(float(t.quantity) for t in legs):
-            continue
-        price = sum(float(o.average_price or 0) * float(o.filled_quantity) for o in fills) / filled
+        reason, words = CLOSED_AT_BROKER, "from the broker's own closing fill(s)"
+        if filled + 1e-9 >= sum(float(t.quantity) for t in legs):
+            price: float | None = sum(float(o.average_price or 0) * float(o.filled_quantity) for o in fills) / filled
+        else:
+            # Owner 2 Dec ("broker position read kelya nantar ATP ne swatahun changes karayla pahije"): no closing fill in
+            # today's book (closed on an earlier day) - the broker holding none is CONFIRMED by a second read at least
+            # MISSING_CONFIRM_SECONDS later, never when the broker holds a symbol ATP does not know (it may be this
+            # position under another name); then the record closes at the last price ATP saw for it, said so.
+            if untracked or not _missing_confirmed(legs, now):
+                continue
+            price = None
+            reason, words = CLOSED_AT_BROKER_SEEN, "the broker holds none (confirmed twice); priced at the last price seen"
         for trade in sorted(legs, key=lambda t: t.id):
+            leg_price = price if price is not None else float(trade.mark_price or trade.entry_price)
             if trade.sl_order_id and any(o.order_id == trade.sl_order_id and (o.status or "").upper() not in _OVER for o in book):
                 try:
                     await adapter.cancel_order(trade.sl_order_id)
@@ -184,17 +212,63 @@ async def book_closed_at_broker(session: AsyncSession, adapter: BrokerInterface,
                     logger.warning("Reconciliation: stop %s of trade %s not cancelled: %s", trade.sl_order_id, trade.id, exc)
                     await write_audit_log(session, trade.tenant_id, user_id, "closed_at_broker_stop_left",
                                           f"trade {trade.id}: stop {trade.sl_order_id} not cancelled ({exc})"[:500])
-            outcome = await close_position(session, trade, price, CLOSED_AT_BROKER, user_id=user_id, closed_at_broker=True)
+            outcome = await close_position(session, trade, leg_price, reason, user_id=user_id, closed_at_broker=True)
             if outcome.closed:
                 booked.append(trade.id)
+                _MISSING_SINCE.pop(trade.id, None)
                 await write_audit_log(session, trade.tenant_id, user_id, "closed_at_broker",
-                                      f"trade {trade.id} {trade.symbol}: booked at {price:,.2f} from the broker's own closing fill(s)")
+                                      f"trade {trade.id} {trade.symbol}: booked at {leg_price:,.2f}; {words}")
         if all(t.exit_time is not None for t in legs):
             item.status = ReconciliationStatus.MATCHED
-            item.detail = f"Closed at the broker: booked at {price:,.2f}"
+            item.detail = "Closed at the broker: booked" + (f" at {price:,.2f}" if price is not None else " at the last price seen")
     if booked:
         report.mismatched_count = sum(1 for i in report.items if i.status != ReconciliationStatus.MATCHED)
     return booked
+
+
+RECORDED_BY_YOU = "Closed at the broker (recorded by you)"
+
+
+class NotClosedAtBroker(ValueError):
+    """The position cannot be recorded closed: the reason in plain words (shown as is)."""
+
+
+async def record_closed_at_broker(session: AsyncSession, trade: TradeRecord, price: float, *, user_id: int | None) -> Any:
+    """Owner 2 Dec: "Closed at my broker" - he closed a LIVE position in his broker app on an earlier day (today's order book
+    no longer proves it, so reconciliation cannot book it). Nothing is sent: his broker is asked first, and only when it
+    holds NO position on the symbol is the record booked closed at HIS exit price. A standing protective stop of it is
+    cancelled at the broker (left behind it would open a new position when it fires)."""
+    from app.trading.position_monitor import broker_for_trade, close_position
+    if trade.mode != "LIVE" or trade.exit_time is not None:
+        raise NotClosedAtBroker("Only an open LIVE position can be recorded as closed at your broker.")
+    if trade.exit_order_id:
+        raise NotClosedAtBroker("An exit ATP sent for this position is still being booked. Wait a minute, then look again.")
+    if not price or price <= 0:
+        raise NotClosedAtBroker("Enter the price your broker closed it at.")
+    broker = await broker_for_trade(session, trade)
+    if broker is None:
+        raise NotClosedAtBroker("Log in to your broker first (Broker page), so ATP can confirm the position is gone there.")
+    try:
+        positions = list(await broker.get_positions())
+    except Exception as exc:  # noqa: BLE001 - no proof without the broker's answer
+        logger.warning("Closed at my broker: positions not read for trade %s: %s", trade.id, exc)
+        raise NotClosedAtBroker("Your broker did not answer just now. Try again in a minute.") from exc
+    held = sum(float(p.quantity) for p in positions if p.symbol == trade.symbol and p.quantity)
+    if held:
+        raise NotClosedAtBroker(f"Your broker still shows {held:g} of {trade.symbol}. Close it there first.")
+    if trade.sl_order_id:
+        try:
+            book = list(await broker.get_order_book())
+            if any(o.order_id == trade.sl_order_id and (o.status or "").upper() not in _OVER for o in book):
+                await broker.cancel_order(trade.sl_order_id)
+        except Exception as exc:  # noqa: BLE001 - said in the audit; he cancels it at the broker
+            await write_audit_log(session, trade.tenant_id, user_id, "closed_at_broker_stop_left",
+                                  f"trade {trade.id}: stop {trade.sl_order_id} not cancelled ({exc})"[:500])
+    outcome = await close_position(session, trade, float(price), RECORDED_BY_YOU, user_id=user_id, closed_at_broker=True)
+    if outcome.closed:
+        await write_audit_log(session, trade.tenant_id, user_id, "closed_at_broker_recorded",
+                              f"trade {trade.id} {trade.symbol}: broker holds none; booked at {float(price):,.2f} (his price)")
+    return outcome
 
 
 async def run_reconciliation(

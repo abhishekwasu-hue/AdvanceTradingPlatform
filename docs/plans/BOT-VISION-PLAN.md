@@ -45,6 +45,30 @@ Telegram. "Make the plan first." Status: PLAN ONLY, nothing built until the owne
    card. The same report is in the app (Vision reports). The chip shows "Sending... / Sent to Telegram ✓ /
    Skipped: <reason>". Possible reasons: no AI key, no Telegram link, cap reached, market data missing.
 
+## AI responsibilities (owner 2 Dec: "we pay for the AI key, so give the AI responsibility")
+
+The AI does real work and is measured on it. Each item says what the AI owns, what stops it from inventing anything,
+and how its work is checked.
+
+| # | The AI owns | Guard | Measured by |
+|---|---|---|---|
+| R1 | **Independent second reading.** It reads the plain chart FIRST, before it sees the bot's marks, and gives its own reading: trend, buyer / seller area, correction pattern, commitment candle (his method's order). Only then does it compare that with the bot: agree / partly / disagree, and why. | Areas must snap to real swings on the chart (the server keeps an area only if its edges fall on bar highs / lows within the tolerance); everything else is structure words. | Agreement rate with the bot; when they disagree, which one the market proved right (R6). |
+| R2 | **Scenarios.** For every reading: a primary and an alternate scenario, each with the structural level that would cancel it. | Each level is taken from the chart's own swings (snapped), never a round number. | How often the stated cancel level was the one that decided. |
+| R3 | **The plan narrative.** It writes the trade plan in words from HIS settings. The AI does not set the numbers; it says which scenario they belong to, what must happen first (visit, closed break, retest) and what would invalidate the plan. | Entry / stop / target / lots come only from the bot's settings (CLAUDE.md 3). | Owner's ✅ / ❌ on the Telegram message (one tap; stored). |
+| R4 | **Watchman while a setup is live.** On each new closed bar of an open bot setup it says whether the structure still holds (holds / weakening / broken) and why. | It never closes, changes or blocks an order (ADR-0006, exits never blocked); it only sends the note. | Notes that came before the bot's own invalidation. |
+| R5 | **Post-trade review.** When a bot trade closes it reviews the trade: was the entry by the plan, what the market did, one lesson. This goes into the journal. | It records only; it changes no setting. A change to the bot stays the owner's decision. | Lessons the owner marks useful. |
+| R6 | **Its own scorecard.** Every AI call is logged with its reading and its cost. A weekly card shows calls, cost (on his key), agreement with the bot, scenarios proved right / wrong, and the owner's ✅ rate. If the AI is not earning its cost, the card shows it. | Facts from ATP's own records only. | This card is itself the measure. |
+
+Not given to the AI (unchanged, binding): placing, closing, changing or blocking any order (ADR-0006); setting lots,
+stop, target or R:R (his settings only); buy / sell wording on any signal text.
+
+Owner choice (BOT-VISION-Q4): should the AI also act as a **filter on his alerts**? For example: "send me a signal
+alert only when the AI's independent reading agrees". This filters notifications, never orders. Default: no, the
+alert always comes and the AI's verdict is shown on it. Turning it on is his switch, per bot.
+
+Order of building after the Vision button (V1-V5): R1 + R2 + R3 go into V3 / V4 (the same AI call), then R6 (the
+scorecard, needed to judge the spend), then R4, then R5.
+
 ## Safety and policy
 
 - PAPER and LIVE alike: the button reads only. Orders keep their own path; Vision never approves or places anything.
@@ -71,3 +95,5 @@ Telegram. "Make the plan first." Status: PLAN ONLY, nothing built until the owne
    for a proposal, with the AI only judging ✅ / ⚠️ / ❌. Default: yes. The AI never proposes its own levels.
 3. Q3 When there is no setup: allow the button anyway (a reading of the current chart), or only when the bot has an
    area / setup? Default: allow always; the plan line reads "No setup now: reading only".
+4. Q4 AI as a filter on his alerts ("alert me only when the AI agrees"), per bot? Default: off; the verdict is shown on
+   every alert.

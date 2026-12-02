@@ -238,6 +238,7 @@ FLAG_STATUS: dict[str, FlagStatus] = {
     "setup_recall": _ready(),
     "read_chart": _ready(),
     "why_no_trade": _ready(),
+    "bot_vision_button": _not_built("Only the bot's drawing (V1) exists; the button, the AI reading and Telegram follow", "BOT-VISION"),
     "copilot_agent": _setup("AI key with tool use", AI, ("ai_key",)),
     "copilot_memory": _ready("Each user saves his own on Settings › AI", AI),
     "copilot_languages": _setup("AI key with tool use", AI, ("ai_key",)),

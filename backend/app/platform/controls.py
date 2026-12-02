@@ -91,6 +91,10 @@ KEY_FEATURE_FLAGS = "feature_flags"
 
 FEATURE_FLAGS: Dict[str, str] = {
     "ai_copilot": "AI strategy drafts, regime engine and monitoring agent",
+    # BOT-VISION (owner 2 Dec; docs/plans/BOT-VISION-PLAN.md; needs `ui_v2`): a Vision button on each bot - its logic
+    # drawn on the chart (V1: GET /api/deployments/{id}/drawables), then the AI reading on his own key and Telegram (V3-V4).
+    # Reads only: never places, changes or blocks an order (ADR-0006). OFF: the drawables route answers 404, no button.
+    "bot_vision_button": "Vision button on each bot: its logic drawn on the chart, the AI reading on your own key and Telegram",
     "marketplace": "Strategy marketplace listings and subscriptions",
     "public_api": "Public REST API keys and /api/public/v1",
     "backtest_optimizer": "Parameter optimisation grid runs",

@@ -229,6 +229,7 @@ FLAG_INFO: Dict[str, FlagInfo] = {
     "shared_daily_report": FlagInfo("Daily market report: one shared end-of-day AI report a trading day, stored and read by every user", "ai", "a Daily market report card in the Copilot's Read the chart tab, its full report and PDF", ("ui_v2",), "the admin's own AI key and the Shared report symbols setting (Admin › System)", "ready"),
     "study_export": FlagInfo("Save study: your own saved chart studies, My studies and the PDF / image / CSV / JSON downloads", "charts", "a Save study and a My studies button over the Copilot's chart, and a My studies tab in the Journal", ("ui_v2",), "", "unfinished"),
     "why_no_trade": FlagInfo("Why no trade: each bot's last closed bars with the reason it did or did not trade", "trading", "a Why no trade list on each bot (Bots page)", ("ui_v2",), "", "ready"),
+    "bot_vision_button": FlagInfo("Vision button: a bot's own logic drawn on the chart, then the AI reading on your own key and Telegram", "trading", "a Vision button on each bot (Terminal, Bots & signals)", ("ui_v2",), "your own AI key and a linked Telegram chat for the AI part", "unfinished"),
 }
 
 
@@ -287,6 +288,7 @@ FLAG_GROUP: dict[str, str] = {
     "discipline_engine": "paper",
     "setup_recall": "paper",
     "why_no_trade": "paper",
+    "bot_vision_button": "paper",
     "trade_engine": "paper",
     "preopen_charts": "paper",
     "srv2_bot": "paper",

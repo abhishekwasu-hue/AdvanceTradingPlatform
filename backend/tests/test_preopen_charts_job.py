@@ -192,3 +192,44 @@ def test_no_order_or_execution_import():
     src = inspect.getsource(P)
     for word in ("app.execution", "app.trading.orders", "place_order", "app.brokers"):
         assert word not in src
+
+
+def test_owner_2_dec_one_symbol_failing_never_breaks_the_next_one(monkeypatch):
+    """Server, 27 Nov - 1 Dec: NIFTY 'failed (ModuleNotFoundError)', then BANKNIFTY 'failed (MissingGreenlet)' - the first
+    failure's rollback expired the user and the second symbol's read of it ran outside the event loop. Now the next symbol
+    is read and sent as usual."""
+    email = f"preopen-{uuid.uuid4().hex[:8]}@example.com"
+    _register(email)
+
+    async def go():
+        async with _session_factory() as session:
+            user = (await session.scalars(select(User).where(User.email == email))).one()
+            await R.save_settings(session, user.tenant_id, {"user_id": user.id, "symbols": [
+                {"key": KEY, "exchange": "NSE", "name": "FIRSTINDEX"}, {"key": KEY + "B", "exchange": "NSE", "name": "SECONDINDEX"}]}, None)
+            return user.tenant_id
+    tenant_id = _run(go())
+    _set_flag(P.FLAG, tenant_id)
+    from app.market_lake import own_bars
+
+    async def scope_for(session, user, key):
+        return f"scope-{user.id}"                 # the real read uses the user: after a rollback it must be loaded again
+    monkeypatch.setattr(own_bars, "scope_for", scope_for)
+    cap = Captured()
+    good = cap.module()
+
+    def build(request, close):
+        if request.symbol == KEY:
+            raise ModuleNotFoundError("No module named 'matplotlib'")
+        return good.build(request, close)
+    report = _due(cap, at(D1, 9, 1), module=types.SimpleNamespace(build=build), monkeypatch=monkeypatch)
+    row = _day_row(tenant_id)
+    assert row["symbols"]["FIRSTINDEX"] == "failed (ModuleNotFoundError)"
+    assert isinstance(row["symbols"]["SECONDINDEX"], dict) and row["symbols"]["SECONDINDEX"]["charts"] == 3
+    assert report.sent == 3
+
+
+def test_owner_2_dec_the_chart_library_is_a_server_requirement():
+    from pathlib import Path
+    req = (Path(__file__).resolve().parents[1] / "requirements.txt").read_text()
+    lock = (Path(__file__).resolve().parents[1] / "requirements.lock").read_text()
+    assert "matplotlib~=" in req and "\nmatplotlib==" in lock

@@ -136,6 +136,9 @@ async def run_tenant(session: Any, cfg: Any, user: User, engine: Any, module: An
                                                "data_complete": bool(complete), "official_close": close is not None}
             except Exception as exc:  # noqa: BLE001 - one symbol's problem stays on it
                 await session.rollback()
+                # Owner 2 Dec (server: NIFTY "ModuleNotFoundError", BANKNIFTY "MissingGreenlet"): the rollback expires the
+                # user, and the next symbol's read of it then loaded lazily outside the event loop - reload it here.
+                await session.refresh(user)
                 logger.warning("Pre-open charts for %s failed: %s", watch.shown, exc.__class__.__name__)
                 out["symbols"][watch.shown] = f"failed ({exc.__class__.__name__})"
     finally:

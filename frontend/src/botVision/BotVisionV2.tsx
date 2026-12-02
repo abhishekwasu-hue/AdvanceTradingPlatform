@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { Sheet } from "../components/primitives/Dialog";
 import { cx } from "../components/primitives/cx";
 import { Details } from "../ui/Details";
+import { formatNumber } from "../ui/format";
 import { CHART_TF, drawablesToReading, drawnSummary, fetchDrawables, fetchScorecard, fetchVision, requestVision, rightShare,
   sendFeedback, setLesson, visionChip, visionDone, type Drawables, type Scorecard, type VisionReading, type VisionRequest } from "./botVision";
 
@@ -156,7 +157,7 @@ export function ScorecardV2({ load = fetchScorecard, lesson = setLesson }: { loa
       <h3 className="text-t13 font-semibold text-fg">AI scorecard · last {card.days} days</h3>
       <div className="grid grid-cols-2 gap-space-1 sm:grid-cols-4">
         {cell("Readings", String(w.calls))}
-        {cell("Cost on your key", `$${w.cost_usd.toFixed(2)}`)}
+        {cell("Cost on your key", `$${formatNumber(w.cost_usd, 2)}`)}
         {cell("Agreed with the bot", `${w.agree}/${w.calls}`)}
         {cell("Market: right / wrong", `${w.right} / ${w.wrong}`, w.right + w.wrong === 0 ? undefined : w.right >= w.wrong ? "text-up" : "text-down")}
       </div>

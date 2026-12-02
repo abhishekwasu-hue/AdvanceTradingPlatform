@@ -2059,3 +2059,69 @@ test.describe("v2 terminal Conclusion: owner screenshot 24 Nov", () => {
     }
   }
 });
+
+// --- Owner 2 Dec: the Chart section as a glance (structure headline + area ladder around the price) -----------------
+// Made-up areas shaped like the owner's screenshot. CHART_GLANCE_SHOTS=<dir> writes the before / after screenshots.
+const CHART_GLANCE_SHOTS = process.env.CHART_GLANCE_SHOTS;
+const glanceArea = (side: string, low: number, high: number, range: string, where: string, extra: Record<string, unknown> = {}) => ({
+  side, acts_as: side, low, high, range, state: "fresh", state_short: "Fresh", state_words: "untouched since it formed",
+  timeframe: "15-minute", where, next: false, commitment: false, ...extra,
+});
+const GLANCE_LINES = [
+  "15-minute structure: up, weakening; the last event was a change of character down.",
+  "Seller area: 25,724.5–25,724.5 (untouched since it formed).", "Seller area: 25,238.9–25,238.9 (untouched since it formed).",
+  "Seller area: 24,536.7–25,110.2 (price closed through it and held beyond; it now acts on the other side).",
+  "Buyer area: 24,258.9–24,258.9 (untouched since it formed).",
+  "Buyer area: 23,410.5–23,410.5 (price closed through it and held beyond; it now acts on the other side).",
+  "Buyer area: 22,868.3–22,868.3 (untouched since it formed).",
+].map((text, i) => ({ text, tone: i === 0 || text.startsWith("Buyer") ? "up" : "down", kind: "signal", source: "Stored areas", as_of: "2026-10-27T04:45:00Z" }));
+const FLIP = "price closed through it and held beyond; it now acts on the other side";
+const GLANCE_VIEW = {
+  tf_words: "15-minute", direction: "up", weak: true, structure_words: "up, weakening", event: "a change of character",
+  event_direction: "down", price: 24700, price_text: "24,700",
+  trend: { words: "Daily trend: up; a correction of the last leg is running.", direction: "up" },
+  areas: [
+    glanceArea("seller", 25724.5, 25724.5, "25,724.5–25,724.5", "above"),
+    glanceArea("seller", 25238.9, 25238.9, "25,238.9–25,238.9", "above", { next: true }),
+    glanceArea("seller", 24536.7, 25110.2, "24,536.7–25,110.2", "inside", { acts_as: "buyer", state: "flipped", state_short: "Flipped", state_words: FLIP }),
+    glanceArea("buyer", 24258.9, 24258.9, "24,258.9–24,258.9", "below", { next: true, commitment: true }),
+    glanceArea("buyer", 23410.5, 23410.5, "23,410.5–23,410.5", "below", { acts_as: "seller", state: "flipped", state_short: "Flipped", state_words: FLIP }),
+    glanceArea("buyer", 22868.3, 22868.3, "22,868.3–22,868.3", "below"),
+  ],
+};
+const glanceBody = (withView: boolean) => ({
+  ...CONCLUSION, fingerprint: withView ? "glance-after" : "glance-before",
+  sections: CONCLUSION.sections.map((s) => (s.key === "chart" ? { ...s, lines: GLANCE_LINES, ...(withView ? { view: GLANCE_VIEW } : {}) } : s)),
+});
+
+test.describe("v2 terminal Conclusion: the Chart glance (owner 2 Dec)", () => {
+  for (const [width, height] of [[1440, 1000], [390, 844]] as const) {
+    for (const theme of THEMES) {
+      test(`${width} ${theme}: structure headline, the price between the areas, nearest areas marked`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        let withView = false;
+        await open(page, theme, { features: CON_ON, routes: async (p: Page) => {
+          await p.route(/\/api(?:\/v1)?\/terminal\/conclusion\?/, (r) => r.fulfill({ json: glanceBody(withView) }));
+        } });
+        if (width < 600) await page.locator("[data-tab='conclusion']").click();
+        const body = page.locator("[data-panel-body='conclusion']");
+        const chart = body.locator("details[data-section='chart']");
+        await chart.locator("summary").click();
+        await expect(chart).toContainText("Seller area: 25,724.5–25,724.5");
+        if (CHART_GLANCE_SHOTS) await chart.screenshot({ path: `${CHART_GLANCE_SHOTS}/before-${width}-${theme}.png` });
+        withView = true;
+        await body.getByRole("button", { name: "Read again" }).click();
+        const glance = chart.locator("[data-chart-glance]");
+        await expect(glance).toBeVisible();
+        await expect(glance.locator("[data-structure='up']")).toContainText("15-minute: Up, weakening");
+        await expect(glance.locator("[data-event='down']")).toContainText("change of character");
+        await expect(glance.locator("[data-price-now]")).toContainText("24,700");
+        await expect(glance.locator("[data-next]")).toHaveCount(2);
+        await expect(glance).toContainText("Commitment candle");
+        await expect(glance.locator("[data-more-areas]")).toContainText("More areas (1)");
+        if (width < 600) await expectPhoneLayout(page);
+        if (CHART_GLANCE_SHOTS) await chart.screenshot({ path: `${CHART_GLANCE_SHOTS}/after-${width}-${theme}.png` });
+      });
+    }
+  }
+});

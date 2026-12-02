@@ -245,3 +245,28 @@ def test_the_package_reaches_no_order_path_and_the_read_calls_no_ai():
     from tests.route_inventory import iter_api_routes
     routes = {(r.method, r.path) for r in iter_api_routes(app) if r.path.startswith(URL)}
     assert routes == {("GET", URL), ("POST", URL + "/summary")}
+
+
+def test_chart_view_is_a_ladder_around_the_last_close_with_the_nearest_areas_marked():
+    read = {**READ, "close": 24400.0,
+            "structure": {"direction": "up (weak)", "last_event": {"type": "CHOCH", "direction": "down"}},
+            "areas": [*READ["areas"],
+                      {"role": "supply", "low": 24900.0, "high": 24900.0, "state": "fresh"},
+                      {"role": "supply", "low": 24000.0, "high": 24100.0, "state": "flipped"},
+                      {"role": "demand", "low": 24350.0, "high": 24450.0, "state": "tested"}]}
+    v = S.chart_section(read, "NIFTY", "15m")["view"]
+    assert (v["direction"], v["weak"], v["structure_words"]) == ("up", True, "up, weakening")
+    assert (v["event"], v["event_direction"]) == ("a change of character", "down")
+    assert v["price_text"] == "24,400" and v["trend"]["direction"] == "up"
+    order = [(a["side"], a["range"], a["where"], a["next"]) for a in v["areas"]]
+    assert order == [("seller", "24,900–24,900", "above", False), ("seller", "24,600–24,650.5", "above", True),
+                     ("buyer", "24,350–24,450", "inside", False), ("buyer", "24,180–24,220", "below", True),
+                     ("seller", "24,000–24,100", "below", False)]
+    flipped = v["areas"][-1]
+    assert (flipped["acts_as"], flipped["state_short"]) == ("buyer", "Flipped")
+    assert [a["commitment"] for a in v["areas"]] == [False, False, False, True, False]
+
+
+def test_chart_view_without_a_close_marks_no_side():
+    v = S.chart_section(READ, "NIFTY", "15m")["view"]
+    assert v["price"] is None and all(a["where"] is None and not a["next"] for a in v["areas"])

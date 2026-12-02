@@ -212,6 +212,7 @@ def read_closed(frame: pd.DataFrame, tf: str, when: datetime, *, bands: Sequence
     n = len(frame)
     out: Dict[str, Any] = {"tf": tf, "bars": n, "as_of": pal._iso(frame["bar_end"].iloc[-1]) if n else None,
                            "last_bar": pal._epoch(frame["timestamp"].iloc[-1]) if n else None,
+                           "close": float(frame["close"].iloc[-1]) if n else None,
                            "structure": None, "areas": [], "pullback": pullback_part(ctx), "commitment": None, "lines": []}
     if n == 0:
         out["lines"] = [NO_BARS]

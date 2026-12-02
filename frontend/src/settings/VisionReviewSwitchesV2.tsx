@@ -6,6 +6,7 @@ import { AI_CONNECTION_CHANGED_EVENT } from "../aiKeys/connect";
 import { CARD } from "../dashboard/CardV2";
 import type { ByokAuditScope, ByokChannels, ByokPrefsInput, ByokStatus } from "../types";
 import { Details } from "../ui/Details";
+import { useFeatures } from "../ui/useFeatures";
 
 /**
  * Settings redesign B (owner question from Part A, provisional default): with one key for every AI feature
@@ -15,10 +16,13 @@ import { Details } from "../ui/Details";
  * the route answers 404).
  */
 
-const AUDIT: { key: keyof ByokAuditScope; label: string }[] = [
+const AUDIT: { key: keyof ByokAuditScope; label: string; feature?: string }[] = [
   { key: "proposals", label: "Trade proposals" },
   { key: "scan_alerts", label: "Every scan alert" },
   { key: "daily_review", label: "Daily review" },
+  // BOT-VISION V6 (behind the Vision button's flag): each costs one AI call on your key per bar / per closed trade.
+  { key: "bot_watch", label: "Watch my bots' open trades (each new bar; Telegram only when it changes)", feature: "bot_vision_button" },
+  { key: "bot_review", label: "Review each closed bot trade (in the journal)", feature: "bot_vision_button" },
 ];
 const CHANNELS: { key: keyof ByokChannels; label: string }[] = [
   { key: "in_app", label: "In the app" },
@@ -31,6 +35,7 @@ export default function VisionReviewSwitchesV2() {
   const [status, setStatus] = useState<ByokStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const features = useFeatures();
 
   useEffect(() => {
     let live = true;
@@ -61,11 +66,11 @@ export default function VisionReviewSwitchesV2() {
       </label>
       <fieldset className="space-y-space-1" disabled={busy || !status.enabled}>
         <legend className="text-t13 font-medium text-fg-muted">Which charts</legend>
-        {AUDIT.map(({ key, label }) => {
-          const off = key !== "proposals" && v3Off;
+        {AUDIT.filter((a) => !a.feature || features.on(a.feature)).map(({ key, label, feature }) => {
+          const off = key !== "proposals" && !feature && v3Off;
           return (
             <label key={key} className={`${ROW} ${off ? "text-fg-muted" : ""}`}>
-              <input type="checkbox" className={BOX} checked={status.audit[key]} disabled={off} onChange={(e) => void save({ audit: { [key]: e.target.checked } })} />
+              <input type="checkbox" className={BOX} checked={!!status.audit[key]} disabled={off} onChange={(e) => void save({ audit: { [key]: e.target.checked } })} />
               {label}{off ? " (not available yet)" : ""}
             </label>
           );

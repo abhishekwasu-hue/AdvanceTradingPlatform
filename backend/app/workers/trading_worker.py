@@ -756,6 +756,15 @@ class TradingWorker:
                             except Exception:
                                 await vision_session.rollback()
                                 raise
+                    # BOT-VISION V6: each cycle - the watchman on open bot trades (one row per newly closed bar) and the
+                    # review of closed ones, only for users who turned them on (rows only; the drain below makes the calls).
+                    from app.bot_vision.service import enqueue_auto as bot_vision_enqueue
+                    async with self.session_factory() as bot_vision_session:
+                        try:
+                            await bot_vision_enqueue(bot_vision_session, now)
+                        except Exception:
+                            await bot_vision_session.rollback()
+                            raise
                     # On the cycle's session: in a savepoint, so a failed read never leaves that session's transaction
                     # aborted for the steps after it (ADR-0004).
                     async with guarded(session):

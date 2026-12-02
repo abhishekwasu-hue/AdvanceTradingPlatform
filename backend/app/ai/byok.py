@@ -545,7 +545,8 @@ async def save_prefs(session: AsyncSession, user: User, *, enabled: Optional[boo
         prefs.provider = None
     elif provider is not None:
         prefs.provider = provider
-    for field, attr in (("proposals", "audit_proposals"), ("scan_alerts", "audit_scan_alerts"), ("daily_review", "audit_daily_review")):
+    for field, attr in (("proposals", "audit_proposals"), ("scan_alerts", "audit_scan_alerts"), ("daily_review", "audit_daily_review"),
+                        ("bot_watch", "audit_bot_watch"), ("bot_review", "audit_bot_review")):
         if audit is not None and field in audit:
             setattr(prefs, attr, bool(audit[field]))
     for field, attr in (("telegram", "channel_telegram"), ("in_app", "channel_in_app")):
@@ -611,7 +612,9 @@ async def status(session: AsyncSession, user: User, *, now: Optional[datetime] =
                   "usd_inr_rate": pricing.usd_inr_rate(), "resets": "daily at 00:00 UTC, monthly on the 1st (UTC)"},
         "audit": {"proposals": prefs.audit_proposals if prefs is not None else True,
                   "scan_alerts": prefs.audit_scan_alerts if prefs is not None else False,
-                  "daily_review": prefs.audit_daily_review if prefs is not None else False},
+                  "daily_review": prefs.audit_daily_review if prefs is not None else False,
+                  "bot_watch": prefs.audit_bot_watch if prefs is not None else False,
+                  "bot_review": prefs.audit_bot_review if prefs is not None else False},
         "channels": {"telegram": prefs.channel_telegram if prefs is not None else False,
                      "in_app": prefs.channel_in_app if prefs is not None else True},
         "notes": {"subscription": SUBSCRIPTION_NOTE, "privacy": PRIVACY_NOTE},

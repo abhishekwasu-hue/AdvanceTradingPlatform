@@ -93,3 +93,9 @@ export function rightShare(p: ScorePart): string | null {
   const decided = p.right + p.wrong;
   return decided ? `${p.right} of ${decided}` : null;
 }
+
+// --- V6 (R4 / R5): the watchman's notes on an open bot trade and the review of a closed one --------------------------
+
+export interface BotNote extends VisionRequest { kind: "bot_watch" | "bot_review"; trade_id: number | null; created_at: string | null }
+export const fetchNotes = (q: { deploymentId?: number; tradeId?: number }) =>
+  request<{ notes: BotNote[] }>(`/bot-vision/notes?${q.tradeId ? `trade_id=${q.tradeId}` : `deployment_id=${q.deploymentId}`}`);

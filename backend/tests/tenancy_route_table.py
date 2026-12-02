@@ -616,6 +616,7 @@ ROUTE_TABLE: Dict[Tuple[str, str], str] = {
     ("POST", "/api/deployments/{deployment_id}/vision"): "trader",
     ("GET", "/api/deployments/{deployment_id}/vision/{report_id}"): "member",
     ("GET", "/api/bot-vision/scorecard"): "member: the caller's own AI readings and costs only (BOT-VISION V5)",
+    ("GET", "/api/bot-vision/notes"): "member: the caller's own watchman and trade-review notes only (BOT-VISION V6)",
     ("POST", "/api/bot-vision/readings/{reading_id}/feedback"): S_OWN_VISION,
     ("POST", "/api/bot-vision/readings/{reading_id}/lesson"): S_OWN_VISION,
     ("GET", "/api/setup-recall/trades/{trade_id}"): "member: the caller's own trade (tenant and user, else 404); matches only his own closed trades; bot timeframes from the organisation's own bots",

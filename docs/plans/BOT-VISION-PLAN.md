@@ -69,6 +69,25 @@ alert always comes and the AI's verdict is shown on it. Turning it on is his swi
 Order of building after the Vision button (V1-V5): R1 + R2 + R3 go into V3 / V4 (the same AI call), then R6 (the
 scorecard, needed to judge the spend), then R4, then R5.
 
+## Teaching the AI (owner 2 Dec: "how will the AI be trained - make it perfect")
+
+On his own key the model itself cannot be retrained: the providers do not offer that for this use, and it would mix his
+method into a third party's model. Instead the AI is TAUGHT for every call and EXAMINED before every change. These are
+the same tools that made the chart reader reliable: an answer key, one shared reader, no regression. "Perfect" means
+measured on his own answer key, never a promise.
+
+| # | Teaching tool | What it gives the AI | Where it lives |
+|---|---|---|---|
+| T1 | **Method pack in every call.** His method in his order (trend -> buyer / seller area -> correction pattern of weakening momentum -> commitment candle), the book rules (RULE vs GUIDE, the corrective forms by position from prompt 4), and his words for each concept. | The same rules the engine follows; no generic "technical analysis". | atp-private `method_pack` (private; never in this public repo) |
+| T2 | **Engine facts with the chart.** The AI receives the image plus the engine's facts: swings at three degrees, areas with their state, the wave count with its rule results, RSI divergence. It reasons over facts, not pixels. | It cannot misread a price or invent a swing; its job is judgement. | ATP engine output (V1 drawables) |
+| T3 | **His approved examples (few-shot).** For each call, the 2-3 most similar past cases that HE marked ✅ (same pattern, same position: e.g. an expanded-flat B, a wave-4 triangle), with his correct reading, are put in the call. | It learns his reading from his own charts. The set grows with every ✅. | private trade-data (charts and readings); matching like `setup_recall` |
+| T4 | **Rule check on its answer.** The AI's count and areas go through the same rule validator (ew_rules: RULE = reject) and the swing snap. A reading that breaks a rule is sent back once with the rule named; if it fails again it is shown as "AI reading rejected: <rule>". | A wrong count never reaches Telegram as if it were right. | plugin `ew_rules`, server snap |
+| T5 | **The exam (no-regression gate).** A fixed set of charts with known correct readings: K-A..K-E, the book answer keys, the golden cases, and his ✅ charts older than three months. Every prompt or model change runs the exam offline and is scored per item (trend, area, pattern, commitment, scenarios). A change goes live only if it scores at least as well as the current one on every section. The scores go on the R6 card. | Steady improvement, never a silent step back. | `backend/evals` harness (exists: runner + baselines) with a private answer key |
+| T6 | **Feedback loop.** His ✅ / ❌ (one tap on Telegram) and the market's outcome (which scenario the price proved) are stored per call. Every ❌ with his one-line reason becomes an exam item (T5), and with his ✅ a new example (T3). Weak sections on the card show what to teach next. | It learns from its mistakes on his charts. | private store + R6 card |
+
+Model choice: the same exam is run on each provider / model he can use, and the card shows each one's score per rupee;
+he picks the model.
+
 ## Safety and policy
 
 - PAPER and LIVE alike: the button reads only. Orders keep their own path; Vision never approves or places anything.
@@ -95,5 +114,8 @@ scorecard, needed to judge the spend), then R4, then R5.
    for a proposal, with the AI only judging ✅ / ⚠️ / ❌. Default: yes. The AI never proposes its own levels.
 3. Q3 When there is no setup: allow the button anyway (a reading of the current chart), or only when the bot has an
    area / setup? Default: allow always; the plan line reads "No setup now: reading only".
+5. Q5 Teaching examples: only charts HE marked ✅ go into the examples and the exam, or also the engine's own correct
+   past readings (the market proved them)? Default: only his ✅; the engine's proved readings go into the exam only,
+   never into the examples.
 4. Q4 AI as a filter on his alerts ("alert me only when the AI agrees"), per bot? Default: off; the verdict is shown on
    every alert.

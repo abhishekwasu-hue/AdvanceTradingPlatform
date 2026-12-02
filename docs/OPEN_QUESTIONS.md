@@ -167,3 +167,4 @@ RUN-Q2, RUN-Q3, RUN-Q4 answered by the owner on 14 Nov: moved to docs/archive/OP
 | BOT-VISION-Q2 | Numbers in the Telegram plan | His bot's own settings (entry trigger, stop, targets, lots), shown as today's Vision report shows a proposal; the AI only marks each part ✅ / ⚠️ / ❌ and never proposes a level |
 | BOT-VISION-Q3 | Button when the bot has no setup now | Allowed: a reading of the current chart; the plan line reads "No setup now - reading only" |
 | BOT-VISION-Q4 | AI as a filter on his alerts ("alert me only when the AI's independent reading agrees"), per bot - notifications only, never orders | Off: every alert comes, with the AI's verdict on it; the switch is his, per bot |
+| BOT-VISION-Q5 | Which cases teach the AI (examples in the call) and which examine it (the no-regression exam) | Examples: only charts he marked ✅; the exam: his ✅ charts plus the answer keys (K-A..K-E, book keys, golden cases) and engine readings the market proved |

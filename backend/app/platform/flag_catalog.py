@@ -447,6 +447,7 @@ FINISH: Dict[str, str] = {
     "copilot_languages": "M72 PR-10 (Marathi / Hindi answers with their filters; the owner turns it on)",
     "copilot_watch": "M72 PR-7 (each user turns on his own alert types with his own numbers)",
     "ai_platform_key": "M72 PR-1b (owner's organisation only until each plan's budget and the daily cap are set)",
+    "bot_vision_button": "BOT-VISION V1-V5 (docs/plans/BOT-VISION-PLAN.md; the owner turns it on)",
 }
 KEEP_OFF: Dict[str, str] = {
     "chart_analyze_strikes": "strikes next to a setup read close to advice; after P2-5 is on",

@@ -88,6 +88,7 @@ LIVE stays OFF (the owner's switch). Marketplace, public API, self-signup and pa
 | OI-V2 | OI banner v2 (owner 28 Oct; full text to be filed) - the regime hysteresis gap is AUD-V5 | ATP_ORDER_OI_V2.md (stub) | as its order says |
 | PX-1 | Prices everywhere / after hours (owner 28 Oct; full text to be filed) - P1 = AUD-V2 | ATP_ORDER_PX_1.md (stub) | as its order says |
 | AMW-BOT | AMW A1 chart-analysis engine as a trading bot: ON by default in PAPER, its analysis drawn automatically on the live chart, only the indicators its strategy uses (owner 2 Dec) | ATP_ORDER_AMW_A1_BOT.md; plan docs/plans/AMW-BOT-PLAN.md | Part A (atp-private provider + parity) and Part B (loader, bot on the runner, chart layer, bot page) merged; flag decided; deployed; owner ✅ on the live chart |
+| BOT-VISION | A Vision button on each bot: the bot's logic drawn on the chart, the chart to the AI (his own key), the AI-annotated chart and his bot's plan on Telegram (owner 2 Dec) | plan docs/plans/BOT-VISION-PLAN.md (approved 2 Dec "Go ahead"; building V1) | V1-V4 merged behind `bot_vision_button`; deployed; owner ✅ on one real bot |
 
 ### Phase AUD — Complete audit: verify -> grade -> differentiate (owner 28 Oct)
 Order: V -> G1 -> T1-T3 -> G2 -> T4+; max 5 in progress; one PR per group. Source: ATP_ORDER_AUDIT_28OCT.md; evidence: docs/design/AUDIT_28OCT.md.

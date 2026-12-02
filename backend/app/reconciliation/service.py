@@ -18,7 +18,7 @@ governs (master prompt safety rules 8 and 18).
 """
 import logging
 from datetime import datetime, timezone
-from typing import Iterable, List, Optional, Sequence, Tuple
+from typing import Any, Iterable, List, Optional, Sequence, Tuple
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -195,6 +195,51 @@ async def book_closed_at_broker(session: AsyncSession, adapter: BrokerInterface,
     if booked:
         report.mismatched_count = sum(1 for i in report.items if i.status != ReconciliationStatus.MATCHED)
     return booked
+
+
+RECORDED_BY_YOU = "Closed at the broker (recorded by you)"
+
+
+class NotClosedAtBroker(ValueError):
+    """The position cannot be recorded closed: the reason in plain words (shown as is)."""
+
+
+async def record_closed_at_broker(session: AsyncSession, trade: TradeRecord, price: float, *, user_id: int | None) -> Any:
+    """Owner 2 Dec: "Closed at my broker" - he closed a LIVE position in his broker app on an earlier day (today's order book
+    no longer proves it, so reconciliation cannot book it). Nothing is sent: his broker is asked first, and only when it
+    holds NO position on the symbol is the record booked closed at HIS exit price. A standing protective stop of it is
+    cancelled at the broker (left behind it would open a new position when it fires)."""
+    from app.trading.position_monitor import broker_for_trade, close_position
+    if trade.mode != "LIVE" or trade.exit_time is not None:
+        raise NotClosedAtBroker("Only an open LIVE position can be recorded as closed at your broker.")
+    if trade.exit_order_id:
+        raise NotClosedAtBroker("An exit ATP sent for this position is still being booked. Wait a minute, then look again.")
+    if not price or price <= 0:
+        raise NotClosedAtBroker("Enter the price your broker closed it at.")
+    broker = await broker_for_trade(session, trade)
+    if broker is None:
+        raise NotClosedAtBroker("Log in to your broker first (Broker page), so ATP can confirm the position is gone there.")
+    try:
+        positions = list(await broker.get_positions())
+    except Exception as exc:  # noqa: BLE001 - no proof without the broker's answer
+        logger.warning("Closed at my broker: positions not read for trade %s: %s", trade.id, exc)
+        raise NotClosedAtBroker("Your broker did not answer just now. Try again in a minute.") from exc
+    held = sum(float(p.quantity) for p in positions if p.symbol == trade.symbol and p.quantity)
+    if held:
+        raise NotClosedAtBroker(f"Your broker still shows {held:g} of {trade.symbol}. Close it there first.")
+    if trade.sl_order_id:
+        try:
+            book = list(await broker.get_order_book())
+            if any(o.order_id == trade.sl_order_id and (o.status or "").upper() not in _OVER for o in book):
+                await broker.cancel_order(trade.sl_order_id)
+        except Exception as exc:  # noqa: BLE001 - said in the audit; he cancels it at the broker
+            await write_audit_log(session, trade.tenant_id, user_id, "closed_at_broker_stop_left",
+                                  f"trade {trade.id}: stop {trade.sl_order_id} not cancelled ({exc})"[:500])
+    outcome = await close_position(session, trade, float(price), RECORDED_BY_YOU, user_id=user_id, closed_at_broker=True)
+    if outcome.closed:
+        await write_audit_log(session, trade.tenant_id, user_id, "closed_at_broker_recorded",
+                              f"trade {trade.id} {trade.symbol}: broker holds none; booked at {float(price):,.2f} (his price)")
+    return outcome
 
 
 async def run_reconciliation(

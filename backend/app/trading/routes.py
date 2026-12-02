@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -438,6 +438,32 @@ async def exit_now(
     if not closed:
         raise HTTPException(status_code=409, detail="; ".join(warnings) or "Position could not be closed")
     return ExitNowResponse(closed=closed, warnings=warnings)
+
+
+class ClosedAtBrokerBody(BaseModel):
+    exit_price: float = Field(gt=0, lt=1e9, allow_inf_nan=False)
+
+
+@router.post("/positions/{trade_id}/closed-at-broker", response_model=MarkPriceResponse)
+async def closed_at_broker(
+    trade_id: int, body: ClosedAtBrokerBody, user: User = Depends(require_trader), session: AsyncSession = Depends(get_session),
+) -> MarkPriceResponse:
+    """Owner 2 Dec: "Closed at my broker" on a LIVE position he closed in his broker app. Nothing is sent; his broker must
+    show no position on the symbol, then the record closes at his price (reconciliation.record_closed_at_broker)."""
+    from app.execution import approval
+    from app.reconciliation.service import NotClosedAtBroker, record_closed_at_broker
+    trade = await session.get(TradeRecord, trade_id)
+    if trade is None or trade.tenant_id != user.tenant_id:
+        raise HTTPException(status_code=404, detail="Unknown position")
+    if not approval.may_act_on_trade(user, trade):
+        raise HTTPException(status_code=403, detail="This position belongs to another member; only they or the organisation owner can record it")
+    try:
+        outcome = await record_closed_at_broker(session, trade, body.exit_price, user_id=user.id)
+    except NotClosedAtBroker as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if not outcome.closed:
+        raise HTTPException(status_code=409, detail="; ".join(outcome.warnings) or "The position could not be recorded")
+    return MarkPriceResponse(closed=True, exit_reason=outcome.exit_reason, exit_price=outcome.exit_price, pnl=outcome.pnl)
 
 
 class JournalBody(BaseModel):

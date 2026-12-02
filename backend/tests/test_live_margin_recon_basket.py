@@ -257,3 +257,37 @@ def test_the_stop_guard_never_invents_a_broker_stop():
     counts = {"checked": 0, "standing": 0, "rearmed": 0, "filled_pending": 0, "failed": 0}
     _run(stop_guard._guard_one(None, None, _Book(), trade("LONG", 0.05), {}, counts, user_id=None, source="test", product="NRML"))
     assert counts["no_own_stop"] == 1 and _Book.placed == []
+
+
+# --- 2b. "Closed at my broker" (owner 2 Dec) -----------------------------------------------------------------------------
+
+def test_closed_at_my_broker_books_his_price_only_when_the_broker_holds_none(monkeypatch):
+    """A LIVE position he closed in his broker app on an earlier day: today's book no longer proves it, so he records it.
+    Nothing is sent; the broker must hold no position on the symbol; his standing stop is cancelled; then it closes."""
+    from tests.test_auth_api import client
+    t = _tenant()
+    symbol = f"SENSEX{uuid.uuid4().hex[:6].upper()}PE"
+    trade_id = _live_trade(t["tenant_id"], t["user_id"], symbol=symbol, sl_order_id="SL-9")
+    still = _ReconBroker([_order("SL-9", symbol, OrderSide.SELL, 20, None, status="TRIGGER PENDING", order_type="SL-M")],
+                         positions=[BrokerPosition(symbol=symbol, exchange="BFO", quantity=20, average_price=100.0)])
+    holder = {"broker": still}
+
+    async def broker_for(session, trade):
+        return holder["broker"]
+    monkeypatch.setattr(pm, "broker_for_trade", broker_for)
+    url = f"/api/positions/{trade_id}/closed-at-broker"
+    out = client.post(url, headers=t["headers"], json={"exit_price": 39.2})
+    assert out.status_code == 409 and "still shows 20" in out.json()["detail"]                 # held at the broker: refused
+    holder["broker"] = None
+    assert "Log in to your broker" in client.post(url, headers=t["headers"], json={"exit_price": 39.2}).json()["detail"]
+    gone = _ReconBroker([_order("SL-9", symbol, OrderSide.SELL, 20, None, status="TRIGGER PENDING", order_type="SL-M")])
+    holder["broker"] = gone
+    assert client.post(url, headers=t["headers"], json={"exit_price": 0}).status_code == 422
+    ok = client.post(url, headers=t["headers"], json={"exit_price": 39.2})
+    assert ok.status_code == 200, ok.text
+    body = ok.json()
+    assert body["closed"] and body["exit_price"] == 39.2 and body["exit_reason"] == recon.RECORDED_BY_YOU
+    assert gone.cancelled == ["SL-9"]
+    assert client.post(url, headers=t["headers"], json={"exit_price": 39.2}).status_code == 409     # already closed
+    other = _tenant()
+    assert client.post(url, headers=other["headers"], json={"exit_price": 39.2}).status_code == 404

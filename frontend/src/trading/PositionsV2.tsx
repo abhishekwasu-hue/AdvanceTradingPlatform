@@ -157,6 +157,16 @@ export default function PositionsV2(_props: PageProps = {}) {
     }
   }
 
+  async function closedAtBroker(p: TradeRecord, price: number) {
+    try {
+      const result = await api.closedAtBroker(p.id, price);
+      setNotice({ kind: "done", text: `${p.symbol}: ${closedText(result.exit_price, result.pnl, result.exit_reason)}` });
+      reload();
+    } catch (e) {
+      setNotice({ kind: "warn", text: failedText(`${p.symbol} was not recorded as closed.`, e) });
+    }
+  }
+
   const byId = new Map((list ?? []).map((p) => [p.id, p]));
   const labels = accountsOn ? accountLabels(list) : [];
   const chosen = account !== null && labels.includes(account) ? account : null;
@@ -195,7 +205,7 @@ export default function PositionsV2(_props: PageProps = {}) {
       onDone={(text, ok) => { setShortAsk(null); setNotice({ kind: ok ? "done" : "warn", text }); reload(); }} />
   );
   const actions: RowActions = {
-    exitNowOn, canTrade, onExit: exitNow, onCheck: checkPrice, accounts: accountsOn,
+    exitNowOn, canTrade, onExit: exitNow, onCheck: checkPrice, accounts: accountsOn, onClosedAtBroker: closedAtBroker,
     group: fnoOn ? { onLeg: (p, hedge) => setGroupExit({ kind: "leg", tradeId: p.id, symbol: p.symbol, hedge, warning: null }),
       onGroup: (tradeId, title, legs) => setGroupExit({ kind: "group", tradeId, title, legs }) } : undefined,
     fno: fnoOn ? { facts: fno.facts, onAdd: (target, side) => setTicket({ target, side }), alertsOn: features.on("screener_v2"), onCompare: setCompare } : undefined,
@@ -363,6 +373,8 @@ export interface RowActions {
   canTrade: boolean;
   onExit: (p: TradeRecord) => void;
   onCheck: (p: TradeRecord, price: number) => void;
+  /** Owner 2 Dec: "Closed at my broker" on a LIVE position closed in his broker app (absent: not offered). */
+  onClosedAtBroker?: (p: TradeRecord, price: number) => void;
   /** M45 MB-7 (`multi_account`): show the row's simulated PAPER account as a badge. Absent: the row is exactly as before. */
   accounts?: boolean;
   /** TT-8: the legs of one basket - "Exit this leg" (`hedge`: it protects an open sold leg, so the sheet warns first) and
@@ -646,8 +658,40 @@ export function PositionRowV2({ row, position, actions, prices = true, inGroup =
         <AskAiAbout ctx={{ symbol: position.symbol, object: { kind: "trade", id: position.id }, page: "positions" }} />
         {own && actions.fno?.alertsOn && actions.canTrade && <StructureAlertV2 legs={own} />}
         {actions.exitNowOn && position.mode === "LIVE" && <span className="text-t12 text-fg-muted">Close a live position in your broker&apos;s app.</span>}
+        {position.mode === "LIVE" && actions.canTrade && actions.onClosedAtBroker && <ClosedAtBrokerV2 position={position} onRecord={actions.onClosedAtBroker} />}
       </div>
     </li>
+  );
+}
+
+/** Owner 2 Dec: he closed this LIVE position in his broker app - he records it with his own exit price. The server asks his
+ *  broker first and refuses while the broker still holds it; nothing is ever sent to the broker from here. */
+function ClosedAtBrokerV2({ position, onRecord }: { position: TradeRecord; onRecord: (p: TradeRecord, price: number) => void }) {
+  const [open, setOpen] = useState(false);
+  const [raw, setRaw] = useState("");
+  const id = useId();
+  const price = Number(raw);
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setOpen(true)} data-testid="closed-at-broker" className={BUTTON_SECONDARY}>
+        Closed at my broker
+      </button>
+    );
+  }
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!(price > 0)) return;
+    onRecord(position, price);
+    setOpen(false);
+  };
+  return (
+    <form onSubmit={submit} className="flex flex-wrap items-center gap-space-2" data-testid="closed-at-broker-form">
+      <label htmlFor={id} className="text-t12 text-fg-muted">Your exit price</label>
+      <input id={id} inputMode="decimal" value={raw} onChange={(e) => setRaw(e.target.value)}
+        className="h-11 w-24 rounded-control border border-border bg-surface-2 px-space-2 text-t14 font-tabular text-fg focus:border-brand focus:outline-none" />
+      <button type="submit" disabled={!(price > 0)} className={BUTTON_SECONDARY}>Record</button>
+      <button type="button" onClick={() => setOpen(false)} className={BUTTON_SECONDARY}>Cancel</button>
+    </form>
   );
 }
 

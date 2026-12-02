@@ -331,3 +331,16 @@ def test_owner_1_dec_each_index_carries_its_daily_chart_and_the_pdf_draws_it(see
     assert with_chart.startswith(b"%PDF") and len(with_chart) > len(without)
     assert b"NIFTY 50 Daily chart, last close 2026-11-06" in with_chart
     assert index_chart({k: v for k, v in idx.items() if k != "chart"}, palette()) is None   # a report stored before: no chart
+
+
+def test_owner_2_dec_a_first_entry_without_an_nse_close_does_not_stop_the_report(seeded):
+    """Owner 2 Dec: 'No end-of-day close is stored yet for the report's first symbol' - a BSE index (no NSE daily file)
+    or a typo first in the list stopped the whole report. The newest close of the first entry that has one is used."""
+    async def newest(entries):
+        async with _session_factory() as session:
+            return await job.newest_close_of(session, entries)
+    assert _run(newest(["SENSEX", "NO SUCH INDEX", "NIFTY 50", "NIFTY 50 CONSTITUENTS"])) == DAY
+    assert _run(newest(["SENSEX"])) is None
+    _setting(["SENSEX", "NIFTY 50"], user_id=1)
+    _flags(shared_daily_report=True)
+    assert _due(datetime(2026, 11, 6, 15, 0, tzinfo=UTC)) == DAY

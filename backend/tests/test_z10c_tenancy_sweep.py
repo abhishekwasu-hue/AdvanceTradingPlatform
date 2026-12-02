@@ -110,6 +110,9 @@ REAL_ID_PARAMS = ("member_id", "invite_id", "target_id")
 # Id routes where tenant A's own request may still be a 404 / 422, and why the other organisation's 403/404 on them
 # still proves something (or what the route really keys on).
 A_CONTROL_EXCEPTIONS: Dict[Tuple[str, str], str] = {
+    ("GET", "/api/deployments/{deployment_id}/vision/{report_id}"):
+        "the planted vision_reports row is a proposal report, not a bot_view request on that bot, so the route answers "
+        "404 by design; the other organisation still gets 404 (BOT-VISION V3; tests/test_bot_vision_v3.py serves a real one)",
     ("POST", "/api/news-feed/items/{item_id}/feedback"):
         "item_id names a shared news-feed item (platform data, not a tenant row) - each member's verdict is its own row",
     ("POST", "/api/paper/fno/group-exits/{exit_id}/edit"):

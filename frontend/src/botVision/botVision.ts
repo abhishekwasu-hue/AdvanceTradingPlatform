@@ -52,3 +52,23 @@ export function drawnSummary(d: Drawables): string {
   if (d.zones.length) parts.push(`${d.zones.length} ${d.zones.length === 1 ? "area" : "areas"} its rules read`);
   return parts.join(" · ");
 }
+
+// --- V3: the AI reading on his own key (POST /deployments/{id}/vision, then the request's state) ------------------------
+
+export interface VisionRequest { id: number; status: "pending" | "running" | "ok" | "skipped" | "failed"; reason: string | null;
+  report: string | null; telegram: string | null; provider: string | null; model: string | null }
+
+export const requestVision = (deploymentId: number) =>
+  request<VisionRequest>(`/deployments/${deploymentId}/vision`, { method: "POST" });
+export const fetchVision = (deploymentId: number, id: number) => request<VisionRequest>(`/deployments/${deploymentId}/vision/${id}`);
+
+/** Done: the report (or the plain reason) is final and no more polling is needed. */
+export const visionDone = (v: VisionRequest | null) => !!v && ["ok", "skipped", "failed"].includes(v.status);
+
+/** One short line for the chip next to the button. */
+export function visionChip(v: VisionRequest | null): { text: string; tone: "neutral" | "up" | "warn" } {
+  if (!v) return { text: "", tone: "neutral" };
+  if (v.status === "pending" || v.status === "running") return { text: "Sent to your AI - reading the chart…", tone: "neutral" };
+  if (v.status === "ok") return { text: v.telegram === "sent" ? "Done · sent to your Telegram" : "Done", tone: "up" };
+  return { text: v.status === "skipped" ? "Not read by the AI" : "The AI could not read it", tone: "warn" };
+}

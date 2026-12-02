@@ -1005,6 +1005,48 @@ async def bot_drawables(
     return await for_deployment(session, user, record)
 
 
+async def _vision_gate(session: AsyncSession, user: User) -> None:
+    from app.bot_vision import FLAG
+    from app.platform.controls import flag_enabled
+    for name in ("ui_v2", FLAG):
+        if not await flag_enabled(session, name, user.tenant_id):
+            raise HTTPException(status_code=404, detail="Not found", headers={"X-Feature-Disabled": name})
+
+
+@router.post("/{deployment_id}/vision")
+async def bot_vision_request(
+    deployment_id: int, user: User = Depends(require_trader), session: AsyncSession = Depends(get_session),
+) -> dict:
+    """BOT-VISION V3 (owner 2 Dec): the Vision button - queue the AI reading of this bot's chart for the caller, on the
+    caller's own AI key, delivered in the app and on his own Telegram chat. One request per bot and closed bar: pressing
+    again on the same bar returns the same request. The worker makes the call; nothing here orders anything."""
+    from app.bot_vision.drawables import for_deployment
+    from app.bot_vision.service import enqueue, view
+    await _vision_gate(session, user)
+    record = await _get_owned_or_404(deployment_id, user, session)
+    drawn = await for_deployment(session, user, record)
+    if not drawn.get("available"):
+        raise HTTPException(status_code=409, detail=drawn.get("reason") or "This bot cannot be drawn right now")
+    row = await enqueue(session, user, record, drawn.get("as_of"))
+    await session.commit()
+    return view(row)
+
+
+@router.get("/{deployment_id}/vision/{report_id}")
+async def bot_vision_report(
+    deployment_id: int, report_id: int, user: User = Depends(get_current_user), session: AsyncSession = Depends(get_session),
+) -> dict:
+    """BOT-VISION V3: the caller's own Vision request on this bot - its state and, when done, its report."""
+    from app.bot_vision.service import deployment_of, view
+    from app.db.models import VisionReportRecord
+    await _vision_gate(session, user)
+    await _get_owned_or_404(deployment_id, user, session)
+    row = await session.get(VisionReportRecord, report_id)
+    if row is None or row.user_id != user.id or row.tenant_id != user.tenant_id or deployment_of(row) != deployment_id:
+        raise HTTPException(status_code=404, detail="Not found")
+    return view(row)
+
+
 @router.post("/{deployment_id}/pause", response_model=DeploymentResponse)
 async def pause_deployment(
     deployment_id: int, request: DeploymentActionRequest = DeploymentActionRequest(),

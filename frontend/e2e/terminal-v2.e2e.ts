@@ -2171,6 +2171,19 @@ test.describe("v2 terminal BOT-VISION V2: the Vision button", () => {
         expect(asked).toBe(1);
         if (width < 600) await expectPhoneLayout(page);
         if (BOT_VISION_SHOTS) await page.screenshot({ path: `${BOT_VISION_SHOTS}/view-${width}-${theme}.png` });
+        // V3: Send to AI - the request is queued, then its report is shown (here: done and sent to Telegram)
+        let polled = 0;
+        await page.route(/\/api(?:\/v1)?\/deployments\/7\/vision$/, (r) => r.fulfill({ json: { id: 41, status: "pending", reason: null, report: null,
+          telegram: null, provider: "anthropic", model: "claude-haiku-5-5" } }));
+        await page.route(/\/api(?:\/v1)?\/deployments\/7\/vision\/41$/, (r) => { polled += 1; return r.fulfill({ json: { id: 41, status: "ok", reason: null,
+          telegram: "sent", provider: "anthropic", model: "claude-haiku-5-5",
+          report: "🔭 Vision on Opening Range Breakout · NIFTY 50 15m\nAI reading: trend down · price at a seller area · pullback losing momentum\n✅ agrees with the bot: the bot read the same seller area\nPrimary: the fall resumes · cancelled beyond S4 (24,310.00)\nPlan (your settings): Entry 24,100.00 ✅ | Your stop 24,220.00 ⚠️ a little wide | Your target 23,880.00 ✅\nAI on your own key (anthropic claude-haiku-5-5). Comment only - it never places, blocks or changes an order." } }); });
+        await view.locator("[data-ai-send]").click();
+        await expect(view.locator("[data-ai-chip]")).toContainText("Done · sent to your Telegram", { timeout: 10_000 });
+        await expect(view.locator("[data-ai-report] li")).toHaveCount(6);
+        expect(polled).toBeGreaterThanOrEqual(1);
+        if (width < 600) await expectPhoneLayout(page);
+        if (BOT_VISION_SHOTS) await page.screenshot({ path: `${BOT_VISION_SHOTS}/ai-${width}-${theme}.png` });
       });
     }
   }

@@ -53,3 +53,16 @@ describe("BOT-VISION V2: the bot's own logic on its chart", () => {
     expect(renderToStaticMarkup(<VisionButtonV2 name="ORB" onClick={() => undefined} />)).toContain("min-h-11");   // phone tap size
   });
 });
+
+describe("BOT-VISION V3: the AI reading's state", () => {
+  const req = (status: string, extra = {}) => ({ id: 1, status, reason: null, report: null, telegram: null, provider: null, model: null, ...extra }) as never;
+  it("is done only when final, and says so in one plain line", async () => {
+    const { visionChip, visionDone } = await import("./botVision");
+    expect(visionDone(req("pending"))).toBe(false);
+    expect(visionDone(req("ok"))).toBe(true);
+    expect(visionChip(req("running")).text).toContain("reading the chart");
+    expect(visionChip(req("ok", { telegram: "sent" }))).toEqual({ text: "Done · sent to your Telegram", tone: "up" });
+    expect(visionChip(req("skipped")).tone).toBe("warn");
+    expect(callWords(visionChip(req("ok")).text)).toEqual([]);
+  });
+});

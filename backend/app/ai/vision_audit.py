@@ -88,7 +88,8 @@ STATUS_PENDING, STATUS_RUNNING, STATUS_OK, STATUS_SKIPPED, STATUS_FAILED = "pend
 # BYOK-V3 subjects
 FLAG_V3 = "vision_byok_v3"
 KIND_PROPOSAL, KIND_SCAN, KIND_DAILY = "proposal", "scan_alert", "daily_review"
-KINDS = (KIND_PROPOSAL, KIND_SCAN, KIND_DAILY)
+KIND_BOT_VIEW = "bot_view"                # BOT-VISION V3: the Vision button on one of his bots (app/bot_vision/service.py)
+KINDS = (KIND_PROPOSAL, KIND_SCAN, KIND_DAILY, KIND_BOT_VIEW)
 DAILY_STALE_AFTER = timedelta(hours=12)   # a daily review not audited within this is dropped (the next day queues anew)
 IST = ZoneInfo("Asia/Kolkata")
 FINAL = (STATUS_OK, STATUS_SKIPPED, STATUS_FAILED)
@@ -606,14 +607,19 @@ async def _deliver_telegram(session: AsyncSession, row: VisionReportRecord, owne
         token = ""
 
 
-async def _call_provider(session: AsyncSession, row: VisionReportRecord, owner: User, provider: str, model: str, ctx: Context, png: bytes, *,
-                         client: Optional[Any], now: datetime) -> Tuple[Optional[str], Optional[str], float]:
-    """(answer text, sanitised error, cost) - ONE call with the row owner's own key, metered on that key."""
+async def _call_provider(session: AsyncSession, row: VisionReportRecord, owner: User, provider: str, model: str, ctx: Optional[Context], png: bytes, *,
+                         client: Optional[Any], now: datetime, system: str = SYSTEM, user_text: Optional[str] = None,
+                         max_tokens: int = MAX_TOKENS, prompt_version: str = PROMPT_VERSION,
+                         ) -> Tuple[Optional[str], Optional[str], float]:
+    """(answer text, sanitised error, cost) - ONE call with the row owner's own key, metered on that key. BOT-VISION V3
+    passes its own `system` / `user_text` / `max_tokens` / `prompt_version` (the defaults are the proposal audit's)."""
     from app.secrets_store.envelope import ensure_tenant_key
     record = await byok.get_key(session, owner, provider)          # the owner's row only (user id AND tenant id)
     if record is None:
         return None, byok.REASON_NO_KEY, 0.0
-    user_text = ctx.user_text()
+    if user_text is None:
+        assert ctx is not None
+        user_text = ctx.user_text()
     key = ""
     result: Optional[Completion] = None
     text: Optional[str] = None
@@ -624,7 +630,7 @@ async def _call_provider(session: AsyncSession, row: VisionReportRecord, owner: 
         key = byok.open_key(record, user=owner)
         llm = ai_providers.build_byok_provider(provider, key, model, client=client)
         called = True
-        result = await llm.complete_full(SYSTEM, user_text, max_tokens=MAX_TOKENS, image_png=png)
+        result = await llm.complete_full(system, user_text, max_tokens=max_tokens, image_png=png)
         text = result.text
     except byok.KeyBindingError as exc:
         error = byok.sanitize_error(str(exc), [key])
@@ -642,8 +648,8 @@ async def _call_provider(session: AsyncSession, row: VisionReportRecord, owner: 
                                 cache_read_tokens=result.cache_read_tokens, cache_write_tokens=result.cache_write_tokens).amount
     if called:
         await log_call(session, tenant_id=owner.tenant_id, user_id=owner.id, feature=FEATURE, provider=provider,
-                       model=(result.model if result is not None and result.model else model), prompt_version=PROMPT_VERSION,
-                       system=SYSTEM, user=user_text, response=text if error is None else None,
+                       model=(result.model if result is not None and result.model else model), prompt_version=prompt_version,
+                       system=system, user=user_text, response=text if error is None else None,
                        status="ok" if error is None else f"error: {error}", result=result, cost_usd=cost, billed_to_user_key=True)
         record.last_used_at = now
     return text, error, cost
@@ -657,6 +663,10 @@ def _finish(row: VisionReportRecord, status: str, *, reason: Optional[str] = Non
 
 async def _audit(session: AsyncSession, row: VisionReportRecord, *, client: Optional[Any], telegram: Optional[httpx.AsyncClient],
                  loader: Optional[CandleLoader], now: datetime) -> None:
+    if row.subject_kind == KIND_BOT_VIEW:
+        from app.bot_vision.service import audit as bot_view_audit
+        await bot_view_audit(session, row, client=client, telegram=telegram, now=now)
+        return
     if row.subject_kind in (KIND_SCAN, KIND_DAILY):
         await _audit_subject(session, row, client=client, telegram=telegram, loader=loader, now=now)
         return

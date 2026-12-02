@@ -12,8 +12,23 @@ export type Direction = "up" | "down" | "range" | "mixed" | "none";
 export type Tone = "up" | "down" | "neutral" | "warn";
 
 export interface ConclusionLine { text: string; tone: Tone; kind: "signal" | "data" | "record"; source: string; as_of: string | null }
+/** The Chart section as a glance (owner 2 Dec): the structure headline and the stored areas as a ladder around the last
+ * closed price. The same facts as the section's lines; every area range passed the signal language on the server. */
+export interface ChartArea {
+  side: "buyer" | "seller"; acts_as: "buyer" | "seller"; low: number; high: number; range: string;
+  state: string; state_short: string; state_words: string; timeframe: string;
+  where: "above" | "below" | "inside" | null; next: boolean; commitment: boolean;
+}
+export interface ChartView {
+  tf_words: string; direction: Direction; weak: boolean; structure_words: string;
+  event: string | null; event_direction: "up" | "down" | null;
+  price: number | null; price_text: string | null; areas: ChartArea[];
+  trend: { words: string; direction: Direction } | null;
+}
 export interface ConclusionSection {
   key: string; title: string; status: "ok" | "stale" | "na"; source: string; as_of: string | null; lines: ConclusionLine[]; note: string | null;
+  /** The Chart section's glance (the lines stay for the summary and older readers). */
+  view?: ChartView;
   /** The chart is still being built: "being read", not "not available". */
   busy?: boolean;
 }

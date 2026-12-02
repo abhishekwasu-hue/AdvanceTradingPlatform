@@ -125,7 +125,61 @@ def chart_section(read: Mapping[str, Any], symbol: str, tf: str) -> Section:
             out.append(line(f"Commitment candle at the {L.area_label(side, float(area['low']), float(area['high']))}.",
                             tone="up" if side == "buyer" else "down", kind="signal", source=SOURCE_CHART,
                             as_of=commit.get("bar_end") or as_of))
-    return section("chart", "Chart", SOURCE_CHART, as_of=as_of, lines=signal_lines(out, symbol))
+    sec = section("chart", "Chart", SOURCE_CHART, as_of=as_of, lines=signal_lines(out, symbol))
+    sec["view"] = chart_view(read, symbol, tf)
+    return sec
+
+
+STATE_SHORT = {"fresh": "Fresh", "tested": "Tested", "flipped": "Flipped"}
+OTHER_SIDE = {"buyer": "seller", "seller": "buyer"}
+
+
+def chart_view(read: Mapping[str, Any], symbol: str, tf: str) -> dict[str, Any]:
+    """The Chart section as a glance (owner 2 Dec, "attractive and catchy, so the decision is easy"): the structure as a
+    headline, the last closed price and the stored areas as a ladder around it - the nearest area above and below
+    marked. The same facts as the lines (nothing new is read or decided here); every area text passes the signal
+    language for his own symbol or the area is left out. A flipped area acts on the other side (its state words)."""
+    own = [symbol] if symbol else []
+    st = read.get("structure") or {}
+    direction = str(st.get("direction") or "none")
+    last = st.get("last_event") or {}
+    event = EVENT_WORDS.get(str(last.get("type") or ""))
+    close = read.get("close")
+    price = float(close) if isinstance(close, (int, float)) else None
+    commit = read.get("commitment") or {}
+    c_area = commit.get("area") or {}
+    areas: list[dict[str, Any]] = []
+    for area in read.get("areas") or []:
+        side = AREA_SIDE.get(str(area.get("role") or "").lower())
+        if side is None or area.get("low") is None or area.get("high") is None:
+            continue
+        lo, hi = sorted((float(area["low"]), float(area["high"])))
+        text = L.area_label(side, lo, hi)
+        if L.check(text, "signal_own", own_symbols=own):
+            continue
+        state = str(area.get("state") or "")
+        where = None if price is None else "above" if lo > price else "below" if hi < price else "inside"
+        areas.append({"side": side, "acts_as": OTHER_SIDE[side] if state == "flipped" else side, "low": lo, "high": hi,
+                      "range": text.split(": ", 1)[1], "state": state, "state_short": STATE_SHORT.get(state, ""),
+                      "state_words": area.get("state_words") or "", "timeframe": _tf_words(str(area.get("timeframe") or "")),
+                      "where": where, "next": False,
+                      "commitment": bool(commit) and c_area.get("low") is not None
+                      and sorted((float(c_area["low"]), float(c_area["high"]))) == [lo, hi]})
+    areas.sort(key=lambda a: (a["high"], a["low"]), reverse=True)
+    above = [a for a in areas if a["where"] == "above"]
+    below = [a for a in areas if a["where"] == "below"]
+    if above:
+        min(above, key=lambda a: a["low"])["next"] = True
+    if below:
+        max(below, key=lambda a: a["high"])["next"] = True
+    pull = read.get("pullback") or {}
+    trend = None
+    if pull.get("available") and pull.get("words") and not L.check(str(pull["words"]), "signal_own", own_symbols=own):
+        trend = {"words": str(pull["words"]), "direction": {"UP": "up", "DOWN": "down"}.get(str(pull.get("trend") or ""), "none")}
+    return {"tf_words": _tf_words(tf), "direction": structure_direction(direction), "weak": direction.endswith("(weak)"),
+            "structure_words": STRUCTURE_WORDS.get(direction, "not formed yet"),
+            "event": event, "event_direction": last.get("direction") if last.get("direction") in ("up", "down") else None,
+            "price": price, "price_text": None if price is None else L.group_in(price), "areas": areas, "trend": trend}
 
 
 def chart_reading(read: Mapping[str, Any], tf: str) -> dict[str, Any] | None:

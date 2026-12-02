@@ -2,6 +2,7 @@ import { CandlestickChart, ChevronRight, Layers, ListChecks, RefreshCw, ShieldCh
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cx } from "../components/primitives/cx";
 import { expiryLabel } from "../trading/model";
+import { ChartGlanceV2 } from "./ChartGlanceV2";
 import {
   chipLabel, costText, fetchConclusion, glyph, segments, shortTime, summarizeConclusion, toneOf, type Conclusion, type ConclusionSection,
   type ConclusionSummary, type Reading,
@@ -236,6 +237,12 @@ function SectionV2({ s }: { s: ConclusionSection }) {
         </span>
         <span className="text-t12 font-normal text-fg-muted">{shortTime(s.as_of)}</span>
       </summary>
+      {s.view ? (
+        <div className="pl-space-4">
+          <ChartGlanceV2 v={s.view} />
+          {s.note && <p className="mt-space-1 text-t12 text-fg-muted">{s.note}</p>}
+        </div>
+      ) : (
       <ul className="mt-space-1 space-y-space-1 pl-space-4">
         {s.lines.map((l, i) => (
           <li key={i} data-line-kind={l.kind} className={cx("flex gap-space-2", toneOf(l.tone).text)}>
@@ -245,6 +252,7 @@ function SectionV2({ s }: { s: ConclusionSection }) {
         ))}
         {s.note && <li className="text-t12 text-fg-muted">{s.note}</li>}
       </ul>
+      )}
     </details>
   );
 }

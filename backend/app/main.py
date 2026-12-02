@@ -38,6 +38,7 @@ from app.beta.routes import feedback_router, pwa_router
 from app.billing.routes import admin_router as billing_admin_router
 from app.billing.routes import router as billing_router
 from app.billing.routes import webhook_router as billing_webhook_router
+from app.bot_vision.routes import router as bot_vision_router
 from app.brokers.available_routes import router as broker_available_router
 from app.brokers.connect import router as broker_connect_router
 from app.brokers.routes import router as broker_router
@@ -387,6 +388,7 @@ app.include_router(invite_requests_admin_router)  # M95 PR-3: the admin list of 
 app.include_router(google_auth_router)   # GS-1 / M73: sign-in providers (Google, Facebook; 404 until credentials are set)
 app.include_router(broker_router)
 app.include_router(broker_connect_router)   # P2a: simple broker connect (catalog, connections, connect, renew)
+app.include_router(bot_vision_router)   # BOT-VISION V5: the AI's scorecard, his feedback and lessons
 app.include_router(strategy_chart_router)  # Phase AO: strategies drawn on the chart
 app.include_router(trading_router)
 app.include_router(performance_router)   # REV-1 M2: the Performance page - the user's own trades only

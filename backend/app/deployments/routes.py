@@ -1037,14 +1037,16 @@ async def bot_vision_report(
     deployment_id: int, report_id: int, user: User = Depends(get_current_user), session: AsyncSession = Depends(get_session),
 ) -> dict:
     """BOT-VISION V3: the caller's own Vision request on this bot - its state and, when done, its report."""
+    from app.bot_vision.learning import reading_view
     from app.bot_vision.service import deployment_of, view
-    from app.db.models import VisionReportRecord
+    from app.db.models import BotVisionReadingRecord, VisionReportRecord
     await _vision_gate(session, user)
     await _get_owned_or_404(deployment_id, user, session)
     row = await session.get(VisionReportRecord, report_id)
     if row is None or row.user_id != user.id or row.tenant_id != user.tenant_id or deployment_of(row) != deployment_id:
         raise HTTPException(status_code=404, detail="Not found")
-    return view(row)
+    reading = await session.scalar(select(BotVisionReadingRecord).where(BotVisionReadingRecord.report_id == row.id))
+    return {**view(row), "reading": reading_view(reading)}
 
 
 @router.post("/{deployment_id}/pause", response_model=DeploymentResponse)

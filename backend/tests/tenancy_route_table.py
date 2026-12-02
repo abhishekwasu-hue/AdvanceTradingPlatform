@@ -37,6 +37,8 @@ S_OWN_SIGN_IN_WAYS = ("self: the caller's own linked sign-in providers (M73 Sett
                       "account, or unlink one (refused when it is the last way to sign in)")
 P_INVITE_REQUEST = ("public: \"Ask for an invite\" (M95-Q3) - an e-mail and an optional note stored for the admin, only while "
                     "self_signup is OFF; per-IP limited; the same 202 for every accepted call; no data returned")
+S_OWN_VISION = ("self: the caller's own ✅ / ❌ on, or Use / Remove of the lesson of, one of the caller's own AI readings of a bot "
+                "chart (BOT-VISION V5); never an order")
 P_PAYMENT_WEBHOOK = "public: payment provider webhook, verified by its signature"
 P_PLANS = "public: the plan catalogue"
 P_OAUTH_CALLBACK = "public: the broker's OAuth redirect; the signed state parameter names the organisation"
@@ -613,6 +615,9 @@ ROUTE_TABLE: Dict[Tuple[str, str], str] = {
     ("GET", "/api/deployments/{deployment_id}/drawables"): "member",
     ("POST", "/api/deployments/{deployment_id}/vision"): "trader",
     ("GET", "/api/deployments/{deployment_id}/vision/{report_id}"): "member",
+    ("GET", "/api/bot-vision/scorecard"): "member: the caller's own AI readings and costs only (BOT-VISION V5)",
+    ("POST", "/api/bot-vision/readings/{reading_id}/feedback"): S_OWN_VISION,
+    ("POST", "/api/bot-vision/readings/{reading_id}/lesson"): S_OWN_VISION,
     ("GET", "/api/setup-recall/trades/{trade_id}"): "member: the caller's own trade (tenant and user, else 404); matches only his own closed trades; bot timeframes from the organisation's own bots",
     ("GET", "/api/setup-recall/proposals/{action_id}"): "member: an entry proposal of the caller's organisation that is his own or organisation-wide (else 404); matches only his own closed trades",
     ("GET", "/api/paper/report-card"): "member: the caller's own closed PAPER trades only (tenant and user); bot names from the organisation's own bots",

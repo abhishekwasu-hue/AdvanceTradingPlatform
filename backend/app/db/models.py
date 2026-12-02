@@ -2923,6 +2923,42 @@ class VisionReportRecord(Base):
     finished_at: Mapped[datetime | None] = mapped_column(_TZ_DATETIME, nullable=True)
 
 
+class BotVisionReadingRecord(Base):
+    """BOT-VISION T6 / T7 / R6 (owner 2 Dec, docs/plans/BOT-VISION-PLAN.md): one AI reading of one of his bots' charts,
+    kept so the AI's work can be judged and learned from. The market judges it on later closed bars (`outcome`: open ->
+    right / wrong / undecided: the alternate's cancel swing crossed first = right, the primary's = wrong); he may judge it
+    too (`feedback` agree / disagree, his overrides the market's in the scorecard); a wrong reading gets its own lesson
+    (`lesson_state` trial -> live only by his tap, removed by his tap). His own rows only; nothing here orders anything."""
+
+    __tablename__ = "bot_vision_readings"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tenant_id: Mapped[int] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    report_id: Mapped[int | None] = mapped_column(ForeignKey("vision_reports.id", ondelete="SET NULL"), nullable=True, unique=True)
+    deployment_id: Mapped[int | None] = mapped_column(ForeignKey("strategy_deployments.id", ondelete="SET NULL"), nullable=True, index=True)
+    symbol: Mapped[str] = mapped_column(String(50), nullable=False)
+    exchange: Mapped[str] = mapped_column(String(10), nullable=False, default="NSE")
+    timeframe: Mapped[str] = mapped_column(String(10), nullable=False)
+    bar_t: Mapped[str | None] = mapped_column(String(40), nullable=True)               # the last closed bar the AI read
+    trend: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    pattern: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    compare: Mapped[str | None] = mapped_column(String(10), nullable=True)              # agree / partly / disagree
+    primary_cancel: Mapped[float | None] = mapped_column(Float, nullable=True)
+    primary_kind: Mapped[str | None] = mapped_column(String(4), nullable=True)          # high / low (the swing's kind)
+    alternate_cancel: Mapped[float | None] = mapped_column(Float, nullable=True)
+    alternate_kind: Mapped[str | None] = mapped_column(String(4), nullable=True)
+    reading_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    cost_usd: Mapped[float] = mapped_column(Float, nullable=False, default=0.0, server_default="0")
+    outcome: Mapped[str] = mapped_column(String(10), nullable=False, default="open", server_default="open", index=True)
+    judged_at: Mapped[datetime | None] = mapped_column(_TZ_DATETIME, nullable=True)
+    feedback: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    feedback_note: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    lesson: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    lesson_state: Mapped[str] = mapped_column(String(8), nullable=False, default="none", server_default="none")
+    created_at: Mapped[datetime] = mapped_column(_TZ_DATETIME, default=_utcnow, nullable=False)
+
+
 class ChartAnalysisRecord(Base):
     """Analyze a chart (docs/design/CHART_ANALYZE.md, flag `chart_analyze`): one chart image a user uploaded or linked,
     and its analysis. Owned by one user of one organisation; nobody else reads it. The image is stored privately on the

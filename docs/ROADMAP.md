@@ -87,6 +87,7 @@ LIVE stays OFF (the owner's switch). Marketplace, public API, self-signup and pa
 | CP-FIX | Copilot fix pack (owner 28 Oct; full text to be filed from the owner's message) | ATP_ORDER_CP_FIX.md (stub) | as its order says |
 | OI-V2 | OI banner v2 (owner 28 Oct; full text to be filed) - the regime hysteresis gap is AUD-V5 | ATP_ORDER_OI_V2.md (stub) | as its order says |
 | PX-1 | Prices everywhere / after hours (owner 28 Oct; full text to be filed) - P1 = AUD-V2 | ATP_ORDER_PX_1.md (stub) | as its order says |
+| AMW-BOT | AMW A1 chart-analysis engine as a trading bot: ON by default in PAPER, its analysis drawn automatically on the live chart, only the indicators its strategy uses (owner 2 Dec) | ATP_ORDER_AMW_A1_BOT.md; plan docs/plans/AMW-BOT-PLAN.md | Part A (atp-private provider + parity) and Part B (loader, bot on the runner, chart layer, bot page) merged; flag decided; deployed; owner ✅ on the live chart |
 
 ### Phase AUD — Complete audit: verify -> grade -> differentiate (owner 28 Oct)
 Order: V -> G1 -> T1-T3 -> G2 -> T4+; max 5 in progress; one PR per group. Source: ATP_ORDER_AUDIT_28OCT.md; evidence: docs/design/AUDIT_28OCT.md.
@@ -205,6 +206,7 @@ Order: FN0 first (audit, no code), then FN1 -> FN7 as listed; max 3 in progress;
 ## Status table (the session keeps this current; one line per item)
 | ID | Status | Next action | PR |
 |---|---|---|---|
+| AMW-BOT | Step 0: audit + plan (docs/plans/AMW-BOT-PLAN.md) | Part A1 bridge in atp-private, then B1 loader | docs PR claude/amw-bot-order |
 | UI-H | superseded 6 Nov (RT6-1: Wave 0 merged #510, the page waves done in UX-2 / UI-28; W0-4 moves to UI-H-BUG) | Wave 0 fixes ✅ (25 Oct), #510 merging; page waves carry H9 (phone titles never truncated, e.g. "Sectors & ind…") and W0-4 (ISO dates -> "27 Oct 2026"); then Wave 1 | #503, #510 |
 | UI-H-BUG | merged #505-#509; waits for deploy + owner check of C1 / B1 (audit 6 Nov) | bug lane: C1 (merged #506: history ends at the last session close, empty state with its reason, `atp.sh probe-candles`), B2a/B2b (merged #507: "as of" the last session close, "Spot: last close", `atp.sh probe-chain`), B3+B4+Orders time (merged #508), A1 (merged #505), B1 (#509: own-broker chain reads = the user's session snapshots; Analyses / Charts / OI reads no longer refused) - small PRs, each with proof | C1: #506; B2: #507; B3/B4: #508; A1: #505; B1: #509 |
 | UI-H-CA | superseded by UI-28 (CA6-1 hues -> U4 one accent, owner ✅ 30 Oct) | CA1-CA8 ✅ (25 Oct); fix CA6-1 distinct bottom-nav hues (Today blue, Charts violet, Signals amber, My trades pink, More teal; AA + colour-blind check), Option chain spot = chart feed check; then merge #534 | #534 |

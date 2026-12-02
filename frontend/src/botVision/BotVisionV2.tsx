@@ -34,7 +34,7 @@ export function BotVisionSheetV2({ deploymentId, name, onClose, load = fetchDraw
   }, [deploymentId, load]);
   const open = deploymentId !== null;
   return (
-    <Sheet open={open} onOpenChange={(v) => { if (!v) onClose(); }} title={`Bot view: ${data?.bot.name ?? name}`} wide
+    <Sheet open={open} onOpenChange={(v) => { if (!v) onClose(); }} title={`Bot view: ${data?.bot.name ?? name}`} wide bigClose
       description={data ? `${data.bot.symbol} · ${data.bot.timeframe}` : undefined}>
       <div data-bot-view={deploymentId ?? ""} className="flex min-h-0 flex-1 flex-col gap-space-2">
         {failed && <p className="text-t13 text-fg-muted" data-bot-view-state="error">The bot's logic could not be read right now. Try again in a moment.</p>}

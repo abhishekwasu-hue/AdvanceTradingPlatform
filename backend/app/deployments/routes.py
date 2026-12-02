@@ -988,6 +988,23 @@ async def why_no_trade(
     return {"deployment_id": record.id, "rows": await why.recent(session, record.id, limit)}
 
 
+@router.get("/{deployment_id}/drawables")
+async def bot_drawables(
+    deployment_id: int, user: User = Depends(get_current_user), session: AsyncSession = Depends(get_session),
+) -> dict:
+    """BOT-VISION V1 (owner 2 Dec): the bot's own logic as chart marks on its own closed bars - its indicators, signal /
+    entry / exit markers, levels and the open trade with his own stop / target. Behind `bot_vision_button` and `ui_v2`
+    (404 while off); the organisation's own deployments only. Reads only: nothing is stored or ordered."""
+    from app.bot_vision import FLAG
+    from app.bot_vision.drawables import for_deployment
+    from app.platform.controls import flag_enabled
+    for name in ("ui_v2", FLAG):
+        if not await flag_enabled(session, name, user.tenant_id):
+            raise HTTPException(status_code=404, detail="Not found", headers={"X-Feature-Disabled": name})
+    record = await _get_owned_or_404(deployment_id, user, session)
+    return await for_deployment(session, user, record)
+
+
 @router.post("/{deployment_id}/pause", response_model=DeploymentResponse)
 async def pause_deployment(
     deployment_id: int, request: DeploymentActionRequest = DeploymentActionRequest(),

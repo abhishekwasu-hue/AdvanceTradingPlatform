@@ -32,7 +32,7 @@ function Shell({ side, open, onOpenChange, title, description, children, footer,
               {description ? <RD.Description className="mt-1 text-sm text-fg-muted">{description}</RD.Description>
                 : <RD.Description className="sr-only">{typeof title === "string" ? title : "Dialog"}</RD.Description>}
             </div>
-            <RD.Close aria-label="Close" className="rounded p-1 text-fg-muted hover:bg-surface-2 hover:text-fg"><X size={16} /></RD.Close>
+            <RD.Close aria-label="Close" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded p-1 text-fg-muted hover:bg-surface-2 hover:text-fg md:min-h-0 md:min-w-0"><X size={16} /></RD.Close>
           </div>
           <div className={cx("min-h-0 flex-1 overflow-y-auto text-sm", fill ? "flex flex-col px-space-3 py-space-3 md:px-5 md:py-4" : "px-5 py-4")}>{children}</div>
           {footer && <div className="flex justify-end gap-2 border-t border-border px-5 py-3">{footer}</div>}

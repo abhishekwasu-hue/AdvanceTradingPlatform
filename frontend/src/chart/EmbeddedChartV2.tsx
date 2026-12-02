@@ -97,11 +97,13 @@ export interface EmbeddedChartV2Props {
    * read-only on the chart's level / band / marker layers - never on the user's drawings - with one "ATP reading"
    * toggle (on by default) and a small trend legend. */
   reading?: AtpReading | null;
+  /** BOT-VISION V2: the reading layer's name on its toggle and legend ("ATP reading" unless the host names it, e.g. "Bot view"). */
+  readingLabel?: string;
 }
 
 export default function EmbeddedChartV2({
   symbol, exchange = "NSE", levels, areas, timeframe: given, onTimeframe, openLink = true, className = "h-64", live: hostLive, onSymbol, symbolUniverse,
-  onEngine, emptyNote, screenId = null, drawing = true, toolbar = true, overlays: hostOverlays, onOverlays, onCandles, onRead, reading = null,
+  onEngine, emptyNote, screenId = null, drawing = true, toolbar = true, overlays: hostOverlays, onOverlays, onCandles, onRead, reading = null, readingLabel = "ATP reading",
 }: EmbeddedChartV2Props) {
   const { user } = useAuth();
   const [ownOverlays, setOwnOverlays] = useState<OverlayId[]>([]);
@@ -183,8 +185,8 @@ export default function EmbeddedChartV2({
           ...(screenId != null ? [{ id: "screen-overlay", label: "Screen overlay", title: screenShown ? "Hide the screen overlay" : "Show the screen overlay",
             moreLabel: screenShown ? "Hide the screen overlay" : "Show the screen overlay", pressed: screenShown, testId: "screen-overlay-button",
             icon: <Filter size={16} aria-hidden />, onClick: () => setScreenShown((v) => !v) }] : []),
-          ...(hasReading ? [{ id: "atp-reading", label: "ATP reading", title: readingShown ? "Hide ATP reading" : "Show ATP reading",
-            moreLabel: readingShown ? "Hide ATP reading" : "Show ATP reading", pressed: readingShown, testId: "atp-reading-button",
+          ...(hasReading ? [{ id: "atp-reading", label: readingLabel, title: readingShown ? `Hide ${readingLabel}` : `Show ${readingLabel}`,
+            moreLabel: readingShown ? `Hide ${readingLabel}` : `Show ${readingLabel}`, pressed: readingShown, testId: "atp-reading-button",
             icon: <Layers size={16} aria-hidden />, onClick: () => setReadingShown((v) => !v) }] : []),
           ...(openLink ? [{ id: "open", label: openLabel, icon: <ExternalLink size={16} aria-hidden />, to: openTo }] : []),
         ]} />}
@@ -211,7 +213,7 @@ export default function EmbeddedChartV2({
         )}
       </div>
       </div>
-      {readingOn && <ReadingLegend reading={reading!} />}
+      {readingOn && <ReadingLegend reading={reading!} label={readingLabel} />}
       {screenId != null && screenShown && <ScreenLegend state={screen} onShowTf={setTimeframe} />}
       {data.error && (
         <p role="status" className="flex flex-wrap items-center gap-x-space-2 border-t border-subtle px-space-3 py-space-1 text-t13 text-fg">

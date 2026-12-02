@@ -359,9 +359,19 @@ export function PositionsPanelV2({ read, exposure = null, canTrade, exitNowOn, f
       setNote({ kind: "warn", text: failedText(`We could not check the price of ${p.symbol}.`, e) });
     }
   }
+  async function closedAtBroker(p: TradeRecord, price: number) {
+    try {
+      const result = await api.closedAtBroker(p.id, price);
+      setNote({ kind: "done", text: `${p.symbol}: ${closedText(result.exit_price, result.pnl, result.exit_reason)}` });
+      onChanged();
+    } catch (e) {
+      setNote({ kind: "warn", text: failedText(`${p.symbol} was not recorded as closed.`, e) });
+    }
+  }
   const byId = new Map(list.map((p) => [p.id, p]));
   const actions: RowActions = {
     exitNowOn, canTrade, onExit: (p) => void exitNow(p), onCheck: (p, price) => void checkPrice(p, price),
+    onClosedAtBroker: (p, price) => void closedAtBroker(p, price),
     group: fnoOn && canTrade ? {
       onLeg: (p, hedge) => setGroupExit({ kind: "leg", tradeId: p.id, symbol: p.symbol, hedge, warning: null }),
       onGroup: (tradeId, title, legs) => setGroupExit({ kind: "group", tradeId, title, legs }),

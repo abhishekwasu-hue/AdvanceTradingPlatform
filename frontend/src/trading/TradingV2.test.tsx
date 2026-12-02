@@ -86,6 +86,15 @@ describe("UI2-9a exits (ADR-0004, UI-11)", () => {
     expect(text(live)).toContain("Close a live position in your broker's app.");
   });
 
+  it("owner 2 Dec: a LIVE position closed in the broker app offers 'Closed at my broker'; a PAPER one does not", () => {
+    const record = () => undefined;
+    expect(row(trade({ mode: "LIVE" }), { onClosedAtBroker: record })).toContain('data-testid="closed-at-broker"');
+    expect(text(row(trade({ mode: "LIVE" }), { onClosedAtBroker: record }))).toContain("Closed at my broker");
+    expect(row(trade(), { onClosedAtBroker: record })).not.toContain("closed-at-broker");                 // PAPER
+    expect(row(trade({ mode: "LIVE" }), { onClosedAtBroker: record, canTrade: false })).not.toContain("closed-at-broker");
+    expect(row(trade({ mode: "LIVE" }))).not.toContain("closed-at-broker");                              // not wired: as before
+  });
+
   it("with Exit now off, the price check by hand stays (it closes the position at a level it reaches)", () => {
     const html = row(trade(), { exitNowOn: false });
     expect(html).not.toContain("exit-now");

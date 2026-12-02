@@ -257,3 +257,73 @@ def test_the_stop_guard_never_invents_a_broker_stop():
     counts = {"checked": 0, "standing": 0, "rearmed": 0, "filled_pending": 0, "failed": 0}
     _run(stop_guard._guard_one(None, None, _Book(), trade("LONG", 0.05), {}, counts, user_id=None, source="test", product="NRML"))
     assert counts["no_own_stop"] == 1 and _Book.placed == []
+
+
+# --- 2b. "Closed at my broker" (owner 2 Dec) -----------------------------------------------------------------------------
+
+def test_closed_at_my_broker_books_his_price_only_when_the_broker_holds_none(monkeypatch):
+    """A LIVE position he closed in his broker app on an earlier day: today's book no longer proves it, so he records it.
+    Nothing is sent; the broker must hold no position on the symbol; his standing stop is cancelled; then it closes."""
+    from tests.test_auth_api import client
+    t = _tenant()
+    symbol = f"SENSEX{uuid.uuid4().hex[:6].upper()}PE"
+    trade_id = _live_trade(t["tenant_id"], t["user_id"], symbol=symbol, sl_order_id="SL-9")
+    still = _ReconBroker([_order("SL-9", symbol, OrderSide.SELL, 20, None, status="TRIGGER PENDING", order_type="SL-M")],
+                         positions=[BrokerPosition(symbol=symbol, exchange="BFO", quantity=20, average_price=100.0)])
+    holder = {"broker": still}
+
+    async def broker_for(session, trade):
+        return holder["broker"]
+    monkeypatch.setattr(pm, "broker_for_trade", broker_for)
+    url = f"/api/positions/{trade_id}/closed-at-broker"
+    out = client.post(url, headers=t["headers"], json={"exit_price": 39.2})
+    assert out.status_code == 409 and "still shows 20" in out.json()["detail"]                 # held at the broker: refused
+    holder["broker"] = None
+    assert "Log in to your broker" in client.post(url, headers=t["headers"], json={"exit_price": 39.2}).json()["detail"]
+    gone = _ReconBroker([_order("SL-9", symbol, OrderSide.SELL, 20, None, status="TRIGGER PENDING", order_type="SL-M")])
+    holder["broker"] = gone
+    assert client.post(url, headers=t["headers"], json={"exit_price": 0}).status_code == 422
+    ok = client.post(url, headers=t["headers"], json={"exit_price": 39.2})
+    assert ok.status_code == 200, ok.text
+    body = ok.json()
+    assert body["closed"] and body["exit_price"] == 39.2 and body["exit_reason"] == recon.RECORDED_BY_YOU
+    assert gone.cancelled == ["SL-9"]
+    assert client.post(url, headers=t["headers"], json={"exit_price": 39.2}).status_code == 409     # already closed
+    other = _tenant()
+    assert client.post(url, headers=other["headers"], json={"exit_price": 39.2}).status_code == 404
+
+
+def test_owner_2_dec_a_position_the_broker_no_longer_holds_is_closed_by_atp_itself_once_confirmed():
+    """Owner 2 Dec ("broker position read kelya nantar ATP ne swatahun changes karayla pahije"): no closing fill in today's
+    book (closed on an earlier day). The first read only notes it; a second read at least MISSING_CONFIRM_SECONDS later that
+    still finds it gone closes it at the last price ATP saw - never while the broker holds a symbol ATP does not know."""
+    t = _tenant()
+    symbol = f"SENSEX{uuid.uuid4().hex[:6].upper()}PE"
+    trade_id = _live_trade(t["tenant_id"], t["user_id"], symbol=symbol)
+
+    async def mark():
+        async with _session_factory() as session:
+            trade = await session.get(TradeRecord, trade_id)
+            trade.mark_price = 39.2
+            await session.commit()
+    _run(mark())
+    _, trades = _reconcile(t["tenant_id"], _ReconBroker([]))
+    assert trades[trade_id].exit_time is None and trade_id in recon._MISSING_SINCE          # first read: noted only
+    recon._MISSING_SINCE[trade_id] = datetime.now(timezone.utc) - timedelta(seconds=recon.MISSING_CONFIRM_SECONDS + 1)
+    unknown = BrokerPosition(symbol=f"OTHER{uuid.uuid4().hex[:6].upper()}", exchange="BFO", quantity=20, average_price=1.0)
+    _, trades = _reconcile(t["tenant_id"], _ReconBroker([], positions=[unknown]))
+    assert trades[trade_id].exit_time is None                         # the broker holds something ATP does not know: left
+    report, trades = _reconcile(t["tenant_id"], _ReconBroker([]))
+    trade = trades[trade_id]
+    assert trade.exit_time is not None and trade.exit_price == 39.2 and trade.exit_reason == recon.CLOSED_AT_BROKER_SEEN
+    assert trade_id not in recon._MISSING_SINCE
+
+
+def test_a_held_position_restarts_the_confirmation():
+    t = _tenant()
+    symbol = f"SENSEX{uuid.uuid4().hex[:6].upper()}CE"
+    trade_id = _live_trade(t["tenant_id"], t["user_id"], symbol=symbol)
+    _reconcile(t["tenant_id"], _ReconBroker([]))
+    assert trade_id in recon._MISSING_SINCE
+    _reconcile(t["tenant_id"], _ReconBroker([], positions=[BrokerPosition(symbol=symbol, exchange="BFO", quantity=20, average_price=1.0)]))
+    assert trade_id not in recon._MISSING_SINCE

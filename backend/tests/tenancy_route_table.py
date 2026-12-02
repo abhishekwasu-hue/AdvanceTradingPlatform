@@ -928,6 +928,7 @@ ROUTE_TABLE: Dict[Tuple[str, str], str] = {
     ("GET", "/api/positions"): "member",
     ("GET", "/api/positions/greeks"): "member",
     ("POST", "/api/positions/{trade_id}/exit-now"): "trader",
+    ("POST", "/api/positions/{trade_id}/closed-at-broker"): "trader",
     ("POST", "/api/positions/{trade_id}/mark-price"): "trader",
     ("POST", "/api/price-action/patterns"): S_COMPUTE,
     ("POST", "/api/price-action/reversal"): S_COMPUTE,

@@ -151,3 +151,15 @@ RUN-Q2, RUN-Q3, RUN-Q4 answered by the owner on 14 Nov: moved to docs/archive/OP
 | ID | Question | Default | Where | Status |
 |---|---|---|---|---|
 | TPL-TF-Q2 | "Show on a chart" (the how-it-works sheet) and its chart overlay still start on the template's first timeframe when he has not picked one (a drawing only; no strategy is set up). | Kept; with his pick the chart opens on it. | frontend/src/strategyTemplates/HowItWorks.tsx, POST /api/strategy-templates/{id}/overlay | open (default) |
+
+## AMW-BOT: AMW A1 as a PAPER trading bot (2 Dec, docs/plans/AMW-BOT-PLAN.md)
+
+| ID | Question | Default | Where | Status |
+|---|---|---|---|---|
+| AMW-BOT-Q1 | Who gets "default ON" | The owner's organisation ON in PAPER now; user organisations behind flag `amw_a1_bot_users` (OFF) until the owner turns it on (signals-not-advice / legal review first) | order Q1 | default applied |
+| AMW-BOT-Q2 | Symbols | NIFTY and BANKNIFTY (the data the engine was replayed on); more by the owner's choice | order Q2 | default applied |
+| AMW-BOT-Q3 | Plans | The plugin's default profiles (SCALPING, INTRADAY, SHORT_SWING, SWING, POSITIONAL), each switchable | order Q3 | default applied |
+| AMW-BOT-Q5 | Entry mode | Unchanged: `approval_only_entries` keeps its current value | order Q5 | default applied |
+| AMW-BOT-Q6 | Bridge | Subprocess with JSON in / out (no `sys.modules` clash with the plugin's flat module names); in-process only if isolation is proven and measured faster | order Q6 | default applied |
+| AMW-BOT-Q7 | The bot side for private-engine signals (EN-3b) does not exist | Build it for AMW-BOT only (PAPER, every existing gate, owner organisation); the existing `trade_engine` signals stay signals-only | audit | default applied |
+| AMW-BOT-Q8 | Instrument / lots for an index signal in PAPER (order Q4: no existing mapping found) | Nothing invented: his own Trade settings decide; while they say nothing the signal is shown and recorded without an entry and the bot page says what is missing | audit | default applied |

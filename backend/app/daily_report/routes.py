@@ -188,9 +188,10 @@ async def admin_run(tasks: BackgroundTasks, user: User = Depends(get_current_use
     key = await _key_state(session, user)
     if not key["connected"]:
         raise HTTPException(status_code=409, detail=key["message"])
-    day = await job.newest_close_day(session, job._probe_symbol(cfg["symbols"]))  # noqa: SLF001
+    day = await job.newest_close_of(session, cfg["symbols"])
     if day is None:
-        raise HTTPException(status_code=409, detail="No end-of-day close is stored yet for the report's first symbol.")
+        raise HTTPException(status_code=409, detail=f"No end-of-day close is stored yet for any of: {', '.join(cfg['symbols'][:5])}. "
+                                                    "Check the names (one per line, e.g. NIFTY 50); a BSE index has no NSE daily file.")
     if build._LOCK.locked():  # noqa: SLF001
         raise HTTPException(status_code=409, detail="A report run is already going. It finishes in a few minutes.")
     tasks.add_task(_run_now, async_sessionmaker(session.bind, expire_on_commit=False), int(user.id), day)

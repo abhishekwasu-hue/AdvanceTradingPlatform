@@ -50,6 +50,17 @@ async def newest_close_day(session: AsyncSession, symbol: str) -> date | None:
     return _aware(newest).astimezone(IST).date()  # type: ignore[union-attr]
 
 
+async def newest_close_of(session: AsyncSession, entries: list[str]) -> date | None:
+    """Owner 2 Dec ("No end-of-day close is stored yet for the report's first symbol"): the newest stored NSE close of the
+    FIRST entry that has one. Before, only the first entry was asked, so a first entry without an NSE daily file (a BSE
+    index such as SENSEX, a typo) stopped the whole report."""
+    for entry in entries:
+        day = await newest_close_day(session, _probe_symbol([entry]))
+        if day is not None:
+            return day
+    return None
+
+
 async def files_loading(session: AsyncSession, day: date) -> bool:
     status = await session.scalars(select(HistoryBackfillFileRecord.status).where(
         HistoryBackfillFileRecord.trade_date == day, HistoryBackfillFileRecord.segment.in_(("cm", "fo"))))
@@ -63,7 +74,7 @@ async def due_day(session: AsyncSession, now: datetime | None = None) -> date | 
     cfg = await S.read(session)
     if not cfg["symbols"] or cfg["key_user_id"] is None:
         return None
-    day = await newest_close_day(session, _probe_symbol(cfg["symbols"]))
+    day = await newest_close_of(session, cfg["symbols"])
     if day is None or await files_loading(session, day):
         return None
     row = await session.scalar(select(SharedDailyReportRecord).where(SharedDailyReportRecord.trade_date == day))
@@ -128,4 +139,4 @@ async def work_waiting(session: AsyncSession, now: datetime | None = None) -> bo
     return await any_enabled(session) and await telegram.pending_report(session) is not None
 
 
-__all__ = ["due_day", "run_due", "any_enabled", "newest_close_day", "files_loading", "after_stored", "send_pending_any", "work_waiting"]
+__all__ = ["due_day", "run_due", "any_enabled", "newest_close_day", "newest_close_of", "files_loading", "after_stored", "send_pending_any", "work_waiting"]

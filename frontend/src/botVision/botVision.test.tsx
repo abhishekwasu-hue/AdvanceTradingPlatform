@@ -66,3 +66,19 @@ describe("BOT-VISION V3: the AI reading's state", () => {
     expect(callWords(visionChip(req("ok")).text)).toEqual([]);
   });
 });
+
+describe("BOT-VISION V5: scorecard, his view and the lessons", () => {
+  it("counts the market's decided verdicts only", async () => {
+    const { rightShare } = await import("./botVision");
+    const p = { calls: 3, skipped: 0, cost_usd: 0.03, agree: 2, partly: 0, disagree: 1, right: 0, wrong: 0, open: 3, undecided: 0, you_agree: 0, you_disagree: 0 };
+    expect(rightShare(p)).toBeNull();
+    expect(rightShare({ ...p, right: 2, wrong: 1 })).toBe("2 of 3");
+  });
+  it("shows the ✅ / ❌ buttons with his saved view", async () => {
+    const { FeedbackV2 } = await import("./BotVisionV2");
+    const html = renderToStaticMarkup(<FeedbackV2 reading={{ id: 1, outcome: "open", feedback: "agree", lesson: null, lesson_state: "none" }} />);
+    expect(html).toContain('data-ai-feedback="agree"');
+    expect(html).toContain("✅ Right");
+    expect(html).toContain("❌ Wrong");
+  });
+});

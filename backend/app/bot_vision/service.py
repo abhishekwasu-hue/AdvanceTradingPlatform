@@ -67,6 +67,7 @@ async def audit(session: AsyncSession, row: VisionReportRecord, *, client: Any =
     from app.ai import byok, pricing
     from app.bot_vision import ai as AI
     from app.bot_vision import chart as C
+    from app.bot_vision import learning as L
     from app.bot_vision.drawables import for_deployment
     now = now or datetime.now(UTC)
     owner = await session.get(User, row.user_id)
@@ -99,8 +100,12 @@ async def audit(session: AsyncSession, row: VisionReportRecord, *, client: Any =
     elif provider is None:
         VA._finish(row, VA.STATUS_SKIPPED, reason=byok.REASON_NO_KEY)
     else:
+        bot = drawables.get("bot") or {}
+        chart_key = (str(bot.get("symbol") or record.symbol), str(bot.get("timeframe") or ""))
+        lessons = await L.recall(session, owner.id, *chart_key)
+        examples = await L.examples(session, owner.id, *chart_key)
         text, error, cost = await VA._call_provider(session, row, owner, provider, model, None, png, client=client, now=now,
-                                                    system=AI.SYSTEM, user_text=AI.context_text(drawables, sw),
+                                                    system=AI.SYSTEM, user_text=AI.context_text(drawables, sw, lessons, examples),
                                                     max_tokens=AI.MAX_TOKENS, prompt_version=AI.PROMPT_VERSION)
         row.cost_usd = float(cost or 0.0)
         parsed = AI.parse(text, sw) if error is None else None
@@ -111,6 +116,7 @@ async def audit(session: AsyncSession, row: VisionReportRecord, *, client: Any =
         else:
             png = C.render(drawables, sw=sw, ai_levels=AI.ai_levels(parsed), title=title)      # the AI-annotated chart
             VA._finish(row, VA.STATUS_OK, report=AI.report(parsed, drawables, provider, model))
+            L.save(session, row, drawables, parsed, record.id)                  # T7.1: kept for the market's verdict
     row.image_sha256 = hashlib.sha256(png).hexdigest()           # what was drawn; the image itself is not kept
     if reason == byok.REASON_VISION_OFF:
         return

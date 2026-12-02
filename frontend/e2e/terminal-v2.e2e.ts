@@ -2128,6 +2128,13 @@ test.describe("v2 terminal Conclusion: the Chart glance (owner 2 Dec)", () => {
 
 // --- BOT-VISION V2 (owner 2 Dec): the Vision button on each bot draws its own logic on its own chart ----------------------
 const BOT_VISION_SHOTS = process.env.BOT_VISION_SHOTS;
+const SCORE_PART = { calls: 4, skipped: 1, cost_usd: 0.06, agree: 3, partly: 1, disagree: 0, right: 3, wrong: 1, open: 0, undecided: 0,
+  you_agree: 2, you_disagree: 1 };
+const SCORECARD = { week: SCORE_PART, all: SCORE_PART, days: 7, lessons: [
+  { id: 5, symbol: "NIFTY 50", timeframe: "15m", state: "trial",
+    text: "I read the trend as up with a flat correction; the market closed beyond my primary cancel swing first. Next time on NIFTY 50 15m: weigh the alternate more when the same structure shows." },
+  { id: 3, symbol: "NIFTY 50", timeframe: "15m", state: "live",
+    text: "I read the trend as down with a pullback; the market closed beyond my primary cancel swing first. Next time on NIFTY 50 15m: weigh the alternate more when the same structure shows." }] };
 const barAt = (k: number) => new Date(Date.parse("2026-01-01T03:45:00Z") + k * 15 * 60_000).toISOString();
 const DRAWABLES = {
   bot: { id: 7, name: "Opening Range Breakout", strategy_id: "orb_15m_5m", symbol: "NIFTY 50", exchange: "NSE", timeframe: "15m", mode: "PAPER", status: "ACTIVE" },
@@ -2148,6 +2155,11 @@ test.describe("v2 terminal BOT-VISION V2: the Vision button", () => {
         await open(page, theme, { features: { ...ON, bot_vision_button: true }, bars: 220, routes: async (p: Page) => {
           await m63Routes(p);
           await p.route(/\/api(?:\/v1)?\/deployments\/7\/drawables$/, (r) => { asked += 1; return r.fulfill({ json: DRAWABLES }); });
+          await p.route(/\/api(?:\/v1)?\/bot-vision\/scorecard$/, (r) => r.fulfill({ json: SCORECARD }));
+          await p.route(/\/api(?:\/v1)?\/bot-vision\/readings\/9\/feedback$/, (r) => r.fulfill({ json: { id: 9, outcome: "open", feedback: "agree",
+            lesson: null, lesson_state: "none" } }));
+          await p.route(/\/api(?:\/v1)?\/bot-vision\/readings\/5\/lesson$/, (r) => r.fulfill({ json: { id: 5, outcome: "wrong", feedback: null,
+            lesson: "x", lesson_state: "live" } }));
         } });
         if (width < 600) {
           await page.locator("[data-tab='bots']").click();
@@ -2177,6 +2189,7 @@ test.describe("v2 terminal BOT-VISION V2: the Vision button", () => {
           telegram: null, provider: "anthropic", model: "claude-haiku-5-5" } }));
         await page.route(/\/api(?:\/v1)?\/deployments\/7\/vision\/41$/, (r) => { polled += 1; return r.fulfill({ json: { id: 41, status: "ok", reason: null,
           telegram: "sent", provider: "anthropic", model: "claude-haiku-5-5",
+          reading: { id: 9, outcome: "open", feedback: null, lesson: null, lesson_state: "none" },
           report: "🔭 Vision on Opening Range Breakout · NIFTY 50 15m\nAI reading: trend down · price at a seller area · pullback losing momentum\n✅ agrees with the bot: the bot read the same seller area\nPrimary: the fall resumes · cancelled beyond S4 (24,310.00)\nPlan (your settings): Entry 24,100.00 ✅ | Your stop 24,220.00 ⚠️ a little wide | Your target 23,880.00 ✅\nAI on your own key (anthropic claude-haiku-5-5). Comment only - it never places, blocks or changes an order." } }); });
         await view.locator("[data-ai-send]").click();
         await expect(view.locator("[data-ai-chip]")).toContainText("Done · sent to your Telegram", { timeout: 10_000 });
@@ -2184,6 +2197,18 @@ test.describe("v2 terminal BOT-VISION V2: the Vision button", () => {
         expect(polled).toBeGreaterThanOrEqual(1);
         if (width < 600) await expectPhoneLayout(page);
         if (BOT_VISION_SHOTS) await page.screenshot({ path: `${BOT_VISION_SHOTS}/ai-${width}-${theme}.png` });
+        // V5: his view of the reading, the scorecard and a lesson that waits for "Use it"
+        await view.locator("[data-ai-feedback] button", { hasText: "Right" }).click();
+        await expect(view.locator("[data-ai-feedback]")).toHaveAttribute("data-ai-feedback", "agree");
+        const score = view.locator("[data-ai-score]");
+        await expect(score).toContainText("Market: right / wrong");
+        await expect(score).toContainText("All time, the market proved it right 3 of 4 times.");
+        await expect(score.locator("[data-ai-lesson='trial']")).toHaveCount(1);
+        await score.locator("[data-ai-lesson='trial'] button", { hasText: "Use it" }).click();
+        await expect(score.locator("[data-ai-lesson='live']")).toHaveCount(2);
+        await score.scrollIntoViewIfNeeded();
+        if (width < 600) await expectPhoneLayout(page);
+        if (BOT_VISION_SHOTS) await page.screenshot({ path: `${BOT_VISION_SHOTS}/score-${width}-${theme}.png` });
       });
     }
   }

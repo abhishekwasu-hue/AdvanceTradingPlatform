@@ -2125,3 +2125,66 @@ test.describe("v2 terminal Conclusion: the Chart glance (owner 2 Dec)", () => {
     }
   }
 });
+
+// --- BOT-VISION V2 (owner 2 Dec): the Vision button on each bot draws its own logic on its own chart ----------------------
+const BOT_VISION_SHOTS = process.env.BOT_VISION_SHOTS;
+const barAt = (k: number) => new Date(Date.parse("2026-01-01T03:45:00Z") + k * 15 * 60_000).toISOString();
+const DRAWABLES = {
+  bot: { id: 7, name: "Opening Range Breakout", strategy_id: "orb_15m_5m", symbol: "NIFTY 50", exchange: "NSE", timeframe: "15m", mode: "PAPER", status: "ACTIVE" },
+  available: true, reason: null, source: "walk", series: [], zones: [{ text: "Buyer area", low: 23760, high: 23800 }],
+  markers: [{ t: barAt(140), price: 23900, kind: "entry", side: "long", text: "Entry" },
+    { t: barAt(170), price: 24150, kind: "exit", side: "long", text: "Exit: target hit" },
+    { t: barAt(205), price: 24100, kind: "entry", side: "short", text: "Entry" }],
+  levels: [{ price: 24100, kind: "entry", text: "Entry" }, { price: 24220, kind: "stop", text: "Your stop" }, { price: 23880, kind: "target", text: "Your target" }],
+  position: { side: "short", entry: 24100, stop: 24220, target: 23880 }, last_signal: null, as_of: barAt(219),
+};
+
+test.describe("v2 terminal BOT-VISION V2: the Vision button", () => {
+  for (const [width, height] of [[1440, 1000], [390, 844]] as const) {
+    for (const theme of THEMES) {
+      test(`${width} ${theme}: Vision on a bot opens its own chart with its logic drawn`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        let asked = 0;
+        await open(page, theme, { features: { ...ON, bot_vision_button: true }, bars: 220, routes: async (p: Page) => {
+          await m63Routes(p);
+          await p.route(/\/api(?:\/v1)?\/deployments\/7\/drawables$/, (r) => { asked += 1; return r.fulfill({ json: DRAWABLES }); });
+        } });
+        if (width < 600) {
+          await page.locator("[data-tab='bots']").click();
+        } else {
+          await layoutMenu(page);
+          await page.locator("[data-terminal='panels'] summary").click();
+          await page.locator("[data-panel-toggle='bots']").check();
+          await layoutMenu(page);
+          await page.locator("[data-terminal='panels'] summary").click();
+          await settle(page);
+        }
+        const bots = page.locator("[data-panel-body='bots']").first();
+        await expect(bots.locator("[data-bot-vision]")).toHaveCount(2);
+        if (BOT_VISION_SHOTS) await page.screenshot({ path: `${BOT_VISION_SHOTS}/panel-${width}-${theme}.png` });
+        await bots.locator("[data-bot='7'] [data-bot-vision]").click();
+        const view = page.locator("[data-bot-view='7']");
+        await expect(view.locator("[data-bot-view-state='drawn']")).toContainText("2 entries on these bars");
+        await expect(page.getByRole("dialog")).toContainText("Bot view: Opening Range Breakout");
+        await expect(view.locator("[data-markers='3']")).toHaveCount(1);
+        await expect(view.getByTestId("atp-reading-button")).toHaveAttribute("aria-label", /Bot view/);
+        expect(asked).toBe(1);
+        if (width < 600) await expectPhoneLayout(page);
+        if (BOT_VISION_SHOTS) await page.screenshot({ path: `${BOT_VISION_SHOTS}/view-${width}-${theme}.png` });
+        // V3: Send to AI - the request is queued, then its report is shown (here: done and sent to Telegram)
+        let polled = 0;
+        await page.route(/\/api(?:\/v1)?\/deployments\/7\/vision$/, (r) => r.fulfill({ json: { id: 41, status: "pending", reason: null, report: null,
+          telegram: null, provider: "anthropic", model: "claude-haiku-5-5" } }));
+        await page.route(/\/api(?:\/v1)?\/deployments\/7\/vision\/41$/, (r) => { polled += 1; return r.fulfill({ json: { id: 41, status: "ok", reason: null,
+          telegram: "sent", provider: "anthropic", model: "claude-haiku-5-5",
+          report: "🔭 Vision on Opening Range Breakout · NIFTY 50 15m\nAI reading: trend down · price at a seller area · pullback losing momentum\n✅ agrees with the bot: the bot read the same seller area\nPrimary: the fall resumes · cancelled beyond S4 (24,310.00)\nPlan (your settings): Entry 24,100.00 ✅ | Your stop 24,220.00 ⚠️ a little wide | Your target 23,880.00 ✅\nAI on your own key (anthropic claude-haiku-5-5). Comment only - it never places, blocks or changes an order." } }); });
+        await view.locator("[data-ai-send]").click();
+        await expect(view.locator("[data-ai-chip]")).toContainText("Done · sent to your Telegram", { timeout: 10_000 });
+        await expect(view.locator("[data-ai-report] li")).toHaveCount(6);
+        expect(polled).toBeGreaterThanOrEqual(1);
+        if (width < 600) await expectPhoneLayout(page);
+        if (BOT_VISION_SHOTS) await page.screenshot({ path: `${BOT_VISION_SHOTS}/ai-${width}-${theme}.png` });
+      });
+    }
+  }
+});

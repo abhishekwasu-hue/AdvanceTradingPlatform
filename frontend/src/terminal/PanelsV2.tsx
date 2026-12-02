@@ -19,6 +19,8 @@ import type { LevelLine } from "../chart/chartCore";
 import ChartTradeBar from "../chart/ChartTradeBar";
 import type { ChartTicket } from "../chart/chartTrade";
 import EmbeddedChartV2 from "../chart/EmbeddedChartV2";
+import { BotVisionSheetV2, VisionButtonV2 } from "../botVision/BotVisionV2";
+import { useFeatures } from "../ui/useFeatures";
 import { SkeletonRows } from "../components/primitives";
 import { cx } from "../components/primitives/cx";
 import { InPlaceLink } from "../inplace/InPlaceLink";
@@ -531,7 +533,16 @@ export function BotsPanelV2({ enabled = true, loadBots = () => api.listDeploymen
   const [signals] = usePolled(loadSignals, () => BOTS_MS, enabled);
   // Owner 25 Nov: his trading agent's line - asked only for an admin (the server shows it to the owner only)
   const [agent] = usePolled(loadAgent, () => BOTS_MS, enabled && user?.role === "SUPER_ADMIN");
-  return <BotsViewV2 bots={asRead(bots)} signals={asRead(signals)} now={new Date()} agent={agent.status === "ok" ? agent.data : null} />;
+  // BOT-VISION V2 (owner 2 Dec): a Vision button on each bot - its own logic drawn on its own chart (flag bot_vision_button)
+  const visionOn = useFeatures().on("bot_vision_button");
+  const [vision, setVision] = useState<{ id: number; name: string } | null>(null);
+  return (
+    <>
+      <BotsViewV2 bots={asRead(bots)} signals={asRead(signals)} now={new Date()} agent={agent.status === "ok" ? agent.data : null}
+        onVision={visionOn ? (d) => setVision({ id: d.id, name: botName(d, NO_NAMES) }) : undefined} />
+      {visionOn && <BotVisionSheetV2 deploymentId={vision?.id ?? null} name={vision?.name ?? ""} onClose={() => setVision(null)} />}
+    </>
+  );
 }
 
 const loadWaiting = () => fetchFeed({ tab: "waiting", limit: SIGNALS_SHOWN }).then((f) => f.items);
@@ -542,8 +553,10 @@ const asRead = <T,>(l: Loadable<T>): Read<T> =>
 const SUBHEAD = "flex items-baseline justify-between gap-space-2 text-t13 font-semibold text-fg";
 
 /** The panel's content (no state: the tests render it). */
-export function BotsViewV2({ bots, signals, now, agent = null }: {
+export function BotsViewV2({ bots, signals, now, agent = null, onVision }: {
   bots: Read<Deployment[]>; signals: Read<SignalFeedItem[]>; now: Date; agent?: AgentStatus | null;
+  /** BOT-VISION V2: the Vision button on each row (absent: no button). */
+  onVision?: (d: Deployment) => void;
 }) {
   const shownBots = bots.status === "ok" ? sortBots(bots.value) : [];
   const showAgent = agentShown(agent);
@@ -574,6 +587,7 @@ export function BotsViewV2({ bots, signals, now, agent = null }: {
                     <span className="block truncate text-t12 text-fg-muted">{botWhat(d)} · {lastSignal(d.last_signal_at, now.getTime())}</span>
                   </span>
                   <span className="flex shrink-0 items-center gap-space-1">
+                    {onVision && <VisionButtonV2 name={botName(d, NO_NAMES)} onClick={() => onVision(d)} />}
                     {d.mode === "LIVE" && <Chip variant="solid" name="bot-live">Live</Chip>}
                     <Chip tone={botState(d) === "running" ? "neutral" : "warn"} name="bot-status">{botStatusText(d)}</Chip>
                   </span>

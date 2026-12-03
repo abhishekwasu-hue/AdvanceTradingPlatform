@@ -237,7 +237,7 @@ export default function OptionsBuilderPage(_props: PageProps) {
       {/* UX-11b C5: one line; the model note on demand. */}
       <PageHeader title="Plan an options trade" description="Build a strategy and see its payoff." />
       <Details id="options-builder.about" label="About these numbers" className="mt-0">
-        <p>See the payoff today and at expiry, and read the numbers before you trade. Model estimates for research, not advice.</p>
+        <p>Model estimates for research, not advice.</p>
       </Details>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]" style={{ gridTemplateAreas: builderAreas(wide, legs.length > 0) }} data-testid="builder-grid">
@@ -300,10 +300,6 @@ export default function OptionsBuilderPage(_props: PageProps) {
               <Button variant="primary" icon={<Layers size={14} />} disabled={!legs.length} onClick={() => setBasketOpen(true)} data-testid="place-basket">Review basket</Button>
               <Button icon={<Save size={14} />} disabled={saved !== "on"} onClick={() => setSaveOpen(true)} data-testid="save-strategy">Save strategy</Button>
             </div>
-            <Details id="optionsBuilder.actions" className="mt-0"><p className="leading-snug">
-              This page places no order: the basket shows the order the legs would go in, for review only.
-              {saved === "off" && " Saving strategies is not turned on for your organisation yet."}
-            </p></Details>
           </section>
         </div>
 

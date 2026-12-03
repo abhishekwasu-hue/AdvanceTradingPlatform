@@ -177,7 +177,7 @@ test.describe("desktop 1440", () => {
   test("the sign-in prompt: Later hides it for this sign-in; the next sign-in shows it again", async ({ page }) => {
     await open(page, "/", { mocks: { connections: [] } });
     const prompt = page.locator("[data-broker-dialog='prompt']");
-    await expect(prompt.getByRole("heading", { name: "Connect your broker to see live charts and start paper trading" })).toBeVisible();
+    await expect(prompt.getByRole("heading", { name: "Connect your broker", exact: true })).toBeVisible();
     await expect(prompt.getByRole("button", { name: "Connect" })).toBeVisible();
     await prompt.getByRole("button", { name: "Later" }).click();
     await expect(prompt).toHaveCount(0);

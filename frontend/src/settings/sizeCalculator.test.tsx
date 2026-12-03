@@ -50,14 +50,12 @@ describe("M94 R1 position-size calculator", () => {
     expect(calls[0][1]?.method).toBe("POST");
   });
 
-  it("is closed until opened, with empty fields and the hint worded without the study's name", () => {
+  it("is closed until opened, with empty fields", () => {
     expect(RISK_HINT).toBe("reference 1% (study: at most 2%)");
     const closed = renderToStaticMarkup(<SizeCalculatorV2 />);
     expect(closed).toContain("Open the calculator");
     expect(closed).not.toContain("size-calculator-form");
     const open = renderToStaticMarkup(<SizeCalculatorV2 initiallyOpen />);
-    expect(open).toContain("Hint: reference 1% (study: at most 2%)");
-    expect(open).toContain("Places and saves nothing");
     expect(open.match(/value=""/g)?.length).toBeGreaterThanOrEqual(5);      // nothing pre-filled
     expect(open).not.toContain("Lot size");                                  // asked only for F&O lots
     const lots = renderToStaticMarkup(<SizeCalculatorV2 initiallyOpen initialDraft={{ ...SHARES, unit: "LOTS", lotSize: "75" }}

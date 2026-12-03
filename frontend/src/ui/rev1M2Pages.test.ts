@@ -97,7 +97,6 @@ describe("Company research: no sample inputs, an honest header", () => {
     expect(fundamentalsSource).not.toContain("no SEBI/NSE/BSE credentials are wired in yet");
     expect(fundamentalsSource).not.toContain("Institutional-grade");
     expect(fundamentalsSource).toContain('title="Company research"');
-    expect(fundamentalsSource).toMatch(/fetched from NSE with Add from NSE/);
   });
 });
 

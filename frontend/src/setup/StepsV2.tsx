@@ -1,7 +1,6 @@
 import { ALERTS_PATH } from "./getStarted";
 import { InPlaceLink } from "../inplace/InPlaceLink";
 import { PaperBadge } from "../ui/PaperBadge";
-import { Details } from "../ui/numbersFirst";
 import { BellRing, Mail, Send, Smartphone } from "lucide-react";
 import { useEffect, useId, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { api } from "../api/client";
@@ -16,7 +15,7 @@ import { CONNECT_BROKER_PATH } from "../ui/BrokerGate";
 import { useFeatures } from "../ui/useFeatures";
 import { formatNumber, formatTimeIST } from "../ui/format";
 import {
-  START_BOT_PATH, LIMIT_FIELDS, LIMIT_KEYS, RISK_HELP, RISK_LABELS, SUGGESTIONS, limitsBody, perTradeText, riskErrors, riskNumbers,
+  START_BOT_PATH, LIMIT_FIELDS, LIMIT_KEYS, RISK_LABELS, SUGGESTIONS, limitsBody, perTradeText, riskErrors, riskNumbers,
   riskSentence, testSummary,
   type RiskField, type RiskForm, type StrategySuggestion,
 } from "./model";
@@ -68,24 +67,17 @@ const P = "text-t14 text-fg-muted";
  * Step 1, "Connect your broker". The v2 Connect flow (§10, UI2-6) is not built yet - it waits for PR #303 - so this step
  * links to today's broker settings, where a broker is connected, and offers paper trading first (the step's skip).
  */
-export function BrokerStepV2({ done, onSkip, intro }: StepProps & { onSkip: () => void; intro?: ReactNode }) {
+export function BrokerStepV2({ done, onSkip }: StepProps & { onSkip: () => void }) {
   if (done) {
     return (
       <div className="space-y-space-3">
-        <p className="text-t14 text-fg">Your broker account is connected. Prices and your positions come from it.</p>
-        {intro && <Details id="setup.broker">{intro}</Details>}
+        <p className="text-t14 text-fg">Your broker account is connected.</p>
         <InPlaceLink to={CONNECT_BROKER_PATH} className={LINK_SECONDARY}>Open broker settings</InPlaceLink>
       </div>
     );
   }
   return (
     <div className="space-y-space-3">
-      {/* UX-11 U1 / PROSE-1: the step's line, the wizard's intro and the paper-first note on demand, word for word. */}
-      <Details id="setup.broker" className="mt-0">
-        <p className="text-t14 text-fg">Connect the broker account you trade with. Prices and your positions then come from it.</p>
-        {intro}
-        <p className={P}>Want to practise first? Trade on paper: no order reaches your broker. You can connect a broker at any time.</p>
-      </Details>
       <div className="flex flex-col gap-space-2 sm:flex-row">
         <InPlaceLink to={CONNECT_BROKER_PATH} className={LINK_PRIMARY}>Connect your broker</InPlaceLink>
         <ActionV2 onClick={onSkip}>I&apos;ll trade on paper first</ActionV2>
@@ -227,10 +219,6 @@ export function RiskStepV2({ done, onChanged }: StepProps) {
 
   return (
     <form className="space-y-space-4" noValidate onSubmit={(e) => { e.preventDefault(); void save(); }} data-own-limits>
-      <Details id="setup.limits" className="mt-0">
-        <p className="text-t14 text-fg">Fill in your own limits. No number is filled in: leave a box empty for no limit.</p>
-        <p className={P}>Your limits only stop new paper trades. Closing a trade always works.</p>
-      </Details>
       {withCapital && (
         <div className="max-w-xs">
           <NumberField field="capital" prefix="₹" placeholder="Not set" value={form.capital} error={shown("capital")} onChange={set("capital")} onBlur={blur("capital")} />
@@ -238,7 +226,7 @@ export function RiskStepV2({ done, onChanged }: StepProps) {
       )}
       <div className="grid grid-cols-1 gap-space-3 sm:grid-cols-2">
         {LIMIT_FIELDS.map((f) => (
-          <NumberField key={f} field={f} suffix={SUFFIX[f]} value={form[f]} error={shown(f)} help={RISK_HELP[f]} placeholder="Off"
+          <NumberField key={f} field={f} suffix={SUFFIX[f]} value={form[f]} error={shown(f)} placeholder="Off"
             onChange={set(f)} onBlur={blur(f)} />
         ))}
       </div>
@@ -347,8 +335,7 @@ export function StrategyStepV2({ onChanged }: StepProps) {
   return (
     <div className="space-y-space-3">
       <PaperBadge />
-      <Details id="setup.strategy" className="mt-0"><p className="text-t14 text-fg">Pick one to try. Start a trading bot opens the form where you set it up yourself; it trades with paper money only.</p></Details>
-      {!source && <p className={P}>Testing uses your broker&apos;s prices. Connect your broker to test a strategy first.</p>}
+      {!source && <p className={P}>Connect your broker to test a strategy.</p>}
       {source?.stored && <p className={P}>{STORED_HISTORY_NOTE}</p>}
       <ul className="space-y-space-3">
         {shown.map(({ s, info }) => <SuggestionCard key={s.strategyId} s={s} info={info} source={source} onChanged={onChanged} />)}
@@ -441,7 +428,6 @@ export function AlertsStepV2({ onChanged }: StepProps) {
   if (!channels) return <Skeleton className="h-40" label="Loading" />;
   return (
     <div className="space-y-space-3">
-      <Details id="setup.alerts" className="mt-0"><p className="text-t14 text-fg">Pick where alerts reach you when the app is closed: a lost broker login, a daily loss limit, a trade waiting for your approval.</p></Details>
       <ul className="space-y-space-3">
         {CHANNELS.map(({ type, name, icon: Icon, missing }) => {
           const c = channels.find((x) => x.channel_type === type);

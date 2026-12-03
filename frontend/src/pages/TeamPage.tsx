@@ -129,7 +129,7 @@ export default function TeamPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Team" description="Everyone in your organisation shares the same broker connections, deployments, positions and alerts. Owners manage the team; traders and strategy creators can trade and configure; viewers see everything and change nothing." />
+      <PageHeader title="Team" description="Your organisation's members and roles." />
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <StatTile icon={Users} label="Organisation" value={tenant?.name ?? "…"} />
@@ -208,7 +208,7 @@ export default function TeamPage() {
                     )}
                     {m.role !== "SUPER_ADMIN" && m.is_active && (m.trading_disabled_reason
                       ? <button disabled={busy} onClick={() => act(`${m.email} can trade again.`, () => api.enableMemberTrading(m.id))} className="text-xs text-brand hover:underline mr-2">enable trading</button>
-                      : <button disabled={busy} title="Stop this member opening new positions (exits and reading stay allowed)" onClick={() => { const reason = window.prompt("Reason (shown to the member)"); if (reason && reason.length >= 3) void act(`${m.email}: trading disabled.`, () => api.disableMemberTrading(m.id, reason)); }} className="text-xs text-warn hover:underline mr-2">disable trading</button>)}
+                      : <button disabled={busy} title="Stop this member opening new positions" onClick={() => { const reason = window.prompt("Reason (shown to the member)"); if (reason && reason.length >= 3) void act(`${m.email}: trading disabled.`, () => api.disableMemberTrading(m.id, reason)); }} className="text-xs text-warn hover:underline mr-2">disable trading</button>)}
                     {m.id !== user.id && m.role !== "SUPER_ADMIN" && (m.is_active
                       ? <button disabled={busy} title="Remove from team" onClick={() => act(`${m.email} removed.`, () => api.removeMember(m.id))} className="p-1 text-down hover:bg-surface-2 rounded"><UserMinus size={14} /></button>
                       : <span className="flex items-center gap-2">
@@ -233,7 +233,6 @@ export default function TeamPage() {
               <div className="font-bold text-sm">Permissions for {members.find((m) => m.id === scopeEdit.id)?.email ?? "this member"} <span className="text-fg-muted font-normal">({ROLE_LABELS[scopeEdit.role as TenantRole] ?? scopeEdit.role})</span></div>
               <button onClick={() => setScopeEdit(null)} className="text-fg-muted hover:text-fg">close</button>
             </div>
-            <p className="text-fg-muted mb-2">Unticking a permission the role normally has denies it for this member; ticking one the role lacks grants it (within what you hold yourself). Exits are never gated.</p>
             <div className="grid sm:grid-cols-2 gap-1.5">
               {/* REV-1 M2: plain words, never the permission code; nothing about LIVE in Phase 0. */}
               {catalogue.filter((c) => shownPermission(c.scope, liveHidden)).map((c) => {
@@ -267,7 +266,7 @@ export default function TeamPage() {
           <label className="mt-3 flex items-start gap-2 text-xs text-fg-muted cursor-pointer">
             <input type="checkbox" className="mt-0.5" checked={Boolean(tenant.require_mfa_for_live)} disabled={busy}
               onChange={(e) => act(e.target.checked ? (liveHidden ? "Two-factor authentication is now required for broker credentials and broker login." : "Two-factor authentication is now required for live trading and broker credentials.") : "Two-factor requirement removed.", () => api.setTenantMfaPolicy(e.target.checked))} />
-            <span><b>Require two-factor authentication</b> for {liveHidden ? "" : "LIVE deployments, "}broker credentials and broker login. Members without it will be asked to enable it on the Account tab first. (Enable it on your own account before turning this on.)</span>
+            <span><b>Require two-factor authentication</b> for {liveHidden ? "" : "LIVE deployments, "}broker credentials and broker login.</span>
           </label>
           <div className="mt-3 flex items-center gap-2 text-xs">
             <span className="text-fg font-semibold">Reporting currency</span>
@@ -275,7 +274,6 @@ export default function TeamPage() {
               onChange={(e) => act(`Portfolio figures now reported in ${e.target.value}.`, () => api.setTenantBaseCurrency(e.target.value))}>
               {["INR", "USD", "USDT", "EUR", "GBP", "AED", "SGD"].map((c) => <option key={c}>{c}</option>)}
             </select>
-            <span className="text-fg-muted">Portfolio exposure converts non-{tenant.base_currency ?? "INR"} instruments with the platform's FX rates.</span>
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
             <span className="text-fg-muted">Default account routing</span>
@@ -283,17 +281,11 @@ export default function TeamPage() {
               onChange={(e) => act("Default account routing updated.", () => api.setTenantRoutingPolicy(e.target.value))}>
               {ROUTING_POLICIES.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
             </select>
-            <span className="text-fg-muted">{routingHelp(ROUTING_POLICIES.find((p) => p.value === (tenant.default_routing_policy ?? "EXPLICIT"))?.help, liveHidden)}{liveHidden ? "" : " LIVE deployments without their own policy use this."}</span>
+            <span className="text-fg-muted">{routingHelp(ROUTING_POLICIES.find((p) => p.value === (tenant.default_routing_policy ?? "EXPLICIT"))?.help, liveHidden)}</span>
           </div>
           <div className="mt-4 border-t border-border pt-3">
             <div className="text-xs font-semibold text-fg">Exchange algo id (SEBI algo tagging)</div>
-            <p className="text-xs text-fg-muted mt-1 mb-2">
-              SEBI's retail algo framework requires every algorithmic order to carry the identifier the exchange
-              issued when your broker registered the algo. Enter it here once and every entry, stop-loss and exit
-              order this platform places is tagged <code>{(algoId || "ALGOID")}-strategy-leg</code> at the broker;
-              the tag is also stored on each order for reconciliation. At most {ALGO_ID_MAX_SAVED} characters, so the id fits the
-              broker's tag whole on every leg. Leave blank until registration is done.
-            </p>
+            <p className="text-xs text-fg-muted mt-1 mb-2">At most {ALGO_ID_MAX_SAVED} characters. Leave blank until registration is done.</p>
             <div className="flex flex-wrap items-center gap-2">
               <input className="rounded bg-surface-2 border border-border px-2 py-1.5 text-sm font-mono w-56" placeholder="e.g. NSE1234567" value={algoId} maxLength={32}
                 onChange={(e) => setAlgoId(e.target.value)} />

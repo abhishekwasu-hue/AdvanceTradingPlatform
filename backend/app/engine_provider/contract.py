@@ -264,6 +264,57 @@ class Divergence:
             raise ContractViolation("Divergence.second_at must not be before first_at")
 
 
+# AMW-BOT A3 (optional, interface 1 unchanged): what the engine draws on a chart. Generic shapes only; the concept key says
+# what a shape IS (ATP maps it to a colour token), never how the engine found it.
+DRAW_CONCEPTS = ("wave", "wave_alt", "fib", "channel", "triangle", "setup", "zone_demand", "zone_supply", "structure",
+                 "trade_entry", "trade_stop", "trade_target", "divergence")
+DRAW_KINDS = ("polyline", "line", "box", "level", "label", "marker")
+DRAW_STYLES = ("solid", "dashed", "light")
+
+
+@dataclass(frozen=True)
+class DrawPoint:
+    """One anchor of a drawing: the close time of a bar (or a projected time) and a price."""
+    at: datetime
+    price: float
+
+    def __post_init__(self) -> None:
+        _aware(self.at, "DrawPoint.at")
+
+
+@dataclass(frozen=True)
+class Drawable:
+    """Optional (AMW-BOT A3): one shape the engine draws on its own chart.
+
+    concept: one of DRAW_CONCEPTS (ATP's colour token per concept); kind: one of DRAW_KINDS - "polyline" / "line" join
+    the points, "box" spans points[0] (left, one price) to points[1] (right, the other price), "level" is a horizontal
+    line from points[0] to points[-1] at points[0].price, "label" / "marker" sit on points[0].
+    timeframe: the timeframe the shape belongs to. label: a short structure label (e.g. a wave number); a provisional
+    one ends with "?". style: "solid" observed, "dashed" projected, "light" faded. light_from: for a polyline, the
+    segment index from which it is drawn light (a projection beyond the last observed point).
+    """
+    concept: str
+    kind: str
+    timeframe: str
+    points: tuple[DrawPoint, ...]
+    label: str | None = None
+    style: str = "solid"
+    light_from: int | None = None
+
+    def __post_init__(self) -> None:
+        if self.concept not in DRAW_CONCEPTS:
+            raise ContractViolation(f"Drawable.concept must be one of {DRAW_CONCEPTS}")
+        if self.kind not in DRAW_KINDS:
+            raise ContractViolation(f"Drawable.kind must be one of {DRAW_KINDS}")
+        if self.style not in DRAW_STYLES:
+            raise ContractViolation(f"Drawable.style must be one of {DRAW_STYLES}")
+        need = 2 if self.kind in ("polyline", "line", "box") else 1
+        if len(self.points) < need:
+            raise ContractViolation(f"Drawable of kind {self.kind} needs at least {need} point(s)")
+        if self.light_from is not None and not 0 <= self.light_from < max(len(self.points) - 1, 1):
+            raise ContractViolation("Drawable.light_from must index a segment")
+
+
 @dataclass(frozen=True)
 class Evidence:
     """One item of a signal's evidence list: a token id and whether it is present. Listed, never weighted."""
@@ -316,6 +367,7 @@ class EngineResult:
     data_problems: token ids of what was missing or wrong in the input; any one means no signal is acted on.
     trends / events / divergences: optional (M75 W-3; a package that leaves them empty still follows interface 1) - the
         trend per timeframe, the BOS / CHoCH events and the RSI divergences the engine reads.
+    drawables: optional (AMW-BOT A3) - the shapes the engine draws on its own chart (empty = nothing drawn).
     """
     interface: int
     version: str
@@ -327,6 +379,7 @@ class EngineResult:
     trends: tuple[TimeframeTrend, ...] = ()
     events: tuple[StructureEvent, ...] = ()
     divergences: tuple[Divergence, ...] = ()
+    drawables: tuple[Drawable, ...] = ()
 
 
 # --- the provider ----------------------------------------------------------------------------------------------------

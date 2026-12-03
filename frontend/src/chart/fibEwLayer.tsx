@@ -227,17 +227,6 @@ export function FibEwBar({ state, show, onShow }: { state: FibEwState; show: Fib
           ))}
         </ul>
       )}
-      <details className="mt-space-1 text-t12 text-fg-muted">
-        <summary className={cx("cursor-pointer select-none", focus)}>Details</summary>
-        <p className="mt-space-1">
-          Dotted lines are Fibonacci levels of the latest confirmed swings: R retracements of the last swing, E the swing
-          before laid from the latest turn, G golden-section projections. A shaded band is a cluster - several levels from
-          different swings close together. The purple path is the current wave count (the last leg dashed while it runs);
-          red dashed lines are where the count would be wrong. A thrust projection after a triangle is a minimum estimate,
-          never a target. {COUNT_NOTE} - a description of past bars, not advice. Closed bars only.
-          {reply?.settings_note ? " Settings are reference values - edit before use (in the Fibonacci + Elliott screens)." : ""}
-        </p>
-      </details>
     </section>
   );
 }

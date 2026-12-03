@@ -4,7 +4,6 @@ import { ApiError } from "../../api/errors";
 import { Button, Skeleton } from "../../components/primitives";
 import { Combobox } from "../../ui/Combobox";
 import { ConfirmDialog } from "../../ui/ConfirmDialog";
-import { Details } from "../../ui/Details";
 import { EMPTY_MEMORY, TF_WORDS, drop, keep, memoryApi, type CopilotMemory, type MemoryView } from "./model";
 
 /**
@@ -65,10 +64,6 @@ export function MemoryForm({ view, busy, onSave, onDelete }: { view: MemoryView;
           </div>
         </section>
       )}
-      <Details id="copilot.memory" className="mt-0">
-        <p className="text-t13 text-fg-muted">The Copilot uses these only for your own questions when you do not name an instrument or timeframe. They
-          never set a strike, lots, a price or a level, and nobody else sees them. Delete my Copilot conversation also deletes them.</p>
-      </Details>
       <div className="flex flex-wrap gap-space-2">
         <Button type="button" variant="primary" size="v2" disabled={busy} onClick={() => onSave(m)}>Save</Button>
         <Button type="button" variant="secondary" size="v2" disabled={busy} onClick={() => setAsking(true)}>Delete</Button>

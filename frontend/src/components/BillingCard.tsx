@@ -95,8 +95,8 @@ export default function BillingCard() {
           <button disabled={busy} onClick={() => run("Subscription will end at the period end (deployments keep running until then).", () => api.billingCancel(false))} className="text-down hover:underline">Cancel at period end</button>
         )}
         <span className="text-fg-muted">{sub?.provider === "razorpay"
-          ? "Payments through Razorpay (UPI autopay, cards, netbanking) on Razorpay's own page; the plan activates when the charge is confirmed. Card details never touch this server."
-          : "Payments: bank transfer / UPI to the operator; the plan activates once the payment is recorded. No card details are ever collected here."}</span>
+          ? "Payments through Razorpay."
+          : "Payments: bank transfer / UPI."}</span>
       </div>
 
       {overview?.limits_v2 && <PlanLimitsV2 limits={overview.limits_v2} usage={overview.usage_v2} />}

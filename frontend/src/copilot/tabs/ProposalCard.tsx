@@ -120,8 +120,6 @@ export default function ProposalCard({ a, onDecided, snoozed = false, now = new 
               </Button>
             ))}
           </div>
-          {choices.some((c) => c.cutAtExpiry) && <p className="text-xs text-fg-muted">{t("watch.snoozeCut")}</p>}
-          <p className="text-xs text-fg-muted">{t("watch.snoozeHint")}</p>
         </div>
       )}
 

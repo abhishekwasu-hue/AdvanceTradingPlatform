@@ -82,7 +82,6 @@ export function AttachMenu({ onAttach, disabled = false, startOpen = false }: { 
               </div>
             </div>
           )}
-          <p className="px-space-3 pb-space-1 text-t12 text-fg-muted" data-attach-help>{t("chat.attachHelp")}</p>
         </div>
       )}
     </div>

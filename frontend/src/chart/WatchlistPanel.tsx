@@ -91,7 +91,7 @@ export interface WatchlistPanelProps {
 
 const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand";
 /** M91 W2: "Matches only" and no row meets the screen at the last check. */
-const NONE_MATCH = "No stock in this list meets the screen just now. Turn off Matches only to see them all.";
+const NONE_MATCH = "No stock in this list meets the screen just now.";
 const NOT_CHECKED = "Not checked - the broker limit held it back; it is checked again at the next bar.";
 
 /** The prices of every row (QuotePoller: a reorder asks for nothing new; a changed set waits out the 10 s). M90 B5: a
@@ -562,7 +562,7 @@ export function WatchlistPanel({ symbol, exchange, onOpen, listId, onListId, sys
 
       {state.loaded && !state.off && !state.error && state.lists.length === 0 && !hasSystem && !naming && (
         <div className="space-y-space-2 px-space-3 py-space-4 text-t13 text-fg-muted">
-          <p>You have no watchlists yet. A list keeps the symbols you follow one tap away from the chart.</p>
+          <p>You have no watchlists yet.</p>
           <button type="button" className={cx(textBtn, "bg-brand text-on-brand hover:bg-brand-strong")} onClick={() => startNaming("new")}>Create a list</button>
         </div>
       )}

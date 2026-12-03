@@ -86,7 +86,7 @@ describe("W-2: the analysis panel's states", () => {
     <Reading state={{ status: "idle" }} readOn hasChart offered onRetry={() => undefined} {...p} />);
   it("says what is happening in plain words, never an error code", () => {
     expect(html({ readOn: false })).toContain("not available for your account yet");
-    expect(html({ hasChart: false })).toContain("Open a chart: its reading starts by itself.");
+    expect(html({ hasChart: false })).toContain("Open a chart.");
     expect(html({ offered: false })).toContain("minute, hour and Daily timeframes");
     expect(html({ state: { status: "loading" } })).toContain("Reading this chart…");
     expect(html({ state: { status: "off" } })).toContain("The reading is not available for this chart.");

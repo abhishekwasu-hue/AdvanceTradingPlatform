@@ -180,16 +180,6 @@ export function WyckoffBar({ state }: { state: WyckoffState }) {
           ))}
         </ul>
       )}
-      <details className="mt-space-1 text-t12 text-fg-muted">
-        <summary className={cx("cursor-pointer select-none", focus)}>Details</summary>
-        <p className="mt-space-1">
-          A range starts with a climax at the end of a move, is set by the swing back and the secondary test, and is read in
-          phases A to E. The box shows its top and bottom (dashed while it is still open); letters mark where each phase began.
-          Green marks under a bar describe strength, red marks over a bar weakness, each on the bar it became known - a
-          description of past bars, not advice. An index uses its near-month future&apos;s volume. Closed bars only.
-          {reply?.settings_note ? " Settings are reference values - edit before use (in the Wyckoff screens)." : ""}
-        </p>
-      </details>
     </section>
   );
 }

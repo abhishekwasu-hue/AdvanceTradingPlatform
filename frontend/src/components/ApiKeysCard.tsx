@@ -42,9 +42,7 @@ export default function ApiKeysCard() {
     <Card title="Public API keys">
       <Details id="settings.api-keys" className="mt-0 mb-3">
         <p className="text-xs text-fg-muted">
-          Keys reach only <code>/api/public/v1/*</code> (never the console endpoints), only within their scopes, and are metered against
-          the plan's daily allowance. The developer reference is at <code>GET /api/public/v1/docs</code>. Send the key as the
-          <code> X-API-Key</code> header. A key is shown once - store it in your own secret manager.
+          Header <code>X-API-Key</code> · reference <code>GET /api/public/v1/docs</code> · a key is shown once.
         </p>
       </Details>
 

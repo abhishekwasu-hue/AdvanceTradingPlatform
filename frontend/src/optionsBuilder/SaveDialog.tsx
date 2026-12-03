@@ -7,7 +7,6 @@ import { useEffect, useState } from "react";
 import { ApiError } from "../api/errors";
 import { useAuth } from "../auth/AuthContext";
 import { Button, Dialog, Input } from "../components/primitives";
-import { Details } from "../ui/Details";
 import { builderApi, wireLegs, type SavedInputs, type SavedStrategy, type SavedSummary } from "./api";
 import type { Leg } from "./model";
 
@@ -103,7 +102,6 @@ export function SaveDialog({ open, onOpenChange, underlying, inputs, legs, onLoa
           ))}
         </ul>
       )}
-      <Details id="optionsBuilder.save"><p>Saved strategies are shared with your organisation. Saving places no order.</p></Details>
     </Dialog>
   );
 }

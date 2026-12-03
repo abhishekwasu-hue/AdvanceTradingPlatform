@@ -84,7 +84,6 @@ export default function ThesisPanel() {
                <Button size="sm" variant="ghost" className="max-sm:min-w-11 max-sm:justify-center" icon={<RefreshCw size={13} className={busy ? "animate-spin" : ""} />} disabled={busy} onClick={() => void load(true)}><span className="max-sm:sr-only">{t("thesis.rebuild")}</span></Button>
              </>
            )}>
-      <p className="mb-2 text-xs text-fg-muted">{t("thesis.intro")}</p>
       {off && <p className="text-sm text-fg-muted">{t("thesis.off")}</p>}
       {error && <p className="text-sm text-down" role="alert">{error}</p>}
       {thesis && (

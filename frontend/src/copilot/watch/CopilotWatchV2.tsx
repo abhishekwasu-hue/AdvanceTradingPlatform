@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { ApiError } from "../../api/errors";
 import { Button, Skeleton } from "../../components/primitives";
-import { Details } from "../../ui/Details";
 import { EMPTY_PREFS, WATCH_CHOICES, canTurnOn, normalise, parseNumber, watchApi, type WatchPrefs, type WatchSettings } from "./model";
 
 /**
@@ -25,12 +24,6 @@ export function CopilotWatchForm({ settings, busy, onSave }: { settings: WatchSe
   const telegramReady = settings.telegram.connected && settings.telegram.reaches_you;
   return (
     <form className="space-y-space-3" data-copilot-watch onSubmit={(e) => { e.preventDefault(); onSave(normalise(draft)); }}>
-      <Details id="copilot.watch" className="mt-0">
-        <p className="text-t14 text-fg-muted">
-          Short cards about your own positions, short strikes and watchlists, with Ask why. Each type uses your own number; ATP sets none.
-          They describe what changed; they never tell you what to trade, and nothing is placed or closed by ATP.
-        </p>
-      </Details>
       {WATCH_CHOICES.map((c) => {
         const ready = canTurnOn(draft, c);
         return (
@@ -57,7 +50,7 @@ export function CopilotWatchForm({ settings, busy, onSave }: { settings: WatchSe
                           setTexts({ ...texts, [n.key]: e.target.value });
                           setDraft({ ...draft, [n.key]: parseNumber(e.target.value, n.max) });
                         }} />
-                      {disabled && <span className="text-t13 text-fg-muted">Needs your interest rate for the Greeks (Trade settings › Options).</span>}
+                      {disabled && <span className="text-t13 text-fg-muted">Needs your interest rate (Trade settings › Options).</span>}
                     </span>
                   );
                 })}

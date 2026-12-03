@@ -88,7 +88,7 @@ async function open(page: Page, { chart = true, engine = fixtureStatus().engine,
 
 async function upload(page: Page) {
   await page.getByRole("button", { name: "Add a chart" }).click();
-  await expect(page.locator("[data-attach-menu]")).toContainText("Alt+S");
+  await expect(page.locator("[data-attach-menu]")).toBeVisible();
   await page.locator("[data-attach-file]").setInputFiles({ name: "drawn-chart.png", mimeType: "image/png", buffer: PNG });
 }
 
@@ -136,7 +136,7 @@ test.describe("v2 copilot - M59 CR-2 attach, 390", () => {
     expect(seen.wording).toEqual([false, true]);
   });
 
-  test("the menu above the Ask box: two choices and the Alt+S line", async ({ page }) => {
+  test("the menu above the Ask box: two choices", async ({ page }) => {
     await open(page);
     await page.getByRole("button", { name: "Add a chart" }).click();
     const menu = page.locator("[data-attach-menu]");

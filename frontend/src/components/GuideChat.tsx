@@ -57,9 +57,6 @@ export default function GuideChat({ plain = false }: { plain?: boolean }) {
         <GraduationCap size={14} className="text-brand" />
         <button onClick={() => setBrowse(!browse)} className="ml-auto rounded border border-border px-2 py-0.5 text-fg hover:bg-surface-2"><BookOpen size={11} className="mr-1 inline" />{browse ? "Close the library" : "All concepts"}</button>
       </div>
-      <Details id="guide.about" className="mt-0 mb-2">
-        <p>Ask about any trading concept, or "What is NIFTY doing today?". Answers come from the concept library and the market memory; with an AI key in Settings the AI answers, in English.</p>
-      </Details>
       {browse && (
         <div className="mb-2 flex flex-wrap gap-1">
           {concepts.map((c) => (
@@ -108,6 +105,6 @@ export default function GuideChat({ plain = false }: { plain?: boolean }) {
   return (
     plain
       ? <Card title="Ask the guide">{content}</Card>
-      : <CollapsibleCard title="Ask the guide" storageKey="guide" subtitle="Ask about a concept or today's market - click to open">{content}</CollapsibleCard>
+      : <CollapsibleCard title="Ask the guide" storageKey="guide">{content}</CollapsibleCard>
   );
 }

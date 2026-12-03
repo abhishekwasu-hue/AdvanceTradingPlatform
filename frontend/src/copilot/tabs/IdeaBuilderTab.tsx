@@ -21,7 +21,6 @@ import { copilotPath } from "../tabs";
 import { Panel, Stagger, StaggerItem } from "./shared";
 import { formatINR, formatNumber } from "../../ui/format";
 import { useUiV2 } from "../../ui/useFeatures";
-import { Details } from "../../ui/Details";
 
 /**
  * Idea Builder: the strategy interview, step by step - the one trilingual screen (the owner's ruling). Every question is
@@ -81,7 +80,6 @@ export default function IdeaBuilderTab() {
           <Button variant="primary" onClick={() => inPlace.open("/strategies/build", idea ? { state: { idea } } : undefined)}>Open the strategy builder</Button>
           <Button variant="ghost" onClick={() => setInterview(true)}>Advanced: the strategy interview</Button>
         </div>
-        <Details id="copilot.idea-builder"><p>Pick a template or describe your idea in words, choose the market, the entry and your exits, then test it and start it on paper.</p></Details>
       </div>
     </Panel>
   );
@@ -151,7 +149,6 @@ function IdeaBuilderInterview() {
           <span className="rounded-xl bg-ai/15 p-2.5 text-ai"><Compass size={26} /></span>
           <div className="flex-1">
             <h2 className="text-base font-semibold text-fg">{t("idea.title")}</h2>
-            <p className="text-sm text-fg-muted">{t("idea.startIntro")}</p>
           </div>
           <Button variant="primary" icon={<Compass size={15} />} onClick={() => begin("")} data-testid="idea-start">
             <span className="text-left leading-tight">{t("idea.start")}</span>

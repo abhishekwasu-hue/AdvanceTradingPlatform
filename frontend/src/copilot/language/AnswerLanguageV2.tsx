@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Skeleton } from "../../components/primitives";
-import { Details } from "../../ui/Details";
 import { useFeatures } from "../../ui/useFeatures";
 import { LANGUAGE_CHOICES, TONE_CHOICES, aiPrefsApi, speechRecogniser, type AiPrefs } from "./model";
 
@@ -69,10 +68,6 @@ export function AnswerLanguageForm({ prefs, busy, speech, note, onSave }: { pref
           {!speech && <span className="text-t13 text-fg-muted">This browser has no speech input.</span>}
         </span>
       </label>
-      <Details id="copilot.language" className="mt-0">
-        <p className="text-t13 text-fg-muted">Numbers, symbols and strikes stay exactly as in the data. Screens, menus and ATP&apos;s own rule answers stay in
-          English. What you say is turned into text in the box; you read it and press Ask yourself.</p>
-      </Details>
       {note && <p className="text-t13 text-fg-muted" role="status">{note}</p>}
     </div>
   );

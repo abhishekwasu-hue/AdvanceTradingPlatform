@@ -35,7 +35,7 @@ function Shell({ children }: { children: ReactNode }) {
         </header>
         {children}
         <footer className="pt-2 text-xs text-fg-muted">
-          This page refreshes every minute. PAPER trading only.{" "}
+          PAPER trading only.{" "}
           <a href="/" className="text-brand underline-offset-2 hover:underline">Open the app</a>
         </footer>
       </main>
@@ -75,14 +75,6 @@ export function MarketsBlock({ body }: { body: StatusSessions }) {
             );
           })}
         </ul>
-        <div className="px-space-4 pb-space-4">
-          <Details id="status.uptime" label="How uptime is measured">
-            <p>Uptime is the share of a session&apos;s minutes in which the trading engine had checked in within the last{" "}
-              {Math.round(body.measured.heartbeat_limit_seconds / 60)} minutes and market data was on time. A minute with no
-              check-in counts as down. Crypto trades around the clock and is counted per day (IST).</p>
-            <p>Minutes before measuring began are not counted.</p>
-          </Details>
-        </div>
       </section>
 
       {body.slos.length > 0 && (
@@ -93,10 +85,6 @@ export function MarketsBlock({ body }: { body: StatusSessions }) {
               <li key={t.id} data-slo={t.id}>{t.target}</li>
             ))}
           </ul>
-          <Details id="status.targets">
-            <p>These are the targets the platform is built to meet, not guarantees or past results. They are reviewed after
-              the first full month of live trading.</p>
-          </Details>
         </section>
       )}
     </>

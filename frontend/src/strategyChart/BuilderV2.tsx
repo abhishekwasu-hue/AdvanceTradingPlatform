@@ -324,7 +324,7 @@ export function StrategyBuilderV2({ open, onOpenChange, editId, onSaved, onDelet
   return (
     <Sheet open={open} onOpenChange={onOpenChange} side={phone ? "bottom" : "right"} wide tall={phone}
       title={recordId !== null ? `Edit: ${draft.name || "strategy"}` : "New strategy"}
-      description="Blank = off. Saving only draws it on the chart."
+      description="Blank = off."
       footer={footer}>
       {confirm.dialog}
       <div className="space-y-space-3" data-strategy-builder>

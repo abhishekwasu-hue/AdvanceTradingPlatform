@@ -127,7 +127,7 @@ export default function BacktestChartV2({ candles, symbol, timeframe, markers, s
         </ul>
       ) : null}
       {lines && lines.studies.length === 0 && lines.named.length === 0 && (
-        <p data-backtest-structure className="text-t13 text-fg-muted">This strategy reads price structure only; no indicator lines are drawn.</p>
+        <p data-backtest-structure className="text-t13 text-fg-muted">No indicator lines.</p>
       )}
       {plan.named.length > 0 && (
         <p data-backtest-named className="text-t13 text-fg-muted">

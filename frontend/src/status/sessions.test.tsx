@@ -70,7 +70,6 @@ describe("AUD-T8 uptime per market session", () => {
     expect(html).toContain('data-slo="SLO-2"');
     expect(html).toContain('data-details="status.market.NSE"');       // two sessions -> Recent sessions in Details
     expect(html).not.toContain('data-details="status.market.MCX"');   // one session: nothing more to show
-    expect(html).toContain('data-details="status.uptime"');
     expect(words).not.toContain("NSE session: open");                 // said once, in the Markets block
     expect(words.match(/Engine checked in/g)).toHaveLength(1);
   });

@@ -8,7 +8,6 @@ import { PayoffCanvas } from "../../optionsBuilder/PayoffCanvas";
 import { useTradeSettings } from "../../settings/tradeSettings";
 import { studyPlanOf, type StudyPlan } from "../../study/model";
 import { Combobox } from "../../ui/Combobox";
-import { Details } from "../../ui/Details";
 import { useFeatures } from "../../ui/useFeatures";
 import { useMediaQuery } from "../../utils/useMediaQuery";
 import {
@@ -175,7 +174,7 @@ export function PlanPanelV2({ symbol, areas, evaluate = builderApi.evaluate, ris
             className={cx(SEG, "border", kind === k.value ? "border-brand bg-surface-2 text-fg" : "border-border text-fg-muted hover:text-fg")}>{k.label}</button>
         ))}
       </div>
-      {!kind && <p className="text-t13 text-fg-muted" data-plan="ask-kind">Choose what you plan to trade. Every field starts Not set.</p>}
+      {!kind && <p className="text-t13 text-fg-muted" data-plan="ask-kind">Choose what you plan to trade.</p>}
 
       {kind && kind !== "EQUITY" && (
         <>
@@ -212,7 +211,7 @@ export function PlanPanelV2({ symbol, areas, evaluate = builderApi.evaluate, ris
             <PlanHelpersV2 legs={legs} atm={atmOf(spot, step)} step={step} ivById={ivById} savedHedgeOffset={mine.hedgeOffset}
               onLegs={(next) => setLegs(hedgeFirst(next))} />
           )}
-          {legs.length > 0 && spot == null && <p className="text-t13 text-fg-muted" data-plan="need-spot">Type the spot to see the payoff and the numbers.</p>}
+          {legs.length > 0 && spot == null && <p className="text-t13 text-fg-muted" data-plan="need-spot">Type the spot to see the payoff.</p>}
           {problem && <p role="status" className="text-t13 text-fg" data-plan="problem">{problem}</p>}
           {evaluation && spot != null && (
             <div className="grid gap-space-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]" data-plan="numbers">
@@ -247,8 +246,7 @@ export function PlanPanelV2({ symbol, areas, evaluate = builderApi.evaluate, ris
             <div className="flex justify-between gap-space-3 py-space-2"><dt className="text-fg-muted">Order value</dt>
               <dd className="font-tabular text-fg" data-plan="eq-value">{entry ? money(equityValue(entry)) : NOT_SET_TEXT}</dd></div>
             <div className="py-space-2"><div className="flex justify-between gap-space-3"><dt className="text-fg-muted">Margin (estimate)</dt>
-              <dd className="font-tabular text-fg" data-plan="eq-margin">{entry ? money(equityValue(entry)) : NOT_SET_TEXT}</dd></div>
-              <p className="mt-space-1 text-t12 text-fg-muted">The full value for delivery. For intraday only your broker can say.</p></div>
+              <dd className="font-tabular text-fg" data-plan="eq-margin">{entry ? money(equityValue(entry)) : NOT_SET_TEXT}</dd></div></div>
           </dl>
         </div>
       )}
@@ -282,7 +280,7 @@ export function PlanPanelV2({ symbol, areas, evaluate = builderApi.evaluate, ris
                 </div>
               ))}
             </dl>
-          ) : <p className="text-t12 text-fg-muted" data-plan="no-exits">No exit set yet. Exits are never blocked once the position is open.</p>}
+          ) : <p className="text-t12 text-fg-muted" data-plan="no-exits">No exit set yet.</p>}
         </fieldset>
       )}
 
@@ -290,10 +288,6 @@ export function PlanPanelV2({ symbol, areas, evaluate = builderApi.evaluate, ris
       {kind && <PlanPlaceV2 plan={{ underlying: symbol, kind, legs, equity, exits }} />}
       {/* M75 W-8 (CW-6, flag trigger_plans): set and wait - his condition, then these legs, then his exits. */}
       {plansOn && (kind === "OPTIONS" || kind === "FUTURE") && <TriggerPlansV2 underlying={symbol} legs={legs} exits={exits} areas={areas} />}
-      <Details id="copilot.plan" className="mt-0">
-        <p className="text-t13 text-fg-muted">Every field stays Not set until you fill it in. The payoff, Greeks, max profit and loss, break-evens and the
-          margin estimate come from the same engine as the Options Builder. The margin is ATP&apos;s estimate, never the broker&apos;s number.</p>
-      </Details>
     </section>
   );
 }

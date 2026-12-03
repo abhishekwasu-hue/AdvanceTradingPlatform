@@ -8,7 +8,6 @@ import { BasketStore } from "../../fno/basket";
 import { fnoApi, type OrderResult } from "../../fno/api";
 import type { TicketTarget } from "../../fno/ticketModel";
 import { money } from "../../optionsBuilder/model";
-import { Details } from "../../ui/Details";
 import { formatNumber } from "../../ui/format";
 import { useFeatures } from "../../ui/useFeatures";
 import type { TicketPrefill } from "../ticket/intent";
@@ -104,12 +103,8 @@ export function PlanPlaceV2({ plan }: { plan: PlanState }) {
           }}>
           Review and place
         </button>
-        {!ready && <span className="text-t12 text-fg-muted" data-plan="place-missing">Add a leg (or fill in the equity side, quantity and price) to review an order.</span>}
+        {!ready && <span className="text-t12 text-fg-muted" data-plan="place-missing">Add a leg to review an order.</span>}
       </div>
-      <Details id="copilot.plan.place" className="mt-0">
-        <p className="text-t13 text-fg-muted">The order opens in the same ticket as the option chain (or the basket, or the equity ticket). You review it
-          and press Place yourself; the Copilot never places, changes or cancels an order. Practice mode (PAPER).</p>
-      </Details>
       {problem && <p role="alert" className="text-t13 text-fg" data-plan="place-problem">{problem}</p>}
 
       {placed && (
@@ -121,7 +116,7 @@ export function PlanPlaceV2({ plan }: { plan: PlanState }) {
               <dd className="font-tabular text-fg">{placed.filled.lots} lots at {formatNumber(placed.filled.price, 2)}</dd></div>
           )}
           {placed.reasons.length > 0 && <div className="py-space-2 text-fg">{placed.reasons.join(" ")}</div>}
-          {placed.trade_id && <div className="py-space-2 text-fg-muted">The position is open; Exit now always works from Positions and the chain.</div>}
+          {placed.trade_id && <div className="py-space-2 text-fg-muted">The position is open.</div>}
           {arm && !armed && (
             <div className="space-y-space-2 py-space-2" data-plan="arm-target">
               <p className="text-fg">Your target: {formatNumber(arm.level, 2)} ({money(arm.rupees)}). Arm it on this position?</p>

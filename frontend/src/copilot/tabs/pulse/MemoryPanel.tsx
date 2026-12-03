@@ -47,7 +47,6 @@ export default function MemoryPanel() {
                {stale && <Badge tone="warn">{t("memory.stale")}</Badge>}
              </>
            )}>
-      <p className="mb-2 text-xs text-fg-muted">{t("memory.intro", { n: memory?.interval_minutes ?? 15 })}</p>
       {error && <p className="mb-2 text-sm text-down" role="alert">{error}</p>}
       {missed.length > 0 && (
         <div className="mb-2 rounded-lg border border-warn/40 bg-warn/5 px-2 py-1 text-xs text-warn" role="alert" data-testid="pulse-memory-why">
@@ -110,7 +109,6 @@ export default function MemoryPanel() {
             })}
           </div>
         ) : <p className="text-xs text-fg-muted">{memory?.global_enabled === false ? t("memory.globalOff") : t("memory.globalEmpty")}</p>}
-        <p className="mt-1 text-xs text-fg-muted">{t("memory.globalNote")}</p>
       </div>
     </Panel>
   );

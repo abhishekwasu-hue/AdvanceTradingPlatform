@@ -15,7 +15,7 @@ export interface TourStep {
   /** Only on this layout (the phone layout is below the md breakpoint, 768 px). Left out: both. */
   only?: TourLayout;
   title: string;
-  /** One or two short sentences, plain words. */
+  /** PROSE-2: one short line, plain words. */
   body: string;
 }
 

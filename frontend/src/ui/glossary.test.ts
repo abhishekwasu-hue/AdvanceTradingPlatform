@@ -13,12 +13,12 @@ describe("UI2-0 glossary", () => {
     }
   });
 
-  it("every definition is one or two short plain sentences", () => {
+  it("PROSE-2: every definition is one short plain line", () => {
     for (const [key, e] of entries) {
       expect(e.term.trim(), key).toBe(e.term);
       expect(e.definition, key).toMatch(/^[A-Z].*\.$/);
-      expect(e.definition.length, key).toBeLessThanOrEqual(160);
-      expect(e.definition.split(/(?<=\.)\s+(?=[A-Z])/).length, key).toBeLessThanOrEqual(2);
+      expect(e.definition.length, key).toBeLessThanOrEqual(110);
+      expect(e.definition.split(/(?<=\.)\s+(?=[A-Z])/).length, key).toBe(1);
       expect(e.definition, key).not.toMatch(DEVELOPER_WORDS);
     }
   });

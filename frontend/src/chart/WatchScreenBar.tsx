@@ -182,7 +182,6 @@ export function WatchScreenBar({ listKey, screens, choice, onChoose, state, item
               className="h-4 w-4 accent-brand" data-testid="watch-screen-telegram" />
             Also on my Telegram
           </label>
-          <p className="text-t12 text-fg-muted">Checked while this list is open, when a new bar closes.</p>
         </fieldset>
       )}
       {error && <p role="alert" className="px-space-1 text-t12 text-fg">{error}</p>}

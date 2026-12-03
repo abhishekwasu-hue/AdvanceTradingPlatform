@@ -5,22 +5,22 @@ export const WELCOME: readonly WelcomeCard[] = [
   {
     id: "what",
     title: "Welcome to AiAlgoDesk",
-    body: "AiAlgoDesk watches the market for the setups you choose, shows them as signals and lets you practise with paper trades before any real money.",
+    body: "Signals for the setups you choose, and paper trading.",
   },
   {
     id: "broker",
     title: "Connect your broker",
-    body: "Your broker gives AiAlgoDesk live prices and charts. Pick it once on the Broker page; most brokers need one or two fields.",
+    body: "Live prices and charts come through your broker.",
   },
   {
     id: "paper",
     title: "Your trading bot",
-    body: "Start a strategy in paper mode: it trades with pretend money, so you can see how it behaves without any risk.",
+    body: "Paper mode trades with pretend money.",
   },
   {
     id: "alerts",
     title: "Get alerts on your phone",
-    body: "Turn on Telegram or app notifications in Settings, so a new signal reaches you even when AiAlgoDesk is closed.",
+    body: "Telegram or app notifications, in Settings.",
   },
 ];
 

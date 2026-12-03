@@ -9,7 +9,7 @@ import { PAGE_FLAGS } from "./pageFlags";
 import { SETTINGS_PATH, type SettingsSectionKey } from "../settings/paths";
 import { IDEA_FLAG } from "../ideas/model";
 import { LEARN_ADDRESS } from "../learn/model";
-import { RUNNER_ADDRESS, TERMINAL_ADDRESS, WATCHLIST_ADDRESS } from "./aliases";
+import { AMW_BOT_ADDRESS, RUNNER_ADDRESS, TERMINAL_ADDRESS, WATCHLIST_ADDRESS } from "./aliases";
 import { RUNNER_PLAN_FIELD } from "../runner/plan";
 
 /**
@@ -24,7 +24,7 @@ import { RUNNER_PLAN_FIELD } from "../runner/plan";
 /** A v2 shell location: every routed page, plus the v2-only pages: Charts (`/charts`, `/charts/:symbol`) and
  * Settings → Setup (`/settings/setup`, UI2-7), My trading defaults (`/settings/trading-defaults`, part C) and the Settings section pages (`/settings/ai` ..., Settings redesign B).
  * M60: Learn › Words explained (`/learn/words`) and two AI Copilot tabs that search lists on their own (Read the chart, Coach). */
-export type ShellKey = Page | "charts" | "setup" | "trading-defaults" | "ideas" | "markets" | "learn" | "terminal" | "watchlist" | "runner" | SettingsSectionKey
+export type ShellKey = Page | "charts" | "setup" | "trading-defaults" | "ideas" | "markets" | "learn" | "terminal" | "watchlist" | "runner" | "amw-bot" | SettingsSectionKey
   | "learn-words" | "copilot-read" | "copilot-coach";
 
 /** M60 (owner order, approved 30 Oct): the five sidebar sections; `more` only captions search results. */
@@ -191,6 +191,9 @@ export const NAV_EXTRAS_V2: readonly (NavItemV2 & { section: SectionId })[] = [
   // Strategies' tabs (the old /strategy-builder and /backtest forward here).
   { ...item("strategy-builder", "Build a strategy", "Strategies", "/strategies/build", Pencil, { keywords: ["strategy builder", "create", "build"] }), section: "build" },
   { ...item("backtest", "Test a strategy", "Strategies", "/strategies/test", History, { keywords: ["backtest", "backtesting", "test"] }), section: "build" },
+  // AMW-BOT B6: the AMW A1 bot's own page, in the Trading bot area (its row on the Trading bot page opens it).
+  { ...item("amw-bot", "AMW A1 bot", "AMW A1 bot", AMW_BOT_ADDRESS, Bot,
+    { flag: PAGE_FLAGS["amw-bot"], keywords: ["amw", "amw a1", "a1 bot", "trading bot", "bot settings", "bot signals"] }), section: "build" },
   // M60 defaults 1 and 3: two AI Copilot tabs found on their own, and the standalone Analyze a chart page (kept).
   { ...item("copilot-read", "Market today", "AI Copilot", "/copilot/read", ScanEye,
     { flag: "ai_copilot", keywords: ["brief", "market pulse", "copilot brief"] }), section: "learn" },
@@ -242,7 +245,7 @@ const NAV_HOME: Partial<Record<ShellKey, ShellKey>> = {
   orders: "positions", portfolio: "positions", analytics: "positions", journal: "positions", coach: "positions",
   charts: "terminal", "option-chain": "terminal", watchlist: "terminal", "options-builder": "terminal",
   scanner: "screener",
-  "strategy-builder": "strategies", backtest: "strategies",
+  "strategy-builder": "strategies", backtest: "strategies", "amw-bot": "deployments",
   "copilot-read": "copilot", "copilot-coach": "copilot", "chart-analyze": "copilot",
   "learn-words": "learn", ideas: "learn", "news-events": "learn",
   broker: "settings", "risk-management": "settings", team: "settings", account: "settings", setup: "settings", "trading-defaults": "settings",

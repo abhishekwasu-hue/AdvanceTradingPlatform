@@ -57,6 +57,8 @@ export const PAGE_COMPONENTS_V2: Partial<Record<ShellKey, LazyExoticComponent<Co
   watchlist: lazy(() => import("../watchlist/WatchlistPageV2")),
   // Runner S7: My runner (src/runner) at /runner - a v2-only page behind `user_runner`.
   runner: lazy(() => import("../runner/MyRunnerPageV2")),
+  // AMW-BOT B6: the AMW A1 bot page (src/amwBot) at /deployments/amw-a1 - a v2-only page in the Trading bot area.
+  "amw-bot": lazy(() => import("../amwBot/AmwBotPageV2")),
   // M60: Learn › News & events at /learn/news - today's News & events page plus the Copilot's news part (src/learn).
   "news-events": lazy(() => import("../learn/LearnNewsV2")),
   ...Object.fromEntries(SETTINGS_SECTIONS.map((s) => [s.key, SettingsSection])),

@@ -1,0 +1,194 @@
+import { request } from "../api/client";
+import { formatNumber } from "../ui/format";
+
+/**
+ * AMW-BOT B6: the data of the AMW A1 bot page (`/deployments/amw-a1`, v2 only) - one read (`GET /api/amw-a1-bot`) and one
+ * write (`PUT /api/amw-a1-bot/settings`, the organisation's owner). The server decides everything: who may see and change
+ * it, what is allowed, and whether LIVE is refused. Nothing is filled in here: a field left empty is "Not set", so the bot
+ * uses his Trade settings, or records "Needs your setting". Nothing here places, changes or exits an order.
+ */
+
+export { AMW_BOT_ADDRESS, AMW_BOT_FLAG } from "./address";
+
+export type BotState = "on" | "off" | "waiting" | "no_engine" | "unavailable";
+export type Outcome = "entered" | "not_entered" | "proposed" | "no_entry" | "late" | "off";
+
+export interface BotSettings {
+  on: boolean;
+  mode: "PAPER" | "LIVE";
+  instrument: "FUTURE" | "OPTION" | null;
+  lots: number | null;
+  expiry_rule: string | null;
+  option_position: string | null;
+  strike_rule: string | null;
+  strike_offset: number | null;
+  premium_stop_pct: number | null;
+}
+
+export interface BotSignal {
+  id: number;
+  symbol: string;
+  side: "buyer" | "seller" | null;
+  timeframe: string | null;
+  bar_end: string | null;
+  text: string | null;
+  status: Outcome | null;
+  reason: string | null;
+  handled_at: string | null;
+  mode: "PAPER" | "LIVE" | null;
+}
+
+export interface BotTrade {
+  id: number;
+  mode: string;
+  symbol: string;
+  direction: string;
+  entry_time: string;
+  entry_price: number;
+  quantity: number;
+  exit_time: string | null;
+  exit_price: number | null;
+  exit_reason: string | null;
+  pnl: number | null;
+  instrument_kind: string;
+  lot_size: number | null;
+  expiry: string | null;
+  option_position: string | null;
+  underlying_symbol: string | null;
+}
+
+export type Choice = [value: string, label: string];
+
+export interface BotPage {
+  available: boolean;
+  status: {
+    state: BotState;
+    reason: string | null;
+    flag_on: boolean;
+    bot_on: boolean | null;
+    engine_installed: boolean;
+    symbols: string[];
+    needs: string[];
+  };
+  settings: BotSettings;
+  choices: Record<"mode" | "instrument" | "expiry_rule" | "option_position" | "strike_rule", Choice[]>;
+  can_edit: boolean;
+  live_refusal: string | null;
+  signals: BotSignal[];
+  trades: BotTrade[];
+}
+
+export const amwBotApi = {
+  read: () => request<BotPage>("/amw-a1-bot"),
+  save: (values: Partial<BotSettings>) =>
+    request<BotPage>("/amw-a1-bot/settings", { method: "PUT", body: JSON.stringify({ values }) }),
+};
+
+// --- words ---------------------------------------------------------------------------------------------------------------
+
+export type Tone = "up" | "down" | "warn" | "neutral" | "brand";
+
+export const STATE_WORD: Record<BotState, { word: string; tone: Tone }> = {
+  on: { word: "On", tone: "up" },
+  off: { word: "Off", tone: "neutral" },
+  waiting: { word: "Starting", tone: "brand" },
+  no_engine: { word: "Not available", tone: "warn" },
+  unavailable: { word: "Not open", tone: "neutral" },
+};
+
+/** The bot's outcome on one signal, in plain words (never buy / sell / target / stop wording). */
+export const OUTCOME_WORD: Record<Outcome, { word: string; tone: Tone }> = {
+  entered: { word: "Entered", tone: "up" },
+  not_entered: { word: "Not entered", tone: "warn" },
+  proposed: { word: "Waiting for your approval", tone: "brand" },
+  no_entry: { word: "No entry", tone: "neutral" },
+  late: { word: "Too late", tone: "neutral" },
+  off: { word: "Bot off", tone: "neutral" },
+};
+
+export function outcomeWord(status: Outcome | null): { word: string; tone: Tone } {
+  return status ? OUTCOME_WORD[status] ?? { word: "No entry", tone: "neutral" } : { word: "Being handled", tone: "neutral" };
+}
+
+/** The area side of a signal: the method's structure words (buyer / seller area), green / red by meaning. */
+export function sideWord(side: BotSignal["side"]): { word: string; tone: Tone } | null {
+  if (side === "buyer") return { word: "Buyer area", tone: "up" };
+  if (side === "seller") return { word: "Seller area", tone: "down" };
+  return null;
+}
+
+export const NEEDS_PREFIX = "Needs your setting: ";
+
+/** "Needs your setting: X (where)" -> "X (where)"; any other line as it is. */
+export function needsLabel(line: string): string {
+  return line.startsWith(NEEDS_PREFIX) ? line.slice(NEEDS_PREFIX.length) : line;
+}
+
+// --- the form ------------------------------------------------------------------------------------------------------------
+
+/** The form's text values: "" = Not set. */
+export interface FormValues {
+  on: boolean;
+  mode: "PAPER" | "LIVE";
+  instrument: string;
+  lots: string;
+  expiry_rule: string;
+  option_position: string;
+  strike_rule: string;
+  strike_offset: string;
+  premium_stop_pct: string;
+}
+
+export function formOf(s: BotSettings): FormValues {
+  const t = (v: string | number | null) => (v === null || v === undefined ? "" : String(v));
+  return {
+    on: s.on, mode: s.mode, instrument: t(s.instrument), lots: t(s.lots), expiry_rule: t(s.expiry_rule),
+    option_position: t(s.option_position), strike_rule: t(s.strike_rule), strike_offset: t(s.strike_offset),
+    premium_stop_pct: t(s.premium_stop_pct),
+  };
+}
+
+export type FieldErrors = Partial<Record<keyof FormValues, string>>;
+
+const WHOLE = /^\d+$/;
+const NUMBER = /^\d+(?:\.\d+)?$/;
+
+/** The values to send (only the changed ones; "" -> null = Not set) and the field problems (the server checks again). */
+export function changes(form: FormValues, saved: BotSettings): { values: Partial<BotSettings>; errors: FieldErrors } {
+  const errors: FieldErrors = {};
+  const values: Record<string, unknown> = {};
+  const num = (key: "lots" | "strike_offset" | "premium_stop_pct", ok: (n: number) => boolean, message: string, pattern: RegExp) => {
+    const raw = form[key].trim();
+    if (raw === "") return null;
+    const n = Number(raw);
+    if (!pattern.test(raw) || !ok(n)) { errors[key] = message; return undefined; }
+    return n;
+  };
+  const next: Record<string, unknown> = {
+    on: form.on, mode: form.mode,
+    instrument: form.instrument || null, expiry_rule: form.expiry_rule || null, option_position: form.option_position || null,
+    strike_rule: form.strike_rule || null,
+    lots: num("lots", (n) => n >= 1, "A whole number of 1 or more.", WHOLE),
+    strike_offset: num("strike_offset", (n) => n >= 0, "A whole number of 0 or more.", WHOLE),
+    premium_stop_pct: num("premium_stop_pct", (n) => n > 0 && n < 100, "A percent above 0 and below 100.", NUMBER),
+  };
+  for (const [k, v] of Object.entries(next)) {
+    if (v === undefined) continue;
+    if (v !== (saved as unknown as Record<string, unknown>)[k]) values[k] = v;
+  }
+  return { values: values as Partial<BotSettings>, errors };
+}
+
+/** The option fields only matter for an option; they stay stored (and editable) either way. */
+export function showsOptionFields(form: FormValues): boolean {
+  return form.instrument === "OPTION";
+}
+
+/** The trade's size in lots when its lot size is known, else its quantity. */
+export function lotsText(t: BotTrade): string {
+  if (t.lot_size && t.lot_size > 0) {
+    const lots = t.quantity / t.lot_size;
+    return `${formatNumber(lots, 2, { trim: true })} lot${lots === 1 ? "" : "s"}`;
+  }
+  return `${formatNumber(t.quantity, 0)} qty`;
+}

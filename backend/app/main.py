@@ -27,6 +27,7 @@ from app.alerts.routes import router as alerts_router
 from app.alerts.rules_routes import router as alert_rules_router
 from app.alerts.webhook_routes import router as alert_webhooks_router
 from app.amw_a1.chart import router as chart_amw_a1_layer_router
+from app.amw_bot.routes import router as amw_a1_bot_router
 from app.auth.google_routes import router as google_auth_router
 from app.auth.invite_requests import admin_router as invite_requests_admin_router
 from app.auth.invite_requests import router as invite_requests_router
@@ -406,6 +407,7 @@ app.include_router(kill_switch_router)
 app.include_router(reconciliation_router)
 app.include_router(accounts_router)
 app.include_router(runner_link_router)        # Runner S3: /api/runner/* (flag user_runner)
+app.include_router(amw_a1_bot_router)         # AMW-BOT B6: /api/amw-a1-bot (the AMW A1 bot page; ui_v2)
 app.include_router(backtest_router)
 app.include_router(notifications_router)
 app.include_router(webhooks_router)

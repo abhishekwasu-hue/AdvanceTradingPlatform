@@ -581,6 +581,12 @@ class OrderResponse(BaseModel):
     # closed trade. The linked trade's real state, read only: closed or not, and its exit reason. None without a trade.
     position_closed: bool | None = None
     exit_reason: str | None = None
+    # Owner 3 Dec ("Auto closed trade not displaying in order tab"): the exit's own time and price, so the Orders tab
+    # shows the exit as its own Executed row (as a broker's order book does). `exit_only`: an earlier day's order listed
+    # by `?today=true` only because its position closed today - the tab shows its exit row, not the entry.
+    exit_time: str | None = None
+    exit_price: float | None = None
+    exit_only: bool = False
 
     @classmethod
     def from_record(cls, record: OrderRecord, trade: TradeRecord | None = None) -> "OrderResponse":
@@ -592,6 +598,8 @@ class OrderResponse(BaseModel):
             created_at=record.created_at.isoformat(), updated_at=record.updated_at.isoformat(),
             position_closed=(trade.exit_time is not None) if trade is not None else None,
             exit_reason=trade.exit_reason if trade is not None and trade.exit_time is not None else None,
+            exit_time=trade.exit_time.isoformat() if trade is not None and trade.exit_time is not None else None,
+            exit_price=trade.exit_price if trade is not None and trade.exit_time is not None else None,
         )
 
 
@@ -634,7 +642,28 @@ async def list_orders(
     ids = {r.trade_id for r in rows if r.trade_id is not None}
     trades = {t.id: t for t in await session.scalars(select(TradeRecord).where(
         TradeRecord.id.in_(ids), TradeRecord.tenant_id == user.tenant_id))} if ids else {}
-    return [OrderResponse.from_record(r, trades.get(r.trade_id) if r.trade_id is not None else None) for r in rows]
+    out = [OrderResponse.from_record(r, trades.get(r.trade_id) if r.trade_id is not None else None) for r in rows]
+    if today:
+        # Owner 3 Dec: a position opened on an earlier day and closed today - its exit belongs to today's order book.
+        start = trading_day_start()
+        closed = select(TradeRecord).where(TradeRecord.tenant_id == user.tenant_id, TradeRecord.exit_time >= start)
+        if mine:
+            closed = closed.where(TradeRecord.user_id == user.id)
+        if ids:
+            closed = closed.where(TradeRecord.id.not_in(ids))
+        late = {t.id: t for t in await session.scalars(closed.limit(limit))}
+        if late:
+            entry = (select(OrderRecord).where(OrderRecord.tenant_id == user.tenant_id, OrderRecord.trade_id.in_(set(late)))
+                     .order_by(OrderRecord.created_at.desc()))
+            seen: set[int] = set()
+            for r in await session.scalars(entry):
+                if r.trade_id in seen:
+                    continue
+                seen.add(r.trade_id)
+                row = OrderResponse.from_record(r, late[r.trade_id])
+                row.exit_only = True
+                out.append(row)
+    return out
 
 
 @router.get("/orders/{order_id}/events", response_model=List[OrderEventResponse])

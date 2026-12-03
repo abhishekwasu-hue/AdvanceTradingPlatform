@@ -2,6 +2,7 @@ import type { Page } from "../components/Sidebar";
 import { isDataPath } from "../ui/dataPages";
 import { settingsSectionAt } from "../settings/paths";
 import { RUNNER_ADDRESS } from "../runner/address";
+import { AMW_BOT_ADDRESS } from "../amwBot/address";
 
 /**
  * UI2-1: the merged pages' new addresses (UI v2 proposal §3 M1, M2, M3, M4) and the page each shows until its tab
@@ -75,6 +76,9 @@ export const WATCHLIST_ADDRESS = "/watchlist";
 /** Runner S7: My runner, a v2-only page (flag `user_runner`). With `ui_v2` off it goes to the dashboard. */
 export { RUNNER_ADDRESS };
 
+/** AMW-BOT B6: the AMW A1 bot page, a v2-only page in the Trading bot area. With `ui_v2` off it goes to the Trading bot page. */
+export { AMW_BOT_ADDRESS };
+
 /**
  * With `ui_v2` off (never turned on, turned off again as a kill switch, or the trader just signed out - flags are not
  * read while signed out): a v2-only address of a merged page goes back to today's address, so a bookmark or the page
@@ -87,6 +91,7 @@ export function flagOffFallback(pathname: string): string | null {
   const clean = `/${path.replace(/^\/+|\/+$/g, "")}`;
   if (clean === SETUP_ADDRESS || clean === TRADING_DEFAULTS_ADDRESS) return "/settings";
   if (clean === MARKETS_ADDRESS || clean === TERMINAL_ADDRESS || clean === WATCHLIST_ADDRESS || clean === RUNNER_ADDRESS) return "/";
+  if (clean === AMW_BOT_ADDRESS) return "/deployments";
   if (LEARN_V2_ONLY.includes(clean)) return "/";
   // Settings redesign B: a section page goes back to today's Settings page, at the part that holds it.
   const section = settingsSectionAt(clean);

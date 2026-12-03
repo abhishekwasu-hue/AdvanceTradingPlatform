@@ -1150,6 +1150,9 @@ ROUTE_TABLE: Dict[Tuple[str, str], str] = {
                                             "heartbeat; rows are written under that device's own user only"),
     # Runner S4: his own kill switch button for his own runner; the runner's signed reads of his own rules / reference data.
     ("POST", "/api/runner/devices/{device_id}/kill-switch"): "trader",
+    # AMW-BOT B6 (app/amw_bot/routes.py): the AMW A1 bot page - any member reads; the organisation's OWNER sets the bot.
+    ("GET", "/api/amw-a1-bot"): "member",
+    ("PUT", "/api/amw-a1-bot/settings"): "owner",
     ("GET", "/api/runner/device/rules"): ("public: the runner pulls its user's own saved rules - signed by the device like "
                                           "the heartbeat; only that device's own user's strategies, deployments and settings"),
     ("GET", "/api/runner/device/reference"): ("public: the runner pulls the F&O ban list and its user's own symbols' contracts - "

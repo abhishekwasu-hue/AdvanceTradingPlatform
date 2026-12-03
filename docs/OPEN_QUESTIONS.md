@@ -152,7 +152,7 @@ RUN-Q2, RUN-Q3, RUN-Q4 answered by the owner on 14 Nov: moved to docs/archive/OP
 |---|---|---|---|---|
 | TPL-TF-Q2 | "Show on a chart" (the how-it-works sheet) and its chart overlay still start on the template's first timeframe when he has not picked one (a drawing only; no strategy is set up). | Kept; with his pick the chart opens on it. | frontend/src/strategyTemplates/HowItWorks.tsx, POST /api/strategy-templates/{id}/overlay | open (default) |
 
-## AMW-BOT: AMW A1 as a PAPER trading bot (2 Dec, docs/plans/AMW-BOT-PLAN.md)
+## AMW-BOT: AMW A1 as a PAPER trading bot (2 Dec, docs/plans/AMW-BOT-PLAN.md; Q11 closed by B6 - the bot page - and moved to docs/archive/OPEN_QUESTIONS_CLOSED.md)
 
 | ID | Question | Default | Where | Status |
 |---|---|---|---|---|
@@ -165,7 +165,6 @@ RUN-Q2, RUN-Q3, RUN-Q4 answered by the owner on 14 Nov: moved to docs/archive/OP
 | AMW-BOT-Q8 | Instrument / lots for an index signal in PAPER (order Q4: no existing mapping found) | Nothing invented: his own Trade settings decide; while they say nothing the signal is shown and recorded without an entry and the bot page says what is missing | audit | default applied |
 | AMW-BOT-Q9 | The stop level on the bot's order (every ATP order needs its strategy's stop: the risk check and the contract plan refuse one without) | The engine's own structural invalidation (the method's stop); the read bar's close as the price reference; no target added (his exit settings / the B3 trade plan later). A signal without an invalidation is recorded, no entry | B2b | default applied |
 | AMW-BOT-Q10 | LIVE for the AMW bot | Same pipeline, but the bot hands in no broker session: a bot row set to LIVE is refused (while live_trading is OFF by the PAPER lock; when ON, "no broker adapter"). Wiring a LIVE broker session waits for the owner's explicit words | B2b | default applied |
-| AMW-BOT-Q11 | Where the owner sets the bot's instrument (an index trades only as its future or an option) | In the bot's settings row (`amw_a1_runner` > `bot.instrument`, `lots`, option fields); no UI or command yet - the B6 bot page adds it. Until then every signal is shown and recorded with "Needs your setting: Instrument" | B2b | default applied |
 | AMW-BOT-Q12 | Whose account a user organisation's bot runs for (once `amw_a1_bot_users` is on) | Its first active OWNER-role member, PAPER; the row is created once and never changed by code | B2a | default applied |
 | BOT-VISION-Q6 | When does an AI lesson (from a reading the market proved wrong) start to be used? | Only after his own "Use it" tap in the Bot view scorecard; an automatic exam gate (T5: replay the stored readings with and without the lesson) comes as a later step | BOT-VISION plan T5 / T7 | default applied (V5) |
 | BOT-VISION-Q7 | How the market judges a reading | Closed bars AFTER the reading's bar: the alternate's cancel swing closed beyond first = right, the primary's first = wrong, neither within 300 bars = undecided (an operational number, `JUDGE_MAX_BARS`) | BOT-VISION plan T7.2 | default applied (V5) |

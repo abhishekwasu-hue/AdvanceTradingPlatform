@@ -27,7 +27,7 @@ import { LEARN_IDEAS_ADDRESS, LEARN_WORDS_ADDRESS, visiblePinned, visibleSection
 import { WIDE_QUERY, isSidebarShortcut, useSidebarMode } from "./sidebarPrefs";
 import PageTabsV2 from "./PageTabsV2";
 import { PAGE_COMPONENTS_V2, brokerGateFor } from "./pagesV2";
-import { MARKETS_ADDRESS, RUNNER_ADDRESS, SETUP_ADDRESS, TERMINAL_ADDRESS, TRADING_DEFAULTS_ADDRESS, WATCHLIST_ADDRESS } from "./aliases";
+import { AMW_BOT_ADDRESS, MARKETS_ADDRESS, RUNNER_ADDRESS, SETUP_ADDRESS, TERMINAL_ADDRESS, TRADING_DEFAULTS_ADDRESS, WATCHLIST_ADDRESS } from "./aliases";
 import { IDEAS_ADDRESS } from "../ideas/model";
 import { LEARN_ADDRESS } from "../learn/model";
 import { SETTINGS_SECTIONS } from "../settings/paths";
@@ -176,6 +176,8 @@ export default function AppShellV2() {
   const WatchlistPage: ComponentType<PageProps> = PAGE_COMPONENTS_V2.watchlist ?? NotFound;
   // Runner S7: My runner (v2 only), the same way.
   const RunnerPage: ComponentType<PageProps> = PAGE_COMPONENTS_V2.runner ?? NotFound;
+  // AMW-BOT B6: the AMW A1 bot page (v2 only), the same way.
+  const AmwBotPage: ComponentType<PageProps> = PAGE_COMPONENTS_V2["amw-bot"] ?? NotFound;
   const routes = (
     <ErrorBoundary key={key ?? "not-found"} title={key ? title : undefined}>
       <Suspense fallback={<PageLoading />}>
@@ -200,6 +202,7 @@ export default function AppShellV2() {
           <Route path={TERMINAL_ADDRESS} caseSensitive element={<TerminalPage onNavigate={go} />} />
           <Route path={WATCHLIST_ADDRESS} caseSensitive element={<WatchlistPage onNavigate={go} />} />
           <Route path={RUNNER_ADDRESS} caseSensitive element={<RunnerPage onNavigate={go} />} />
+          <Route path={AMW_BOT_ADDRESS} caseSensitive element={<AmwBotPage onNavigate={go} />} />
           {SETTINGS_SECTIONS.map(({ key: k, path: p }) => {
             const SectionPage: ComponentType<PageProps> = PAGE_COMPONENTS_V2[k] ?? NotFound;
             return <Route key={p} path={p} caseSensitive element={<SectionPage onNavigate={go} />} />;

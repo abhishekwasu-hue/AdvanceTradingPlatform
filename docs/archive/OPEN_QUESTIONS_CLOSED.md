@@ -973,3 +973,8 @@ Moved from docs/OPEN_QUESTIONS.md on 2026-10-24 (answered / done rows), verbatim
 | ID | Question | Default | Where | Status |
 |---|---|---|---|---|
 | TPL-TF-Q1 | The trading bot form started a template picked INSIDE the form (its strategy list, no link) on 15-minute (or the template's first timeframe), and Strategies › Test did the same for a template picked from its list. Remove those in-form defaults too? | Done in PR #1161: a template picked anywhere starts with NO chart timeframe - the same chips as the card (none picked), Start / Run disabled with "Pick a chart timeframe first." until he picks; another template starts empty again; Strategies › Test's native select for it is replaced by the chips. Stored strategies keep their timeframe. | frontend/src/paperbot/PaperBotV2.tsx, frontend/src/pages/BacktestPage.tsx, frontend/src/backtest/templateTest.ts | closed 21 Nov (parent session: the owner's order is general, "trader select karel") |
+
+## AMW-BOT (moved from OPEN_QUESTIONS.md when closed)
+| ID | Question | Default | Where | Status |
+|---|---|---|---|---|
+| AMW-BOT-Q11 | Where the owner sets the bot's instrument (an index trades only as its future or an option) | In the bot's settings row (`amw_a1_runner` > `bot.instrument`, `lots`, option fields); no UI or command yet - the B6 bot page adds it. Until then every signal is shown and recorded with "Needs your setting: Instrument" | B2b | closed by B6 (claude/amw-bot-page): the AMW A1 bot page (/deployments/amw-a1) sets `bot.instrument`, `lots` and the option fields in the same row; server-validated; nothing pre-chosen |

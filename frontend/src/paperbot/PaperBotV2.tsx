@@ -14,6 +14,7 @@ import { CardV2, LoadFailedV2, LoadingRowsV2 } from "../dashboard/CardV2";
 import type { PageProps } from "../routes";
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, FIELD, LABEL, NoteV2, PageTitleV2, StateChipV2 } from "../trading/PartsV2";
 import type { CustomStrategyResponse, Deployment, ExpiryRule, PortfolioExposure, StrategyInfo, StrikeRule, TradeRecord } from "../types";
+import { AmwBotLinkCardV2 } from "../amwBot/AmwBotLinkCardV2";
 import { BotWhyV2 } from "./BotWhyV2";
 import ReportCardV2 from "./ReportCardV2";
 import { BotPositionsV2, botPositions } from "./BotPositionsV2";
@@ -268,6 +269,8 @@ export default function PaperBotV2(_props: PageProps) {
       <PageTitleV2 title="Trading bot" subtitle="Your strategy trades with paper money here, so you can watch how it does. No real money is used."
         action={canChange ? <button type="button" className={BUTTON_PRIMARY} onClick={goToForm}>Start a trading bot</button> : undefined} />
       <PageIntro id="paper-bot" lines={["Pick a strategy and a symbol, then start it. The bot keeps checking the market even while the app is closed; pause or stop it any time."]} />
+      {/* AMW-BOT B6: the AMW A1 bot's row, opening its own page (shown only while the server says it is open here). */}
+      <AmwBotLinkCardV2 />
 
       {stepUp && (
         <StepUpDialog reason={stepUp.reason} onCancel={() => setStepUp(null)} onVerified={() => { const r = stepUp.retry; setStepUp(null); void r(); }} />

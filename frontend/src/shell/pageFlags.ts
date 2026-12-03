@@ -6,7 +6,7 @@ import type { Page } from "../components/Sidebar";
  * and its address shows "Coming soon" - never the flag name to a trader (an administrator sees it in a small note).
  * A tiny module on purpose: today's shell (App.tsx) reads it too, so it must not pull the v2 navigation in.
  */
-export const PAGE_FLAGS: Readonly<Partial<Record<Page | "ideas" | "markets" | "learn" | "terminal" | "watchlist" | "runner", string>>> = {
+export const PAGE_FLAGS: Readonly<Partial<Record<Page | "ideas" | "markets" | "learn" | "terminal" | "watchlist" | "runner" | "amw-bot", string>>> = {
   copilot: "ai_copilot",
   journal: "discipline_engine",
   // MO4 slice 2: the Sector & index view (v2 only, /markets).
@@ -27,6 +27,8 @@ export const PAGE_FLAGS: Readonly<Partial<Record<Page | "ideas" | "markets" | "l
   watchlist: "watchlists",
   // Runner S7: My runner (/runner, v2 only) while `user_runner` is off.
   runner: "user_runner",
+  // AMW-BOT B6: the AMW A1 bot page (/deployments/amw-a1, v2 only) - it shows its own closed state (SELF_GATED).
+  "amw-bot": "amw_a1_bot",
 };
 
 /**
@@ -35,7 +37,7 @@ export const PAGE_FLAGS: Readonly<Partial<Record<Page | "ideas" | "markets" | "l
  * available right now" (never "Coming soon"), and shows the shell's standard "Coming soon" only when the flag is off.
  * They still leave the navigation while their flag is off.
  */
-export const SELF_GATED: ReadonlySet<string> = new Set(["chart-analyze"]);
+export const SELF_GATED: ReadonlySet<string> = new Set(["chart-analyze", "amw-bot"]);
 
 /** What the shell knows about the flags (useFeatures): `answered` is a real answer from the server. */
 export interface FlagsKnown {

@@ -5,7 +5,7 @@ import type { SetupHealthItem } from "../setup/model";
 import { paperOnlyFrom } from "../setup/paperOnly";
 import { pauseReasonDetail } from "../ui/pauseReason";
 import { reasonWords, setupWords } from "../signals/signalText";
-import { EMPTY, formatDateIST, formatLots, formatNumber, formatPrice, formatTimeIST } from "../ui/format";
+import { EMPTY, formatDateIST, formatLots, formatNumber, formatPrice, formatSignedINR, formatTimeIST } from "../ui/format";
 import { lastCloseText } from "../ui/lastClose";
 import { LEVELS, VIX_BANDS, vixLevel, type VixLevel } from "../ui/levels";
 import { botDisplayName, strategyDisplayName } from "../ui/strategyName";
@@ -173,6 +173,8 @@ export interface TodayPnl {
   open: number | null;
   /** AUD-V2: "last mark 15:29 IST" when the open part is valued at stored marks (no live price), else null. */
   mark?: string | null;
+  /** PNL-MODE (owner 3 Dec): when both Paper and Live have money today, each mode on its own row - never one sum. */
+  modes?: { mode: "Paper" | "Live"; total: number | null; booked: number; open: number | null }[];
 }
 
 /** Any currency conversion used or missing: some symbol is not simply in rupees (a missing rate leaves that symbol in
@@ -204,7 +206,25 @@ export function todayPnl(exposure: PortfolioExposure | null | undefined): TodayP
   const booked = exposure.realised_today;
   const open = exposure.open_positions === 0 ? 0 : fullyPriced(exposure) ? exposure.unrealised_pnl : null;
   const mark = open === null ? null : markNote(exposure);
+  const split = modeSplit(exposure, open !== null);
+  if (split) return { total: null, booked: null, open: null, modes: split, ...(mark ? { mark } : {}) };
   return { total: open === null ? null : booked + open, booked, open, ...(mark ? { mark } : {}) };
+}
+
+/** PNL-MODE: Paper and Live rows when both modes have booked or open money today; null with one mode (or an older
+ * server), when the single figure above is already one mode's own. */
+export function modeSplit(exposure: PortfolioExposure, priced = true): TodayPnl["modes"] | null {
+  const booked = exposure.realised_today_by_mode;
+  if (!booked) return null;
+  const unreal = exposure.unrealised_by_mode ?? {};
+  const openNotional = exposure.by_mode ?? {};
+  const rows = (["PAPER", "LIVE"] as const).map((key) => {
+    const has = key in booked || key in openNotional;
+    const b = booked[key] ?? 0;
+    const o = key in openNotional ? (priced ? unreal[key] ?? 0 : null) : 0;
+    return has ? { mode: key === "PAPER" ? "Paper" as const : "Live" as const, booked: b, open: o, total: o === null ? null : b + o } : null;
+  }).filter((r): r is NonNullable<typeof r> => r !== null);
+  return rows.length === 2 ? rows : null;
 }
 
 // --- Open positions ---------------------------------------------------------------------------------------------------
@@ -531,6 +551,8 @@ export function attentionRows(input: AttentionInput, max = MAX_ATTENTION): Atten
 
 export interface TodayTiles {
   booked: number | null;
+  /** PNL-MODE: "Paper +X · Live −Y" when both modes booked today (then `booked` is null: never one sum). */
+  bookedByMode?: string | null;
   winRate: number | null;
   closedTrades: number | null;
   /** Percent of the daily loss limit in use, 0-100+; null without a limit. */
@@ -540,13 +562,23 @@ export interface TodayTiles {
   signals: SignalsToday;
 }
 
+function bothBooked(exposure: PortfolioExposure): boolean {
+  const b = exposure.realised_today_by_mode ?? {};
+  return "PAPER" in b && "LIVE" in b;
+}
+
+function bookedText(b: Record<string, number>): string {
+  return `Paper ${formatSignedINR(b.PAPER ?? 0, { compact: true })} · Live ${formatSignedINR(b.LIVE ?? 0, { compact: true })}`;
+}
+
 export function todayTiles(exposure: PortfolioExposure | null, summary: AnalyticsSummary | null, risk: PaperRiskStatus | null, signals: SignalsToday): TodayTiles {
   const used = risk?.today?.used;
   const limit = risk?.today?.limit;
   // `used` is the share of the limit (0-1) the server computed; the rupees are |worst| of the day against the limit.
   const pct = typeof used === "number" && Number.isFinite(used) ? used * 100 : null;
   return {
-    booked: exposure ? exposure.realised_today : null,
+    booked: exposure && !bothBooked(exposure) ? exposure.realised_today : null,
+    bookedByMode: exposure && bothBooked(exposure) ? bookedText(exposure.realised_today_by_mode ?? {}) : null,
     winRate: summary && summary.closed_trades > 0 ? summary.win_rate : null,
     closedTrades: summary ? summary.closed_trades : null,
     riskUsedPct: pct,

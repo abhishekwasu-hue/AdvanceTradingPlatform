@@ -2271,6 +2271,8 @@ export interface PortfolioExposure {
   marks?: Record<string, string>;
   /** Phase P3: the base currency and the conversions applied (a non-INR symbol is converted before aggregating). */
   base_currency?: string; fx_rates_used?: Record<string, number>; fx_missing?: string[];
+  /** PNL-MODE: booked today and open P&L per mode (PAPER / LIVE); absent from an older server. */
+  realised_today_by_mode?: Record<string, number>; unrealised_by_mode?: Record<string, number>;
 }
 
 export interface DegradationMetrics {

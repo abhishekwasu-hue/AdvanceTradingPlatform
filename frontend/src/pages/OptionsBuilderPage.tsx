@@ -300,6 +300,7 @@ export default function OptionsBuilderPage(_props: PageProps) {
               <Button variant="primary" icon={<Layers size={14} />} disabled={!legs.length} onClick={() => setBasketOpen(true)} data-testid="place-basket">Review basket</Button>
               <Button icon={<Save size={14} />} disabled={saved !== "on"} onClick={() => setSaveOpen(true)} data-testid="save-strategy">Save strategy</Button>
             </div>
+            {saved === "off" && <p role="status" className="text-t12 text-fg-muted">Saving strategies is not turned on for your organisation yet.</p>}
           </section>
         </div>
 

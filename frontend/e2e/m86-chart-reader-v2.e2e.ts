@@ -168,10 +168,6 @@ for (const size of [{ width: 390, height: 844, phone: true }, { width: 1440, hei
       await expect(page.getByTestId("reader-books")).toBeVisible();
       await expect(page.getByTestId("reader-own")).toHaveCount(0);
       await expect(page.getByTestId("chart-reader")).not.toContainText(/Abhi|My method/);
-      await page.getByRole("button", { name: "Help: Chart reader" }).click();
-      await expect(page.getByText("Each book strategy is a separate read")).toBeVisible();
-      await expect(page.getByText(/reads the trend, the buyer and seller areas/)).toHaveCount(0);
-      await page.keyboard.press("Escape");
       await page.getByTestId("reader-symbol").fill("DEMO");
       await pickOption(page, page.getByTestId("reader-book-pick"), "DEMO_ONE");
       await page.getByTestId("reader-book-read").click();

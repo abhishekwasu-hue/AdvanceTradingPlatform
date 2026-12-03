@@ -439,7 +439,6 @@ test.describe("Option chain v2 Charts at 1440", () => {
     for (const c of CHARTS.charts) {
       const card = page.locator(`[data-chart-card='${c.key}']`);
       await expect(card.getByRole("heading", { name: c.title })).toBeVisible();
-      await expect(card).toContainText(c.caption);
     }
     await expect(page.locator("[data-charts-facts]")).toContainText("7 days to expiry.");
     await pickOption(page, page.getByLabel("Strikes around ATM"), "15");

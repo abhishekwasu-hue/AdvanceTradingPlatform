@@ -736,7 +736,7 @@ export function CopilotChatV2({ context = null, starters = [], compact = false, 
 
   return (
     <>
-      {!compact && <PageIntro id="copilot-chat" title={t("chat.introTitle")} lines={[t("chat.intro1"), t("chat.intro2")]} />}
+      {!compact && <PageIntro id="copilot-chat" lines={[t("chat.intro2")]} />}
       <ChatSessionsV2 current={convo} busy={busy} onNew={newChat} onOpen={(sid) => void openConversation(sid)}
         onRenamed={(c) => setConvo((now) => (now?.id === c.id ? c : now))} onDeleted={(sid) => { if (convo?.id === sid) newChat(); }} />
       {/* CH-1: the chat bubble's ready questions about the page's symbol, until the first question is asked */}

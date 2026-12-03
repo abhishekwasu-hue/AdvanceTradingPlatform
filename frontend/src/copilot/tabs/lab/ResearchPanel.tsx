@@ -73,7 +73,6 @@ export default function ResearchPanel({ symbol }: { symbol: string }) {
   const now = Date.now();
   return (
     <Panel title={t("lab.research.title")} icon={<Microscope size={15} />} testId="lab-research">
-      <p className="mb-3 text-xs text-fg-muted">{t("lab.research.intro")}</p>
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-[16rem] flex-1">
           <Input label={t("lab.research.idea")} value={idea} placeholder={t("lab.research.ideaPlaceholder")} onChange={(e) => setIdea(e.target.value)} />

@@ -4,7 +4,6 @@ import { errorSentence } from "../../api/errors";
 import { cx } from "../../components/primitives/cx";
 import type { Leg } from "../../optionsBuilder/model";
 import { Combobox } from "../../ui/Combobox";
-import { Details } from "../../ui/Details";
 import { formatNumber } from "../../ui/format";
 import { DryRunCardV2 } from "./DryRunCardV2";
 import { NOT_SET_TEXT, type ExitDraft } from "./plan";
@@ -133,7 +132,7 @@ export function TriggerPlansV2({ underlying, legs, exits, areas = [] }: { underl
               <Pick label="Area from the chart's reading" value={areaValue} testId="area" options={choices.map(({ value, label }) => ({ value, label }))}
                 onChange={(v) => d({ area: choices.find((c) => c.value === v)?.area ?? null })} />
             </div>
-          ) : <p className="col-span-2 text-t12 text-fg-muted" data-trigger="no-areas">Open this symbol&apos;s chart: its reading lists the areas you can pick.</p>)}
+          ) : <p className="col-span-2 text-t12 text-fg-muted" data-trigger="no-areas">Open this symbol&apos;s chart to pick an area.</p>)}
           {draft.kind === "STRUCTURE" && <>
             <Pick label="Event" value={draft.event} onChange={(v) => d({ event: v })} testId="event"
               options={[{ value: "BOS", label: "Break of structure (BOS)" }, { value: "CHOCH", label: "Change of character (CHoCH)" }]} />
@@ -170,11 +169,6 @@ export function TriggerPlansV2({ underlying, legs, exits, areas = [] }: { underl
           {dryNeeds.length > 0 && <span className="text-t12 text-fg-muted" data-trigger="dry-missing">Dry run needs: {dryNeeds.join(", ")}</span>}
         </div>
         {problem && <p role="alert" className="text-t13 text-fg" data-trigger="problem">{problem}</p>}
-        <Details id="copilot.trigger" className="mt-0">
-          <p className="text-t13 text-fg-muted">The plan waits for your level, your area&apos;s rejection candle or your BOS / CHoCH (read from
-            the same source as the chart&apos;s reading, on closed candles after you arm it) and fires once: each leg goes through the same order ticket, with every
-            check again then. A single leg carries your stop-loss and target. Exits are never blocked. Practice mode (PAPER).</p>
-        </Details>
       </fieldset>
 
       {dry && <DryRunCardV2 view={dry} />}

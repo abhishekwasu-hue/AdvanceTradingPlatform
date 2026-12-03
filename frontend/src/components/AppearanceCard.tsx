@@ -3,7 +3,6 @@ import { useState } from "react";
 import { useOptionalAuth } from "../auth/AuthContext";
 import { setHighContrast, setTextSize } from "../appearanceSync";
 import { DENSITIES, TEXT_SIZES, useAppearance, type TextSize, type ThemeChoice } from "../theme";
-import { Details } from "../ui/Details";
 import { useUiV2 } from "../ui/useFeatures";
 import { Button } from "./primitives";
 import { Card } from "./ui";
@@ -54,7 +53,6 @@ export default function AppearanceCard() {
                   onClick={() => save({ ...a, density: d.value })}>{d.label}</Button>
               ))}
             </div>
-            <p className="mt-1 text-xs text-fg-muted">Compact shows more on one screen: tighter rows and spacing. Buttons stay easy to tap.</p>
           </div>
         )}
         {/* UX-12: the soft dotted background at the top of the redesigned pages. Saved on this device. */}
@@ -62,7 +60,7 @@ export default function AppearanceCard() {
           <label className="flex items-start gap-3 text-sm text-fg" data-appearance="dots">
             <input type="checkbox" data-testid="appearance-dots" className="mt-0.5 h-4 w-4 accent-[rgb(var(--brand))]"
               checked={a.dots} onChange={(e) => save({ ...a, dots: e.target.checked })} />
-            <span>Dotted background<span className="block text-xs text-fg-muted">A soft dot pattern at the top of each page.</span></span>
+            <span>Dotted background</span>
           </label>
         )}
         <label className="flex items-start gap-3 text-sm text-fg">
@@ -93,13 +91,6 @@ export default function AppearanceCard() {
             onChange={(e) => save({ ...a, reduceMotion: e.target.checked })} />
           <span>Reduce motion</span>
         </label>
-        {/* PROSE-1: the options' explanations, word for word, in the card's one Details. */}
-        <Details id="settings.appearance" className="mt-0">
-          <p>Makes all text, numbers and charts bigger on every device you use.</p>
-          <p>Stronger borders and brighter text and icons - easier to read outdoors. Kept on every device you use.</p>
-          <p>Profit shows blue and loss orange instead of green and red. Signs (+ / -) are always shown too.</p>
-          <p>Turns off animations, card tilt and the AI Copilot's 3D scene (a still image is shown). The device's own reduced-motion setting does the same.</p>
-        </Details>
       </div>
     </Card>
   );

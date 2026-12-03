@@ -84,7 +84,6 @@ export default function MultiViewPanel({ initialSymbol = "NIFTY 50" }: { initial
   const usage = result ? totalUsage(result) : null;
   return (
     <Panel title={t("analyze.title")} icon={<Layers size={15} />} testId="multiview">
-      <p className="mb-2 text-xs text-fg-muted">{t("analyze.intro")}</p>
       <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); void analyze(); }}>
         <label className="flex flex-col text-xs text-fg-muted">{t("analyze.symbol")}
           <input className={`${fieldClass} w-44`} value={symbol} maxLength={40} onChange={(e) => setSymbol(e.target.value)} />

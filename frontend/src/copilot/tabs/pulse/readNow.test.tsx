@@ -95,7 +95,7 @@ describe("M83: one Read now for the whole tab", () => {
     expect(words).toContain("The last read stored no symbol:");
     expect(words).toContain("The broker linked in your organisation was linked by a teammate.");
     expect(words).toContain("NIFTY 50: UDAPI100050 invalid token");
-    expect(words).not.toContain("The memory is empty");
+    expect(words).not.toContain("No market read yet");
     expect(words).not.toContain("BrokerAPIError");
     const bar = text(render(<ReadNowBar />, store({ readReport: outcome })));
     expect(bar).toContain("0 symbols, 0 India cues, 9 global cues stored.");
@@ -114,11 +114,11 @@ describe("M83 A3: after one press every card re-renders from the new data, no pa
     expect(got).toBe(fresh);
     expect(outcome).toEqual({ at: "2026-11-01T06:30:00Z", symbols: 2, cues: 4, globals: 9, reasons: [], error: null });
     // The same store, before and after: the Market memory panel renders the new rows straight away.
-    expect(text(render(<MemoryPanel />, store()))).toContain("The memory is empty");
+    expect(text(render(<MemoryPanel />, store()))).toContain("No market read yet");
     const after = text(render(<MemoryPanel />, store({ memory: got, readReport: outcome })));
     expect(after).toContain("NIFTY 50");
     expect(after).toContain("NIFTY BANK");
-    expect(after).not.toContain("The memory is empty");
+    expect(after).not.toContain("No market read yet");
   });
 
   it("a failed press still reloads what is stored, and the failure is kept for the cards", async () => {

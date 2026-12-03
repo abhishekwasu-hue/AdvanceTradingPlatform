@@ -65,7 +65,7 @@ export function AiCardV2({ state, offered }: { state: CardState; offered: boolea
   if (!offered) body = <p className={muted}>The AI part is offered on the 5-minute, 15-minute, 1-hour and Daily charts.</p>;
   else if (state.status === "idle") return null;
   else if (state.status === "loading") body = <p role="status" className={muted}>The AI is reading this chart…</p>;
-  else if (state.status === "failed") body = <p role="status" className={muted}>The AI part could not run this time; the code reading above is complete on its own.</p>;
+  else if (state.status === "failed") body = <p role="status" className={muted}>The AI part could not run this time.</p>;
   else if (!done) return null;
   else if (!done.card) body = <p role="status" className={muted} data-ai-card-line>{guardText(done.message ?? "")}</p>;
   else {

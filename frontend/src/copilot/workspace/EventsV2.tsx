@@ -82,7 +82,7 @@ export function EventsV2({ symbol, api = eventsApi }: { symbol: string; api?: Ev
                 </li>
               ))}
             </ul>
-          ) : <p className="text-t12 text-fg-muted">Your list is empty. Events you add show here and in the check card.</p>}
+          ) : <p className="text-t12 text-fg-muted">Your list is empty.</p>}
           <div className="grid grid-cols-1 gap-space-2 md:grid-cols-[auto_minmax(0,1fr)_auto_auto] md:items-end">
             <label className="flex flex-col gap-space-1"><span className="text-t12 text-fg-muted">Date</span>
               <input type="date" aria-label="Date" className={FIELD} value={date} onChange={(e) => setDate(e.target.value)} data-own-date /></label>
@@ -93,7 +93,6 @@ export function EventsV2({ symbol, api = eventsApi }: { symbol: string; api?: Ev
             <button type="button" className={cx(BTN, "border border-border text-fg hover:bg-surface-2")} disabled={!own} onClick={add} data-own-add>Add</button>
           </div>
           {note && <p role="status" className="text-t12 text-fg" data-own-note>{note}</p>}
-          <p className="text-t12 text-fg-muted">An event never holds back an order or an exit.</p>
         </div>
       </Details>
     </div>

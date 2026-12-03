@@ -18,7 +18,6 @@ import { Card } from "./ui";
 import type { ThenTemplate } from "../screener/then/model";
 import { useFeatures } from "../ui/useFeatures";
 import { formatDateTimeIST, formatTimeIST } from "../ui/format";
-import { Details } from "../ui/Details";
 
 // N1 X1b (flag scan_then): a rule's Then chip and drawer, loaded only when the flag is on (its i18n bundle stays out of
 // this page's chunk otherwise).
@@ -123,7 +122,7 @@ function NewRuleForm({ onCreated }: { onCreated: () => void }) {
         <Select label="Timeframe" value={form.base_tf} onChange={(v) => set("base_tf", v)} options={TIMEFRAMES.map((t) => ({ value: t, label: t }))} />
       </div>
       <Input label="Condition" value={form.condition} onChange={(e) => set("condition", e.target.value)}
-        placeholder="close > SMA(close, 20) and volume > 2 * SMA(volume, 20)" hint="Checked on closed bars only. The server validates it before saving." />
+        placeholder="close > SMA(close, 20) and volume > 2 * SMA(volume, 20)" />
       <div className="grid gap-2 sm:grid-cols-4">
         <Select label="Priority" value={form.priority} onChange={(v) => set("priority", v as AlertRuleInput["priority"])}
           options={[{ value: "critical", label: "Critical (ignores quiet hours)" }, { value: "normal", label: "Normal" }, { value: "low", label: "Low" }]} />
@@ -165,7 +164,6 @@ function PolicyForm() {
         <Input label="Group a burst for (s)" type="number" min={0} max={600} value={policy.group_window_seconds} onChange={(e) => set("group_window_seconds", Number(e.target.value))} />
         <Input label="End-of-day digest (HH:MM)" value={policy.eod_digest_time} onChange={(e) => set("eod_digest_time", e.target.value)} />
       </div>
-      <Details id="alerts.policy" className="mt-0"><p className="text-xs text-fg-muted">Critical rules go out during quiet hours and above the hourly cap. Everything else is held and sent after.</p></Details>
       <Errors lines={errors} />
       <div className="flex items-center gap-2"><Button onClick={save}>Save policy</Button>{saved && <span className="text-xs text-up">Saved.</span>}</div>
     </div>
@@ -187,7 +185,7 @@ function DeadLetters() {
   return (
     <div className="space-y-2">
       <Errors lines={errors} />
-      {rows.length === 0 ? <div className="text-xs text-fg-muted">Nothing failed. Deliveries that give up after every retry show here.</div> : rows.map((d) => (
+      {rows.length === 0 ? <div className="text-xs text-fg-muted">Nothing failed.</div> : rows.map((d) => (
         <div key={d.id} className="flex items-start justify-between gap-2 rounded border border-border px-3 py-2">
           <div className="min-w-0 text-xs">
             <div className="font-medium text-fg">{d.channel} · notification #{d.notification_id} · {d.attempts} attempt(s)</div>
@@ -223,7 +221,6 @@ function PersonalChannels() {
     <div className="space-y-3">
       <div className="space-y-1">
         <div className="text-sm text-fg">Your Telegram: {link?.linked ? <Badge tone="up">linked</Badge> : <Badge>not linked</Badge>}</div>
-        <Details id="alerts.telegram-link" className="mt-0"><p className="text-xs text-fg-muted">A linked chat gets the alerts of rules you created. It cannot run commands or approve anything.</p></Details>
         <div className="flex gap-2">
           <Button size="sm" variant="secondary" onClick={makeCode}>{link?.linked ? "Link another chat" : "Get a link code"}</Button>
           {link?.linked && <Button size="sm" variant="ghost" onClick={unlink}>Unlink</Button>}
@@ -271,7 +268,7 @@ export function AlertRulesPanel() {
   return (
     <div className="space-y-4">
       {off ? (
-        <Card title="Alert rules"><p className="text-sm text-fg-muted">Alert rules are not switched on for this organisation yet (feature <code>screener_v2</code>).</p></Card>
+        <Card title="Alert rules"><p className="text-sm text-fg-muted">Alert rules are not switched on for this organisation yet.</p></Card>
       ) : (
         <>
           <Card title={`Alert rules${rules ? ` (${rules.length})` : ""}`}>

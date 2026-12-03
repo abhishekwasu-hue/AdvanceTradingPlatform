@@ -417,7 +417,7 @@ test.describe("Signals v2 1440 desktop", () => {
 
   test("M7: another member's entry proposal stays on the Watchtower for the organisation owner", async ({ page }) => {
     await open(page, "/copilot/watchtower", "light", V2, { others: [THEIRS] });
-    await expect(page.getByTestId("watch-signals-link")).toContainText("(2 waiting)", { timeout: 15_000 });   // the Signals count
+    await expect(page.getByTestId("watch-signals-link")).toContainText("Signals: 2", { timeout: 15_000 });   // the Signals count
     await expect(page.getByTestId("watch-proposal")).toHaveCount(1);
     await expect(page.getByTestId("watch-proposal")).toContainText("DEMO OTHER");
     await expect(page.getByTestId("tab-watchtower")).toContainText("1");
@@ -426,7 +426,7 @@ test.describe("Signals v2 1440 desktop", () => {
   test("M7: the Watchtower keeps its other proposals and links entry approvals to Signals", async ({ page }) => {
     await open(page, "/copilot/watchtower", "light");
     const link = page.getByTestId("watch-signals-link");
-    await expect(link).toContainText("Trades waiting for your approval are in Signals now (2 waiting).", { timeout: 15_000 });
+    await expect(link).toContainText("Waiting for your approval in Signals: 2", { timeout: 15_000 });
     await expect(page.getByTestId("watch-proposal")).toHaveCount(0);           // the fixture's waiting proposals are entries
     await expect(page.getByTestId("tab-watchtower")).not.toContainText("2");    // the tab badge does not count them either
     await link.click();

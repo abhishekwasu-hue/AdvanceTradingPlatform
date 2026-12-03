@@ -307,7 +307,7 @@ export function DataSourceBar({ source, note }: { source: CandleSourceState; not
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-warn/30 bg-warn/[0.07] px-3 py-2 text-sm text-fg" data-sample-bar>
           <FlaskConical size={16} aria-hidden className="shrink-0 text-warn" />
           <SampleChip />
-          <span className="min-w-0 flex-1 text-fg-muted">Practice prices made up by ATP, not real market prices. Results on them show the SAMPLE chip.{note ? " " + note : ""}</span>
+          <span className="min-w-0 flex-1 text-fg-muted">Practice prices made up by ATP, not real market prices.{note ? " " + note : ""}</span>
         </div>
       ) : (
         <>

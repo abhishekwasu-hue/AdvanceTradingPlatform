@@ -232,7 +232,7 @@ describe("MO2 tours: one content file per page", () => {
     const texts = [...Object.values(PAGE_TOURS).flatMap((t) => t.steps.flatMap((s) => [s.title, s.body])), ...WELCOME.flatMap((c) => [c.title, c.body])];
     for (const text of texts) {
       expect(text).toMatch(/^[\x20-\x7e]+$/);                                                // English, no other script
-      expect(text.length).toBeLessThanOrEqual(200);
+      expect(text.length).toBeLessThanOrEqual(60);                                          // PROSE-2: one short line
       expect(text).not.toMatch(/\b(buy|sell|stop[- ]?loss|target price|guaranteed|sure profit)\b/i);
     }
   });

@@ -74,7 +74,6 @@ export default function WatchtowerTab() {
   return (
     <div className="space-y-4" data-testid="tab-panel-watchtower">
       <Panel title={t("watch.title", { count: pending.length })} icon={<Satellite size={15} />}>
-        <p className="mb-3 text-xs text-fg-muted">{t("watch.intro")}</p>
         {message && <p className="mb-3 rounded-lg border border-ai/30 bg-ai/5 px-3 py-2 text-xs text-fg" role="status">{message}</p>}
         {v2 && (
           <InPlaceLink to={signalsLinkFor(entries)} data-testid="watch-signals-link"
@@ -146,7 +145,6 @@ export default function WatchtowerTab() {
                 <div className="flex items-center gap-2"><span className="text-fg-muted">{t("watch.tgBot")}</span><Badge className="ml-auto" tone={telegram.configured ? "up" : "neutral"}>{telegram.configured ? t("watch.linked") : t("watch.notLinked")}</Badge></div>
                 <div className="flex items-center gap-2"><span className="text-fg-muted">{t("watch.tgApprovals")}</span><Badge className="ml-auto" tone={telegram.inbound_enabled ? "up" : "neutral"}>{telegram.inbound_enabled ? t("watch.on") : t("watch.off")}</Badge></div>
                 <div className="flex items-center gap-2"><span className="text-fg-muted">{t("watch.tgApprovers")}</span><span className="ml-auto font-tabular text-fg">{telegram.approvers?.length ?? 0}</span></div>
-                <p className="text-xs text-fg-muted">{t("watch.tgHint")}</p>
               </div>
             )}
           </Panel>

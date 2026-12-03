@@ -32,7 +32,7 @@ export default function TipsButtonsV2({ onDone, className = "" }: { onDone?: () 
           </button>
         )}
       </div>
-      {off && <p className="text-t13 text-fg-muted" role="status">Tips are off. Press ? next to a page title to see that page&apos;s tips.</p>}
+      {off && <p className="text-t13 text-fg-muted" role="status">Tips are off.</p>}
       {tips.error && <p className="text-t13 text-warn" role="alert">{tips.error}</p>}
     </div>
   );

@@ -40,17 +40,6 @@ export default function AiProviderCard() {
 
   return (
     <Card title="AI provider">
-      {/* UX-11 U1 / PROSE-1: the explanation is one closed Details. */}
-      <Details id="ai-provider.about">
-      <p className="text-xs text-fg-muted mb-3">
-        Powers the AI Copilot's strategy drafts, its written answers and the wording of monitoring proposals. Claude (Anthropic) is the
-        default provider: paste an Anthropic API key from console.anthropic.com. Without a key (or on the Free plan) everything falls back to the
-        built-in rule-based parser - no data leaves the platform. With an external provider the model receives the text needed to
-        answer: your questions, your interview answers (capital, experience, risk appetite, goals), facts about your deployments and
-        trades, market data and news headlines - never broker credentials, API keys or passwords. Nothing it produces can trade before
-        you backtest and approve it, and it gives no investment advice.
-      </p>
-      </Details>
       {config && (
         <div className="text-xs mb-3 flex flex-wrap gap-3">
           <span className="inline-flex items-center gap-1 rounded-md border border-brand/40 bg-brand/10 px-2 py-0.5 font-bold text-brand"><Sparkles size={12} /> {config.provider} · {config.model || config.models?.strong || config.default_models[config.provider]}</span>
@@ -80,10 +69,9 @@ export default function AiProviderCard() {
             </tbody>
           </table>
           {/* AUD-V6: one short line; the call sizes and the model tiers in Details (the text budget). */}
-          <div className="mt-1 text-xs text-fg-muted">Estimates for one typical call; real calls are metered below.</div>
+          <div className="mt-1 text-xs text-fg-muted">Estimates for one typical call.</div>
           <Details id="ai-provider.estimates" className="mt-1 text-xs text-fg-muted">
             <p>Typical call: {config.typical_call_tokens ? Object.entries(config.typical_call_tokens).map(([tier, v]) => `${tier}: ${formatNumber(v.input)} in / ${formatNumber(v.output)} out tokens`).join("; ") : "typical size"}.</p>
-            <p>The cheap, fast and strong models are set by the operator (cheap = the smallest model, for frequent classification and scanner reads); a model typed here replaces the strong one for this organisation.</p>
           </Details>
         </div>
       )}

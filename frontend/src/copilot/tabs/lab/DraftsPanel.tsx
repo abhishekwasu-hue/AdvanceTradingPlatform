@@ -106,7 +106,6 @@ export default function DraftsPanel({ source, symbol }: { source: CandleSourceSt
 
   return (
     <Panel title={t("lab.drafts.title")} icon={<FileText size={15} />} testId="lab-drafts">
-      <p className="mb-2 text-xs text-fg-muted">{t("lab.drafts.intro")}</p>
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="space-y-2">
           <label htmlFor="draft-prompt" className="block text-xs font-medium text-fg-muted">{t("lab.drafts.label")}</label>

@@ -59,7 +59,6 @@ function RegimeCheck({ source, symbol }: { source: ReturnType<typeof useCandleSo
   return (
     <Panel title={t("lab.regime.title")} icon={<Gauge size={15} />} testId="lab-regime"
            action={<Button size="sm" disabled={task.busy || !symbol.trim()} onClick={() => void run()}>{t("lab.regime.run", { symbol: symbol.trim().toUpperCase() })}</Button>}>
-      <p className="text-xs text-fg-muted">{t("lab.regime.intro")}</p>
       <div className="mt-2"><AiProgress state={task.state} onCancel={task.cancel} /></div>
       {regime && (
         <div className="mt-2 text-sm">
@@ -124,7 +123,6 @@ export default function StrategyLabTab() {
           <span className="rounded-lg bg-ai/15 p-1.5 text-ai"><FlaskConical size={18} /></span>
           <div>
             <h2 className="text-base font-semibold text-fg">{t("lab.title")}</h2>
-            <p className="text-xs text-fg-muted">{t("lab.intro")}</p>
           </div>
         </div>
         <div>
@@ -167,7 +165,6 @@ export default function StrategyLabTab() {
               ))}
             </Stagger>
             {result.candidates.length === 0 && <p className="text-sm text-fg-muted">{t("lab.noTrades")}</p>}
-            <p className="mt-3 text-xs text-fg-muted">{t("lab.method")}</p>
           </Panel>
         </>
       )}

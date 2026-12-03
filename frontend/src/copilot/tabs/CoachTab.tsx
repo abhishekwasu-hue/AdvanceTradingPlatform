@@ -50,13 +50,12 @@ export default function CoachTab() {
   return (
     <div className="space-y-4" data-testid="tab-panel-coach">
       <Panel title={t("coach.scoreTitle")} icon={<Trophy size={15} />}>
-        <p className="mb-3 text-xs text-fg-muted">{t("coach.scoreIntro")}</p>
         {error && <p className="mb-2 text-sm text-down" role="alert">{error}</p>}
         <Stagger className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <StaggerItem><Stat label={t("coach.hitRate")} value={hitRate != null ? `${Math.round(hitRate * 100)}%` : "-"} hint={t("coach.hitRateHint")} /></StaggerItem>
+          <StaggerItem><Stat label={t("coach.hitRate")} value={hitRate != null ? `${Math.round(hitRate * 100)}%` : "-"} /></StaggerItem>
           <StaggerItem><Stat label={t("coach.scored")} value={String(report?.scored ?? sb?.scored ?? 0)} hint={t("coach.scoredHint", { hits: report?.hits ?? sb?.hits ?? 0, misses: report?.misses ?? sb?.misses ?? 0, flat: report?.flat ?? sb?.flat ?? 0 })} /></StaggerItem>
-          <StaggerItem><Stat label={t("coach.avgShadow")} value={report?.avg_shadow != null ? `×${formatNumber(report.avg_shadow, 2)}` : "-"} hint={t("coach.avgShadowHint")} /></StaggerItem>
-          <StaggerItem><Stat label={t("coach.pending")} value={String(report?.pending ?? 0)} hint={t("coach.pendingHint")} /></StaggerItem>
+          <StaggerItem><Stat label={t("coach.avgShadow")} value={report?.avg_shadow != null ? `×${formatNumber(report.avg_shadow, 2)}` : "-"} /></StaggerItem>
+          <StaggerItem><Stat label={t("coach.pending")} value={String(report?.pending ?? 0)} /></StaggerItem>
         </Stagger>
         {report?.lines && report.lines.length > 0 && <ul className="mt-3 list-disc space-y-0.5 pl-5 text-xs text-fg-muted">{report.lines.map((l) => <li key={l}>{l}</li>)}</ul>}
       </Panel>

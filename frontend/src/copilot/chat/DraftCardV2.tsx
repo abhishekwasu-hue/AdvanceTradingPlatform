@@ -1,7 +1,6 @@
 import { Bell, Play, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { InPlaceLink } from "../../inplace/InPlaceLink";
-import { Details } from "../../ui/Details";
 import { screenerApi, type RunResponse } from "../../screener/api";
 import { friendlyError } from "../../api/errors";
 import { copilotPath } from "../tabs";
@@ -102,7 +101,6 @@ function AlertDraft() {
       <div className="min-w-0">
         <h3 className="text-t15 font-semibold text-fg">Alert proposed</h3>
         <p className="mt-space-1 text-t13 text-fg-muted">Waits for your approval.</p>
-        <Details id="copilot.draft.alert" className="mt-space-1"><p>It is created only after you approve it. An alert notifies you; it never places an order.</p></Details>
         <InPlaceLink to={copilotPath("watchtower")} className="mt-space-2 inline-flex min-h-11 items-center text-t14 font-semibold text-brand hover:underline md:min-h-0" data-draft-review>
           Review in Watchtower
         </InPlaceLink>

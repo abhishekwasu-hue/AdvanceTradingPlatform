@@ -6,7 +6,6 @@
  */
 import { useEffect, useState } from "react";
 import { Button, Dialog } from "../components/primitives";
-import { Details } from "../ui/Details";
 import { formatNumber } from "../ui/format";
 import { builderApi } from "./api";
 import { basketUnderlying, contractLabel, money, type Basket, type Leg } from "./model";
@@ -58,7 +57,6 @@ export function BasketDialog({ open, onOpenChange, underlying, legs, errorText }
           </p>
         </div>
       )}
-      <Details id="optionsBuilder.basket"><p>The legs in the order they would be placed: hedges first, so the margin sees the protection before the short. Nothing is placed from here.</p></Details>
     </Dialog>
   );
 }

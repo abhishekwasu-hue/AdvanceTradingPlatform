@@ -109,7 +109,7 @@ export function askAiOptions(ctx: AskAiPageContext | null, on: (flag: string) =>
       hint: ctx.read.on ? "Take the reading off the chart" : "Trend, areas and the latest candle, drawn on the chart",
     });
   }
-  if (ctx?.chain) out.push({ id: "chain", label: "Ask about this chain", hint: "Type a question; the answer is worked out from the live chain" });
+  if (ctx?.chain) out.push({ id: "chain", label: "Ask about this chain", hint: "From the live chain" });
   if (ctx?.analyze?.symbol && on("chart_analyze") && current !== "chart-analyze") {
     out.push({ id: "analyze_this", label: "Analyze this chart", hint: `${ctx.analyze.symbol}: AI only or Advanced analysis, on ATP's own chart`,
       to: analyzePath(ctx.analyze.symbol, ctx.analyze.timeframe) });

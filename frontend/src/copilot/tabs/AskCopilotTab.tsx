@@ -98,7 +98,6 @@ export default function AskCopilotTab() {
   return (
     <div className="space-y-4" data-testid="tab-panel-ask">
       <Panel title={t("ask.title")} icon={<Bot size={15} />}>
-        <p className="mb-3 text-xs text-fg-muted">{t("ask.intro")}</p>
         <div className="max-h-[480px] min-h-[200px] space-y-3 overflow-y-auto rounded-xl border border-border/70 bg-surface-2/30 p-3" aria-busy={revealing || task.busy} data-testid="ask-log">
           {turns.length === 0 && (
             <div className="flex flex-col items-center gap-3 py-6 text-center">

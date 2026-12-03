@@ -149,16 +149,6 @@ export function VsaBar({ state, options, onChange }: { state: VsaState; options:
           ))}
         </ul>
       )}
-      <details className="mt-space-1 text-t12 text-fg-muted">
-        <summary className={cx("cursor-pointer select-none", focus)}>Details</summary>
-        <p className="mt-space-1">
-          Each bar&apos;s spread and volume are read against the bars before it, with where it closed and the structure before it.
-          Green marks under a bar describe strength, red marks over a bar weakness - a description of past bars, not advice.
-          Background: count a reading only with the structure it needs. Next-bar confirmation: show it on the next bar, only
-          when that bar closes its way. An index uses its near-month future&apos;s volume. Closed bars only. {reply?.settings_note
-            ? `Settings are reference values - edit before use (in the Volume spread screens).` : ""}
-        </p>
-      </details>
     </section>
   );
 }

@@ -285,7 +285,6 @@ function PageTourView({ tour, auto, onClose, onUnavailable }: Omit<TourEnginePro
         </div>
         <h2 id={titleId} className="text-t15 font-semibold text-fg">{step.title}</h2>
         <p id={bodyId} className="mt-space-1 text-t14 text-fg-muted">{step.body}</p>
-        {last && <p className="mt-space-2 text-t12 text-fg-muted">Press ? next to the page title to see these tips again.</p>}
         <div className="mt-space-4 flex flex-wrap items-center justify-between gap-space-2">
           <button type="button" onClick={() => close("skip")} className={TEXT_BUTTON}>Skip</button>
           <div className="flex items-center gap-space-2">

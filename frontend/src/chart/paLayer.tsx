@@ -207,15 +207,6 @@ export function PaBar({ state, options, onChange }: { state: PaState; options: P
           </table>
         </details>
       )}
-      <details className="mt-space-1 text-t12 text-fg-muted">
-        <summary className={cx("cursor-pointer select-none", focus)}>Details</summary>
-        <p className="mt-space-1">
-          Each mark is a pattern of the swings or bars, read on the bar it became known: green arrows under a bar point up,
-          red arrows over a bar point down - a description of past bars, not advice. Evidence rows (off unless chosen) only
-          say whether an indicator agrees; they never add or remove a mark. Swing areas are information only (three touches
-          or more are ticked). Closed bars only. {reply?.settings_note ? "Settings are reference values - edit before use (in the Price patterns screens)." : ""}
-        </p>
-      </details>
     </section>
   );
 }

@@ -1,6 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import contractSource from "../components/ContractNoteCard.tsx?raw";
 import paperAccountSource from "../components/PaperAccountCard.tsx?raw";
 import ticketSource from "../components/PaperTicketCard.tsx?raw";
 import { PortfolioRiskView } from "../portfolio/PortfolioRiskCard";
@@ -76,14 +75,11 @@ describe("Portfolio risk", () => {
 describe("wiring of the other cards and the page footnote", () => {
   it("each card moves its long text into its own Details only on v2", () => {
     for (const [name, src, id] of [
-      ["PAPER account", paperAccountSource, "mytrades.paper-account"], ["Contract notes", contractSource, "mytrades.contract-notes"],
-      ["Plan before trade", ticketSource, "mytrades.plan-before-trade"],
+      ["PAPER account", paperAccountSource, "mytrades.paper-account"], ["Plan before trade", ticketSource, "mytrades.plan-before-trade"],
     ] as const) {
       expect(src, name).toContain("useUiV2()");
       expect(src, name).toContain(`id="${id}"`);
     }
-    // The contract-note method text is kept whole, word for word, inside Details.
-    expect(contractSource.match(/Legs are matched to trades by broker order id first/g)).toHaveLength(2);
   });
 
   it("Positions has the one footer line instead of a disclaimer per card", () => {

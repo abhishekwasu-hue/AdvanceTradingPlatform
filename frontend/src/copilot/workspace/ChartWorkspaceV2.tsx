@@ -100,7 +100,7 @@ export default function ChartWorkspaceV2() {
               className="h-[60vh] md:h-[480px]" />
           ) : (
             <div className="rounded-panel border border-subtle bg-surface-1 p-space-4" data-workspace-pick>
-              <p className="mb-space-2 text-t14 text-fg">Pick a symbol or a futures / option contract to open its chart. Its reading starts by itself.</p>
+              <p className="mb-space-2 text-t14 text-fg">Pick a symbol or a futures / option contract.</p>
               <SymbolPicker value="" exchange="NSE" onPick={choose} storageKey={storageKey} universe="with-contracts" label="Symbol"
                 className="w-full" placeholder="Search a symbol or contract" />
             </div>
@@ -154,8 +154,8 @@ export function Reading({ state, readOn, hasChart, offered, onRetry }: {
 }) {
   const muted = "text-t13 text-fg-muted";
   if (!readOn) return <p className={muted}>The chart&apos;s reading is not available for your account yet.</p>;
-  if (!hasChart) return <p className={muted}>Open a chart: its reading starts by itself.</p>;
-  if (!offered) return <p className={muted}>The reading is offered on the minute, hour and Daily timeframes. Pick one of them.</p>;
+  if (!hasChart) return <p className={muted}>Open a chart.</p>;
+  if (!offered) return <p className={muted}>The reading is offered on the minute, hour and Daily timeframes.</p>;
   if (state.status === "loading" || state.status === "idle") return <p role="status" className={muted}>Reading this chart…</p>;
   if (state.status === "off") return <p className={muted}>The reading is not available for this chart.</p>;
   if (state.status === "failed") {

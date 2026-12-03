@@ -202,10 +202,9 @@ export default function AlertChannelsCard({ ownBotOnly = false, part = "all" }: 
                 <span className="font-semibold text-fg">Two-way Telegram (commands + PAPER approvals)</span>
                 <span className={inbound.inbound_enabled ? "text-up" : "text-fg-muted"}>{inbound.inbound_enabled ? "on" : "off"}</span>
               </div>
-              {inbound.flag_enabled === false && <div className="text-xs text-warn">Feature flag <code>telegram_inbound</code> is off for this organisation - ask the platform admin to enable it.</div>}
+              {inbound.flag_enabled === false && <div className="text-xs text-warn">Two-way Telegram is off for this organisation.</div>}
               <p className="text-xs text-fg-muted">
-                Chat commands: /brief /positions /risk /news /levels /thesis /why, or ask a question. Approve/Reject buttons appear on
-                monitor proposals for <b>PAPER</b> deployments only ({inbound.telegram_actions.join(", ")}); exits and every LIVE decision stay on the web with your authenticator.
+                Chat commands: /brief /positions /risk /news /levels /thesis /why
               </p>
               <input className={input} placeholder="Extra allowed chat ids (comma separated, up to 10); the alert chat id is always allowed" value={inboundChats} onChange={(e) => setInboundChats(e.target.value)} />
               <textarea className={`${input} h-16 font-mono`} placeholder={"Approvers, one per line: <Telegram user id> <team member e-mail>. Empty = only a private chat with the owner can decide; in a group every other member is refused."}
@@ -233,7 +232,6 @@ export default function AlertChannelsCard({ ownBotOnly = false, part = "all" }: 
     return (
       <Card title="Your own Telegram bot">
         <div className="space-y-2" data-own-bot>
-          <p className="text-xs text-fg-muted">Only if your organisation sends alerts with its own Telegram bot. Most people use Connect Telegram under Alerts instead.</p>
           {ownBotBody}
         </div>
         {error && <div className="mt-3 text-sm text-down">{error}</div>}
@@ -246,10 +244,6 @@ export default function AlertChannelsCard({ ownBotOnly = false, part = "all" }: 
   if (part === "channels") {
     return (
       <Card title="More ways to get alerts">
-        <p className="text-xs text-fg-muted mb-3">
-          Important alerts (your broker login ran out, a trading bot was paused, your daily loss limit was reached) reach you
-          even when the app is closed, on every way you turn on here.
-        </p>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="rounded-lg border border-border bg-surface-2/40 p-3 space-y-2">
             <div className="flex items-center gap-2 text-sm font-bold text-fg"><Send size={14} /> Telegram</div>
@@ -275,7 +269,7 @@ export default function AlertChannelsCard({ ownBotOnly = false, part = "all" }: 
               })}
             </ul>
             <p className="text-xs text-fg-muted">
-              These need your own mail server, SMS provider or app. Set them up under{" "}
+              Set up under{" "}
               <InPlaceLink to={ALERT_DELIVERY_PATH} className="text-brand hover:underline" data-alert-delivery-link>Advanced</InPlaceLink>.
             </p>
           </div>
@@ -289,14 +283,6 @@ export default function AlertChannelsCard({ ownBotOnly = false, part = "all" }: 
   const delivery = part === "delivery";
   return (
     <Card title={delivery ? "Email, SMS and webhook alerts" : "Alert delivery (Telegram / email / webhook / push / SMS)"}>
-      <Details id="alerts.channels" className="mt-0 mb-3">
-        <p className="text-xs text-fg-muted">
-          The trading worker raises CRITICAL alerts (broker session expired, stop-loss could not be
-          placed, deployment auto-paused, daily loss limit) while no browser is open. Configure at
-          least one channel so they reach you. Secrets are stored encrypted and never shown again;
-          leave a secret blank when editing to keep the stored one.
-        </p>
-      </Details>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {!delivery && (

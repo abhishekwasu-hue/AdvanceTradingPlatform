@@ -40,7 +40,7 @@ export default function OiSettingsCard({ underlying }: { underlying: string }) {
     <div className="space-y-2 text-xs">
       <label className="flex items-center gap-2">
         <input type="checkbox" checked={data.enabled} onChange={(e) => save(e.target.checked)} />
-        <span>Collect OI snapshots for {underlying} (every few minutes while the market is open)</span>
+        <span>Collect OI snapshots for {underlying}</span>
       </label>
       <div className="grid gap-2 sm:grid-cols-3">
         {FIELDS.map((f) => (

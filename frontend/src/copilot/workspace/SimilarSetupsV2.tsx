@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { cx } from "../../components/primitives/cx";
-import { Details } from "../../ui/Details";
 import { formatDateIST } from "../../ui/format";
 import type { Annotations } from "./annotations";
 import { keyWords, similarApi, similarKey, type SimilarApi, type SimilarRead } from "./similar";
@@ -45,10 +44,6 @@ export function SimilarSetupsV2({ annotations, api = similarApi }: { annotations
           </ul>
         </div>
       ))}
-      <Details id="copilot.similar">
-        <p className="text-t12 text-fg-muted">Your own closed trades whose entry was inside the same kind of area (the same reading source, the
-          area&apos;s timeframe, its side and state), recorded when the trade was placed from this workspace. Trades without that record are not matched.</p>
-      </Details>
     </div>
   );
 }

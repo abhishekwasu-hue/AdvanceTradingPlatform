@@ -4,7 +4,6 @@ import { errorSentence } from "../../api/errors";
 import { fnoApi, type Side } from "../../fno/api";
 import { sideWord, type TicketTarget } from "../../fno/ticketModel";
 import { Combobox } from "../../ui/Combobox";
-import { Details } from "../../ui/Details";
 import { useFeatures } from "../../ui/useFeatures";
 import { matchExpiry, parseTicketAsk, prefillChips } from "./intent";
 
@@ -85,10 +84,6 @@ export function TicketPrepV2({ question }: { question: string }) {
         </button>
       </div>
       {problem && <p role="alert" className="text-t13 text-fg">{problem}</p>}
-      <Details id="copilot.ticket" className="mt-0">
-        <p className="text-t13 text-fg-muted">Only what you typed is filled in; anything else stays empty and the ticket asks. You review it and press the
-          button yourself - the Copilot never places, changes or cancels an order.</p>
-      </Details>
       {target && side && (
         <Suspense fallback={null}>
           <OrderTicketV2 open target={target} side={side} prefill={ask.prefill} onClose={() => setTarget(null)} />

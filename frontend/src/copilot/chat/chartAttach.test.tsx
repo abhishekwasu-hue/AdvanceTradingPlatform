@@ -41,8 +41,6 @@ describe("M59 CR-2: the chart attach in the Ask box", () => {
     const t = text(html);
     expect(t).toContain("Upload a chart");
     expect(t).toContain("Paste a TradingView snapshot link");
-    expect(t).toContain("Alt+S");
-    expect(t).toContain("A screenshot pasted in the box works too");
     expect(html).toContain('accept="image/png,image/jpeg"');
     const mine = Object.entries(COPILOT_EN.chat).filter(([k]) => /^(attach|chart[A-Z])/.test(k)).map(([, v]) => v).join(" ");
     expect(mine).toContain("Upload a chart");

@@ -119,7 +119,6 @@ export function WatchCardsV2({ instrument, tf, annotations, api = watchApi }: {
             <button type="button" className={cx(BTN, "bg-brand text-on-brand")} onClick={() => void save(draft)} data-watch-save>Save</button>
             {note && <span role="status" className="text-t12 text-fg" data-watch-note>{note}</span>}
           </div>
-          <p className="text-t12 text-fg-muted">Cards arrive in Notifications with Open here. A card never places, holds back or changes an order.</p>
         </div>
       </Details>
     </div>

@@ -5,7 +5,6 @@ import { api } from "../api/client";
 import { Card } from "../components/ui";
 import type { ContractNoteIngest, ContractNoteSummary } from "../types";
 import { formatINR } from "../ui/format";
-import { Details } from "../ui/numbersFirst";
 
 /** Charges and P&L from a contract note: paise matter here (the money rule's detail rows). */
 const paise = (v: number | null | undefined) => formatINR(v, { paise: true });
@@ -52,7 +51,7 @@ export default function ContractNoteCard({ onApplied }: { onApplied?: () => void
 
   return (
     <Card title="Contract notes (actual charges)">
-      {/* UX-11 (v2 pages): one short line; how matching works moves under Details. */}
+      {/* UX-11 (v2 pages): one short line; PROSE-2: the matching explanation is removed. */}
       {v2 ? <p className="mb-3 text-xs text-fg-muted">Upload your broker's contract note to replace estimated charges.</p> : (
         <p className="text-xs text-fg-muted mb-3">
           Charges and P&amp;L on a closed trade are the platform's estimate until you upload your broker's contract note or
@@ -107,11 +106,6 @@ export default function ContractNoteCard({ onApplied }: { onApplied?: () => void
           </ul>
         </div>
       )}
-      {v2 && <Details id="mytrades.contract-notes"><p>Charges and P&amp;L on a closed trade are the platform's estimate until you upload your broker's contract note or
-        tradebook CSV for that day. Legs are matched to trades by broker order id first, then by symbol, side, quantity
-        and date; matched trades get the broker's actual charges and a recomputed P&amp;L. Column names from Zerodha,
-        Upstox and most other exports are recognised (symbol, buy/sell, quantity, price, order id, brokerage, STT,
-        exchange charges, GST, SEBI fee, stamp duty or a total). Preview before applying.</p></Details>}
     </Card>
   );
 }

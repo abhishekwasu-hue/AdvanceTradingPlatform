@@ -625,7 +625,7 @@ export default function ProChart({
       {showVolume && <div className="relative"><span className="absolute left-1 top-0 z-10 text-xs text-fg-muted">Volume</span><div ref={volRef} className="w-full" /></div>}
       {showRsi && <div className="relative"><span className="absolute left-1 top-0 z-10 text-xs" style={{ color: COLORS.rsi }}>RSI {settings.rsiPeriod}</span><div ref={rsiRef} className="w-full" /></div>}
       {showAdx && <div className="relative"><span className="absolute left-1 top-0 z-10 text-xs" style={{ color: COLORS.adx }}>ADX {settings.adxPeriod} · threshold {settings.adxMin}</span><div ref={adxRef} className="w-full" /></div>}
-      {display.length === 0 && <div className="flex h-24 items-center justify-center text-xs text-fg-muted">No candles yet - the broker returned none for this window (market closed, or the session token has expired).</div>}
+      {display.length === 0 && <div className="flex h-24 items-center justify-center text-xs text-fg-muted">No candles yet.</div>}
     </div>
   );
 }

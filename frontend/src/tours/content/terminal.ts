@@ -5,12 +5,12 @@ export const TERMINAL_TOUR: PageTour = {
   id: "terminal",
   steps: [
     { id: "layouts", target: "terminal-layouts", only: "desktop", title: "Your layout",
-      body: "Start from a ready layout. Drag a panel by its title to move it, resize it from its corner, then save it as your own." },
+      body: "Drag, resize and save your layout." },
     { id: "panels", target: "terminal-panels", title: "Chart, chain and order together",
-      body: "Tap a price on the option chain, check the order on the order panel, then place it. On a phone each panel is a tab." },
+      body: "Chart, chain and order panel." },
     { id: "status", target: "terminal-status", title: "The status bar",
-      body: "Today's profit or loss, your funds and the margin in use. The eye button hides the amounts on this device." },
+      body: "Today's P&L, funds and margin." },
     { id: "practice", title: "Practice first",
-      body: "In practice mode no real order is sent and no money moves. Exits always work, even when new orders are stopped." },
+      body: "Practice mode: no real order is sent." },
   ],
 };

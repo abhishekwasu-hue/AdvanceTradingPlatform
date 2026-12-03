@@ -152,7 +152,7 @@ for (const size of [{ width: 390, height: 844, phone: true }, { width: 1440, hei
         // Nothing starts: no deployment is created from the test page.
         expect(posts.some((p) => p.url.startsWith("/deployments"))).toBe(false);
         // BT-DRAW (owner 18 Nov): a price-structure template draws no default EMA pair; each trade's stop and why it closed
-        await expect(panel.locator("[data-backtest-structure]")).toHaveText("This strategy reads price structure only; no indicator lines are drawn.");
+        await expect(panel.locator("[data-backtest-structure]")).toHaveText("No indicator lines.");
         await expect(panel.locator("[data-backtest-legend]")).toContainText("Each trade's stop, from its entry");
         await expect(panel.locator("[data-backtest-named]")).toHaveCount(0);
         await expect(panel.locator("[data-entry-why]").first()).toHaveText("Example: a level broke and the price came back to it and held.");

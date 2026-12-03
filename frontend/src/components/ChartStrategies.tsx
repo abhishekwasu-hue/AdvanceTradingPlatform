@@ -143,10 +143,7 @@ export function useChartStrategies({ enabled, candles, symbol, timeframe, exchan
     <div className="mb-2 rounded-lg border border-border bg-surface-2/60 p-2">
       <div className="mb-1.5 flex flex-wrap items-center gap-2 text-xs text-fg-muted">
         <span className="font-bold uppercase tracking-wider text-fg">Strategies on this chart</span>
-        <span><b className="text-fg">Chart</b> draws its entries, exits and last signal on these candles</span>
-        {canDeploy
-          ? <span><b className="text-fg">Deploy</b> runs it on {sym} in PAPER mode via the trading worker (LIVE: Autopilot page)</span>
-          : <span>{user ? "Deploy needs a broker symbol chart (Market pulse, Position chart, New tab)" : "Log in to deploy"}</span>}
+        {!canDeploy && <span>{user ? "Deploy needs a broker symbol chart" : "Log in to deploy"}</span>}
         {deployMsg && <span className="text-fg-muted">{deployMsg}</span>}
       </div>
       {strategies.length === 0 ? <div className="text-xs text-fg-muted">Loading strategies…</div> : (

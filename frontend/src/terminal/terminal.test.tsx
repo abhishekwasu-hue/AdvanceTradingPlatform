@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
-import { orderGroup, orderRowWords, statusWords, terminalApi, type TerminalStatus } from "./api";
+import { orderBookRows, orderGroup, orderRowWords, statusWords, terminalApi, type OrderRow, type TerminalStatus } from "./api";
 import {
   CHOOSER_PANEL_IDS, COLUMNS, DEFAULT_PRESET, EMPTY_PREFS, MAX_LAYOUTS, HIDDEN_PANELS, PANELS, PANEL_IDS, PHONE_TABS, PRESETS, PRESET_IDS, activeKey, chainHiddenColumns, changed, closePanel,
   isPreset,
@@ -436,6 +436,26 @@ describe("panels: plain words", () => {
     expect(orderRowWords({ status: "POSITION_OPEN" })).toBe("Filled, position open");          // an older server's answer
     expect(orderRowWords({ status: "REJECTED", position_closed: true })).toBe("Refused");
     expect(panelsSource).toContain("PAST_ORDERS_PATH");
+  });
+
+  it("each exit shows as its own Executed row, the opposite side, at the exit's time (owner 3 Dec)", () => {
+    const base = { mode: "PAPER", reasons: [], updated_at: "2026-12-03T09:00:00Z" };
+    const rows: OrderRow[] = [
+      { ...base, id: 2, symbol: "SENSEX 83800 CE", direction: "LONG", quantity: 200, status: "POSITION_OPEN", trade_id: 12,
+        created_at: "2026-12-03T07:46:00Z", position_closed: true, exit_reason: "Premium floor - whole basket",
+        exit_time: "2026-12-03T09:19:00Z", exit_price: 5 },
+      { ...base, id: 1, symbol: "SENSEX 84600 CE", direction: "LONG", quantity: 100, status: "POSITION_OPEN", trade_id: 11,
+        created_at: "2026-12-02T03:50:00Z", position_closed: true, exit_reason: "Exit the whole group (live price)",
+        exit_time: "2026-12-03T06:30:00Z", exit_price: 6.8, exit_only: true },
+    ];
+    const book = orderBookRows(rows);
+    expect(book.map((r) => [r.kind, r.direction, r.order.id])).toEqual([["exit", "SHORT", 2], ["entry", "LONG", 2], ["exit", "SHORT", 1]]);
+    const out = text(renderToStaticMarkup(<OrdersPanelV2 read={{ status: "ok", value: rows }} terminal={{ events: async () => [] }} />));
+    expect(out).toContain("Executed 3");
+    expect(out).toContain("Sell SENSEX 83800 CE");
+    expect(out).toContain("Exit filled at 5.00 (Premium floor - whole basket)");
+    expect(out).toContain("Exit the whole group (live price)");
+    expect(orderBookRows([{ ...rows[0], position_closed: false, exit_time: null }]).length).toBe(1);   // an open position: entry only
   });
 
   it("one order path: the Terminal places nothing itself and the AI is never imported (ADR-0006)", () => {

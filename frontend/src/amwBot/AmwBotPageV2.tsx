@@ -256,11 +256,13 @@ export function SignalRow({ s }: { s: BotSignal }) {
   const outcome = outcomeWord(s.status);
   return (
     <li className="min-w-0 border-b border-subtle py-space-3 last:border-b-0" data-signal={s.status ?? "pending"}>
-      <div className="flex flex-wrap items-center gap-x-space-2 gap-y-space-1">
-        <span className="text-t14 font-semibold text-fg">{s.symbol}</span>
-        {side && <Chip tone={side.tone} variant="meaning">{side.word}</Chip>}
-        {s.timeframe && <span className="text-t13 text-fg-muted">{s.timeframe}</span>}
-        <span className="ml-auto"><Chip tone={outcome.tone} variant="meaning">{outcome.word}</Chip></span>
+      <div className="flex items-start gap-space-2">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-space-2 gap-y-space-1">
+          <span className="text-t14 font-semibold text-fg">{s.symbol}</span>
+          {side && <Chip tone={side.tone} variant="meaning">{side.word}</Chip>}
+          {s.timeframe && <span className="text-t13 text-fg-muted">{s.timeframe}</span>}
+        </div>
+        <span className="shrink-0"><Chip tone={outcome.tone} variant="meaning">{outcome.word}</Chip></span>
       </div>
       <p className="mt-space-1 text-t12 text-fg-muted tabular-nums">
         {s.bar_end ? formatDateTimeIST(s.bar_end) : "–"}{s.mode ? ` · ${s.mode === "LIVE" ? "Live" : "Paper"}` : ""}
@@ -292,11 +294,13 @@ export function TradeRow({ t }: { t: BotTrade }) {
   const open = !t.exit_time;
   return (
     <li className="min-w-0 border-b border-subtle py-space-3 last:border-b-0" data-trade={open ? "open" : "closed"}>
-      <div className="flex flex-wrap items-center gap-x-space-2 gap-y-space-1">
-        <span className="min-w-0 break-all text-t14 font-semibold text-fg">{t.symbol}</span>
-        {t.mode === "LIVE" ? <LiveBadge /> : <PaperBadge />}
-        <Chip tone={open ? "brand" : "neutral"} variant="meaning">{open ? "Open" : "Closed"}</Chip>
-        <span className="ml-auto text-t14 font-semibold tabular-nums">
+      <div className="flex items-start gap-space-2">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-space-2 gap-y-space-1">
+          <span className="min-w-0 break-all text-t14 font-semibold text-fg">{t.symbol}</span>
+          {t.mode === "LIVE" ? <LiveBadge /> : <PaperBadge />}
+          <Chip tone={open ? "brand" : "neutral"} variant="meaning">{open ? "Open" : "Closed"}</Chip>
+        </div>
+        <span className="shrink-0 text-t14 font-semibold tabular-nums">
           {t.pnl === null ? <span className="text-fg-muted">–</span> : <Signed value={t.pnl} kind="money" />}
         </span>
       </div>

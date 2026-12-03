@@ -278,6 +278,75 @@ html { font-size: calc(100% * var(--text-scale)); }
 :root[data-cvd="on"] [data-chart-theme="dark"] { --chart-up: 86 180 233; --chart-down: 249 115 22; }
 :root[data-cvd="on"] [data-chart-theme="light"] { --chart-up: 0 114 178; --chart-down: 194 65 12; }
 
+/* AMW-BOT B3: the AMW A1 strategy layer, one colour per concept (ATP's own values): wave, alternate count (wave-alt),
+   Fibonacci, channel, triangle thrust, setup, demand / supply areas, market structure, the trade lines (entry / stop /
+   target) and the RSI divergence. Repeated for the chart's own Light / Dark choice; colour-blind mode moves the
+   red / green pairs (demand / supply, target / stop) to blue / orange hues. */
+:root {
+  --chart-amw-wave: 129 140 248;
+  --chart-amw-wave-alt: 148 163 184;
+  --chart-amw-fib: 251 191 36;
+  --chart-amw-channel: 45 212 191;
+  --chart-amw-triangle: 244 114 182;
+  --chart-amw-setup: 192 132 252;
+  --chart-amw-zone-demand: 74 222 128;
+  --chart-amw-zone-supply: 248 113 113;
+  --chart-amw-structure: 203 213 225;
+  --chart-amw-trade-entry: 56 189 248;
+  --chart-amw-trade-stop: 251 146 60;
+  --chart-amw-trade-target: 163 230 53;
+  --chart-amw-divergence: 232 121 249;
+}
+:root[data-theme="light"] {
+  --chart-amw-wave: 67 56 202;
+  --chart-amw-wave-alt: 100 116 139;
+  --chart-amw-fib: 180 83 9;
+  --chart-amw-channel: 15 118 110;
+  --chart-amw-triangle: 190 24 93;
+  --chart-amw-setup: 126 34 206;
+  --chart-amw-zone-demand: 21 128 61;
+  --chart-amw-zone-supply: 185 28 28;
+  --chart-amw-structure: 71 85 105;
+  --chart-amw-trade-entry: 3 105 161;
+  --chart-amw-trade-stop: 194 65 12;
+  --chart-amw-trade-target: 77 124 15;
+  --chart-amw-divergence: 162 28 175;
+}
+[data-chart-theme="dark"] {
+  --chart-amw-wave: 129 140 248;
+  --chart-amw-wave-alt: 148 163 184;
+  --chart-amw-fib: 251 191 36;
+  --chart-amw-channel: 45 212 191;
+  --chart-amw-triangle: 244 114 182;
+  --chart-amw-setup: 192 132 252;
+  --chart-amw-zone-demand: 74 222 128;
+  --chart-amw-zone-supply: 248 113 113;
+  --chart-amw-structure: 203 213 225;
+  --chart-amw-trade-entry: 56 189 248;
+  --chart-amw-trade-stop: 251 146 60;
+  --chart-amw-trade-target: 163 230 53;
+  --chart-amw-divergence: 232 121 249;
+}
+[data-chart-theme="light"] {
+  --chart-amw-wave: 67 56 202;
+  --chart-amw-wave-alt: 100 116 139;
+  --chart-amw-fib: 180 83 9;
+  --chart-amw-channel: 15 118 110;
+  --chart-amw-triangle: 190 24 93;
+  --chart-amw-setup: 126 34 206;
+  --chart-amw-zone-demand: 21 128 61;
+  --chart-amw-zone-supply: 185 28 28;
+  --chart-amw-structure: 71 85 105;
+  --chart-amw-trade-entry: 3 105 161;
+  --chart-amw-trade-stop: 194 65 12;
+  --chart-amw-trade-target: 77 124 15;
+  --chart-amw-divergence: 162 28 175;
+}
+:root[data-cvd="on"] { --chart-amw-zone-demand: 86 180 233; --chart-amw-zone-supply: 249 115 22; --chart-amw-trade-target: 0 158 115; --chart-amw-trade-stop: 213 94 0; }
+:root[data-theme="light"][data-cvd="on"] { --chart-amw-zone-demand: 0 114 178; --chart-amw-zone-supply: 194 65 12; --chart-amw-trade-target: 0 120 90; --chart-amw-trade-stop: 166 60 0; }
+:root[data-cvd="on"] [data-chart-theme="dark"] { --chart-amw-zone-demand: 86 180 233; --chart-amw-zone-supply: 249 115 22; --chart-amw-trade-target: 0 158 115; --chart-amw-trade-stop: 213 94 0; }
+:root[data-cvd="on"] [data-chart-theme="light"] { --chart-amw-zone-demand: 0 114 178; --chart-amw-zone-supply: 194 65 12; --chart-amw-trade-target: 0 120 90; --chart-amw-trade-stop: 166 60 0; }
+
 /* Chart + colour order, Part 3 (docs/design/CHART_COLOUR_REVIEW.md R5-R8; OPEN_QUESTIONS CC-1..CC-4): colour by meaning.
    The brand accent stays ATP blue. New tokens only - nothing above changes value in the normal themes.
    - range / range-track: a range bar (52-week, day range, IV range). CC-4: a neutral track (--range-track) with a

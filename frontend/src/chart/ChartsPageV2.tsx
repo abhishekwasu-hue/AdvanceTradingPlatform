@@ -37,7 +37,7 @@ import {
   addressTimeframe, chartsSymbol, drawingNote, marketChip, toolbarMarketChip, offeredTimeframes, readLastSymbol, readView, saveLastSymbol, saveView, volumeLabelFor,
   type ChartsView,
 } from "./chartsPage";
-import { toggle as toggleIndicator } from "./indicatorsModel";
+import { offKey, toggle as toggleIndicator } from "./indicatorsModel";
 import { CandlePool, START_PARAMS, startChartFrom } from "./multiChart";
 import MultiChartV2 from "./MultiChartV2";
 import { DAILY_OR_LONGER, DEFAULT_TIMEFRAME, timeframeLabel, type TimeframeId } from "./timeframes";
@@ -59,6 +59,7 @@ import { TemplateLegend, useTemplateOverlay } from "./TemplateOverlay";
 import { DEFAULT_VSA_OPTIONS, VSA_LAYER_ID, VsaBar, useVsaLayer, type VsaOptions } from "./vsaLayer";
 import { WYCKOFF_LAYER_ID, WyckoffBar, useWyckoffLayer } from "./wyckoffLayer";
 import { DEFAULT_FIB_EW_SHOW, FIB_EW_LAYER_ID, FibEwBar, useFibEwLayer, type FibEwShow } from "./fibEwLayer";
+import { AMW_LAYER_ID, AmwBar, DEFAULT_AMW_SHOW, useAmwLayer, type AmwShow } from "./amwLayer";
 import { OVERLAY_PARAM, OVERLAY_TF_PARAM, overlayFromSearch } from "../strategyTemplates/link";
 import { SCREEN_PARAM, screenParam, type ScreenFrom } from "./watchScreen";
 import type { WatchItem } from "./watchlistsV2";
@@ -217,6 +218,11 @@ export default function ChartsPageV2(_props: PageProps) {
   const [fibEwShow, setFibEwShow] = useState<FibEwShow>(DEFAULT_FIB_EW_SHOW);
   const fibEwOn = view.layers.includes(FIB_EW_LAYER_ID) && features.on("fib_ew_pack") && tab === "chart" && !hubView;
   const fibEw = useFibEwLayer({ engine, symbol, exchange, timeframe, candles: data.candles, on: fibEwOn, show: fibEwShow });
+  // AMW-BOT B3 / B4 (flag amw_a1_bot): the AMW A1 strategy layer - on by default (off only when the trader turned it off),
+  // its drawing as of the last closed bar and the RSI pane with the owner's own period; read again when a new bar closes
+  const [amwShow, setAmwShow] = useState<AmwShow>(DEFAULT_AMW_SHOW);
+  const amwOn = !view.layers.includes(offKey(AMW_LAYER_ID)) && features.on("amw_a1_bot") && tab === "chart" && !hubView;
+  const amw = useAmwLayer({ engine, symbol, exchange, timeframe, candles: data.candles, on: amwOn, show: amwShow });
   // M99 P6: the price pattern readings (flag pa_pack) - read again when a new bar closes; each mark with its "Why?" below
   const [paOptions, setPaOptions] = useState<PaOptions>(DEFAULT_PA_OPTIONS);
   const paOn = view.layers.includes(PA_LAYER_ID) && features.on("pa_pack") && tab === "chart" && !hubView;
@@ -443,6 +449,7 @@ export default function ChartsPageV2(_props: PageProps) {
             {sdOn && !fs.on && (
               <SdZonesBar chartTf={timeframe} shown={sd.shown} options={prefs.prefs.sd_overlay} onChange={(o) => prefs.update({ sd_overlay: o })} note={sd.note} />
             )}
+            {amwOn && !fs.on && <AmwBar state={amw} show={amwShow} onShow={setAmwShow} />}
             {fibEwOn && !fs.on && <FibEwBar state={fibEw} show={fibEwShow} onShow={setFibEwShow} />}
             {paOn && !fs.on && <PaBar state={paLayer} options={paOptions} onChange={setPaOptions} />}
             {readOn && readTf && reading && !fs.on && <ReadChartPanel state={read} onHide={shellAsk ? () => setReading(false) : undefined} />}

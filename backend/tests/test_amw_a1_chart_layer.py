@@ -1,0 +1,249 @@
+"""AMW-BOT B3 / B4: GET /api/charts/layers/amw-a1 - the AMW A1 drawing of a chart, read-only.
+
+* Flag `amw_a1_bot` off (or not stored while unregistered): an empty answer with a plain reason; the engine is never read.
+* Engine absent: empty, plain reason. A timeframe the engine does not read: empty, plain reason.
+* Only the drawables of the chart's timeframe, as plain JSON; a label with trade-call words is left out (the shape stays).
+* One engine read per (user, symbol, timeframe, last closed bar); a newer closed bar reads again.
+* rsi_period comes from the organisation's AMW A1 settings, None when not set (never assumed).
+* The request is built for the asking user (his own bars): the build sees his user.
+A synthetic provider double only - public CI never needs atp-private. Nothing here places, blocks or changes an order.
+"""
+import json
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from app.amw_a1 import chart as AC
+from app.amw_a1 import loader
+from app.core import rate_limit
+from app.db.models import PlatformControlRecord, User
+from app.engine_provider import contract as c
+from app.signals.language import is_clean
+from tests.test_auth_api import _session_factory, client  # noqa: F401 - the app client
+from tests.test_m72_pr1a_safety import _org
+from tests.test_m72_pr1c_planner import _flag, _run
+
+T0 = datetime(2026, 11, 2, 4, 0, tzinfo=UTC)
+T1 = T0 + timedelta(minutes=5)
+T2 = T0 + timedelta(minutes=10)
+
+
+def _pts(*pairs):
+    return tuple(c.DrawPoint(at=t, price=p) for t, p in pairs)
+
+
+DRAWN = (
+    c.Drawable(concept="wave", kind="polyline", timeframe="5m", points=_pts((T0, 100.0), (T1, 110.0), (T2, 104.0)), label="3?", light_from=1),
+    c.Drawable(concept="zone_demand", kind="box", timeframe="5m", points=_pts((T0, 98.0), (T2, 99.5))),
+    c.Drawable(concept="trade_target", kind="level", timeframe="5m", points=_pts((T1, 120.0), (T2, 120.0)), label="Target 1"),
+    c.Drawable(concept="divergence", kind="line", timeframe="5m", points=_pts((T0, 100.0), (T2, 96.0)), style="dashed"),
+    c.Drawable(concept="wave", kind="polyline", timeframe="1h", points=_pts((T0, 90.0), (T2, 130.0)), label="C"),
+)
+
+
+class FakeEngine:
+    name = "test-double"
+    version = "0.0.0-secret"
+    interface = 1
+    timeframes = ("1h", "15m", "5m")
+
+    def __init__(self):
+        self.requests = []
+
+    def read(self, request):
+        self.requests.append(request)
+        return c.EngineResult(interface=1, version=self.version, drawables=DRAWN)
+
+
+class Req:
+    def __init__(self, as_of):
+        self.as_of = as_of
+
+
+@pytest.fixture
+def org(monkeypatch):
+    AC.cache_clear()
+    rate_limit.reset("chart_amw_a1_layer")
+    fake = FakeEngine()
+    loader.set_for_tests(fake)
+    seen = {"users": [], "as_of": T2}
+
+    async def fake_build(session, user, cfg, watch, timeframes, tf, now):
+        seen["users"].append((user.id, watch.key, tuple(timeframes), tf))
+        return Req(seen["as_of"]), True
+    monkeypatch.setattr(AC, "build", fake_build)
+    tenant_id, a, b = _org(f"amwb3-{datetime.now().timestamp()}")
+    from app.platform import phase0_lock
+
+    async def owner_is(_session):
+        return owner["id"]
+    owner = {"id": tenant_id}                                     # this organisation is the owner's unless a test says not
+    monkeypatch.setattr(phase0_lock, "owner_tenant_id", owner_is)
+    seen["owner"] = owner
+    yield fake, seen, tenant_id, a, b
+    loader.reset_for_tests()
+    AC.cache_clear()
+    _run(_flag(AC.FLAG, False))
+
+
+def _layer(user_id, tf="5m", symbol="NIFTY"):
+    async def go():
+        async with _session_factory() as session:
+            user = await session.get(User, user_id)
+            return await AC.layer(session, user, symbol, "NSE", tf)
+    return _run(go())
+
+
+def _settings(tenant_id, user_id, engine_settings):
+    async def go():
+        async with _session_factory() as session:
+            row = await session.get(PlatformControlRecord, AC.SETTINGS_KEY)
+            if row is None:
+                row = PlatformControlRecord(key=AC.SETTINGS_KEY)
+                session.add(row)
+            row.value_json = json.dumps({"tenants": {str(tenant_id): {"user_id": user_id, "symbols": [], "engine_settings": engine_settings}}})
+            await session.commit()
+    _run(go())
+
+
+def test_flag_off_or_not_stored_is_empty_and_reads_nothing(org):
+    fake, seen, tenant_id, a, _ = org
+    _run(_flag(AC.FLAG, False))
+    out = _layer(a)
+    assert out["on"] is False and out["drawables"] == [] and out["reason"] == AC.OFF
+    assert not fake.requests and not seen["users"]
+
+
+def test_not_stored_is_on_for_the_owners_organisation_by_default(org):
+    # owner 2 Dec: "default active on paper mode, default on" - the registered flag with no stored entry is ON
+    from app.platform import controls
+    _, _, _, a, _ = org
+    assert AC.FLAG in controls.DEFAULT_ON_FLAGS and AC.USERS_FLAG not in controls.DEFAULT_ON_FLAGS
+    _run(_flag(AC.FLAG, True))                                    # the default value (the test database is shared)
+    assert _layer(a)["on"] is True
+
+
+def test_a_user_organisation_needs_the_users_flag_and_the_bot_not_switched_off(org):
+    fake, seen, tenant_id, a, _ = org
+    _run(_flag(AC.FLAG, False, [tenant_id]))
+    seen["owner"]["id"] = tenant_id + 10_000                     # not the owner's organisation
+    assert _layer(a)["on"] is False and not fake.requests
+    _run(_flag(AC.USERS_FLAG, False, [tenant_id]))
+    assert _layer(a)["on"] is True
+    seen["owner"]["id"] = tenant_id
+    _settings(tenant_id, None, {})
+    _run(_bot_off(tenant_id))
+    AC.cache_clear()
+    assert _layer(a)["on"] is False
+
+
+async def _bot_off(tenant_id):
+    async with _session_factory() as session:
+        row = await session.get(PlatformControlRecord, AC.SETTINGS_KEY)
+        value = json.loads(row.value_json)
+        value["tenants"][str(tenant_id)]["bot"] = {"on": False}
+        row.value_json = json.dumps(value)
+        await session.commit()
+
+
+def test_engine_absent_is_empty_with_a_plain_reason(org):
+    _, _, tenant_id, a, _ = org
+    _run(_flag(AC.FLAG, False, [tenant_id]))
+    loader.set_for_tests(None)
+    out = _layer(a)
+    assert out["on"] is False and out["reason"] == AC.ABSENT and out["drawables"] == []
+
+
+def test_only_the_charts_timeframe_as_plain_json_with_clean_labels(org):
+    fake, seen, tenant_id, a, _ = org
+    _run(_flag(AC.FLAG, False, [tenant_id]))
+    out = _layer(a)
+    assert out["on"] is True and out["reason"] is None and out["timeframe"] == "5m" and out["as_of"] == "2026-11-02T04:10:00Z"
+    assert [d["timeframe"] for d in out["drawables"]] == ["5m"] * 4
+    wave = out["drawables"][0]
+    assert wave == {"concept": "wave", "kind": "polyline", "timeframe": "5m", "style": "solid", "light_from": 1, "label": "3?",
+                    "points": [{"at": "2026-11-02T04:00:00Z", "price": 100.0}, {"at": "2026-11-02T04:05:00Z", "price": 110.0},
+                               {"at": "2026-11-02T04:10:00Z", "price": 104.0}]}
+    target = next(d for d in out["drawables"] if d["concept"] == "trade_target")
+    assert target["label"] is None and len(target["points"]) == 2               # "Target 1" fails the word check; the line stays
+    assert all(is_clean(d["label"]) for d in out["drawables"] if d["label"])
+    text = json.dumps(out)
+    assert "0.0.0-secret" not in text and "test-double" not in text
+    assert seen["users"][0] == (a, "NSE_INDEX:NIFTY50", ("1h", "15m", "5m"), "5m")   # his own read, the engine's timeframes
+
+
+def test_one_read_per_closed_bar_and_a_new_bar_reads_again(org):
+    fake, seen, tenant_id, a, b = org
+    _run(_flag(AC.FLAG, False, [tenant_id]))
+    first, second = _layer(a), _layer(a)
+    assert first == second and len(fake.requests) == 1
+    _layer(b)
+    assert len(fake.requests) == 2                                               # another user: his own read
+    seen["as_of"] = T2 + timedelta(minutes=5)
+    assert _layer(a)["as_of"] == "2026-11-02T04:15:00Z" and len(fake.requests) == 3
+
+
+def test_a_timeframe_the_engine_does_not_read(org):
+    fake, _, tenant_id, a, _ = org
+    _run(_flag(AC.FLAG, False, [tenant_id]))
+    out = _layer(a, tf="1d")
+    assert out["on"] is True and out["reason"] == AC.NOT_READ and out["drawables"] == [] and not fake.requests
+    assert out["timeframes"] == ["1h", "15m", "5m"]
+
+
+def test_rsi_period_from_his_settings_never_assumed(org):
+    _, _, tenant_id, a, _ = org
+    _run(_flag(AC.FLAG, False, [tenant_id]))
+    assert _layer(a)["rsi_period"] is None                                       # nothing stored: not set
+    AC.cache_clear()
+    _settings(tenant_id, a, {"rsi_period": 9})
+    assert _layer(a)["rsi_period"] == 9
+    AC.cache_clear()
+    _settings(tenant_id, a, {"rsi_period": "14"})
+    assert _layer(a)["rsi_period"] is None                                       # not a whole number: not set
+
+
+def test_data_problems_and_a_failing_read_are_empty(org, monkeypatch):
+    fake, _, tenant_id, a, _ = org
+    _run(_flag(AC.FLAG, False, [tenant_id]))
+    monkeypatch.setattr(fake, "read", lambda r: c.EngineResult(interface=1, version="x", data_problems=("missing_5m",)))
+    assert _layer(a)["reason"] == AC.NO_BARS
+
+    def boom(r):
+        raise RuntimeError("x")
+    monkeypatch.setattr(fake, "read", boom)
+    out = _layer(a)
+    assert out["reason"] == AC.NOT_NOW and out["drawables"] == []
+
+
+def test_the_route_needs_a_user_and_a_known_timeframe(org):
+    from tests.test_phase_l_ai import _owner
+    _, seen, tenant_id, _, _ = org
+    assert client.get("/api/charts/layers/amw-a1", params={"symbol": "NIFTY"}).status_code == 401
+    headers, me = _owner(f"amwb3-route-{datetime.now().timestamp()}@example.com")
+    seen["owner"]["id"] = me["tenant_id"]
+    assert client.get("/api/charts/layers/amw-a1", params={"symbol": "NIFTY", "timeframe": "7m"}, headers=headers).status_code == 422
+    _run(_flag(AC.FLAG, False, [me["tenant_id"]]))
+    r = client.get("/api/charts/layers/amw-a1", params={"symbol": "NIFTY", "timeframe": "5m"}, headers=headers)
+    assert r.status_code == 200, r.text
+    assert r.json()["on"] is True and r.json()["schema"] == AC.SCHEMA and len(r.json()["drawables"]) == 4
+
+
+def test_reasons_are_plain_words():
+    for reason in (AC.OFF, AC.ABSENT, AC.NOT_READ, AC.NO_BARS, AC.NOT_NOW):
+        assert is_clean(reason) and "engine" not in reason.lower() and len(reason) < 40
+
+
+def test_the_real_build_with_no_stored_bars_reads_nothing(org, monkeypatch):
+    """The build path itself (the signal engine's chart-read path) without any stored bars: no complete request, so the
+    engine is never read and the answer says it waits for closed bars."""
+    fake, _, tenant_id, a, _ = org
+    _run(_flag(AC.FLAG, False, [tenant_id]))
+    monkeypatch.undo()                                                           # the fixture's build double goes: the real path
+    from app.platform import phase0_lock
+
+    async def owner_is(_session):
+        return tenant_id
+    monkeypatch.setattr(phase0_lock, "owner_tenant_id", owner_is)               # still the owner's organisation
+    out = _layer(a)
+    assert out["on"] is True and out["drawables"] == [] and out["reason"] in (AC.NO_BARS, AC.NOT_NOW) and not fake.requests

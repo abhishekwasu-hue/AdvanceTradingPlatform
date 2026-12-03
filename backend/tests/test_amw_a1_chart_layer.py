@@ -73,6 +73,13 @@ def org(monkeypatch):
         return Req(seen["as_of"]), True
     monkeypatch.setattr(AC, "build", fake_build)
     tenant_id, a, b = _org(f"amwb3-{datetime.now().timestamp()}")
+    from app.platform import phase0_lock
+
+    async def owner_is(_session):
+        return owner["id"]
+    owner = {"id": tenant_id}                                     # this organisation is the owner's unless a test says not
+    monkeypatch.setattr(phase0_lock, "owner_tenant_id", owner_is)
+    seen["owner"] = owner
     yield fake, seen, tenant_id, a, b
     loader.reset_for_tests()
     AC.cache_clear()
@@ -101,10 +108,42 @@ def _settings(tenant_id, user_id, engine_settings):
 
 def test_flag_off_or_not_stored_is_empty_and_reads_nothing(org):
     fake, seen, tenant_id, a, _ = org
+    _run(_flag(AC.FLAG, False))
     out = _layer(a)
     assert out["on"] is False and out["drawables"] == [] and out["reason"] == AC.OFF
-    _run(_flag(AC.FLAG, False))
-    assert _layer(a)["on"] is False and not fake.requests and not seen["users"]
+    assert not fake.requests and not seen["users"]
+
+
+def test_not_stored_is_on_for_the_owners_organisation_by_default(org):
+    # owner 2 Dec: "default active on paper mode, default on" - the registered flag with no stored entry is ON
+    from app.platform import controls
+    _, _, _, a, _ = org
+    assert AC.FLAG in controls.DEFAULT_ON_FLAGS and AC.USERS_FLAG not in controls.DEFAULT_ON_FLAGS
+    _run(_flag(AC.FLAG, True))                                    # the default value (the test database is shared)
+    assert _layer(a)["on"] is True
+
+
+def test_a_user_organisation_needs_the_users_flag_and_the_bot_not_switched_off(org):
+    fake, seen, tenant_id, a, _ = org
+    _run(_flag(AC.FLAG, False, [tenant_id]))
+    seen["owner"]["id"] = tenant_id + 10_000                     # not the owner's organisation
+    assert _layer(a)["on"] is False and not fake.requests
+    _run(_flag(AC.USERS_FLAG, False, [tenant_id]))
+    assert _layer(a)["on"] is True
+    seen["owner"]["id"] = tenant_id
+    _settings(tenant_id, None, {})
+    _run(_bot_off(tenant_id))
+    AC.cache_clear()
+    assert _layer(a)["on"] is False
+
+
+async def _bot_off(tenant_id):
+    async with _session_factory() as session:
+        row = await session.get(PlatformControlRecord, AC.SETTINGS_KEY)
+        value = json.loads(row.value_json)
+        value["tenants"][str(tenant_id)]["bot"] = {"on": False}
+        row.value_json = json.dumps(value)
+        await session.commit()
 
 
 def test_engine_absent_is_empty_with_a_plain_reason(org):
@@ -179,9 +218,10 @@ def test_data_problems_and_a_failing_read_are_empty(org, monkeypatch):
 
 def test_the_route_needs_a_user_and_a_known_timeframe(org):
     from tests.test_phase_l_ai import _owner
-    _, _, tenant_id, _, _ = org
+    _, seen, tenant_id, _, _ = org
     assert client.get("/api/charts/layers/amw-a1", params={"symbol": "NIFTY"}).status_code == 401
     headers, me = _owner(f"amwb3-route-{datetime.now().timestamp()}@example.com")
+    seen["owner"]["id"] = me["tenant_id"]
     assert client.get("/api/charts/layers/amw-a1", params={"symbol": "NIFTY", "timeframe": "7m"}, headers=headers).status_code == 422
     _run(_flag(AC.FLAG, False, [me["tenant_id"]]))
     r = client.get("/api/charts/layers/amw-a1", params={"symbol": "NIFTY", "timeframe": "5m"}, headers=headers)
@@ -200,5 +240,10 @@ def test_the_real_build_with_no_stored_bars_reads_nothing(org, monkeypatch):
     fake, _, tenant_id, a, _ = org
     _run(_flag(AC.FLAG, False, [tenant_id]))
     monkeypatch.undo()                                                           # the fixture's build double goes: the real path
+    from app.platform import phase0_lock
+
+    async def owner_is(_session):
+        return tenant_id
+    monkeypatch.setattr(phase0_lock, "owner_tenant_id", owner_is)               # still the owner's organisation
     out = _layer(a)
     assert out["on"] is True and out["drawables"] == [] and out["reason"] in (AC.NO_BARS, AC.NOT_NOW) and not fake.requests

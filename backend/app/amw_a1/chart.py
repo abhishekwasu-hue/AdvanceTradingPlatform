@@ -38,6 +38,7 @@ from app.db.session import get_session
 router = APIRouter(prefix="/api/charts/layers", tags=["charts"])
 
 FLAG = "amw_a1_bot"
+USERS_FLAG = "amw_a1_bot_users"
 SETTINGS_KEY = "amw_a1_runner"          # platform_controls: {"tenants": {"<tenant id>": {...runner settings...}}}
 SCHEMA = "amw-a1-layer/1"
 TIMEFRAMES: tuple[str, ...] = ("1m", "3m", "5m", "15m", "30m", "1h", "1d")
@@ -65,22 +66,21 @@ def cache_clear() -> None:
 # --- the flag and the settings ------------------------------------------------------------------------------------------
 
 async def bot_on(session: AsyncSession, tenant_id: int | None) -> bool:
-    """`amw_a1_bot` for this organisation. Read through `controls.flag_enabled` once the flag is registered; until then
-    (another branch registers it) the stored entry is read the way controls.py resolves one - and a flag with no stored
-    entry is OFF here (controls treats an unknown name as ON, which must not open this layer)."""
-    from app.platform import controls
-    if FLAG in controls.FEATURE_FLAGS:
-        return bool(await controls.flag_enabled(session, FLAG, tenant_id))
-    stored = (await controls._get(session, controls.KEY_FEATURE_FLAGS)).get("flags") or {}
-    entry = stored.get(FLAG) if isinstance(stored, dict) else None
-    if not isinstance(entry, dict):
+    """The organisation runs the AMW A1 bot - the same rule as the runner (app/workers/amw_a1_bot.enabled), read here
+    without importing any order path: `amw_a1_bot` on for it; the owner's organisation, or `amw_a1_bot_users` on for it;
+    and the bot not switched off in its own settings (`bot.on` false). An unregistered flag is OFF here (controls treats
+    an unknown name as ON, which must not open this layer)."""
+    from app.platform import controls, phase0_lock
+    if tenant_id is None or FLAG not in controls.FEATURE_FLAGS:
         return False
-    if entry.get("on"):
-        return True
-    try:
-        return tenant_id is not None and int(tenant_id) in {int(t) for t in entry.get("tenants") or []}
-    except (TypeError, ValueError):
+    if not await controls.flag_enabled(session, FLAG, tenant_id):
         return False
+    owner = await phase0_lock.owner_tenant_id(session)
+    if int(tenant_id) != owner and not await controls.flag_enabled(session, USERS_FLAG, tenant_id):
+        return False
+    own = await stored_settings(session, int(tenant_id)) or {}
+    bot = own.get("bot") if isinstance(own.get("bot"), Mapping) else {}
+    return bot.get("on") is not False
 
 
 async def stored_settings(session: AsyncSession, tenant_id: int) -> Mapping[str, Any] | None:

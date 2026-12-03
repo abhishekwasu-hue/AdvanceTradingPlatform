@@ -106,6 +106,8 @@ export function snapper(candles: readonly Pick<ChartBar, "timestamp">[], tf: str
   };
 }
 
+const LABEL_GAP = 0.02;   // a share of the drawn price span (layout only, not a reading)
+
 const shown = (d: AmwDrawable, show: AmwShow) => { const t = TOGGLE_OF[d.concept]; return t === null || show[t]; };
 
 /** The drawables as layer data on the price pane (pure). */
@@ -118,6 +120,15 @@ export function amwLayerData(reply: AmwReply | null, candles: readonly Pick<Char
   const labels: LayerLabel[] = [];
   const bands: LayerBand[] = [];
   const marks: LayerMark[] = [];
+  // Level labels closer than LABEL_GAP of the drawn price span overlap on a phone: the first one keeps its label, the
+  // line of the next is still drawn (the shape is never dropped, only its crowded text).
+  const prices = reply.drawables.flatMap((d) => d.points.map((p) => p.price)).filter(Number.isFinite);
+  const span = prices.length ? Math.max(...prices) - Math.min(...prices) : 0;
+  const levelLabelAt: number[] = [];
+  const roomFor = (price: number) => {
+    if (span <= 0 || levelLabelAt.every((q) => Math.abs(q - price) >= span * LABEL_GAP)) { levelLabelAt.push(price); return true; }
+    return false;
+  };
   for (const d of reply.drawables) {
     if (!shown(d, show) || !d.points.length) continue;
     const full = palette[d.concept];
@@ -140,7 +151,7 @@ export function amwLayerData(reply: AmwReply | null, candles: readonly Pick<Char
     } else if (d.kind === "level") {
       const from = pts[0];
       const to = pts.length > 1 ? pts[pts.length - 1].t : last;
-      segments.push({ t1: from.t, p1: from.p, t2: to, p2: from.p, color: colour, style: line, label });
+      segments.push({ t1: from.t, p1: from.p, t2: to, p2: from.p, color: colour, style: line, label: label && roomFor(from.p) ? label : undefined });
     } else if (d.kind === "box") {
       const [a, b] = [pts[0], pts[pts.length - 1]];
       const low = Math.min(a.p, b.p), high = Math.max(a.p, b.p);

@@ -78,7 +78,8 @@ OLD_DEFAULT_ON = frozenset({
 # Flags the owner himself ordered ON by default (DECISIONS): the only additions to the closed list.
 # 24 Oct: colour v2; 25 Oct: the Terminal (T-D1); 28 Oct: colour v3 (UX-14, "Keep Default on always") - ON by default
 # 30 Oct (owner order M55 S1): the PAPER-only lock ON by default in every deployment mode.
-OWNER_DEFAULT_ON = frozenset({"colour_v2", "colour_v3", "phase0_paper_only", "terminal"})
+# 2 Dec (AMW-BOT, "default active on paper mode, default on"): the AMW A1 bot for the owner's organisation (PAPER).
+OWNER_DEFAULT_ON = frozenset({"amw_a1_bot", "colour_v2", "colour_v3", "phase0_paper_only", "terminal"})
 # Flags the owner himself ordered OFF by default: 30 Oct (M55 S1) live_trading - LIVE is the owner's to switch on.
 OWNER_DEFAULT_OFF = frozenset({"live_trading"})
 

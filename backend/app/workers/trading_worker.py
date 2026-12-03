@@ -345,6 +345,7 @@ class TradingWorker:
         self._then_warm_task: Optional["asyncio.Task[None]"] = None
         # M66 EN-3a: the signal engine runner (signals only) as one background task per worker, its own session.
         self._engine_task: Optional[asyncio.Task[None]] = None
+        self._amw_bot_task: asyncio.Task[None] | None = None
         self._preopen_task: Optional[asyncio.Task[None]] = None
         # SRV2 (owner 18 Nov, flag srv2_bot, owner only): the owner's 15M SRv2 bot - its own loop (2 s steps), PAPER, own store.
         self._srv2_task: asyncio.Task[None] | None = None
@@ -450,6 +451,8 @@ class TradingWorker:
             self._vision_task.cancel()               # BYOK-V2: a claimed row is closed as "interrupted" by the next drain
         if self._engine_task is not None and not self._engine_task.done():
             self._engine_task.cancel()               # M66 EN-3a: an unfinished bar is retried within its grace window
+        if self._amw_bot_task is not None and not self._amw_bot_task.done():
+            self._amw_bot_task.cancel()              # AMW-BOT: the same runner; a signal not yet handled is handled next cycle
         if self._preopen_task is not None and not self._preopen_task.done():
             self._preopen_task.cancel()              # the day's claimed row stays "running"; the next day sends again
         if self._srv2_task is not None and not self._srv2_task.done():
@@ -707,6 +710,9 @@ class TradingWorker:
                 # M66 EN-3a (flag trade_engine, owner only): the private signal engine on each closed signal-timeframe bar
                 # (+ a small delay), signals only, into the signals table - a background task with its own session.
                 self._spawn_engine_runner(now)
+                # AMW-BOT B2 (flag amw_a1_bot, the owner's organisation): the AMW A1 engine on the same runner, and its
+                # signals as PAPER entries through the existing pipeline and every gate - its own background task.
+                self._spawn_amw_bot(now)
                 # Pre-open charts (owner 4 Nov, flag preopen_charts, owner only): once a trading day inside the send window.
                 self._spawn_preopen_charts(now)
                 # SRV2 (owner 18 Nov, flag srv2_bot, owner only): the owner's 15M SRv2 bot runs in its own loop task.
@@ -2232,6 +2238,29 @@ class TradingWorker:
             self._engine_task = asyncio.get_running_loop().create_task(run())
         except RuntimeError:
             self._engine_task = None
+
+    def _spawn_amw_bot(self, now: datetime) -> None:
+        """AMW-BOT B2 (app/workers/amw_a1_bot.py) as a background task with its own sessions - one at a time per worker; nothing is
+        started while the AMW A1 engine is not installed. Its entries go through the existing order pipeline (PAPER, every
+        gate); it hands in no broker session for orders and never touches an exit (ADR-0004 / ADR-0006)."""
+        from app.amw_a1 import loader as amw_engine
+        if amw_engine.load() is None or (self._amw_bot_task is not None and not self._amw_bot_task.done()):
+            return
+
+        async def broker_for(session: AsyncSession, tenant_id: int, user: User, at: datetime) -> BrokerInterface | None:
+            return await self._first_usable_broker(session, tenant_id, at)
+
+        async def run() -> None:
+            from app.workers import amw_a1_bot as bot
+            try:
+                await bot.run_due(self.session_factory, now, broker_for=broker_for, quote_broker_for=broker_for)
+            except Exception:  # noqa: BLE001 - never reaches the cycle or its exits
+                logger.exception("AMW A1 bot failed")
+
+        try:
+            self._amw_bot_task = asyncio.get_running_loop().create_task(run())
+        except RuntimeError:
+            self._amw_bot_task = None
 
     def _spawn_preopen_charts(self, now: datetime) -> None:
         """Pre-open charts (app/workers/preopen_charts.py) as a background task with its own session, one at a time per

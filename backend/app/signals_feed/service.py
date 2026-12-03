@@ -67,6 +67,7 @@ RANK = {name: i for i, name in enumerate(SOURCES)}
 # info: a match or a generated signal - nothing to decide.
 STATUSES = ("waiting", "snoozed", "taken", "skipped", "expired", "not_placed", "info")
 ENGINE_STRATEGY_ID, ENGINE_DISPLAY_NAME = "trade_engine", "Signal engine"   # M66 EN-3a (app/workers/engine_runner.py)
+AMW_A1_STRATEGY_ID, AMW_A1_DISPLAY_NAME = "amw_a1", "AMW A1 bot"            # AMW-BOT B2a (app/workers/amw_a1_bot.py)
 KIND_LABELS = {"autopilot": "Autopilot", "scan": "Scan", "copilot": "Copilot", "library": "Signal generator"}
 
 
@@ -154,6 +155,8 @@ def strategy_name(strategy_id: str) -> str:
     engine signal shows the engine's plain name, never its id."""
     if strategy_id == ENGINE_STRATEGY_ID:
         return ENGINE_DISPLAY_NAME
+    if strategy_id == AMW_A1_STRATEGY_ID:
+        return AMW_A1_DISPLAY_NAME
     if strategy_id == amw_breakout_publish.STRATEGY_ID:
         return amw_breakout_publish.DISPLAY_NAME
     try:

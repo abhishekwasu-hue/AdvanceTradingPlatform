@@ -70,7 +70,7 @@ TARGET_RULES = ("TARGET_1_REACHED", "TARGET_2_REACHED")
 
 SOURCE_LABELS = {"plan": "Your trigger plan", "deployment": "Deployment signal", "tradingview": "TradingView alert", "public_api": "API signal",
                  "manual": "Manual setup", "ticket": "PAPER ticket", "requote": "Re-quoted entry", "console": "Console signal",
-                 "scan": "Scan setup"}
+                 "scan": "Scan setup", "amw_a1": "AMW A1 bot"}
 
 PriceLookup = Callable[..., Awaitable[float]]       # (symbol, exchange="NSE") -> last price
 

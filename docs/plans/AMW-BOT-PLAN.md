@@ -40,7 +40,15 @@ Method code stays in atp-private; this file names only the boundary (CLAUDE.md, 
 2. B1 (ATP): loader + provider contract tests (synthetic double; public CI never needs atp-private).
 3. A3 (atp-private) + contract v2 optional fields (ATP).
 4. B2a: runner engine selection (signals only, flag `amw_a1_bot`, owner org) - signals appear in the feed.
+   Built (claude/amw-bot-runner): `engine_runner.Engine` spec (TRADE_ENGINE keeps every name); `app/workers/amw_a1_bot.py`
+   ENGINE with its own settings row `amw_a1_runner`, run-state / dedupe / day-log names, lock prefix, dedupe model id
+   `amw_a1/<model>`; the owner organisation's row seeded once in code (NIFTY / BANKNIFTY, bot ON, PAPER). No migration.
 5. B2b: the bot side - PAPER entries through every gate (after Q7).
+   Built (same PR): each new AMW signal handled once - instrument from the bot row (`bot.instrument` FUTURE / OPTION, option
+   fields from the bot row else Trade settings > Options), lots `bot.lots` else Position size, holding / order type from
+   Order defaults (the pipeline reads them); approval-only -> ENTRY proposal; New entries not set -> no entry; else
+   `execute_signal_for_user` (kill switch, platform controls, PAPER lock, risk) with no broker session; LIVE refused while
+   live_trading is OFF; the outcome (`bot.status`, `bot.reason`) on the signal's internal row for the B6 page. See Q9-Q12.
 6. B3/B4: chart layer + RSI pane (Playwright, desktop + phone, light + dark).
 7. B6 bot page.
 

@@ -77,6 +77,15 @@ describe("AMW A1 layer: mapping", () => {
     expect(amwLayerData(REPLY, CANDLES, PALETTE, none)!.segments!.every((s) => s.color === PALETTE.divergence)).toBe(true);
   });
 
+  it("crowded level labels keep one label; every level line is still drawn", () => {
+    const fibs = [106, 106.1, 106.2, 109].map((price, i) => D({ concept: "fib", kind: "level", label: `f${i}`,
+      points: [{ at: E(12), price }, { at: E(39), price }] }));
+    const out = amwLayerData({ ...REPLY, drawables: [...REPLY.drawables.filter((d) => d.concept !== "fib"), ...fibs] }, CANDLES, PALETTE)!;
+    const fibLines = out.segments!.filter((s) => [106, 106.1, 106.2, 109].includes(s.p1));
+    expect(fibLines).toHaveLength(4);
+    expect(fibLines.map((s) => s.label ?? null)).toEqual(["f0", null, null, "f3"]);
+  });
+
   it("draws nothing while off, empty or without bars", () => {
     expect(amwLayerData(null, CANDLES, PALETTE)).toBeNull();
     expect(amwLayerData({ ...REPLY, on: false }, CANDLES, PALETTE)).toBeNull();

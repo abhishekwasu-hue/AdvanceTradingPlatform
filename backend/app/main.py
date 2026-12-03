@@ -26,6 +26,7 @@ from app.alerts.platform_bot_routes import router as telegram_connect_router
 from app.alerts.routes import router as alerts_router
 from app.alerts.rules_routes import router as alert_rules_router
 from app.alerts.webhook_routes import router as alert_webhooks_router
+from app.amw_a1.chart import router as chart_amw_a1_layer_router
 from app.auth.google_routes import router as google_auth_router
 from app.auth.invite_requests import admin_router as invite_requests_admin_router
 from app.auth.invite_requests import router as invite_requests_router
@@ -50,7 +51,6 @@ from app.chart_reader.routes import router as chart_reader_router
 from app.charts.contracts import router as chart_contracts_router
 from app.charts.drawings import router as chart_drawings_router
 from app.charts.fib_ew_layer import router as chart_fib_ew_layer_router
-from app.amw_a1.chart import router as chart_amw_a1_layer_router
 from app.charts.futures_basis import router as chart_futures_basis_router
 from app.charts.layouts import router as chart_layouts_router
 from app.charts.pa_layer import router as chart_pa_layer_router

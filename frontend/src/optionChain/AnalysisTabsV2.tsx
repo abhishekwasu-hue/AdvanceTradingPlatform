@@ -123,7 +123,6 @@ export function AnalysisPanel({ analysis }: { analysis: Analysis }) {
       )}
       {analysis.chart && <MiniChart chart={visibleChart(analysis.chart, showOutside)} title={analysis.title} />}
       {analysis.tables.map((t, i) => <AnalysisTableView key={i} table={t} />)}
-      <p className="text-t12 text-fg-muted">How it is worked out: {analysis.method}</p>
     </div>
   );
 }

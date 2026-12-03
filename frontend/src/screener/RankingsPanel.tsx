@@ -163,7 +163,7 @@ export default function RankingsPanel({ api = rankingsApi, symbols }: RankingsPa
               Not ranked: {skipped.map((s) => `${s.symbol} (${s.why})`).join(", ")}
             </p>
           )}
-          <Details id="screener.rankings.about" label="How the rank is worked out"><p>{run.method}</p><p>{run.disclaimer}</p></Details>
+          <Details id="screener.rankings.about" label="About rankings"><p>{run.disclaimer}</p></Details>
         </div>
       )}
       {!run && disclaimer && <Details id="screener.rankings.about" label="About rankings"><p>{disclaimer}</p></Details>}

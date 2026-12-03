@@ -178,7 +178,6 @@ describe("job 6: the chat answer and the review card", () => {
     const html = renderToStaticMarkup(<CopilotDraftV2 draft={OPEN} onSaved={noop} onDiscard={noop} />);
     const t = text(html);
     expect(t).toContain("Your draft from the Copilot");
-    expect(t).toContain("Nothing is saved yet");
     expect(t).toContain("Side to decide");
     expect(t).toContain("Values you decide");
     for (const a of OPEN.asks) expect(html).toContain(`data-ask="${a.key}"`);

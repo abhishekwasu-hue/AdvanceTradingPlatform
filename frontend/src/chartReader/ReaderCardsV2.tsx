@@ -134,7 +134,6 @@ function CostLine({ result }: { result: ReaderResult }) {
       <span>Cost <span className="font-tabular text-fg">{usd(result.cached ? 0 : result.cost_usd)}</span>{result.cached ? " · cached" : ""}</span>
       <HelpPopover title="About this read">
         <p data-testid="reader-about">Sentences removed: <span className="font-tabular">{removed}</span> · Time words flagged: <span className="font-tabular">{flagged}</span></p>
-        <p>Sentences that read as advice are removed before the read is shown; time words are flagged.</p>
       </HelpPopover>
     </div>
   );

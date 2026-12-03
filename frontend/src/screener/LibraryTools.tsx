@@ -102,7 +102,6 @@ function Confluence({ taxonomy, mirrors, symbols, initial, api }: {
       {result && (
         <div className="mt-3" aria-live="polite">
           <Details id="screener.confluence.about" className="mt-0">
-            <p>{result.note}</p>
             <p>{result.disclaimer}</p>
           </Details>
           {result.rows.length === 0 ? (
@@ -197,7 +196,6 @@ function Watch({ lists, symbols, initial, api }: {
             <Button size="sm" className="mt-2" onClick={() => void save()}>Save the trigger screen</Button>
             {saved && <p role="status" className="mt-1 text-t12 text-fg">{saved}</p>}
             <Details id="screener.watch.about">
-              <p>{result.note}</p>
               <p>{result.disclaimer}</p>
             </Details>
           </div>

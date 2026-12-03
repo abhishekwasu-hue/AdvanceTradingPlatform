@@ -85,7 +85,7 @@ export function WatchlistPicker({ symbols, onLoad, max, label = "My watchlists",
     <div className="mt-3 space-y-2 text-xs" data-testid="watchlist-picker">
       <label className="block text-fg-muted" htmlFor="watchlist-select">{label}</label>
       {lists.length === 0 ? (
-        <p className="text-fg-muted">No watchlists yet. Type symbols, then save them as a list below.</p>
+        <p className="text-fg-muted">No watchlists yet.</p>
       ) : (
         <div className="flex gap-2">
           {/* SCR-FIX D8: the shared picker, not the browser's select */}

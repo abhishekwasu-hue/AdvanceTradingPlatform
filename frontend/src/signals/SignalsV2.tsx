@@ -10,7 +10,6 @@ import PageDishV2 from "../growth/PageDishV2";
 import { useFeatures } from "../ui/useFeatures";
 import { Freshness } from "../ui/Freshness";
 import { PageFootnote } from "../ui/PageFootnote";
-import { PageIntro } from "../ui/PageIntro";
 import {
   SOURCES, TABS, breakoutCaption, canDecide, canTradeRole, countLabel, defaultTab, itemForProposal, missingProposalMessage, sourceCaption,
   type FeedSource, type FeedTab, type SignalFeedItem,
@@ -43,14 +42,12 @@ export function useMediaQuery(query: string): boolean {
   return on;
 }
 
-const EMPTY: Record<FeedTab, { title: string; body: string }> = {
-  waiting: { title: "You are all caught up.", body: "New signals also arrive as a notification." },
-  today: { title: "Signals show here as they come today.", body: "Signals from your trading bots, scans and Copilot show here as they come." },
-  history: { title: "Signals of the last 30 days show here.", body: "Signals you approve, skip or let expire are kept here for 30 days." },
+// PROSE-2 (owner 3 Dec): one short line per empty tab, no explanation under it.
+const EMPTY: Record<FeedTab, { title: string }> = {
+  waiting: { title: "You are all caught up." },
+  today: { title: "No signals today yet." },
+  history: { title: "No signals in the last 30 days." },
 };
-
-/** With his day-one watch adopted, an empty list points at it. */
-const WATCHING_BODY = "Your watch above shows where each symbol on your list stands. Setups from your trading bots that wait for your approval land here.";
 
 /**
  * UI2-3 (UI v2 proposal §7, §3 M6 / M7; MOBILE_APP_PLAN §2.1): Signals - "What should I act on?". An inbox of the trades
@@ -83,7 +80,6 @@ export default function SignalsV2() {
   const dishOn = useFeatures().on("growth_v2");
   // Signals day one (ui_v2 + strategy_templates): the "pick a ready strategy and a list" card, then his watch.
   const dayOneOn = useFeatures().on("strategy_templates");
-  const [watching, setWatching] = useState(false);
   const { items } = feed;
 
   useEffect(() => {
@@ -109,14 +105,12 @@ export default function SignalsV2() {
 
   return (
     <div className="space-y-space-4" data-page="signals-v2">
-      <PageIntro id="signals" lines={["Open a signal to see its levels and why it was suggested, then approve or skip it."]} />
       <header>
         <h1 className="sr-only md:not-sr-only md:text-t24 md:font-semibold md:text-fg">Signals</h1>
-        <p className="hidden text-t14 text-fg-muted md:mt-space-1 md:block">Trades your trading bots, scans and Copilot suggest.</p>
       </header>
 
       {dishOn && <PageDishV2 page="signals" />}
-      {dayOneOn && <DayOneV2 onAdopted={setWatching} />}
+      {dayOneOn && <DayOneV2 />}
 
       <PageTabs label="Signals" value={tab} data={{ tour: "signals-tabs" }}
         onChange={(t) => { setTab(t); setPicked(null); setMessage(null); }}
@@ -153,7 +147,6 @@ export default function SignalsV2() {
       ) : items.length === 0 ? (
         <div className="rounded-panel border border-subtle bg-surface-1 px-space-6 py-space-10 text-center shadow-card" data-empty data-tour="signals-list">
           <p className="text-t15 font-semibold text-fg">{filtered ? "Try other filters." : EMPTY[tab].title}</p>
-          <p className="mt-space-1 text-t14 text-fg-muted">{filtered ? "Show every source and symbol to see the rest." : watching ? WATCHING_BODY : EMPTY[tab].body}</p>
           {filtered && (
             <button type="button" onClick={() => { setSource("all"); setSymbol(null); }}
               className="mt-space-4 inline-flex min-h-11 items-center rounded-control px-space-3 text-t14 font-semibold text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
@@ -184,9 +177,6 @@ export default function SignalsV2() {
           className="flex min-h-11 w-full items-center justify-center rounded-control border border-border bg-surface-1 text-t14 font-semibold text-fg hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50">
           {feed.loadingMore ? "Loading…" : "Show more"}
         </button>
-      )}
-      {!feed.loading && items.length > 0 && tab === "waiting" && !feed.more && (
-        <p className="text-center text-t14 text-fg-muted">That&apos;s all for now. New signals also arrive as a notification.</p>
       )}
 
       {/* UX-11b C3: said once, here (it repeated in the header, on phones and in the summary). */}

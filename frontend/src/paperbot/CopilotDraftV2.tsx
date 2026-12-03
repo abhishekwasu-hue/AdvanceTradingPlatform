@@ -1,4 +1,4 @@
-import { Sparkles, TriangleAlert } from "lucide-react";
+import { TriangleAlert } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { api } from "../api/client";
 import { ApiError } from "../api/errors";
@@ -9,7 +9,6 @@ import {
   answerProblem, askKind, draftConfig, DRAFT_TIMEFRAMES, openAsks, saveLine, testedLine, type DraftValues, type StrategyDraft,
 } from "../copilot/strategyDraft";
 import { Combobox } from "../ui/Combobox";
-import { Details } from "../ui/Details";
 
 /**
  * Item 5 (owner's handover), job 6: the Copilot's draft on the Trading bot page (v2 only, with the `ai_copilot` switch on).
@@ -59,13 +58,6 @@ export default function CopilotDraftV2({ draft, onSaved, onDiscard, save = api.c
   return (
     <CardV2 title="Your draft from the Copilot" testId="copilot-draft">
       <div className="space-y-space-4">
-        <Details id="copilot-draft.about" className="mt-0">
-          <p className="flex items-start gap-space-2">
-            <Sparkles size={16} aria-hidden className="mt-0.5 shrink-0 text-brand" />
-            <span>Built from your own words with ATP&apos;s building blocks. Nothing is saved yet: fill in your values, save it as your
-              strategy, then start it on paper below. Every number is yours.</span>
-          </p>
-        </Details>
 
         <div>
           <label htmlFor={ids.name} className={LABEL}>Name</label>

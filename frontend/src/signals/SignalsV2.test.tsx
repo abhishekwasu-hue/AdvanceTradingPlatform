@@ -115,9 +115,8 @@ describe("UI2-3 detail panel", () => {
     expect(text(html)).toContain("Expired");
   });
 
-  it("without the risk pre-check nothing is invented: the figures say – and the page says the limits apply on approval", () => {
+  it("without the risk pre-check nothing is invented: the figures say –", () => {
     const words = text(inRouter(<SignalDetail item={feedItem()} now={NOW} canTrade onDone={noop} onError={noop} />));
-    expect(words).toContain("Your limits are checked again when you approve");
     expect(words).not.toContain("Fits your risk limits");
   });
 

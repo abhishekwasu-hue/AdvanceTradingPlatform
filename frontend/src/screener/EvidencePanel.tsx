@@ -57,7 +57,7 @@ export function TelegramSend({ pack, onSend, send, onLinked }: Pick<EvidenceView
   if (action === "connect" || relink) {
     return (
       <section aria-label="Send to my Telegram" className="flex w-full flex-col gap-2 rounded-control border border-border bg-surface-2 p-3" data-testid="telegram-connect">
-        <p className="text-t13 text-fg">{send?.message ?? pack.telegram_message ?? "Connect your Telegram to get this chart there."} It is sent by itself once you are connected.</p>
+        <p className="text-t13 text-fg">{send?.message ?? pack.telegram_message ?? "Connect your Telegram to get this chart there."}</p>
         <TelegramConnectV2 title={false} onChanged={onLinked} />
       </section>
     );
@@ -118,7 +118,7 @@ export function ReplayBar({ replay, pack }: { replay: ReplayControls; pack: Evid
       {replay.loading && <span role="status" className="text-fg-muted">Replaying…</span>}
       {replay.error && <span role="alert" className="text-warn">{replay.error}</span>}
       {pack.replay && !replay.loading && (
-        <span role="status" className="basis-full text-fg-muted">Replayed as of the {barTimeText(pack)}. {pack.replay.note}</span>
+        <span role="status" className="basis-full text-fg-muted">Replayed as of the {barTimeText(pack)}.</span>
       )}
     </div>
   );
@@ -303,7 +303,7 @@ export function EvidencePanel({ evidenceId, symbol, onClose }: { evidenceId: num
 
   return (
     <Dialog open={evidenceId != null} onOpenChange={(open) => { if (!open) onClose(); }} wide
-            title={`Why ${pack?.symbol ?? symbol ?? ""} matched`} description="Only the screen's own conditions are drawn.">
+            title={`Why ${pack?.symbol ?? symbol ?? ""} matched`}>
       {error ? <p role="alert" className="text-warn">{error}</p>
         : !pack ? <p className="text-fg-muted">Loading the evidence…</p>
           : <EvidenceView pack={replayed ?? pack} hiddenBlocks={hidden} showFailed={showFailed} onToggleBlock={toggle} onShowFailed={setShowFailed}

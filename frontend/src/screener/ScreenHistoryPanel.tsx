@@ -232,14 +232,13 @@ function BacktestSection({ api, screen, ready }: { api: ScreenHistoryApi; screen
             </ul>
           )}
           <Notes notes={out.notes} disclaimer={out.disclaimer} />
-          <Details id="screener.history.fills" label="How the simulation fills"><p>{out.fills}</p></Details>
         </div>
       )}
     </section>
   );
 }
 
-export default function ScreenHistoryPanel({ api = screenHistoryApi, source, symbols, scanTf, historyOn, backtestOn, listName }: ScreenHistoryPanelProps) {
+export default function ScreenHistoryPanel({ api = screenHistoryApi, source, symbols, scanTf, historyOn, backtestOn }: ScreenHistoryPanelProps) {
   const screen = { source, universe: { symbols: symbols.slice(0, HISTORY_MAX_SYMBOLS) } };
   const blocked = scanTf !== "1d" ? "Screen history reads daily screens only. Set the scan to the daily timeframe first."
     : !source.trim() ? "Add a condition to the scan first; then you can look back." : null;
@@ -247,9 +246,7 @@ export default function ScreenHistoryPanel({ api = screenHistoryApi, source, sym
   if (!historyOn && !backtestOn) return null;
   return (
     <div className="space-y-5 text-t13" data-testid="screen-history">
-      {blocked
-        ? <p className="text-t13 text-fg-muted" data-testid="history-blocked">{blocked}</p>
-        : <p className="text-t13 text-fg-muted">Looks back over {listName || "your list"} (up to {HISTORY_MAX_SYMBOLS} symbols) on end-of-day data.</p>}
+      {blocked && <p className="text-t13 text-fg-muted" data-testid="history-blocked">{blocked}</p>}
       {historyOn && <AsOfSection api={api} screen={screen} ready={ready} />}
       {historyOn && <FitnessSection api={api} screen={screen} ready={ready} />}
       {historyOn && backtestOn && <BacktestSection api={api} screen={screen} ready={ready} />}

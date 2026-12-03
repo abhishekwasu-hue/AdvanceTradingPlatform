@@ -64,7 +64,6 @@ const SITES: Site[] = [
   { site: "paperbot/PaperBotV2.tsx:663 Test it first", from: "/deployments", to: () => testPathFor({ template: "D2", timeframe: "15m", params: { fast: 9 } }), kind: "test",
     params: { q: "template=D2&timeframe=15m&set.fast=9" } },
   { site: "paperbot/PaperBotV2.tsx:799 Change my defaults", from: "/deployments", to: () => DEFAULTS_PATH, kind: "trading-defaults" },
-  { site: "screener/ScanAlertPanel.tsx:131 Settings › Alerts", from: "/screener", to: () => "/settings/alerts", kind: "alerts" },
   { site: "signals/DayOneV2.tsx:130 Open Trading bot", from: "/signals", to: () => "/deployments", kind: "bots" },
   { site: "signals/DayOneV2.tsx:301 Start a trading bot with it", from: "/signals", to: () => paperBotPathFor({ template: "A5", timeframe: "1d", params: {} }), kind: "bots",
     params: { q: "template=A5&timeframe=1d" } },
@@ -78,7 +77,7 @@ const SITES: Site[] = [
 ];
 
 describe("NAV-5a: every Signals / bots / ideas / journal / scanner button opens in place (the path stays)", () => {
-  it("covers the 17 sites of the design table", () => expect(SITES).toHaveLength(17));
+  it("covers the 16 sites of the design table", () => expect(SITES).toHaveLength(16));
 
   for (const s of SITES) {
     it(s.site, () => {
@@ -131,7 +130,6 @@ describe("NAV-5a: the sites use the host and the pages read the router's address
     ["paperbot/PaperBotV2.tsx", /<InPlaceLink to=\{BROKER_PATH\}/],
     ["paperbot/PaperBotV2.tsx", /<InPlaceLink to=\{testPathFor\(/],
     ["paperbot/PaperBotV2.tsx", /<InPlaceLink to=\{DEFAULTS_PATH\}/],
-    ["screener/ScanAlertPanel.tsx", /<InPlaceLink to="\/settings\/alerts"/],
     ["signals/DayOneV2.tsx", /<InPlaceLink to="\/deployments"/],
     ["signals/DayOneV2.tsx", /<InPlaceLink to=\{paperBotPathFor\(/],
     ["signals/SignalPartsV2.tsx", /<InPlaceLink to=\{chartTabPath\(item\.symbol, item\.exchange, chartTimeframe\)\}/],

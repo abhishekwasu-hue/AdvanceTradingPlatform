@@ -166,7 +166,6 @@ function RangeCard({ underlying, day, expiry }: { underlying: string; day: Cover
               </tbody>
             </table>
           </div>
-          <p className="text-t12 text-fg-muted sm:hidden" data-scroll-hint>Swipe the table sideways for call and put OI →</p>
         </div>
       )}
     </section>
@@ -251,8 +250,7 @@ function ReplayCard({ underlying, day, expiry }: { underlying: string; day: stri
               </tbody>
             </table>
           </div>
-          <p className="text-t12 text-fg-muted sm:hidden" data-scroll-hint>Swipe the table sideways for more →</p>
-          <p className="text-t12 text-fg-muted">Change since the day's first reading ({hhmm(reply.frames[0].captured_at)}). Strikes near each reading's ATM.</p>
+          <p className="text-t12 text-fg-muted">Change since {hhmm(reply.frames[0].captured_at)}</p>
         </div>
       )}
     </section>

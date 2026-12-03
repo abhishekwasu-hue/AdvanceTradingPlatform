@@ -17,7 +17,6 @@ import type { BacktestResult, ConditionOperator, CustomStrategyResponse, Indicat
 import { Chip, FilterChip } from "../ui/Chip";
 import { AdvancedFold } from "../ui/AdvancedFold";
 import { Combobox } from "../ui/Combobox";
-import { Details } from "../ui/Details";
 import { PageFootnote, Signed } from "../ui/numbersFirst";
 import { OptionCards } from "../ui/OptionCards";
 import { Sparkline } from "../ui/Sparkline";
@@ -57,7 +56,7 @@ export default function StrategyFlowV2(_props: PageProps) {
   if (!user) {
     return (
       <div className="space-y-space-4">
-        <PageTitleV2 title="Build a strategy" subtitle="Your own strategy in five short steps." />
+        <PageTitleV2 title="Build a strategy" subtitle="" />
         <NoteV2>Sign in to build and save your own strategies.</NoteV2>
       </div>
     );
@@ -105,7 +104,7 @@ function Flow({ onAdvanced }: { onAdvanced: () => void }) {
 
   return (
     <div className="space-y-space-4" data-strategy-flow>
-      <PageTitleV2 title="Build a strategy" subtitle="Five short steps: start, market, entry, exits, result. Then start it on paper." />
+      <PageTitleV2 title="Build a strategy" subtitle="" />
       <Stepper step={step} onPick={(k) => { if (STEPS.findIndex((s) => s.key === k) < index) go(k); }} />
 
       {step === "start" && <StartStep flow={flow} setFlow={setFlow} templates={templates} templatesOn={templatesOn} idea={handedIdea} />}
@@ -336,8 +335,7 @@ function EntryStep({ flow, setFlow, template }: { flow: FlowState; setFlow: SetF
         </CardV2>
       ))}
       <CardV2 title="Price-action blocks" testId="flow-soon">
-        <Details id="strategy-flow.soon-blocks" className="mt-0"><p>Coming soon to the builder. Until then, use the strategy templates for these ideas.</p></Details>
-        <ul className="mt-space-2 space-y-space-1" data-soon-blocks>
+        <ul className="space-y-space-1" data-soon-blocks>
           {SOON_BLOCKS.map((s) => (
             <li key={s} className="flex items-start gap-space-2 text-t13 text-fg-muted"><Lock size={14} aria-hidden className="mt-0.5 shrink-0" />{s}</li>
           ))}
@@ -610,7 +608,6 @@ function ResultStep({ flow, template }: { flow: FlowState; template: StrategyTem
           <div className="mt-space-3 border-t border-subtle pt-space-3" data-saved-untested>
             <p className="text-t13 text-fg">Saved. Not tested on past prices yet.</p>
             <button type="button" className={`${BUTTON_PRIMARY} mt-space-2`} onClick={startOnPaper} data-start-paper>Start on paper</button>
-            <p className="mt-space-1 text-t12 text-fg-muted">Opens the Trading bot with this strategy picked. Nothing starts until you press Start on paper there.</p>
           </div>
         )}
       </CardV2>
@@ -630,7 +627,6 @@ function ResultStep({ flow, template }: { flow: FlowState; template: StrategyTem
             </div>
             {pricesFrom && <p className="mt-space-2 text-t12 text-fg-muted" data-testid="prices-from">{pricesFrom}</p>}
             <button type="button" className={`${BUTTON_PRIMARY} mt-space-3`} onClick={startOnPaper} data-start-paper>Start on paper</button>
-            <p className="mt-space-1 text-t12 text-fg-muted">Opens the Trading bot with this strategy picked. Nothing starts until you press Start on paper there.</p>
             <button type="button" className="mt-space-2 inline-flex min-h-11 items-center text-t13 font-medium text-brand hover:underline md:min-h-0" disabled={busy} onClick={() => void saveAndTest()}>
               {busy ? "Testing…" : "Test again"}
             </button>

@@ -13,7 +13,6 @@ import type { PageProps } from "../routes";
 import { cx } from "../components/primitives/cx";
 import { formatTimeIST } from "../ui/format";
 import { useTerminalSpot, type TerminalSpot } from "../terminal/spot";
-import { PageIntro } from "../ui/PageIntro";
 import { useFeatures } from "../ui/useFeatures";
 import AnalysisSlotV2 from "./AnalysisSlotV2";
 import ChainCharts from "./ChartsViewV2";
@@ -225,7 +224,6 @@ export function OptionChainView({ symbol, onSymbol, chain, marketOpen, prefs, on
 
   return (
     <div className={embedded ? "space-y-space-2" : "space-y-space-4"} data-page="option-chain-v2">
-      <PageIntro id="option-chain" lines={["Pick an index or stock: the strike nearest the price is in the middle. Tap a row to see all its figures."]} />
       <header className={embedded ? "block" : "flex flex-col gap-space-3 md:flex-row md:items-end md:justify-between"}>
         {/* M96 L1: inside the Terminal the panel's own title is the heading - no second "Option chain". */}
         {!embedded && <h1 className="sr-only md:not-sr-only md:text-t24 md:font-semibold md:text-fg">Option chain</h1>}

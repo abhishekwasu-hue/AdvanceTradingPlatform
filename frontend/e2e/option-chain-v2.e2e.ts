@@ -343,7 +343,7 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
         await expect(page.getByRole("dialog").getByRole("region", { name: "Ask AI about this option chain" })).toBeVisible();
         await expect(page.getByRole("dialog").getByRole("button", { name: /highest call OI/ })).toBeVisible();   // 3 suggested questions
         await page.keyboard.press("Escape");
-        await expect(block.getByText("Ask AI about this chain and choose Save as My analysis to keep it here.")).toBeVisible();
+        await expect(block.getByText("No saved analyses yet.")).toBeVisible();
         await expect(block).not.toContainText(/sample|lookback|manual ltp/i);
         if (width === 390) await expectPhoneLayout(page);
         await expect(block).toHaveScreenshot(`option-chain-v2-analyses-${width}-${theme}.png`, { animations: "disabled", maxDiffPixelRatio: 0.02, timeout: 15_000 });
@@ -439,7 +439,6 @@ test.describe("Option chain v2 Charts at 1440", () => {
     for (const c of CHARTS.charts) {
       const card = page.locator(`[data-chart-card='${c.key}']`);
       await expect(card.getByRole("heading", { name: c.title })).toBeVisible();
-      await expect(card).toContainText(c.caption);
     }
     await expect(page.locator("[data-charts-facts]")).toContainText("7 days to expiry.");
     await pickOption(page, page.getByLabel("Strikes around ATM"), "15");

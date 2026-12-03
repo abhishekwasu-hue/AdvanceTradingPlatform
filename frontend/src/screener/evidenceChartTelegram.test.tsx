@@ -88,7 +88,7 @@ describe("C4: Send to my Telegram in place", () => {
   it("shows the connect row in place when not linked, and nothing when the server has no bot", () => {
     const html = renderToStaticMarkup(<TelegramSend pack={notLinked} onSend={noop} onLinked={noop} />);
     expect(html).toContain('data-testid="telegram-connect"');
-    expect(html).toContain("Connect your Telegram to get this chart there. It is sent by itself once you are connected.");
+    expect(html).toContain("Connect your Telegram to get this chart there.");
     expect(html).not.toContain("Send this chart to my Telegram");
     const noBot = renderToStaticMarkup(<EvidenceView pack={{ ...pack, telegram_linked: false, telegram_reason: "bot_not_configured" }} hiddenBlocks={none} showFailed={false} onSend={noop} />);
     expect(noBot).not.toContain("Telegram");

@@ -119,9 +119,8 @@ describe("the saved scan's versions (on this device)", () => {
     expect(t).toContain("(latest)");
     expect(t).toContain("Open this version");
     expect(t).toContain("Added: RSI(14) above 60");
-    expect(t).toContain("Kept with your account, the newest 50 for each scan.");
     expect(t).not.toContain("this device");
-    expect(text(renderToStaticMarkup(<ScanVersionsPanel versions={[]} onOpen={() => undefined} />))).toContain("Save the scan to start its history.");
+    expect(text(renderToStaticMarkup(<ScanVersionsPanel versions={[]} onOpen={() => undefined} />))).toContain("No saved versions yet.");
   });
 });
 
@@ -136,7 +135,6 @@ describe("Tell me when it matches", () => {
     expect(t).toContain("ATP checks each time a daily bar closes for “My scan” on your 2 symbols, and tells you when one matches.");
     expect(t).toContain("When the bar closes");
     expect(t).not.toContain("While the bar is forming");
-    expect(t).toContain("Settings › Alerts");
     expect(t).toContain("Turn on the alert");
     expect(t).toContain("Alerts on this scan");
     expect(t).toContain("On · checks each time a daily bar closes · 2 symbols");

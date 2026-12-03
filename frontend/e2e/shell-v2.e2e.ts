@@ -337,7 +337,7 @@ test.describe("v2 shell 1440 desktop", () => {
     // UX-6: no "About this page" card above the chart; its line is behind the (?) beside the title.
     await expect(page.locator("[data-page-intro]")).toHaveCount(0);
     await page.getByRole("button", { name: "Help: Charts" }).click();
-    await expect(page.locator("[data-page-help='charts']")).toContainText("Search a symbol");
+    await expect(page.locator("[data-page-help='charts']")).toContainText("Press F for full screen");
     await page.keyboard.press("Escape");
     // UI2-4b2: the shared symbol picker; with no match, Enter opens the symbol as typed.
     await page.getByRole("combobox", { name: "Symbol" }).fill("reliance");

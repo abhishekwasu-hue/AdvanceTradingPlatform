@@ -417,7 +417,7 @@ test.describe("Signals v2 1440 desktop", () => {
 
   test("M7: another member's entry proposal stays on the Watchtower for the organisation owner", async ({ page }) => {
     await open(page, "/copilot/watchtower", "light", V2, { others: [THEIRS] });
-    await expect(page.getByTestId("watch-signals-link")).toContainText("(2 waiting)", { timeout: 15_000 });   // the Signals count
+    await expect(page.getByTestId("watch-signals-link")).toContainText("Signals: 2", { timeout: 15_000 });   // the Signals count
     await expect(page.getByTestId("watch-proposal")).toHaveCount(1);
     await expect(page.getByTestId("watch-proposal")).toContainText("DEMO OTHER");
     await expect(page.getByTestId("tab-watchtower")).toContainText("1");

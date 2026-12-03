@@ -50,8 +50,10 @@ def _run(coro):
 
 
 async def _old_per_flag(session, tenant_id):
-    """The evaluation before M3: flag_enabled once per flag (each re-reading every flag)."""
-    return {name: await controls.flag_enabled(session, name, tenant_id) for name in controls.FEATURE_FLAGS}
+    """The evaluation before M3: flag_enabled once per flag (each re-reading every flag). A flag whose private engine is not
+    installed answers off to users (item 7) - AMW-BOT: `amw_a1_bot` is ON by default, so this now shows in the answers."""
+    missing = controls.engine_missing_flags()
+    return {name: (await controls.flag_enabled(session, name, tenant_id)) and name not in missing for name in controls.FEATURE_FLAGS}
 
 
 def test_features_for_tenant_equals_the_per_flag_answers_for_several_tenants_and_allow_lists():

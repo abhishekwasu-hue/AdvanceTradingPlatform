@@ -115,6 +115,8 @@ EXCLUDED_REASONS: Dict[str, str] = {
     "trade_engine": "Admin / owner only: needs the private engine package; the owner turns it on for his organisation after parity (M66)",
     "preopen_charts": "Admin / owner only: the owner's pre-open charts on his own Telegram (needs the private package)",
     "srv2_bot": "Owner only: the owner's own 15M SRv2 bot (his method; needs the private package)",
+    "amw_a1_bot": "ON by default for the owner's organisation only (owner 2 Dec, AMW-BOT); needs the private package",
+    "amw_a1_bot_users": "Off until the owner decides (AMW-BOT-Q1: signals-not-advice / legal review first)",
 }
 
 

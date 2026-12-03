@@ -38,6 +38,12 @@ M71 W2-C (data budget and own store):
 - Flag `market_store_reads` ON: the 1-minute bars come through ATP's own store (`sources.StoreRead`; the signals'
   user's own rows, the newest bars through his own broker session only - M71Q-2). OFF: exactly the broker path.
 
+AMW-BOT B2a (owner 2 Dec): engine selection. The runner reads one engine per `Engine` spec: `TRADE_ENGINE` (the default
+everywhere, every name above unchanged) or a second engine handed in by its own module (app/workers/amw_a1_bot.py: the AMW A1
+engine) with its own flag check, settings row, run-state / dedupe / day-log names, lock prefix and dedupe model id - the
+same scheduling, due bar, per-symbol lock, data gaps, holiday calendar and data path. A second engine's rows never mix
+with the trade engine's, and the trade engine's path is the same code with the same names as before.
+
 PAPER only: nothing here places, blocks or changes an order or an exit (ADR-0004); the AI is never involved
 (ADR-0006). No new table and no migration: `signal_history`, `runtime_counters` and `platform_controls` exist.
 """
@@ -102,6 +108,30 @@ DEFAULT_WINDOWS: dict[str, dict[str, int]] = {"15m": {"days": 90, "history_days"
 WINDOW_LIMITS = (1, 3650)
 
 
+@dataclass(frozen=True)
+class Engine:
+    """AMW-BOT B2a: which engine the runner reads and where its rows go. `load` returns the installed engine (None = a
+    no-op); `enabled(session, tenant_id, stored settings)` answers whether that organisation runs it (None = its flag
+    alone); `model_prefix` makes the engine's own dedupe model id; `keep_close` keeps the read bar's close on the internal
+    row (the AMW bot's PAPER entry price reference; never shown)."""
+    flag: str
+    strategy_id: str
+    display_name: str
+    settings_key: str
+    state: str
+    dedupe: str
+    day_log: str
+    lock_prefix: str
+    load: Callable[[], TradeEngineProvider | None]
+    enabled: Callable[[AsyncSession, int, Any], Awaitable[bool]] | None = None
+    model_prefix: str = ""
+    keep_close: bool = False
+    label: str = "Signal engine"
+
+    def model_of(self, model_id: str) -> str:
+        return f"{self.model_prefix}{model_id}"
+
+
 def _env_float(name: str, default: float, low: float, high: float) -> float:
     try:
         value = float(os.environ.get(name, "") or default)
@@ -124,6 +154,10 @@ FAILED = "failed"
 MISSED = "missed"
 
 DIRECTION_OF_SIDE = {"buyer": SignalDirection.LONG, "seller": SignalDirection.SHORT}
+
+# The trade engine: every name exactly as before engine selection (B2a).
+TRADE_ENGINE = Engine(flag=FLAG, strategy_id=STRATEGY_ID, display_name=DISPLAY_NAME, settings_key=SETTINGS_KEY, state=STATE,
+                      dedupe=DEDUPE, day_log=DAY_LOG, lock_prefix=LOCK_PREFIX, load=lambda: loader.load())
 
 BrokerFor = Callable[[AsyncSession, int, User, datetime], Awaitable[Any]]
 Collect = Callable[..., Awaitable[tuple[F.SymbolData, list[str]]]]
@@ -295,8 +329,8 @@ def parse_windows(raw: Any) -> dict[str, dict[str, int]]:
     return out
 
 
-async def _stored_settings(session: AsyncSession) -> dict[str, Any]:
-    row = await session.get(PlatformControlRecord, SETTINGS_KEY)
+async def _stored_settings(session: AsyncSession, key: str = SETTINGS_KEY) -> dict[str, Any]:
+    row = await session.get(PlatformControlRecord, key)
     try:
         value = json.loads(row.value_json or "{}") if row is not None else {}
     except ValueError:
@@ -305,14 +339,15 @@ async def _stored_settings(session: AsyncSession) -> dict[str, Any]:
     return dict(tenants) if isinstance(tenants, dict) else {}
 
 
-async def save_settings(session: AsyncSession, tenant_id: int, values: Mapping[str, Any], user: User | None) -> RunnerSettings:
+async def save_settings(session: AsyncSession, tenant_id: int, values: Mapping[str, Any], user: User | None, *,
+                        key: str = SETTINGS_KEY) -> RunnerSettings:
     """Store one organisation's runner settings (validated first; the caller checks the admin / owner role). Commits."""
     parsed = parse_settings(tenant_id, values)
-    tenants = await _stored_settings(session)
+    tenants = await _stored_settings(session, key)
     tenants[str(int(tenant_id))] = dict(values)
-    row = await session.get(PlatformControlRecord, SETTINGS_KEY)
+    row = await session.get(PlatformControlRecord, key)
     if row is None:
-        row = PlatformControlRecord(key=SETTINGS_KEY)
+        row = PlatformControlRecord(key=key)
         session.add(row)
     row.value_json = json.dumps({"tenants": tenants})
     row.updated_by = user.id if user is not None else None
@@ -393,10 +428,10 @@ def _load(row: RuntimeCounterRecord | None) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
-async def _save_state(session: AsyncSession, key: str, value: dict[str, Any]) -> None:
-    row = await _counter(session, STATE, key)
+async def _save_state(session: AsyncSession, key: str, value: dict[str, Any], name: str = STATE) -> None:
+    row = await _counter(session, name, key)
     if row is None:
-        session.add(RuntimeCounterRecord(name=STATE, key=key, value=json.dumps(value)))
+        session.add(RuntimeCounterRecord(name=name, key=key, value=json.dumps(value)))
     else:
         row.value = json.dumps(value)
 
@@ -405,7 +440,7 @@ def day_log_key(tenant_id: int, timeframe: str, day: date, symbol_key: str) -> s
     return f"{int(tenant_id)}:{timeframe}:{day.strftime('%Y%m%d')}:{_hash(symbol_key)}"
 
 
-async def _log_final(session: AsyncSession, base: Mapping[str, Any], record: Mapping[str, Any]) -> None:
+async def _log_final(session: AsyncSession, base: Mapping[str, Any], record: Mapping[str, Any], name: str = DAY_LOG) -> None:
     """M79 W10: keep a bar's FINAL run record in its day's log (one entry per bar END, the newest wins), so the daily
     shadow comparison can give ATP's reason for any bar of the day (the state row keeps only the last RUNS_KEPT)."""
     end = record.get("bar_end")
@@ -413,14 +448,14 @@ async def _log_final(session: AsyncSession, base: Mapping[str, Any], record: Map
         return
     day = datetime.fromisoformat(str(end)).astimezone(F.IST).date()
     key = day_log_key(int(base["tenant_id"]), str(base["timeframe"]), day, str(base["symbol"]))
-    row = await _counter(session, DAY_LOG, key)
+    row = await _counter(session, name, key)
     value = _load(row)
     runs = [r for r in value.get("runs") or [] if r.get("bar_end") != end]
     entry = {k: record.get(k) for k in ("bar_end", "at", "attempt", "status", "reason", "problems", "signals", "duplicates", "engine")}
     value = {"tenant_id": base["tenant_id"], "symbol": base["symbol"], "timeframe": base["timeframe"], "day": day.isoformat(),
              "runs": sorted([*runs, entry], key=lambda r: str(r.get("bar_end")))}
     if row is None:
-        session.add(RuntimeCounterRecord(name=DAY_LOG, key=key, value=json.dumps(value)))
+        session.add(RuntimeCounterRecord(name=name, key=key, value=json.dumps(value)))
     else:
         row.value = json.dumps(value)
 
@@ -450,19 +485,19 @@ async def export_day(session: AsyncSession, tenant_id: int, day: date) -> list[d
     return sorted(out, key=lambda x: (x["kind"], str(x.get("symbol")), str(x.get("bar_end")), str(x.get("model_id"))))
 
 
-async def run_records(session: AsyncSession, tenant_id: int) -> list[dict[str, Any]]:
+async def run_records(session: AsyncSession, tenant_id: int, name: str = STATE) -> list[dict[str, Any]]:
     """The admin's view: per symbol and timeframe the runner's state and its latest run records (gap lines in plain
     words). Never a user surface."""
-    rows = await session.scalars(select(RuntimeCounterRecord).where(RuntimeCounterRecord.name == STATE,
+    rows = await session.scalars(select(RuntimeCounterRecord).where(RuntimeCounterRecord.name == name,
                                                                     RuntimeCounterRecord.key.startswith(f"{int(tenant_id)}:")))
     out = [_load(r) for r in rows]
     return sorted((v for v in out if v), key=lambda v: (str(v.get("symbol")), str(v.get("timeframe"))))
 
 
-async def internal_signal(session: AsyncSession, key: str) -> dict[str, Any]:
+async def internal_signal(session: AsyncSession, key: str, name: str = DEDUPE) -> dict[str, Any]:
     """The internal references of one engine signal (model, entry zone, invalidation, evidence) - for the server only
     (EN-3b reads them); never shown."""
-    return _load(await _counter(session, DEDUPE, key))
+    return _load(await _counter(session, name, key))
 
 
 # --- the per-symbol lock -----------------------------------------------------------------------------------------------------
@@ -470,8 +505,8 @@ async def internal_signal(session: AsyncSession, key: str) -> dict[str, Any]:
 _held: set[str] = set()
 
 
-def lock_name(tenant_id: int, symbol_key: str) -> str:
-    return f"{LOCK_PREFIX}{int(tenant_id)}:{_hash(symbol_key)}"
+def lock_name(tenant_id: int, symbol_key: str, prefix: str = LOCK_PREFIX) -> str:
+    return f"{prefix}{int(tenant_id)}:{_hash(symbol_key)}"
 
 
 async def _lock(name: str, holder: str, ttl_seconds: int) -> bool:
@@ -556,41 +591,44 @@ class RunReport:
 
 
 async def _emit(session: AsyncSession, cfg: RunnerSettings, watch: Watch, user: User, signal: EngineSignal, result: EngineResult,
-                outcome: Outcome) -> None:
+                outcome: Outcome, spec: Engine = TRADE_ENGINE, bar_close: float | None = None) -> None:
     """One engine signal -> one signal_history row, once (the dedupe row commits with it)."""
-    key = dedupe_key(cfg.tenant_id, watch.key, signal.timeframe, signal.bar_end, signal.model_id)
-    if await _counter(session, DEDUPE, key) is not None:
+    model_id = spec.model_of(signal.model_id)
+    key = dedupe_key(cfg.tenant_id, watch.key, signal.timeframe, signal.bar_end, model_id)
+    if await _counter(session, spec.dedupe, key) is not None:
         outcome.duplicates += 1
         return
     text, note = card_line(signal, result, watch.shown)
     if note:
         outcome.notes.append(note)
     internal = {"tenant_id": cfg.tenant_id, "symbol": watch.key, "timeframe": signal.timeframe, "bar_end": _iso(signal.bar_end),
-                "model_id": signal.model_id, "instance_id": signal.instance_id, "side": signal.side, "area_id": signal.area_id,
+                "model_id": model_id, "instance_id": signal.instance_id, "side": signal.side, "area_id": signal.area_id,
                 "area_state": next((a.state for a in result.areas if a.area_id == signal.area_id), None) if signal.area_id else None,
                 "entry_zone": [signal.entry_zone.low, signal.entry_zone.high], "invalidation": signal.invalidation,
                 "evidence": [{"token": e.token, "present": bool(e.present)} for e in signal.evidence],
                 "engine": result.version, "history_id": None}
+    if spec.keep_close:                         # B2b: the read bar's close (the bot's entry price reference) and its state
+        internal.update(shown=watch.shown, exchange=watch.exchange, bar_close=bar_close, bot=None)
     try:
         async with session.begin_nested():
-            session.add(RuntimeCounterRecord(name=DEDUPE, key=key, value=json.dumps(internal)))
+            session.add(RuntimeCounterRecord(name=spec.dedupe, key=key, value=json.dumps(internal)))
             await session.flush()
     except IntegrityError:                      # another run wrote the same bar's signal first
         outcome.duplicates += 1
         return
-    atp_signal = AtpSignal(symbol=watch.shown, strategy_id=STRATEGY_ID, strategy_name=DISPLAY_NAME,
+    atp_signal = AtpSignal(symbol=watch.shown, strategy_id=spec.strategy_id, strategy_name=spec.display_name,
                            direction=DIRECTION_OF_SIDE[signal.side], timestamp=signal.bar_end.astimezone(UTC), grade=SignalGrade.VALID,
                            reasons=[text] if text else [], timeframe_combo=signal.timeframe)
     enriched = EnrichedSignal(signal=atp_signal, composite_score=0, grade=SignalGrade.VALID, breakdown={}, confirmations=[])
     record = await persist_signal_history(session, user, enriched)       # commits the row and its dedupe row together
-    row = await _counter(session, DEDUPE, key)
+    row = await _counter(session, spec.dedupe, key)
     if row is not None:
         row.value = json.dumps({**internal, "history_id": record.id})
     outcome.signals.append(record.id)
 
 
 async def _attempt(session: AsyncSession, cfg: RunnerSettings, watch: Watch, engine: TradeEngineProvider, user: User, broker: Any,
-                   due: datetime, now: datetime, cal: Any, collect: Collect, store: bool = False) -> Outcome:
+                   due: datetime, now: datetime, cal: Any, collect: Collect, store: bool = False, spec: Engine = TRADE_ENGINE) -> Outcome:
     tf = cfg.signal_timeframe
     timeframes = list(dict.fromkeys([tf, *engine.timeframes]))
     if tf not in engine.timeframes:
@@ -635,8 +673,10 @@ async def _attempt(session: AsyncSession, cfg: RunnerSettings, watch: Watch, eng
     if len(on_bar) != len(result.signals):
         notes.append(f"{len(result.signals) - len(on_bar)} signal(s) not on the read bar were left out")
     outcome = Outcome(NO_SIGNAL, "no signal on this bar", (), gaps, notes, engine=result.version)
+    read_bars = request.frames[tf].bars if tf in request.frames else ()
+    bar_close = float(read_bars[-1].close) if spec.keep_close and read_bars and read_bars[-1].end == request.as_of else None
     for signal in on_bar:
-        await _emit(session, cfg, watch, user, signal, result, outcome)
+        await _emit(session, cfg, watch, user, signal, result, outcome, spec, bar_close)
     if outcome.signals:
         outcome.status, outcome.reason = SIGNAL, f"{len(outcome.signals)} signal(s) written"
     elif outcome.duplicates:
@@ -651,7 +691,8 @@ def _record(due: datetime, now: datetime, attempt: int, outcome: Outcome, final:
 
 
 async def run_symbol(session: AsyncSession, cfg: RunnerSettings, watch: Watch, engine: TradeEngineProvider, user: User, broker: Any,
-                     now: datetime, *, collect: Collect = S.collect, holder: str | None = None, store: bool = False) -> SymbolRun:
+                     now: datetime, *, collect: Collect = S.collect, holder: str | None = None, store: bool = False,
+                     spec: Engine = TRADE_ENGINE) -> SymbolRun:
     """One symbol on this cycle: read the due bar when it has not been read (or is being retried). Commits."""
     tf = cfg.signal_timeframe
     back = max([cfg.daily_days, cfg.intraday_days] + [cfg.window_days(t)[1] for t in (*F.MINUTES, F.DAILY)])
@@ -661,7 +702,7 @@ async def run_symbol(session: AsyncSession, cfg: RunnerSettings, watch: Watch, e
     if due is None:
         return SymbolRun("idle")
     skey = state_key(cfg.tenant_id, tf, watch.key)
-    state = _load(await _counter(session, STATE, skey))
+    state = _load(await _counter(session, spec.state, skey))
     same = state.get("bar_end") == _iso(due)
     if same and state.get("final"):
         return SymbolRun("done", due)
@@ -671,7 +712,7 @@ async def run_symbol(session: AsyncSession, cfg: RunnerSettings, watch: Watch, e
         runs[-1] = {**runs[-1], "final": True, "reason": f"{runs[-1].get('reason')} - left: a newer bar closed"}
     base ={"tenant_id": cfg.tenant_id, "symbol": watch.key, "shown": watch.shown, "timeframe": tf}
     if left:
-        await _log_final(session, base, runs[-1])
+        await _log_final(session, base, runs[-1], spec.day_log)
     late = now - (due + timedelta(seconds=cfg.delay_seconds)) > timedelta(seconds=cfg.grace_seconds)
     attempts = int(state.get("attempts") or 0) if same else 0
     if late or attempts >= cfg.max_attempts:
@@ -682,30 +723,30 @@ async def run_symbol(session: AsyncSession, cfg: RunnerSettings, watch: Watch, e
         else:                                    # reached only after its grace window: never read late
             runs.append(_record(due, now, 0, Outcome(MISSED, "this bar was reached after its grace window; it is not read late"), True))
         await _save_state(session, skey, {**base, "bar_end": _iso(due), "attempts": attempts, "final": True,
-                                          "status": runs[-1]["status"] if runs else MISSED, "runs": runs[-RUNS_KEPT:]})
+                                          "status": runs[-1]["status"] if runs else MISSED, "runs": runs[-RUNS_KEPT:]}, spec.state)
         if runs:
-            await _log_final(session, base, {**runs[-1], "status": MISSED if not same else "given_up"})
+            await _log_final(session, base, {**runs[-1], "status": MISSED if not same else "given_up"}, spec.day_log)
         await session.commit()
         return SymbolRun(MISSED if not same else "given_up", due)
     holder = holder or uuid.uuid4().hex
-    name = lock_name(cfg.tenant_id, watch.key)
+    name = lock_name(cfg.tenant_id, watch.key, spec.lock_prefix)
     if not await _lock(name, holder, int(cfg.read_timeout_seconds) + 120):
         return SymbolRun("busy", due)
     try:
         attempt = attempts + 1
         try:
-            outcome = await _attempt(session, cfg, watch, engine, user, broker, due, now, cal, collect, store)
+            outcome = await _attempt(session, cfg, watch, engine, user, broker, due, now, cal, collect, store, spec)
         except Exception as exc:  # noqa: BLE001 - a data read that fails is retried within the grace window
             await session.rollback()
             await session.refresh(user)
-            logger.warning("Signal engine run failed for %s (%s)", watch.shown, exc.__class__.__name__)
+            logger.warning("%s run failed for %s (%s)", spec.label, watch.shown, exc.__class__.__name__)
             outcome = Outcome(FAILED, f"the run failed ({exc.__class__.__name__})")
         final = not outcome.retryable or attempt >= cfg.max_attempts
         runs.append(_record(due, now, attempt, outcome, final))
         await _save_state(session, skey, {**base, "bar_end": _iso(due), "attempts": attempt, "final": final,
-                                          "status": outcome.status, "runs": runs[-RUNS_KEPT:]})
+                                          "status": outcome.status, "runs": runs[-RUNS_KEPT:]}, spec.state)
         if final:
-            await _log_final(session, base, runs[-1])
+            await _log_final(session, base, runs[-1], spec.day_log)
         await session.commit()
         return SymbolRun(outcome.status, due, outcome, final)
     finally:
@@ -713,10 +754,10 @@ async def run_symbol(session: AsyncSession, cfg: RunnerSettings, watch: Watch, e
 
 
 async def run_due(session_factory: Any, now: datetime | None = None, *, broker_for: BrokerFor | None = None,
-                  collect: Collect = S.collect) -> RunReport:
-    """Every configured organisation with `trade_engine` ON, every symbol of its runner settings. A no-op (no database
-    read) while the engine is not installed. Never raises for one organisation or symbol."""
-    engine = loader.load()
+                  collect: Collect = S.collect, spec: Engine = TRADE_ENGINE) -> RunReport:
+    """Every configured organisation with `trade_engine` ON (or the `spec` engine's own check), every symbol of its runner
+    settings. A no-op (no database read) while the engine is not installed. Never raises for one organisation or symbol."""
+    engine = spec.load()
     if engine is None:
         return RunReport(skipped="engine not installed")
     from app.platform.controls import flag_enabled
@@ -724,14 +765,17 @@ async def run_due(session_factory: Any, now: datetime | None = None, *, broker_f
     report = RunReport()
     holder = uuid.uuid4().hex
     async with session_factory() as session:
-        stored = await _stored_settings(session)
+        stored = await _stored_settings(session, spec.settings_key)
         for tenant_key in sorted(stored, key=str):
             try:
                 tenant_id = int(tenant_key)
             except ValueError:
                 report.problems.append(f"runner settings for {tenant_key!r}: not an organisation id")
                 continue
-            if not await flag_enabled(session, FLAG, tenant_id):
+            if spec.enabled is not None:
+                if not await spec.enabled(session, tenant_id, stored[tenant_key]):
+                    continue
+            elif not await flag_enabled(session, spec.flag, tenant_id):
                 continue
             try:
                 cfg = parse_settings(tenant_id, stored[tenant_key])
@@ -755,11 +799,11 @@ async def run_due(session_factory: Any, now: datetime | None = None, *, broker_f
             for watch in cfg.symbols:
                 try:
                     status = await run_symbol(session, cfg, watch, engine, user, broker, now, collect=collect, holder=holder,
-                                              store=store)
+                                              store=store, spec=spec)
                 except Exception as exc:  # noqa: BLE001 - one symbol's problem stays on it
                     await session.rollback()
                     await session.refresh(user)
-                    logger.exception("Signal engine runner failed for organisation %s", tenant_id)
+                    logger.exception("%s runner failed for organisation %s", spec.label, tenant_id)
                     report.problems.append(f"organisation {tenant_id} {watch.shown}: {exc.__class__.__name__}")
                     continue
                 if status.state == "busy":
@@ -771,7 +815,7 @@ async def run_due(session_factory: Any, now: datetime | None = None, *, broker_f
     return report
 
 
-__all__ = ["FLAG", "STRATEGY_ID", "DISPLAY_NAME", "SETTINGS_KEY", "STATE", "DEDUPE", "DAY_LOG", "day_log_key", "export_day", "DEFAULTS",
+__all__ = ["Engine", "TRADE_ENGINE", "FLAG", "STRATEGY_ID", "DISPLAY_NAME", "SETTINGS_KEY", "STATE", "DEDUPE", "DAY_LOG", "day_log_key", "export_day", "DEFAULTS",
            "DEFAULT_WINDOWS", "Watch", "RunnerSettings", "parse_windows", "history_starts", "calendar_last",
            "SettingsProblem", "parse_settings", "save_settings", "due_bar", "bar_end", "window_starts", "state_key", "dedupe_key",
            "run_records", "internal_signal", "lock_name", "card_line", "Outcome", "SymbolRun", "RunReport", "run_symbol", "run_due",

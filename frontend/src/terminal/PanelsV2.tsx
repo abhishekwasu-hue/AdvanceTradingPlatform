@@ -20,6 +20,7 @@ import ChartTradeBar from "../chart/ChartTradeBar";
 import type { ChartTicket } from "../chart/chartTrade";
 import EmbeddedChartV2 from "../chart/EmbeddedChartV2";
 import { BotVisionSheetV2, VisionButtonV2 } from "../botVision/BotVisionV2";
+import { spotExchange } from "../ui/symbolUniverse";
 import { useFeatures } from "../ui/useFeatures";
 import { SkeletonRows } from "../components/primitives";
 import { cx } from "../components/primitives/cx";
@@ -113,9 +114,9 @@ export function ChartPanelV2({ symbol, onSymbol, live, levels, onTimeframe, onTi
         </form>
       )}
       {/* CTB-1: Buy / Sell / Exit when the chart shows an F&O contract; on NSE a share gets Buy / Sell (the equity ticket, 15 Nov), an index none */}
-      <ChartTradeBar symbol={symbol} exchange="NSE" ltp={live?.ltp ?? null} onTicket={onTicket} />
+      <ChartTradeBar symbol={symbol} exchange={spotExchange(symbol)} ltp={live?.ltp ?? null} onTicket={onTicket} />
       <div className="min-h-0 flex-1 [&>section]:flex [&>section]:h-full [&>section]:flex-col">
-        <EmbeddedChartV2 symbol={symbol} className="min-h-[12rem] flex-1" live={live} levels={levels} onTimeframe={onTimeframe} screenId={screenId} drawing />
+        <EmbeddedChartV2 symbol={symbol} exchange={spotExchange(symbol)} className="min-h-[12rem] flex-1" live={live} levels={levels} onTimeframe={onTimeframe} screenId={screenId} drawing />
       </div>
     </div>
   );

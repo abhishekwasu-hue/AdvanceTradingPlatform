@@ -21,6 +21,13 @@ export const OPTION_STOCKS: readonly string[] = FNO_STOCKS;
 const INDEX_NAMES: Record<string, string> = { NIFTY: "Nifty 50", BANKNIFTY: "Nifty Bank", FINNIFTY: "Nifty Financial Services", SENSEX: "BSE Sensex" };
 const exchangeOf = (s: string) => (s === "SENSEX" ? "BSE" : "NSE");
 
+/** The exchange a spot / index chart reads: SENSEX and BANKEX are BSE indices, every other symbol NSE (owner 3 Dec: the
+ *  Terminal asked for NSE:SENSEX, which the broker does not list, so today's bars never came). */
+export function spotExchange(symbol: string | null | undefined): "BSE" | "NSE" {
+  const s = (symbol ?? "").trim().toUpperCase();
+  return s === "SENSEX" || s === "BANKEX" || s === "BSE SENSEX" ? "BSE" : "NSE";
+}
+
 /** Every symbol with options: the indices first, then the stocks. */
 export const OPTIONABLE: readonly UniverseSymbol[] = [
   ...OPTION_INDICES.map((s) => ({ symbol: s, exchange: exchangeOf(s), name: INDEX_NAMES[s] })),

@@ -79,13 +79,23 @@ export function StatusBarV2({ status, failed, masked, onMask, compact = false, c
   }
 
   const today = signTone(status.today.mtm);
+  // PNL-MODE (owner 3 Dec: "Pnl creates confusion"): with live trades today, the paper and the live figure stand side by
+  // side, each labelled - never one sum.
+  const live = status.live_today ?? null;
+  const liveItem = live ? (
+    <div className={ITEM} data-status="live-today" title={live.note}>
+      <span className={LABEL}>Live today</span>
+      <span className={cx(VALUE, masked ? "text-fg" : tone(signTone(live.mtm)))}>{money(live.mtm, masked, true)}</span>
+    </div>
+  ) : null;
   if (compact) {
     return (
       <section aria-label="Status bar" data-bottom-action data-block="terminal-status" data-compact="" className={cx(shell, cx6 && "flex-wrap gap-y-space-1")}>
         <div className={ITEM} data-status="today" title={status.today.note}>
-          <span className={LABEL}>Today</span>
+          <span className={LABEL}>{live ? "Paper today" : "Today"}</span>
           <span className={cx(VALUE, masked ? "text-fg" : tone(today))}>{money(status.today.mtm, masked, true)}</span>
         </div>
+        {liveItem}
         <div className={ITEM} data-status="funds" title={status.funds.note}>
           <span className={LABEL}>Funds</span>
           <span className={cx(VALUE, "text-fg")}>{money(status.funds.available, masked)}</span>
@@ -103,9 +113,10 @@ export function StatusBarV2({ status, failed, masked, onMask, compact = false, c
   return (
     <section aria-label="Status bar" data-bottom-action data-block="terminal-status" className={cx(shell, "flex-wrap gap-y-space-2")}>
       <div className={ITEM} data-status="today" title={status.today.note}>
-        <span className={LABEL}>Today&apos;s MTM</span>
+        <span className={LABEL}>{live ? "Paper today" : "Today's MTM"}</span>
         <span className={cx(VALUE, masked ? "text-fg" : tone(today))}>{money(status.today.mtm, masked, true)}</span>
       </div>
+      {liveItem}
       <div className={ITEM} data-status="open">
         <span className={LABEL}>Open MTM{caption ? ` · ${caption}` : ""}</span>
         <span className={cx(VALUE, masked ? "text-fg" : tone(open))}>{status.open.count === 0 ? money(0, masked, true) : money(status.open.mtm, masked, true)}</span>

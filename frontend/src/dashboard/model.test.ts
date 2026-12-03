@@ -97,6 +97,17 @@ describe("UI2-2 market strip", () => {
     expect(signTone(null)).toBe("neutral");
   });
 
+  it("PNL-MODE: paper and live money of the day on their own rows, never one sum", () => {
+    const both = todayPnl(exposure({ realised_today: 10573.23, open_positions: 0, price_source: "ltp",
+      realised_today_by_mode: { PAPER: 20938.54, LIVE: -10365.31 } }));
+    expect(both.total).toBeNull();
+    expect(both.modes).toEqual([{ mode: "Paper", booked: 20938.54, open: 0, total: 20938.54 },
+      { mode: "Live", booked: -10365.31, open: 0, total: -10365.31 }]);
+    // One mode only: the single figure, as before.
+    expect(todayPnl(exposure({ realised_today: 500, open_positions: 0, realised_today_by_mode: { PAPER: 500 } })))
+      .toEqual({ total: 500, booked: 500, open: 0 });
+  });
+
   it("today's P&L: booked plus open, only when every open symbol has a live price in rupees", () => {
     const sym = (symbol: string) => ({ symbol, positions: 1, quantity: 1, notional: 1, pct_of_capital: 0, unrealised_pnl: 0, risk_at_stop: 0, strategies: [] });
     // Every open symbol priced live: the day's P&L is booked + open.

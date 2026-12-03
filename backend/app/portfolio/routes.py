@@ -104,7 +104,8 @@ async def exposure(live_prices: bool = Query(default=True), mine: bool = Query(d
             continue
         fx_used[f"{ccy}->{base_ccy}"] = factor
         converted[trade.symbol] = (prices.get(trade.symbol) or float(trade.entry_price)) * factor
-    snap = engine.snapshot(trades, converted, capital=capital, realised_today=await engine.realised_today(session, user.tenant_id, user_id=own_user))
+    booked = await engine.realised_today_by_mode(session, user.tenant_id, user_id=own_user)
+    snap = engine.snapshot(trades, converted, capital=capital, realised_today=sum(booked.values()), realised_by_mode=booked)
     out = snap.to_dict()
     out["price_source"] = price_source
     out["priced_symbols"] = sorted(prices)

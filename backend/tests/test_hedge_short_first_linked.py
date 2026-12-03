@@ -1,9 +1,9 @@
 """Owner 3 Dec: "broker che niyam paper trade la pn lagu kr aani basket aso wa manual niyam sarkhech asnar na".
 
 Option legs placed as separate orders (no basket, no strategy structure) on the same underlying and expiry are one group
-for the exit order, exactly like a basket's legs, in PAPER and LIVE alike: his own stop reached on a bought (hedge) leg
+for the exit order (any expiry: a calendar spread, owner 3 Dec), exactly like a basket's legs, in PAPER and LIVE alike: his own stop reached on a bought (hedge) leg
 closes the sold legs first, then the hedge - never the hedge alone while a sold leg is open (the broker refuses that).
-A leg of another expiry or another underlying is not touched; a sold leg's own stop still closes that leg only.
+A leg of another underlying or the other side (CE / PE) is not touched; a sold leg's own stop still closes that leg only.
 """
 import asyncio
 import uuid
@@ -53,13 +53,15 @@ def test_a_separate_order_hedge_at_its_own_stop_closes_the_short_first():
     who = _who("link")
     short, s_sym = _leg(who, 83500, "CE", "SHORT", stop=0.0, price=60.0)
     hedge, h_sym = _leg(who, 83800, "CE", "LONG", stop=5.0, price=12.0)
-    other, o_sym = _leg(who, 83500, "CE", "SHORT", stop=0.0, price=60.0, expiry=EXPIRY + timedelta(days=7))
-    _sweep(who["tenant_id"], {s_sym: 30.0, h_sym: 5.0, o_sym: 50.0})
+    cal, c_sym = _leg(who, 83600, "CE", "SHORT", stop=0.0, price=50.0, expiry=EXPIRY - timedelta(days=7))   # calendar
+    other, o_sym = _leg(who, 83000, "PE", "SHORT", stop=0.0, price=60.0)
+    _sweep(who["tenant_id"], {s_sym: 30.0, h_sym: 5.0, c_sym: 20.0, o_sym: 50.0})
     rows = _rows(who["tenant_id"])
     assert rows[short].exit_time is not None and rows[hedge].exit_time is not None
     assert rows[short].exit_time <= rows[hedge].exit_time                       # the sold leg first, as the broker needs
     assert "whole basket" in rows[hedge].exit_reason and "whole basket" in rows[short].exit_reason
-    assert rows[other].exit_time is None                                         # another expiry: not this group
+    assert rows[cal].exit_time is not None and rows[cal].exit_time <= rows[hedge].exit_time   # the calendar short too
+    assert rows[other].exit_time is None                                         # the other side: not this group
 
 
 def test_the_one_tick_stand_in_never_closes_a_separate_order_hedge():
@@ -83,7 +85,7 @@ def test_a_sold_legs_own_stop_closes_that_leg_only():
 def test_the_link_key_and_the_manual_group():
     t = TradeRecord(instrument_kind="OPTION", user_id=7, mode="PAPER", underlying_symbol="sensex", expiry=EXPIRY)
     t.symbol = "SENSEX 83800 CE 03 DEC 31"
-    assert fno_groups.linked_key(t) == f"link:7:PAPER:SENSEX:{EXPIRY.isoformat()}:CE"
+    assert fno_groups.linked_key(t) == "link:7:PAPER:SENSEX:CE"
     t.symbol = "SENSEX 83800 PE 03 DEC 31"
     assert fno_groups.linked_key(t).endswith(":PE")                             # a bought PE never protects a sold CE
     assert fno_groups.linked_key(TradeRecord(instrument_kind="FUTURE", user_id=7, mode="PAPER", underlying_symbol="SENSEX", expiry=EXPIRY)) is None

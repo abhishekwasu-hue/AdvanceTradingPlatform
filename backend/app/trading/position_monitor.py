@@ -1379,7 +1379,7 @@ NO_OWN_STOP = 0.05          # a bought option's stop at or below one index-optio
 def basket_key(trade: TradeRecord) -> str | None:
     """The manual basket a leg belongs to (TT-8's stored group), or None. A deployment structure (leg_group_id) is not one.
     Owner 3 Dec: an option leg placed as its own order belongs to the group of the separate-order legs on the same
-    underlying and expiry (fno_groups.linked_key) - the same rule as a basket: an exit on a hedge closes the shorts first."""
+    underlying and side, any expiry (fno_groups.linked_key) - the same rule as a basket: an exit on a hedge closes the shorts first."""
     if trade.leg_group_id:
         return None
     from app.paper.fno_groups import linked_key, stored_group

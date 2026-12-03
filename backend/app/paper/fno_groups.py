@@ -50,14 +50,15 @@ def role_of(trade: TradeRecord) -> str:
 def linked_key(trade: TradeRecord) -> Optional[str]:
     """Owner 3 Dec ("basket aso wa manual niyam sarkhech"): option legs placed as separate orders - not one basket, not a
     strategy structure - are one group for the exit order when they share the holder, the mode, the underlying and the
-    expiry and side (CE / PE: a bought CE protects a sold CE, never a sold PE): an exit reaching a hedge closes the sold
-    legs first, as the broker needs. None otherwise (a future, an unknown side, a structure leg). Pure."""
+    side (CE / PE: a bought CE protects a sold CE, never a sold PE), any expiry (owner 3 Dec: a calendar spread's legs
+    differ in expiry): an exit reaching a hedge closes the sold legs first, as the broker needs. None otherwise (a
+    future, an unknown side, a structure leg). Pure."""
     right = _right(trade)
     underlying = (trade.underlying_symbol or "").strip().upper()
     if ((trade.instrument_kind or "").upper() != "OPTION" or trade.leg_group_id or trade.user_id is None
-            or trade.expiry is None or not underlying or right is None):
+            or not underlying or right is None):
         return None
-    return f"link:{trade.user_id}:{trade.mode}:{underlying}:{trade.expiry.isoformat()}:{right}"
+    return f"link:{trade.user_id}:{trade.mode}:{underlying}:{right}"
 
 
 def stored_group(trade: TradeRecord) -> Optional[str]:

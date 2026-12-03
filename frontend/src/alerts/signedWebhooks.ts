@@ -34,7 +34,7 @@ export function webhooksReducer(state: WebhooksState, action: WebhooksAction): W
 
 export const WEBHOOK_TEXT = {
   intro: "Send your alerts to your own tool (n8n, Zapier, your own server). Each message is signed, so your tool can check it came from AiAlgoDesk.",
-  secretOnce: "Copy this secret now. It is shown only once; your tool uses it to check the signature.",
+  secretOnce: "Copy this secret now. It is shown only once.",
   saved: "I saved it",
   httpsOnly: "The address must start with https://",
   full: "You have added as many webhooks as you can. Remove one to add another.",

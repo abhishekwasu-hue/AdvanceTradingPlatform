@@ -36,7 +36,7 @@ export function CopilotConversationRow({ busy, setBusy }: { busy: boolean; setBu
           <button type="button" disabled={busy} onClick={() => { setSure(true); setDone(null); }} data-copilot-forget
             className="min-h-11 rounded border border-border px-3 py-1.5 text-sm hover:bg-surface-2">Delete my Copilot conversation</button>
         )}
-        <span className="text-xs text-fg-muted">{sure ? "Your questions and the Copilot's answers are removed for good." : "The questions you asked the Copilot and its answers, kept so they are there after a reload."}</span>
+        {sure && <span className="text-xs text-fg-muted">Your questions and the Copilot&apos;s answers are removed for good.</span>}
       </div>
       {done && <p className="text-xs text-fg-muted" role="status">{done}</p>}
     </div>

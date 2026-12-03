@@ -2,7 +2,6 @@ import { ExternalLink, TriangleAlert } from "lucide-react";
 import { useId, useState } from "react";
 import { api, ApiError } from "../api/client";
 import UpstoxRedirectUrl from "../components/UpstoxRedirectUrl";
-import { Details } from "../ui/Details";
 import { formatDateIST } from "../ui/format";
 import { failureText } from "./ConnectPanel";
 import { BTN_PRIMARY, BTN_SECONDARY, ResponsiveDialog } from "./parts";
@@ -79,12 +78,6 @@ export default function UpstoxOrderLogin({ open, onOpenChange, accountLabel = "p
     <ResponsiveDialog open={open} onOpenChange={onOpenChange} title="Upstox login for orders" marker="upstox-order-login">
       <div className="space-y-space-4" data-upstox-order-login>
         <p className="text-t14 font-semibold text-fg">Once each trading day, before orders.</p>
-        <Details id="broker.upstox-order-login" label="Analytics Token or Upstox login?">
-          <ul className="space-y-space-1">
-            <li><span className="font-semibold text-fg">Analytics Token</span>: charts and market data, saved once a year. It cannot place orders.</li>
-            <li><span className="font-semibold text-fg">Upstox login</span>: needed for orders. Upstox ends it every morning.</li>
-          </ul>
-        </Details>
 
         {keys ? (
           <div className="space-y-space-3" data-upstox-keys>
@@ -118,7 +111,7 @@ export default function UpstoxOrderLogin({ open, onOpenChange, accountLabel = "p
         {opened && !keys && (
           <p className="text-t13 text-fg-muted" role="status">
             {opened.opened
-              ? "The Upstox login page opened in a new tab. Sign in there, then come back here - this page updates by itself."
+              ? "The Upstox login page opened in a new tab. Sign in there."
               : <>Your browser blocked the new tab. <a href={opened.link} target="_blank" rel="noopener noreferrer" className="text-brand hover:underline">Open the Upstox login page</a>.</>}
           </p>
         )}

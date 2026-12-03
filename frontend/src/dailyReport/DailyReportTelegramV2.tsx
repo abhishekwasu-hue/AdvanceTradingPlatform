@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { ApiError } from "../api/errors";
 import { Skeleton } from "../components/primitives";
-import { Details } from "../ui/Details";
 import { reportApi } from "./api";
 import type { ReportTelegram } from "./types";
 
@@ -45,9 +44,6 @@ export default function DailyReportTelegramV2() {
           onChange={(e) => void save(e.target.checked)} />
         Daily market report on Telegram
       </label>
-      <Details id="daily-report.telegram" className="mt-0">
-        <p className="text-t14 text-fg-muted">After each market close: a short summary and the full report as a PDF, in your own chat.</p>
-      </Details>
       {blocked && <p className="text-t13 text-fg-muted">{blocked}</p>}
       {note && <p className="text-t13 text-fg-muted" role="status">{note}</p>}
     </div>

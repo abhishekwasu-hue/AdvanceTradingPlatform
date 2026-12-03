@@ -41,7 +41,7 @@ export function BrokerPromptView({ state, brokers, onConnect, onRenew, onLater }
 
 export function promptTitle(state: PromptState): string {
   return state.kind === "connect"
-    ? "Connect your broker to see live charts and start paper trading"
+    ? "Connect your broker"
     : `${state.connection.name} needs today's login`;
 }
 

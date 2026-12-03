@@ -45,7 +45,7 @@ const sectionAt = (page: Page, id: string) => page.locator(`[data-section='${id}
 test.describe("Settings › Trade settings 1440", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("a trader sees the seven sections, facts as information and no control that is not wired yet", async ({ page }) => {
+  test("a trader sees the seven sections and no control that is not wired yet", async ({ page }) => {
     await open(page, fixture("user"));
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Trade settings");
     await expect(page.locator("[data-section]")).toHaveCount(7);
@@ -83,7 +83,6 @@ test.describe("Settings › Trade settings 1440", () => {
     await expect(sectionAt(page, "position_size").locator("summary", { hasText: "Advanced (admin)" })).toHaveCount(0);
     const od = sectionAt(page, "exits");
     await od.locator("summary", { hasText: "Advanced (admin)" }).click();
-    await od.locator("summary", { hasText: "Set by the exchange or your broker" }).click();
     await expect(od.locator("[data-field] [data-value]").first()).toHaveText("Not set");
     await expect(od.locator("[data-combobox]").first()).toHaveAttribute("data-combobox", "");
     await expect(page.locator("[data-field][data-saved='yes']")).toHaveCount(0);

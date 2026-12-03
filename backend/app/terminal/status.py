@@ -184,6 +184,23 @@ async def funds_of(session: AsyncSession, user: User, trades: Sequence[TradeReco
                       "note": "Your practice balance minus the margin estimate."}, "margin": margin}
 
 
+async def _live_today(session: AsyncSession, user: User, today) -> dict[str, Any] | None:
+    """His own LIVE trades: booked today (IST day) + open P&L at their last mark. None when he has no live trade today
+    and none open (the Terminal then shows only the paper figure)."""
+    rows = list(await session.scalars(select(TradeRecord).where(
+        TradeRecord.tenant_id == user.tenant_id, TradeRecord.user_id == user.id, TradeRecord.mode == "LIVE")))
+    rows = [t for t in rows if _counted(t)]
+    closed = [t for t in rows if t.exit_time is not None and _utc(t.exit_time).astimezone(IST).date() == today]
+    open_rows = [t for t in rows if t.exit_time is None]
+    if not closed and not open_rows:
+        return None
+    booked = sum(float(t.pnl or 0.0) for t in closed)
+    priced = [p for p in (open_pnl(t) for t in open_rows) if p is not None]
+    open_mtm = round(sum(priced), 2) if priced else (0.0 if not open_rows else None)
+    return {"mtm": round(booked + (open_mtm or 0.0), 2), "booked": round(booked, 2), "open": open_mtm,
+            "note": "Your LIVE trades only: booked today plus open positions at their last price. Never added to Paper."}
+
+
 async def terminal_status(session: AsyncSession, user: User, now: Optional[datetime] = None) -> Dict[str, Any]:
     now = now or datetime.now(timezone.utc)
     today = now.astimezone(IST).date()
@@ -200,6 +217,8 @@ async def terminal_status(session: AsyncSession, user: User, now: Optional[datet
     today_mtm = round(booked_today + (open_mtm or 0.0), 2)
     return {
         "today": {"mtm": today_mtm, "booked": round(booked_today, 2), "note": TODAY_NOTE},
+        # PNL-MODE (owner 3 Dec): his LIVE money today, never added to the paper figure above; None without live trades.
+        "live_today": await _live_today(session, user, today),
         "open": {"count": len(open_trades), "priced": len(priced), "mtm": open_mtm, "as_of": newest.isoformat() if newest else None},
         "funds": held["funds"],
         "margin": margin,

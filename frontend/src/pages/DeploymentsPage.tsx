@@ -10,7 +10,6 @@ import BrokerUncertainBanner from "../components/BrokerUncertainBanner";
 import StepUpDialog, { isStepUpError } from "../components/StepUpDialog";
 import { Card, StatTile } from "../components/ui";
 import { PageHeader } from "../components/primitives";
-import { Details } from "../ui/Details";
 import { FROM_DEFAULTS, formPrefill, stillFromDefaults, useTradingDefaults, type FormPrefill } from "../settings/tradingDefaults";
 import { useFeatures } from "../ui/useFeatures";
 import { ENTRY_MODE_CHOICES, approvalModeOf, orderDefaultsOf, useTradeSettings, type EntryModeChoice } from "../settings/tradeSettings";
@@ -36,7 +35,6 @@ import {
   type WorkerStatus,
   DEBIT_STRUCTURES,
   WINGED_STRUCTURES,
-  HOLD_FOR_DAYS_LINE,
   canHoldForDays,
   PAYOFF_STRUCTURES,
   WIDTH_STRUCTURES,
@@ -395,11 +393,7 @@ export default function DeploymentsPage({ paperOnly = false, onCreated }: PagePr
       <div className="space-y-4">
         <PageHeader title="Autopilot" />
         <Card>
-          <p className="text-sm text-fg-muted">
-            Log in from the Account tab to deploy strategies. A deployment tells the background
-            trading worker to run a strategy on a symbol every minute - paper or live - while
-            every browser is closed.
-          </p>
+          <p className="text-sm text-fg-muted">Log in from the Account tab to deploy strategies.</p>
         </Card>
       </div>
     );
@@ -411,7 +405,7 @@ export default function DeploymentsPage({ paperOnly = false, onCreated }: PagePr
   return (
     <div className="space-y-4">
       {!paperOnly && <>
-      <PageHeader title="Autopilot" description="Strategy deployments the background worker trades on its own: live broker candles every minute, the same risk engine and kill switches as a manual execute, exits monitored continuously, everything squared off before 15:20 IST." />
+      <PageHeader title="Autopilot" />
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <StatTile
@@ -488,7 +482,7 @@ export default function DeploymentsPage({ paperOnly = false, onCreated }: PagePr
           <div>
             <label className="block text-xs text-fg-muted mb-1">Base candles</label>
             {swing ? (
-              <div className="rounded border border-warn/40 bg-warn/10 px-2 py-1.5 text-xs text-warn">day · swing: held overnight (CNC / NRML), never squared off at 15:15</div>
+              <div className="rounded border border-warn/40 bg-warn/10 px-2 py-1.5 text-xs text-warn">day · swing: held overnight (CNC / NRML)</div>
             ) : (
               <select className="w-full rounded bg-surface-2 border border-border px-2 py-1.5 text-sm" value={timeframe} onChange={(e) => setTimeframe(e.target.value)}>
                 <option value="">From the strategy</option>
@@ -531,8 +525,7 @@ export default function DeploymentsPage({ paperOnly = false, onCreated }: PagePr
         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs" data-deploy="entry-style">
           <label htmlFor="deploy-entry-style" className="text-fg-muted">Entry</label>
           <select id="deploy-entry-style" className="rounded bg-surface-2 border border-border px-2 py-1 text-xs" value={style}
-            onChange={(e) => setOrderStyle(e.target.value as "" | "MARKET" | "PROTECTED_LIMIT")} aria-invalid={!style || undefined}
-            title="MARKET: fills at whatever the book offers. Protected limit: a marketable limit a small band past the signal price; an unfilled remainder is cancelled.">
+            onChange={(e) => setOrderStyle(e.target.value as "" | "MARKET" | "PROTECTED_LIMIT")} aria-invalid={!style || undefined}>
             <option value="">Not set - choose</option>
             <option value="MARKET">market</option>
             <option value="PROTECTED_LIMIT">protected limit</option>
@@ -657,9 +650,9 @@ export default function DeploymentsPage({ paperOnly = false, onCreated }: PagePr
                       <label className="block text-xs text-fg-muted mb-1">Target / stop (% of {PAYOFF_STRUCTURES.includes(structure) ? "max profit / risk basis" : DEBIT_STRUCTURES.includes(structure) ? "debit" : "credit"})<FromDefaults on={marked("targetCredit", targetCredit) || marked("stopCredit", stopCredit)} /></label>
                       <div className="flex gap-1">
                         <input type="number" min={5} max={95} placeholder="Not set" className="w-full rounded bg-surface-2 border border-border px-2 py-1.5 text-sm" value={targetCredit} onChange={(e) => setTargetCredit(e.target.value)}
-                          title={DEBIT_STRUCTURES.includes(structure) ? "take profit once the structure is worth this % more than the debit" : "take profit once this % of the credit is captured"} />
+                          aria-label="Target %" />
                         <input type="number" min={10} max={DEBIT_STRUCTURES.includes(structure) ? 100 : 500} placeholder="Not set" className="w-full rounded bg-surface-2 border border-border px-2 py-1.5 text-sm" value={stopCredit} onChange={(e) => setStopCredit(e.target.value)}
-                          title={DEBIT_STRUCTURES.includes(structure) ? "stop when this % of the debit is lost (max 100)" : "stop when the loss reaches this % of the credit"} />
+                          aria-label="Stop %" />
                       </div>
                       <p className="mt-1 text-xs text-fg-muted">Blank = no target / stop.</p>
                     </div>
@@ -670,9 +663,7 @@ export default function DeploymentsPage({ paperOnly = false, onCreated }: PagePr
                     {canHold && !swing && (
                       <label className="flex items-start gap-2 text-sm" data-field="hold-for-days">
                         <input type="checkbox" className="mt-1" checked={holdForDays} onChange={(e) => setHoldForDays(e.target.checked)} />
-                        <span>Hold for days
-                          <span className="block text-xs text-fg-muted">{HOLD_FOR_DAYS_LINE}</span>
-                        </span>
+                        <span>Hold for days</span>
                       </label>
                     )}
                   </>
@@ -689,7 +680,7 @@ export default function DeploymentsPage({ paperOnly = false, onCreated }: PagePr
           {kind === "OPTION" && structure === "CUSTOM" && (
             <div className="mt-2 rounded border border-border bg-surface-2/40 p-2 text-xs" data-deploy="legs">
               <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
-                <span className="text-fg-muted">Legs (2-{MAX_CUSTOM_LEGS}, one expiry; strikes relative to the spot at signal time){ownMark("customLegs", true) && <FromDefaults on />}</span>
+                <span className="text-fg-muted">Legs (2-{MAX_CUSTOM_LEGS}, one expiry){ownMark("customLegs", true) && <FromDefaults on />}</span>
                 <button id="deploy-legs" disabled={customLegs.length >= MAX_CUSTOM_LEGS} onClick={addLeg} className="rounded border border-border hover:bg-surface-2 px-2 py-0.5 disabled:opacity-50">+ leg</button>
               </div>
               {!customLegs.length && <p className="text-fg-muted mb-1">No legs yet: add each leg of your structure.</p>}
@@ -701,7 +692,7 @@ export default function DeploymentsPage({ paperOnly = false, onCreated }: PagePr
                       <option value="SHORT">Sell</option>
                       <option value="LONG">Buy</option>
                     </select>
-                    <input type="number" min={1} className="rounded bg-surface-2 border border-border px-1 py-1" value={leg.ratio} title="ratio (lots of this leg per lot of the structure)" onChange={(e) => updateLeg(i, { ratio: Math.max(1, Math.round(Number(e.target.value)) || 1) })} />
+                    <input type="number" min={1} className="rounded bg-surface-2 border border-border px-1 py-1" value={leg.ratio} aria-label="Ratio" onChange={(e) => updateLeg(i, { ratio: Math.max(1, Math.round(Number(e.target.value)) || 1) })} />
                     <select aria-label="Strike" className="rounded bg-surface-2 border border-border px-1 py-1" value={leg.strike_rule} onChange={(e) => updateLeg(i, { strike_rule: e.target.value as LegDraft["strike_rule"], strike_offset: e.target.value === "ATM" ? 0 : leg.strike_offset })}>
                       <option value="">Strike?</option>
                       <option value="ATM">ATM</option>
@@ -719,10 +710,6 @@ export default function DeploymentsPage({ paperOnly = false, onCreated }: PagePr
                 ))}
               </div>
               {savedLegsOf(customLegs) && <div className="mt-1"><SaveAsDefault fieldKey="options.custom_legs" value={savedLegsOf(customLegs)} /></div>}
-              <div className="mt-1 text-xs text-fg-muted">
-                Max loss, max profit and breakevens come from the expiry payoff of these legs. A side with no protection (more sold than bought) is undefined risk:
-                lots are sized off the loss the stop accepts and the group closes beyond that side's breakeven.
-              </div>
             </div>
           )}
           {kind === "OPTION" && structure !== "CUSTOM" && (
@@ -741,29 +728,12 @@ export default function DeploymentsPage({ paperOnly = false, onCreated }: PagePr
                         onChange={(e) => { setFilters({ ...filters, [k]: e.target.value }); setPreview(null); }} />
                     </div>
                   ))}
-                  <div className="sm:col-span-4 text-xs text-fg-muted">
-                    Applied at signal time to the live option chain around the rule strike: strikes failing liquidity, IV, delta or premium bounds are skipped;
-                    with a target delta the passing strike nearest that delta wins. If the chain cannot be checked the trade is refused, never guessed.
-                  </div>
                 </div>
               )}
             </div>
           )}
           {(kind === "OPTION" || kind === "FUTURE") && (
             <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-              <span className="text-fg-muted">
-                {kind === "OPTION"
-                  ? structure === "SINGLE"
-                    ? "The strategy signals on the underlying; at signal time the contract is picked from the instrument master and the spot. Exits follow the strategy's underlying levels, with the premium " + (position === "BUY" ? "stop" : "ceiling") + " as a safety net."
-                    : PAYOFF_STRUCTURES.includes(structure)
-                      ? "Priced off the expiry payoff of its legs: max loss, max profit and breakevens are computed, not assumed. Legs carry ratios (1:2 for a ratio spread, 1:2:1 for a butterfly). Sized off the max loss when defined, else off the loss the stop accepts; closed as one position on the P&L target/stop, beyond an unprotected side's breakeven, or at square-off."
-                    : DEBIT_STRUCTURES.includes(structure)
-                      ? "A debit structure bought at signal time; the debit is the max loss and what the lots are sized off. Closed as one position when it is worth the target % more, has lost the stop % of the debit, or at square-off."
-                      : WINGED_STRUCTURES.includes(structure)
-                        ? "A defined-risk credit structure sold at signal time: short leg(s) at the rule strike, protective wing(s) the chosen width away. Sized in lots off max loss; closed as one position on the credit target/stop, a short-strike breach, or square-off."
-                        : "An undefined-risk credit structure: short CE and PE with no wings. There is no max loss - lots are sized off the loss the stop accepts, and the broker's full margin applies. Closed on the credit target/stop, a short-strike breach, or square-off."
-                  : "The strategy signals on the underlying; the future of the chosen expiry is traded in the signal's direction."}
-              </span>
               {kind === "OPTION" && (
                 <input type="number" placeholder="spot (optional)" className="w-36 rounded bg-surface-2 border border-border px-2 py-1 text-xs" value={spot} onChange={(e) => setSpot(e.target.value)} />
               )}
@@ -825,7 +795,7 @@ export default function DeploymentsPage({ paperOnly = false, onCreated }: PagePr
         </div>
 
         <div className="mt-3 rounded-lg border border-border bg-surface-2/40 p-3">
-          <div className="text-xs font-bold uppercase tracking-wider text-fg-muted mb-2">Dynamic exits <span className="normal-case font-normal">(optional; the strategy's stop and targets still apply)</span></div>
+          <div className="text-xs font-bold uppercase tracking-wider text-fg-muted mb-2">Dynamic exits</div>
           <div className="grid sm:grid-cols-4 gap-3">
             <div>
               <label className="block text-xs text-fg-muted mb-1">Trailing stop %<FromDefaults on={marked("exitTrail", exitTrail)} /></label>
@@ -865,7 +835,6 @@ export default function DeploymentsPage({ paperOnly = false, onCreated }: PagePr
               </button>
             ))}
           </div>
-          <Details id="deployments.regime-filter" className="mt-space-2"><p>(optional; a diagnostic only - recorded for review, it never blocks an entry)</p></Details>
         </div>
 
         <div className="mt-3 rounded-lg border border-border bg-surface-2/40 p-3">
@@ -878,7 +847,6 @@ export default function DeploymentsPage({ paperOnly = false, onCreated }: PagePr
               </button>
             ))}
           </div>
-          <Details id="deployments.oi-gates" className="mt-space-2"><p>(optional; checked before each new entry from the option chain's OI - missing or stale OI data blocks the entry; exits are never gated. Limits come from the Option Chain page's OI settings)</p></Details>
         </div>
 
         <div className="mt-3 flex flex-wrap items-center gap-4">
@@ -911,7 +879,7 @@ export default function DeploymentsPage({ paperOnly = false, onCreated }: PagePr
             <Plus size={14} /> {mode === "LIVE" ? "Deploy LIVE" : paperOnly ? "Start on paper" : "Deploy paper"}
           </button>
           {brokers.length === 0 && (
-            <span className="text-xs text-warn">Connect a broker on the Broker page first - even paper trading needs a broker session for live candles.</span>
+            <span className="text-xs text-warn">Connect a broker on the Broker page first.</span>
           )}
         </div>
 
@@ -957,7 +925,7 @@ export default function DeploymentsPage({ paperOnly = false, onCreated }: PagePr
           </label>
         </div>
         {deployments.length === 0 ? (
-          <div className="text-sm text-fg-muted py-4 text-center">Nothing deployed yet. Deploy a strategy above and the worker picks it up on its next cycle.</div>
+          <div className="text-sm text-fg-muted py-4 text-center">Nothing deployed yet.</div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
@@ -1002,7 +970,7 @@ export default function DeploymentsPage({ paperOnly = false, onCreated }: PagePr
                         <button title="Resume" disabled={busy} onClick={() => act(`Deployment #${d.id} resumed.`, () => api.resumeDeployment(d.id))} className="p-1 text-up hover:bg-surface-2 rounded disabled:opacity-50"><Play size={14} /></button>
                       )}
                       {d.status !== "STOPPED" && (
-                        <button title="Stop (no new trades; open positions stay monitored)" disabled={busy} onClick={() => act(`Deployment #${d.id} stopped.`, () => api.stopDeployment(d.id, "stopped from Autopilot tab"))} className="p-1 text-down hover:bg-surface-2 rounded disabled:opacity-50"><Square size={14} /></button>
+                        <button title="Stop" disabled={busy} onClick={() => act(`Deployment #${d.id} stopped.`, () => api.stopDeployment(d.id, "stopped from Autopilot tab"))} className="p-1 text-down hover:bg-surface-2 rounded disabled:opacity-50"><Square size={14} /></button>
                       )}
                       {d.status === "STOPPED" && (
                         <button title="Delete" disabled={busy} onClick={() => act(`Deployment #${d.id} deleted.`, () => api.deleteDeployment(d.id))} className="p-1 text-fg-muted hover:text-down hover:bg-surface-2 rounded disabled:opacity-50"><Trash2 size={14} /></button>

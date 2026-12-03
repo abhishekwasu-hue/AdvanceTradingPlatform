@@ -74,9 +74,8 @@ const guides = (page: Page) => page.locator("[data-key-guides]");
 test.describe("key guides 1440", () => {
   test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
 
-  test("the explainer, and Start with free Google Gemini opens its guide in one click", async ({ page }) => {
+  test("Start with free Google Gemini opens its guide in one click", async ({ page }) => {
     await open(page);
-    await expect(guides(page)).toContainText("An API key is like a password that lets AiAlgoDesk use an AI service on your account. Free keys take about 2 minutes to create.");
     await expect(guides(page).locator("[data-provider]").first()).toHaveAttribute("data-provider", "gemini");
     await expect(guides(page).locator("[data-provider='gemini']")).toContainText("Recommended");
     await guides(page).getByRole("button", { name: "Start with free Google Gemini" }).click();
@@ -89,7 +88,6 @@ test.describe("key guides 1440", () => {
     await expect(guide.locator("[data-screenshot-placeholder]").first()).toContainText("Screenshot coming");
     await expect(guide).toContainText("Starts with AIza");
     await expect(guide).toContainText("Is it free?");
-    await expect(guide.locator("[data-checked-on]")).toBeVisible();
   });
 
   test("the paste helper: another provider's key is named and the guide switches; the right key is saved and tested once", async ({ page }) => {

@@ -109,10 +109,7 @@ export function BotsView({ bots, offers, onAlsoList, now, checked = null }: {
     <section aria-labelledby={titleId} className={cx(CARD, "space-y-space-3 p-space-4 md:p-space-5")} data-day-one="bots" data-tour="signals-day-one">
       <div>
         <h2 id={titleId} className="text-t15 font-semibold text-fg">{one ? "Your trading bot is on" : `Your ${bots.length} trading bots are on`}</h2>
-        <p className="mt-space-1 text-t14 text-fg-muted">
-          {one ? "It reads its chart by itself. When it finds a setup, the signal shows below" : "They read their charts by themselves. When one finds a setup, the signal shows below"}
-          {" "}under Waiting for you or Today. Paper money only.
-        </p>
+        <p className="mt-space-1 text-t14 text-fg-muted">Paper money only.</p>
       </div>
       {checked === false && <p role="status" className="text-t13 font-semibold text-warn" data-bots-not-checked>{BOTS_NOT_CHECKED}</p>}
       <ul className="divide-y divide-subtle rounded-panel border border-subtle">
@@ -157,11 +154,6 @@ export function SetupView({ data, busy = false, problem = null, onAdopt, onCance
     <section aria-labelledby={titleId} className={cx(CARD, "space-y-space-4 p-space-4 md:p-space-5")} data-day-one="setup" data-tour="signals-day-one">
       <div>
         <h2 id={titleId} className="text-t15 font-semibold text-fg">Pick a ready strategy and a list to watch</h2>
-        <Details id="signals.day-one" className="mt-space-1">
-          <p>
-            Your own signals start here: the strategy reads every symbol on your list and shows where each one stands. Paper money only.
-          </p>
-        </Details>
         {data.outdated && <p className="mt-space-2 text-t14 text-fg">The ready strategy you picked before has been updated. Pick it again.</p>}
       </div>
       {blocked ? (
@@ -230,7 +222,6 @@ function Confirm({ offer, list, busy, onBack, onAdopt }: { offer: DayOneOffer; l
         <ul className="space-y-space-1">
           <li>Paper money only. Nothing is placed: each setup waits for you.</li>
           <li>Signals only. What to trade, how much and when to get out stay your own choices.</li>
-          <li>You can change the settings later in a trading bot.</li>
         </ul>
       </Details>
       <div className="flex flex-wrap items-center gap-space-2">

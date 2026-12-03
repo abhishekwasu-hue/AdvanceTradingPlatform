@@ -15,7 +15,6 @@ import { formatChange, formatDateIST, formatINR, formatLots, formatNumber, forma
 import { glossary, type GlossaryKey } from "../ui/glossary";
 import { useColourV2 } from "../ui/colourV2";
 import { Chip } from "../ui/Chip";
-import { Details } from "../ui/Details";
 import { DirectionChip } from "../ui/DirectionChip";
 import { useFeatures } from "../ui/useFeatures";
 import { EntryBrokerApp } from "../proposals/BrokerAppAction";
@@ -253,22 +252,19 @@ export function YourOrder({ item }: { item: SignalFeedItem }) {
 /** "Fits your risk limits": the existing risk pre-check on the waiting proposal, as sentences. */
 export function RiskLines({ proposal }: { proposal?: AiAction }) {
   const lines = riskSentences(proposal);
-  const ok = lines.length > 0 && !lines.some((l) => l.warn);
+  if (lines.length === 0) return null;   // PROSE-2: no limits set = nothing to show (as CompactRisk; the server checks again on approve)
+  const ok = !lines.some((l) => l.warn);
   return (
     <section data-risk-lines>
-      <h3 className="text-t15 font-semibold text-fg">{lines.length === 0 ? "Your risk limits" : ok ? "Fits your risk limits" : "Check your risk limits"}</h3>
-      {lines.length === 0 ? (
-        <Details id="signals.limits">Your limits are checked again when you approve: a trade that breaks one is not placed.</Details>
-      ) : (
-        <ul className="mt-space-2 space-y-space-1 text-t14">
-          {lines.map((l) => (
-            <li key={l.text} className="flex gap-space-2">
-              {l.warn ? <TriangleAlert size={16} aria-hidden className="mt-0.5 shrink-0 text-warn" /> : <Check size={16} aria-hidden className="mt-0.5 shrink-0 text-fg" />}
-              <span className="text-fg">{l.text}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <h3 className="text-t15 font-semibold text-fg">{ok ? "Fits your risk limits" : "Check your risk limits"}</h3>
+      <ul className="mt-space-2 space-y-space-1 text-t14">
+        {lines.map((l) => (
+          <li key={l.text} className="flex gap-space-2">
+            {l.warn ? <TriangleAlert size={16} aria-hidden className="mt-0.5 shrink-0 text-warn" /> : <Check size={16} aria-hidden className="mt-0.5 shrink-0 text-fg" />}
+            <span className="text-fg">{l.text}</span>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

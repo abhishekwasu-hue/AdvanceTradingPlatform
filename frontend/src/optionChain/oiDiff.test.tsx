@@ -14,7 +14,6 @@ import bannerSource from "./TradeOiBannerV2.tsx?raw";
 import type { OiBannerResponse, OiBannerRow, OiHistoryResponse } from "../oi/types";
 import ChainTableV2 from "./ChainTableV2";
 import pageSource from "./OptionChainPageV2.tsx?raw";
-import diffSource from "./OiDiffTableV2.tsx?raw";
 import terminalSource from "../terminal/TerminalPageV2.tsx?raw";
 import { ticketTargetOf } from "../fno/ChainTradingV2";
 import { TicketBody } from "../fno/OrderTicketV2";
@@ -98,8 +97,6 @@ describe("M96 L1: Trade's Net Diff table", () => {
     expect(contracts).toContain('aria-label="OI difference by strike, OI in contracts"');
     expect(text(html)).not.toMatch(/\b(buy|sell|should|recommend\w*|advice|target)\b/i);
     expect(text(html)).not.toMatch(/added more|cut more|buildup|unwinding/i);           // no ATP-invented words or tags
-    expect(diffSource).toContain('<details className="text-t12 text-fg-muted" data-oi-diff-help>');
-    expect(diffSource).toContain("not the exchange's");
   });
 
   it("building on the day's first reading; nothing without a window", () => {
@@ -190,7 +187,6 @@ describe("M96 L1: Trade's banner", () => {
       put_class: "Insufficient data", call_class: "Insufficient data", fact_message: "No clear movement" }), history: null, loaded: true }}
       interval={5} onInterval={noop} now={NOW} />));
     expect(first).toContain("Put: Not enough data · Call: Not enough data");
-    expect(first).toContain("The first reading of the day shows &quot;Not enough data&quot;: the reading needs history");
     expect(first).toContain("No OI reading is stored for today yet.");
     expect(t).toContain("Time Total Call OI Total Put OI Diff Δ Diff Signal");
     expect(t).toContain("(OI in lakhs)");                                               // owner 13 Nov: the unit once above

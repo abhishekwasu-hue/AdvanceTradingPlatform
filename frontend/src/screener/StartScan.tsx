@@ -57,8 +57,7 @@ export function StartScan(props: StartScanProps) {
       <div className="mt-space-3" role="tabpanel" id={`start-scan-panel-${way}`} aria-labelledby={`start-scan-tab-${way}`}>
         {way === "ready" && (
           <div data-testid="ready-scans">
-            <p className="text-t13 text-fg-muted">One tap runs it on {props.listName || "your list"}. You can change every condition afterwards.</p>
-            <ul className="mt-space-2 space-y-space-2">
+            <ul className="space-y-space-2">
               {props.ready.map((s) => (
                 <li key={s.id} className="flex items-center gap-space-2 rounded-control border border-subtle bg-surface px-space-3 py-space-2">
                   <span className="min-w-0 flex-1">

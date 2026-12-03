@@ -53,7 +53,6 @@ describe("Signals day one: the first-visit card", () => {
     expect(rows.find((r) => r.value === "system:index-nifty50")?.label).toBe("NIFTY 50 stocks (50)");
     expect(rows.some((r) => r.group === "My lists")).toBe(true);
     expect(words).toContain("See its settings");
-    expect(words).toContain("Paper money only");
     expect(primaries(html)).toBe(1);
   });
 

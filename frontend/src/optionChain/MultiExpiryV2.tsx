@@ -4,7 +4,6 @@ import { eodApi } from "../api/eod";
 import { useMarketStatus } from "../chart/useMarketStatus";
 import { cx } from "../components/primitives/cx";
 import { EMPTY, formatDateIST, formatNumber, formatTimeIST } from "../ui/format";
-import { Details } from "../ui/Details";
 import { useNoBroker } from "../ui/noBroker";
 import { strikeText } from "./oiTab";
 import {
@@ -121,9 +120,6 @@ export function ExpiryTable({ cols }: { cols: readonly ExpiryColumn[] }) {
           </tbody>
         </table>
       </div>
-      <Details id="optionChain.multiExpiry.about" label="How these are counted">
-        <p className="text-t12 text-fg-muted">Whole chain per expiry. Live: your broker; recorded: your stored readings. OI change: since the day's first reading (recorded), or as the chain table shows it (live).</p>
-      </Details>
     </div>
   );
 }

@@ -10,10 +10,9 @@ import { friendlyError } from "../api/errors";
 import { Button, Dialog, Skeleton } from "../components/primitives";
 import { Details } from "../ui/Details";
 import { HelpPopover } from "../ui/HelpPopover";
-import { PageIntro } from "../ui/PageIntro";
 import { useFeatures } from "../ui/useFeatures";
 import AlertDialogV2, { type AlertTarget } from "./AlertDialogV2";
-import { CHANGE_LABEL, ChartReadLine, NeedsCard, OPTIONAL_NOTE, PickFields, PRICES_NOTE } from "./ChartReadV2";
+import { CHANGE_LABEL, ChartReadLine, NeedsCard, PickFields } from "./ChartReadV2";
 import { chartAnalyzeApi, errorCode, isFeatureOff } from "./api";
 import { ENGINE_ADMIN_TITLE, ENGINE_USER_LINE, ENGINE_USER_TITLE, engineAudience } from "./engineWords";
 import { renderResultPng, shareOrDownload } from "./exportImage";
@@ -436,7 +435,6 @@ export default function ChartAnalyzePageV2() {
 
   return (
     <div className="mx-auto max-w-[1240px] space-y-space-4" data-testid="chart-analyze-page">
-      <PageIntro id="chart-analyze" lines={["Upload or paste a chart screenshot, or a TradingView snapshot link, then press Analyze for an educational reading."]} />
       <h1 className="text-t20 font-semibold text-fg md:text-t24">Analyze a chart</h1>
 
       <section className={card} aria-labelledby="ca-add">
@@ -515,7 +513,6 @@ export default function ChartAnalyzePageV2() {
             <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-space-1 rounded-control text-t13 font-medium text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand md:min-h-0 [&::-webkit-details-marker]:hidden">
               {CHANGE_LABEL}<span className="text-fg-muted"> · optional</span>
             </summary>
-            <p className="mt-space-1 text-t12 text-fg-muted">{OPTIONAL_NOTE}</p>
             <div className="mt-space-2"><PickFields symbol={symbol} timeframe={timeframe} onSymbol={setSymbol} onTimeframe={setTimeframe} timeframes={timeframes} /></div>
           </details>
         )}
@@ -540,8 +537,6 @@ export default function ChartAnalyzePageV2() {
           </div>
         )}
         <Details id="chart-analyze.add">
-          <p>TradingView snapshot links and direct image links. A page that needs a login or a live chart cannot be read.</p>
-          <p>{labels.hybrid}: ATP reads the symbol and timeframe printed on your chart (you can change them); it reads its own stored candles and draws its reading beside your chart. {PRICES_NOTE}</p>
           <p>
             Your chart is sent to the AI provider that runs the analysis (your own key's provider, or your organisation's). It is stored privately
             {status ? ` for ${status.retention_days} days` : ""}, and you can delete it at any time.
@@ -581,7 +576,7 @@ export default function ChartAnalyzePageV2() {
       <section className={card} aria-labelledby="ca-history">
         <h2 id="ca-history" className="text-t15 font-semibold text-fg">Your analyses</h2>
         {history.length === 0 ? (
-          <p className="mt-space-2 text-t14 text-fg-muted">Your past analyses appear here, only for you.</p>
+          <p className="mt-space-2 text-t14 text-fg-muted">No analyses yet.</p>
         ) : (
           <>
             <p className="mt-space-1 text-t12 text-fg-muted">Only you see these{status ? `. Each is kept for ${status.retention_days} days` : ""}.</p>

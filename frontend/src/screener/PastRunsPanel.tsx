@@ -97,7 +97,6 @@ export default function PastRunsPanel({ api = pastRunsApi, tfWords, canSave = fa
           </li>
         ))}
       </ol>
-      <Details id="screener.pastRuns" className="mt-0"><p>Your own runs, newest first. Opening one shows its results as they were then; nothing runs again.</p></Details>
     </div>
   );
 }

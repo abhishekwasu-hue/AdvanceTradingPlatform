@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "../components/primitives/Button";
-import { Details } from "../ui/Details";
 import { InPlaceLink } from "../inplace/InPlaceLink";
 import { SETTINGS_PATH } from "../settings/paths";
 import { AnalysisResultView } from "./AskResultV2";
@@ -140,10 +139,7 @@ export function AskAiView({ symbol, question, onQuestion, onSubmit, busy, respon
   return (
     <section className="space-y-space-3 rounded-panel border border-subtle bg-surface-1 p-space-3 md:p-space-4" aria-label="Ask AI about this option chain"
       data-oc-ask={response?.state ?? (error ? "error" : "idle")}>
-      <div>
-        <h2 className="text-t15 font-semibold text-fg">Ask AI</h2>
-        <Details id="optionChain.ask-ai" className="mt-space-1"><p>Describe the analysis you want in your own words. The AI writes it as an analysis; the numbers come from the chain.</p></Details>
-      </div>
+      <h2 className="text-t15 font-semibold text-fg">Ask AI</h2>
       <form className="flex flex-col gap-space-2 md:flex-row" onSubmit={onSubmit}>
         <label className="sr-only" htmlFor="oc-ask-question">Your analysis request</label>
         <input id="oc-ask-question" type="text" value={question} maxLength={QUESTION_MAX} disabled={busy || noSymbol}

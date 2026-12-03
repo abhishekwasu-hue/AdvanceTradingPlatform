@@ -54,7 +54,6 @@ describe("opposite OI move alert", () => {
     const t = text(on);
     expect(on).toContain('aria-pressed="true"');
     expect(t).toContain("Opposite OI move alert: on");
-    expect(t).toContain("Both rising or both falling: no alert.");
     expect(t.match(/edit before use/g)?.length).toBe(3);
     expect(on).toMatch(/aria-checked="true" data-opposite-oi-window="5"/);
     expect(t).not.toMatch(/\bbuy\b|\bsell\b|target|stop.?loss|bullish|bearish/i);

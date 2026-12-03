@@ -186,7 +186,6 @@ export function ResultViews(props: ResultBoardProps) {
           ) : ctx == null ? <SkeletonRows rows={2} label="Loading" />
             : view === "heatmap" ? <HeatmapView results={results} context={ctx.symbols} />
               : <ChartGridView results={results} context={ctx.symbols} packs={packs} failed={packErrors} />}
-          {ctx && <p className="mt-1 text-t12 text-fg-muted">{ctx.note}</p>}
         </section>
       )}
     </div>

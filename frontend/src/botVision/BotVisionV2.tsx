@@ -96,9 +96,6 @@ export function AiReadingV2({ deploymentId, ask, poll }: { deploymentId: number;
         </button>
         {chip.text && <span data-ai-chip className={cx("text-t12 font-semibold", chip.tone === "up" ? "text-up" : chip.tone === "warn" ? "text-warn" : "text-fg-muted")}>{chip.text}</span>}
       </div>
-      <Details id={`ai-reading-${deploymentId}`} label="How it works" className="text-t12 text-fg-muted">
-        <p>On your own AI key. It reads the chart, judges the bot and your levels, and sends the marked chart to your Telegram. It never places or changes an order.</p>
-      </Details>
       {error && <p className="text-t13 text-warn" data-ai-error>{error}</p>}
       {req?.report && (
         <ul data-ai-report className="space-y-space-1 text-t13 text-fg">
@@ -181,9 +178,6 @@ export function ScorecardV2({ load = fetchScorecard, lesson = setLesson }: { loa
           ))}
         </ul>
       )}
-      <Details id="ai-score-how" label="How it learns" className="text-t12 text-fg-muted">
-        <p>Each reading names the swing that would cancel it. The bars after the reading decide: the other scenario's swing broken first means right, its own swing broken first means wrong. A wrong reading writes a lesson; it is used in later readings of that chart only after you tap Use it.</p>
-      </Details>
     </section>
   );
 }
@@ -214,7 +208,7 @@ export function BotNotesV2({ deploymentId, tradeId, load = fetchNotes }: { deplo
         );
       })}
       <Details id="bot-notes-how" label="About these notes" className="text-t12 text-fg-muted">
-        <p>{done[0].report?.split("\n").slice(-1)[0]} Turn them on or off in Settings, Advanced, Background chart reviews.</p>
+        <p>{done[0].report?.split("\n").slice(-1)[0]}</p>
       </Details>
     </section>
   );

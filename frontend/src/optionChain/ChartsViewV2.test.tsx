@@ -58,7 +58,7 @@ describe("OC5 charts view", () => {
     const html = panel(DATA);
     expect(html.match(/data-chart-card=/g)).toHaveLength(10);
     const words = text(html);
-    for (const c of DATA.charts) { expect(words).toContain(c.title); expect(words).toContain(c.caption); }
+    for (const c of DATA.charts) expect(words).toContain(c.title);
     for (const s of DATA.facts!.sentences) expect(words).toContain(s);
     expect(words).toContain("Data as of 10:30 IST · 8 stored readings since 09:50 IST");
     expect(words).toContain("ATM ± 10");

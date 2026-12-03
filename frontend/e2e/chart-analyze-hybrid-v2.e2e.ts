@@ -88,7 +88,6 @@ for (const size of [{ width: 390, height: 844, phone: true }, { width: 1440, hei
       await expect(page.getByRole("button", { name: "Download image" })).toBeHidden();
       await details.locator("summary").click();
       await expect(details.locator("img")).toBeVisible();
-      await expect(details.getByTestId("side-by-side-note")).toHaveText(/^ATP draws its reading on its own chart of NIFTY 50 · 1-hour/);
       await expect(page.getByRole("button", { name: "Download image" })).toBeVisible();
       const box = await atp.boundingBox();
       expect(box && box.width).toBeLessThanOrEqual(size.width);

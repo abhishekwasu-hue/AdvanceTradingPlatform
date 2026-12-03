@@ -189,7 +189,6 @@ test.describe("Signals v2 decisions at 360 px", () => {
     for (const name of ["Approve", "Skip", "Open chart for NIFTY 50", "More for NIFTY 50"]) await expect(first.getByRole(name.startsWith("Open") ? "link" : "button", { name })).toBeVisible();
     await expect(page.locator("[data-signal-card='action:902']").getByRole("button", { name: "Review" })).toBeVisible();
     await expect(page.locator("[data-signal-chart]")).toHaveCount(0);                      // UI2-4e: the chart is the desktop panel's
-    await expect(page.getByText("That's all for now. New signals also arrive as a notification.")).toBeVisible();
   });
 
   test("approve: the existing approve endpoint, a plain message, and the signal moves to Taken", async ({ page }) => {

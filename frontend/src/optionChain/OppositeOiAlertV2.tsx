@@ -60,8 +60,6 @@ export function OppositeOiBellView({ symbol, settings, note, onToggle, onSave }:
       </button>
       {on && (
         <div className="space-y-space-2 rounded-panel border border-subtle bg-surface-1 p-space-3 text-t12" data-opposite-oi-settings>
-          <p className="text-fg-muted">One alert when the call OI and put OI totals (ATM ± 6) move in opposite directions in one window.
-            Both rising or both falling: no alert.</p>
           <div className="flex flex-wrap items-center gap-space-2" role="radiogroup" aria-label="Window">
             <span className="font-medium text-fg-muted">Window</span>
             {([5, 10, 15] as const).map((n) => (
@@ -140,7 +138,7 @@ export function OppositeOiSymbolsV2() {
   return (
     <div id="opposite-oi" className="scroll-mt-20">
       <Card title="Opposite OI moves">
-        {names.length === 0 ? <p className="text-t13 text-fg-muted" data-opposite-oi-empty>Turn it on from the option chain: the bell beside the OI history.</p> : (
+        {names.length === 0 ? <p className="text-t13 text-fg-muted" data-opposite-oi-empty>No alerts on.</p> : (
           <div className="space-y-space-3" data-opposite-oi-symbols>
             {names.map((n) => <div key={n} className="space-y-space-1"><div className="text-t14 font-semibold text-fg">{n}</div><OppositeOiAlertV2 symbol={n} /></div>)}
           </div>

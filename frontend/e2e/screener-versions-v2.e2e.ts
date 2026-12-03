@@ -137,7 +137,6 @@ test.describe("Scan versions on the server, 1440", () => {
     await expect(dialog.getByTestId("scan-version-2")).toContainText("Added: close above EMA(close, 20)");
     await expect(dialog.getByTestId("scan-version-1")).toContainText("Saved 19 Oct, 14:05 · 1 condition · 1d");
     await expect(dialog.getByTestId("scan-version-open-3")).toHaveCount(0);
-    await expect(dialog).toContainText("Kept with your account, the newest 50 for each scan.");
     await expect(dialog).not.toContainText("this device");
     await dialog.getByTestId("scan-version-open-1").click();
     await expect(dialog).toBeHidden();

@@ -29,7 +29,6 @@ import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { Details } from "../ui/numbersFirst";
 import { ManagementFields } from "../strategyTemplates/ManagementFields";
 import { EMPTY_MANAGEMENT, managementBody, managementOffered, managementProblem, type ManagementPick } from "../strategyTemplates/management";
-import { PageIntro } from "../ui/PageIntro";
 import { useFeatures } from "../ui/useFeatures";
 import { LIVE_OFF_TEXT, useLiveAvailable } from "../settings/useLiveAvailable";
 import { APPROVAL_MODE_KEY, ENTRY_MODE_CHOICES, LOTS_KEY, ORDER_TYPE_KEY, POSITION_SIZE_WHERE, PROTECTION_KEY, approvalModeOf, orderDefaultsOf,
@@ -253,7 +252,7 @@ export default function PaperBotV2(_props: PageProps) {
   if (!user) {
     return (
       <div className="space-y-space-4">
-        <PageTitleV2 title="Trading bot" subtitle="Your strategy trades with paper money here, so you can watch how it does." />
+        <PageTitleV2 title="Trading bot" subtitle="" />
         <NoteV2>Sign in to start a trading bot.</NoteV2>
       </div>
     );
@@ -265,9 +264,8 @@ export default function PaperBotV2(_props: PageProps) {
 
   return (
     <div className="space-y-space-4">
-      <PageTitleV2 title="Trading bot" subtitle="Your strategy trades with paper money here, so you can watch how it does. No real money is used."
+      <PageTitleV2 title="Trading bot" subtitle=""
         action={canChange ? <button type="button" className={BUTTON_PRIMARY} onClick={goToForm}>Start a trading bot</button> : undefined} />
-      <PageIntro id="paper-bot" lines={["Pick a strategy and a symbol, then start it. The bot keeps checking the market even while the app is closed; pause or stop it any time."]} />
 
       {stepUp && (
         <StepUpDialog reason={stepUp.reason} onCancel={() => setStepUp(null)} onVerified={() => { const r = stepUp.retry; setStepUp(null); void r(); }} />

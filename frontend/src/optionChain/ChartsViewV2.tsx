@@ -176,7 +176,6 @@ export function ChartCard({ chart }: { chart: ChainChart }) {
     <article className="w-full shrink-0 snap-start space-y-space-2 rounded-panel border border-subtle bg-surface-1 p-space-3 md:w-auto md:p-space-4"
       data-chart-card={chart.key} data-state={chart.state} aria-label={chart.title}>
       <h3 className="text-t14 font-semibold text-fg">{chart.title}</h3>
-      <p className="text-t12 text-fg-muted">{chart.caption}</p>
       {multi && chart.strikes && (
         <div role="group" aria-label={`Strikes shown (up to ${MAX_PICKED})`} className="flex gap-space-1 overflow-x-auto pb-space-1">
           {chart.strikes.map((s) => {

@@ -329,7 +329,7 @@ export function PositionsPanelV2({ read, exposure = null, canTrade, exitNowOn, f
   if (!rows.length) {
     return (
       <div className="space-y-space-2" data-panel-body="positions">
-        <EmptyText testId="positions-empty">No open positions.</EmptyText>
+        <EmptyText testId="positions-empty">Positions show here once an order fills.</EmptyText>
         {fnoOn && canTrade && <WaitingOrdersV2 />}
       </div>
     );

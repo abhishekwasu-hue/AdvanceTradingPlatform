@@ -97,14 +97,12 @@ export default function PhonePushV2() {
 
   return (
     <div className="space-y-space-3" data-phone-push={state}>
-      <div className="flex items-start gap-space-3">
-        <Smartphone size={18} aria-hidden className="mt-px shrink-0 text-fg-muted" />
-        <p className="min-w-0 flex-1 text-t14 text-fg-muted">
-          {state === "ready"
-            ? "Get a notification on this phone for your signals, decisions waiting for you, closed positions and broker login reminders. Tapping one opens the right screen."
-            : PHONE_STATE_TEXT[state]}
-        </p>
-      </div>
+      {state !== "ready" && (
+        <div className="flex items-start gap-space-3">
+          <Smartphone size={18} aria-hidden className="mt-px shrink-0 text-fg-muted" />
+          <p className="min-w-0 flex-1 text-t14 text-fg-muted">{PHONE_STATE_TEXT[state]}</p>
+        </div>
+      )}
 
       {state === "ready" && devices.length === 0 && !explaining && (
         <ActionV2 primary busy={busy === "on"} disabled={busy !== null} onClick={() => setExplaining(true)}>
@@ -113,8 +111,7 @@ export default function PhonePushV2() {
       )}
       {explaining && (
         <div className="space-y-space-2 rounded-control border border-subtle p-space-3" role="group" aria-label="Before Android asks">
-          <p className="text-t14 text-fg">Android will ask you to allow notifications from AiAlgoDesk. Each one shows a short sentence only, never a
-            symbol, price or amount; the details open inside the app. You can turn them off here or in Android at any time.</p>
+          <p className="text-t14 text-fg">Android will ask you to allow notifications from AiAlgoDesk.</p>
           <div className="flex flex-col gap-space-2 sm:flex-row">
             <ActionV2 primary disabled={busy !== null} onClick={() => void turnOn()}>Continue</ActionV2>
             <ActionV2 onClick={() => setExplaining(false)}>Not now</ActionV2>

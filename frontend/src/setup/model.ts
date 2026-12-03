@@ -301,11 +301,11 @@ export interface StrategySuggestion {
 /** One per style (§11). Ids are the Library's built-in strategies; one missing from the Library is not shown. */
 export const SUGGESTIONS: readonly StrategySuggestion[] = [
   { style: "Intraday", strategyId: "vwap_supertrend_5m", symbol: "NIFTY 50", timeframe: "1min",
-    line: "Trades NIFTY 50 during the day. Closes at your Square-off time (Trade settings); if not set, it stays open until you or your exits close it." },
+    line: "Trades NIFTY 50 during the day." },
   { style: "Swing", strategyId: "swing_ema_pullback_d", symbol: "RELIANCE", timeframe: "day",
     line: "Looks for a pullback inside an uptrend on RELIANCE and holds for days." },
   { style: "Options", strategyId: "orb_15m_5m", symbol: "NIFTY 50", timeframe: "1min", option: true,
-    line: "Looks for a break of the first 15 minutes' range on NIFTY 50; you choose the option on the Trading bot form." },
+    line: "Looks for a break of the first 15 minutes' range on NIFTY 50." },
 ];
 
 /** REV-1 M2 (decision D3): Setup's "Start a trading bot" opens the Trading bot form with nothing pre-chosen. */

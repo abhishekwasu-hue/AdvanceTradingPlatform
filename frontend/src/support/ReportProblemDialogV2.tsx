@@ -57,7 +57,6 @@ export default function ReportProblemDialogV2({ open, onOpenChange, pathname }: 
       open={open}
       onOpenChange={onOpenChange}
       title="Report a problem"
-      description="Tell us what went wrong. We read every report."
       footer={sent !== null ? <Button onClick={() => onOpenChange(false)}>Close</Button> : (
         <>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
@@ -99,10 +98,7 @@ export default function ReportProblemDialogV2({ open, onOpenChange, pathname }: 
                 </span>
               </label>
             )}
-            <p className="mt-space-2 text-fg-muted">
-              Nothing else is attached: no passwords, keys, positions or orders, and nothing you typed into other forms. We remove
-              anything in your message that looks like a password, a key or someone else's e-mail address.
-            </p>
+            <p className="mt-space-2 text-fg-muted">Nothing else is attached.</p>
           </div>
           {error && <p className="text-t12 text-down" role="alert">{error}</p>}
         </div>

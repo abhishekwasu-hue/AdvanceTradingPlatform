@@ -143,7 +143,7 @@ describe("P2b Renew: the same panel, only renew_fields", () => {
       expect(html).not.toMatch(/type="submit"/);
       expect(html).toContain('data-login-way="callback"');
       expect(html).toMatch(/data-login[^>]*>(?:(?!<\/button>).)*Log in<\/button>/s);
-      expect(html).toContain("ATP finishes the login by itself");
+      expect(html).toContain("page that opens.");
       expect(html).not.toContain("Address after login");
       const opened = panel(entryOf(broker), { step, loginOpened: { link: "https://broker.example/login", opened: false } });
       expect(opened).toContain('href="https://broker.example/login"');
@@ -206,8 +206,8 @@ describe("P2b Renew: the same panel, only renew_fields", () => {
 describe("P2b sign-in prompt and Dashboard banner", () => {
   const brokers = CATALOG.map(({ broker, name }) => ({ broker, name }));
 
-  it("no broker: 'Connect your broker to see live charts and start paper trading', the broker tiles, Connect and Later", () => {
-    expect(promptTitle({ kind: "connect" })).toBe("Connect your broker to see live charts and start paper trading");
+  it("no broker: 'Connect your broker', the broker tiles, Connect and Later", () => {
+    expect(promptTitle({ kind: "connect" })).toBe("Connect your broker");
     const html = renderToStaticMarkup(<BrokerPromptView state={{ kind: "connect" }} brokers={brokers} />);
     expect(html).toContain('data-broker-prompt="connect"');
     expect(html.match(/data-broker-logo/g)?.length).toBeGreaterThanOrEqual(6);

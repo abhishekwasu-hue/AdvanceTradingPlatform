@@ -169,7 +169,7 @@ export default function NewsEventsPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title={<>News & Events</>} description={<>Structured, cited entries for RBI policy decisions, the Union Budget, government policy changes, corporate news, and other market-moving events. Entries a person adds must cite a source.{trust && <span className="ml-1 text-fg-muted">News trust: <b>{formatNumber(trust.trust, 2)}</b> ({trust.ratings} verdict{trust.ratings === 1 ? "" : "s"}{trust.applied ? ", applied to the thesis" : `, ${trust.note}`}).</span>} Items marked <span className="rounded border border-warn/50 bg-warn/10 px-1 text-warn">unverified feed</span> come from a publisher's own public feed (RBI, SEBI, ...): headline and link only, never checked by the platform - read the source before acting.</>} />
+      <PageHeader title={<>News & Events</>} description={<>{trust && <span className="mr-1 text-fg-muted">News trust: <b>{formatNumber(trust.trust, 2)}</b> ({trust.ratings} verdict{trust.ratings === 1 ? "" : "s"}{trust.applied ? ", applied to the thesis" : `, ${trust.note}`}).</span>}Items marked <span className="rounded border border-warn/50 bg-warn/10 px-1 text-warn">unverified feed</span> are not checked by the platform.</>} />
 
       <FeedSourcesCard isAdmin={!!user && user.role === "SUPER_ADMIN"} />
 
@@ -251,7 +251,7 @@ export default function NewsEventsPage() {
                     </button>
                   )}
                   {user && feedOn && e.origin === "FEED" && (
-                    <div className="flex shrink-0 flex-col items-end gap-1 text-xs" title="Your verdict teaches the thesis how much to trust the feed (organisation-wide, after 10 verdicts)">
+                    <div className="flex shrink-0 flex-col items-end gap-1 text-xs">
                       {(["useful", "noise", "wrong_direction"] as NewsVerdict[]).map((v) => (
                         <button key={v} onClick={() => void vote(e.id, v)} aria-pressed={verdicts[String(e.id)] === v}
                                 className={`rounded border px-1.5 py-0.5 ${verdicts[String(e.id)] === v ? "border-brand bg-brand/15 text-fg" : "border-border text-fg-muted hover:text-fg"}`}>

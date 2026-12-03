@@ -48,7 +48,7 @@ export function renewable(connections: readonly BrokerConnection[] | null): Brok
 
 /**
  * The sign-in prompt, shown only while no broker is connected:
- * - "connect": no broker yet (or none working) - "Connect your broker to see live charts and start paper trading";
+ * - "connect": no broker yet (or none working) - "Connect your broker";
  * - "renew": a broker that needs today's login - "<Broker> needs today's login";
  * - null: a broker is connected (an analytics-only Upstox counts), or not known yet.
  */

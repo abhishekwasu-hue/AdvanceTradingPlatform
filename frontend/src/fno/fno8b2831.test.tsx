@@ -133,11 +133,10 @@ describe("FNO-8B-28 the setting on Settings → My trading defaults", () => {
   const page = (limits?: { on: boolean; max_spread_pct: string; min_oi: string }) => text(renderToStaticMarkup(<MemoryRouter>
     <DefaultsFormV2 form={form} onChange={() => undefined} approvalAllowed={false} busy={false} note={null} onSave={() => undefined}
       onClear={() => undefined} limits={limits} onLimits={() => undefined} /></MemoryRouter>));
-  it("off by default: the card explains the usual check and shows only the switch", () => {
+  it("off by default: the card shows only the switch", () => {
     const off = page(limitsFormOf(LIMITS_OFF));
     expect(off).toContain("My own liquidity limits (F&O)");
     expect(off).toContain("Use my own limits too");
-    expect(off).toContain("It never holds back an order or an exit.");
     expect(off).not.toContain("Max bid-ask gap %");
   });
   it("on: the two limits, with their ranges", () => {

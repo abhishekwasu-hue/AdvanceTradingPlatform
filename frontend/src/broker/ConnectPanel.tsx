@@ -347,14 +347,14 @@ export function ConnectPanelView({ entry, step, values, onChange, onSubmit, busy
             <ExternalLink size={16} aria-hidden /> Log in
           </button>
           {step.oauth && !loginOpened && !result?.ok && (
-            <p className="text-t13 text-fg-muted">Sign in on the {entry.name} page that opens. ATP finishes the login by itself.</p>
+            <p className="text-t13 text-fg-muted">Sign in on the {entry.name} page that opens.</p>
           )}
           {loginOpened && !result?.ok && (
             <p className="text-t13 text-fg-muted" data-login-opened>
               {step.oauth
                 ? (loginOpened.opened
-                  ? `The ${entry.name} login page opened in a new tab. Sign in there; ATP finishes the login by itself and this panel updates when you come back.`
-                  : <>Your browser blocked the new tab. <a href={loginOpened.link} target="_blank" rel="noopener noreferrer" className="text-brand hover:underline">Open the {entry.name} login page</a> and sign in; ATP finishes the login by itself.</>)
+                  ? `The ${entry.name} login page opened in a new tab. Sign in there.`
+                  : <>Your browser blocked the new tab. <a href={loginOpened.link} target="_blank" rel="noopener noreferrer" className="text-brand hover:underline">Open the {entry.name} login page</a> and sign in.</>)
                 : (loginOpened.opened
                   ? `The ${entry.name} login page opened in a new tab. After you sign in, copy the address from the browser bar and paste it below.`
                   : <>Your browser blocked the new tab. <a href={loginOpened.link} target="_blank" rel="noopener noreferrer" className="text-brand hover:underline">Open the {entry.name} login page</a>, sign in, then paste the address from the browser bar below.</>)}

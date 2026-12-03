@@ -217,7 +217,6 @@ test.describe("M94 risk tools 1440", () => {
     const calls = await openM94(page);
     await expect(calc(page).locator("[data-testid='size-calculator-form']")).toHaveCount(0);
     const form = await fillCalculator(page);
-    await expect(form.getByTestId("size-calculator-hint")).toHaveText("Hint: reference 1% (study: at most 2%)");
     await form.locator("[data-field='stop']").fill("0");
     await form.getByTestId("size-calculator-run").click();
     await expect(form.locator("[data-note='size-calculator-problem']")).toHaveText("Stop price: enter a price above 0.");
@@ -252,7 +251,6 @@ test.describe("M94 risk tools capture", () => {
       await givebackRow(page).getByRole("switch").click();
       await givebackRow(page).locator("[data-field='giveback_pct']").fill("30");
       const dir = process.env.M94_CAPTURE as string;
-      await givebackRow(page).locator("summary").click();                      // its "What it does" open
       await givebackRow(page).evaluate((e) => e.scrollIntoView({ block: "center" }));
       await page.screenshot({ path: `${dir}/pr7-risk-limits-rows-${label}-light.png`, animations: "disabled" });
       await fillCalculator(page);

@@ -6,7 +6,7 @@ import { BYOK_PROVIDERS } from "../components/visionByok";
 import { checkPastedKey, cleanPastedKey, detectKey } from "./detect";
 import { GUIDE_MAX_AGE_DAYS, KEY_GUIDES, VISION_CARD_GUIDES, fixFor, guideAgeDays, guideFor } from "./guides";
 import { detectProvider } from "./keyFormats";
-import KeyGuidesV2, { EXPLAINER } from "./KeyGuidesV2";
+import KeyGuidesV2 from "./KeyGuidesV2";
 
 /** MO2 part B: the beginner AI-key guides (Settings → AI) and the paste helper. Key-shaped strings are built here at run
  * time from parts, never written whole: this repository is public. */
@@ -21,10 +21,6 @@ const fake = {
 };
 
 describe("MO2 key guides: the content", () => {
-  it("the explainer line, word for word", () => {
-    expect(EXPLAINER).toBe("An API key is like a password that lets AiAlgoDesk use an AI service on your account. Free keys take about 2 minutes to create.");
-  });
-
   it("a guide per provider ATP takes, Google Gemini first and the only one recommended; the Vision card keeps its three", () => {
     expect(KEY_GUIDES.map((g) => g.provider)).toEqual(["gemini", "anthropic", "openai", "openrouter", "groq", "mistral", "zai", "cloudflare"]);
     expect(VISION_CARD_GUIDES.map((g) => g.provider)).toEqual(["gemini", "anthropic", "openai"]);
@@ -118,9 +114,8 @@ describe("MO2 key guides: the paste helper", () => {
 });
 
 describe("MO2 key guides: the card", () => {
-  it("renders the explainer and the one-click Gemini start; the guides open on demand", () => {
+  it("renders the one-click Gemini start; the guides open on demand", () => {
     const out = renderToStaticMarkup(<KeyGuidesV2 />);
-    expect(out).toContain(EXPLAINER);
     expect(out).toContain("Start with free Google Gemini");
     expect(out).toContain("Recommended");
     expect((out.match(/Show the guide/g) ?? []).length).toBe(3);

@@ -393,7 +393,7 @@ export default function FundamentalsPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Company research" description="A company's business quality, earnings quality, valuation, red flags and strengths and weaknesses in one place. Company profiles, shareholding and announcements can be fetched from NSE with Add from NSE; the other figures are the ones you enter, and every calculation runs only on them." />
+      <PageHeader title="Company research" description="A company's quality, valuation and red flags in one place." />
       <Disclaimer kind="score" />
 
       <Card>
@@ -484,7 +484,6 @@ export default function FundamentalsPage() {
               )}
               <div className="mt-3 flex flex-wrap items-center gap-3">
                 <button onClick={handleRefresh} disabled={!user || refreshBusy} title={user ? undefined : "Log in to refresh"} className="rounded border border-border hover:bg-surface-2 text-fg px-3 py-1.5 text-xs disabled:opacity-50">{refreshBusy ? "Refreshing…" : "Refresh from NSE"}</button>
-                <span className="text-xs text-fg-muted">Pulls the profile, latest shareholding pattern and recent announcements; financial statements are not published as JSON by NSE, import them on the Financials tab.</span>
               </div>
               {refreshResult && (
                 <div className="mt-2 text-xs text-fg-muted">
@@ -522,7 +521,7 @@ export default function FundamentalsPage() {
               </Card>
 
               <Card title="Import financial periods (CSV)">
-                <p className="text-xs text-fg-muted mb-2">Paste a header-led CSV or TSV, one period per row. Required columns: period_type (ANNUAL/QUARTER/TTM), period_label, period_end_date, revenue, ebitda, pat. Optional: eps, shares_outstanding, total_debt, cash_and_equivalents, shareholders_equity, total_assets, cfo, capex, current_assets, current_liabilities, interest_expense, ebit and the other FinancialPeriod fields. Existing periods with the same type and label are updated.</p>
+                <p className="text-xs text-fg-muted mb-2">One period per row. Required columns: period_type (ANNUAL/QUARTER/TTM), period_label, period_end_date, revenue, ebitda, pat.</p>
                 <textarea className="w-full h-32 rounded bg-surface-2 border border-border px-2 py-1.5 text-xs font-mono" placeholder={"period_type,period_label,period_end_date,revenue,ebitda,pat,eps,shares_outstanding,total_debt,shareholders_equity\nANNUAL,FY24,2024-03-31,1200,300,100,20,50,280,500"} value={importCsv} onChange={(e) => setImportCsv(e.target.value)} disabled={!user} />
                 <div className="mt-2 flex items-center gap-3">
                   <button onClick={handleImportCsv} disabled={!user || !importCsv.trim()} title={user ? undefined : "Log in to import"} className="rounded bg-brand hover:bg-brand-strong text-on-brand font-semibold px-3 py-1.5 text-sm disabled:opacity-50">Import</button>
@@ -765,7 +764,7 @@ export default function FundamentalsPage() {
 
           {tab === "Score & Fusion" && (
             <div className="space-y-4">
-              <Card title="Fundamental Score inputs (analyst judgment - not computed automatically)">
+              <Card title="Fundamental Score inputs">
                 <div className="grid sm:grid-cols-3 gap-3 text-sm">
                   <div><label className="block text-xs text-fg-muted mb-1">Sector Outlook (0-100)</label>
                     <input type="number" className="w-full rounded bg-surface-2 border border-border px-2 py-1.5" value={sectorOutlook ?? ""} onChange={(e) => setSectorOutlook(numberOrNull(e.target.value))} /></div>
@@ -859,7 +858,7 @@ export default function FundamentalsPage() {
                 )}
               </Card>
 
-              <Card title="Sector Rotation (from companies tracked in this platform)">
+              <Card title="Sector Rotation">
                 <table className="w-full text-xs">
                   <thead className="text-fg-muted uppercase text-xs"><tr className="text-left">
                     <th className="py-1 pr-3">Sector</th><th className="py-1 pr-3">Companies</th><th className="py-1 pr-3">Avg 3Y Revenue CAGR</th><th className="py-1 pr-3">Avg ROCE</th>
@@ -1102,7 +1101,7 @@ export default function FundamentalsPage() {
                     <StatTile label="Events Considered" value={String(eventImpact.events_considered)} />
                   </div>
                 ) : (
-                  <div className="text-sm text-fg-muted py-2">No corporate actions with a recorded expected impact yet — add one on the Quality & Risk tab's corporate actions, or via the API.</div>
+                  <div className="text-sm text-fg-muted py-2">No corporate actions with a recorded expected impact yet.</div>
                 )}
                 {eventImpact && <div className="mt-2 text-xs text-fg-muted">{eventImpact.note}</div>}
               </Card>
@@ -1163,7 +1162,7 @@ function QualitativeFactorForm({ symbol, disabled, onSaved }: { symbol: string; 
   }
 
   return (
-    <Card title="Add a qualitative judgment (business quality, SWOT, management) — cited by you, never invented">
+    <Card title="Add a qualitative judgment">
       <div className="grid sm:grid-cols-4 gap-2 text-sm">
         <select className="rounded bg-surface-2 border border-border px-2 py-1.5" value={category} onChange={(e) => setCategory(e.target.value)}>
           <option value="BUSINESS_QUALITY_MOAT">Business Quality Moat Factor (needs score)</option>

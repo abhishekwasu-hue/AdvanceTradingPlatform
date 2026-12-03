@@ -222,7 +222,8 @@ def test_exits_never_read_the_automation_settings():
     assert sorted(out) == sorted(["app/deployments/routes.py", "app/execution/approval.py", "app/execution/core/dispatcher.py",
                                   "app/screener/then/auto_paper.py", "app/screener/then/routes.py", "app/workers/trading_worker.py",
                                   "app/execution/trigger_plans.py",            # M75 W-8: a plan's ENTRY choice (never its exits)
-                                  "app/execution/broker_gtt.py"])              # M75 W-10: where a plan's ENTRY waits (never exits)
+                                  "app/execution/broker_gtt.py",               # M75 W-10: where a plan's ENTRY waits (never exits)
+                                  "app/workers/amw_a1_bot.py"])                # AMW-BOT B2: a new AMW signal's ENTRY (never exits)
     text = (BACKEND / "app/execution/approval.py").read_text(encoding="utf-8")
     exit_part = text[text.index("# --- exits policy (ADR-0004)"):]
     assert "automation" not in exit_part

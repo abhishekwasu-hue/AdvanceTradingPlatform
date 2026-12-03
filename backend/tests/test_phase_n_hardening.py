@@ -313,7 +313,9 @@ def test_feature_flags_default_on_and_admin_can_kill_or_allowlist():
     assert flags["ai_copilot"]["on"] is True and set(flags) == set(controls.FEATURE_FLAGS)
     features = client.get("/api/system/features", headers=owner_headers).json()
     # Kill flags are on by default; the few DEFAULT_OFF_FLAGS (news feed, Telegram inbound, market thesis) start off.
-    assert all(v for k, v in features.items() if k not in controls.DEFAULT_OFF_FLAGS) and features["news_feed"] is False
+    # A default-ON flag whose private engine is not installed here (item 7, e.g. amw_a1_bot) reads off for users.
+    no_engine = set(controls.engine_missing_flags())
+    assert all(v for k, v in features.items() if k not in controls.DEFAULT_OFF_FLAGS | no_engine) and features["news_feed"] is False
 
     # Kill the optimizer platform-wide -> 503 with a machine-readable header
     r = client.put("/api/admin/controls/flags/backtest_optimizer", headers=admin_headers, json={"on": False})

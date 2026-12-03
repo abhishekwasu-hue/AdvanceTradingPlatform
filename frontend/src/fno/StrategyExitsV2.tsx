@@ -1,7 +1,6 @@
 import { ShieldCheck, TriangleAlert } from "lucide-react";
 import { FROM_DEFAULTS } from "../settings/tradingDefaults";
 import { FIELD, LABEL } from "../trading/PartsV2";
-import { Details } from "../ui/Details";
 import { OptionCards } from "../ui/OptionCards";
 import { Signed } from "../ui/Signed";
 import {
@@ -14,7 +13,7 @@ import {
  * his own defaults (then marked "from your defaults"); it can be left empty. No state here (the panel holds the form);
  * nothing is sent until the basket is placed, and the exit is set only on the legs that fill.
  */
-export function StrategyExitsV2({ form, onChange, legCount, onSaveDefaults, saveNote }: {
+export function StrategyExitsV2({ form, onChange, onSaveDefaults, saveNote }: {
   form: StrategyExitForm;
   onChange: (patch: Partial<StrategyExitForm>) => void;
   legCount: number;
@@ -33,7 +32,7 @@ export function StrategyExitsV2({ form, onChange, legCount, onSaveDefaults, save
         <h3 className="flex items-center gap-space-1 text-t14 font-semibold text-fg"><ShieldCheck size={16} aria-hidden />Exits for this strategy</h3>
         {form.fromDefaults && <span className="text-t12 text-fg-muted" data-exits-from-defaults>{FROM_DEFAULTS}</span>}
       </div>
-      <p className="text-t12 text-fg-muted">Optional. All legs exit together, sold legs first.</p>
+      <p className="text-t12 text-fg-muted">Optional.</p>
 
       <OptionCards name="strategy-exit-measure" legend="What the exit watches" options={STRATEGY_MEASURES} value={form.measure}
         dataAttr="data-exits-measure" onChange={(measure) => set({ measure })} />
@@ -82,13 +81,6 @@ export function StrategyExitsV2({ form, onChange, legCount, onSaveDefaults, save
           {saveNote && <span className="text-t12 text-fg-muted" role="status">{saveNote}</span>}
         </div>
       )}
-
-      {/* F7 / UX-11 U1: the longer explanations, once for the section. */}
-      <Details id="fno.strategy-exits">
-        <p>When the legs fill, all {legCount > 0 ? `${legCount} ` : ""}legs exit together, sold legs first. Leave it empty to keep each leg&apos;s own stop only.</p>
-        <p>It is set only on the legs that fill. Change or remove it later on Positions.</p>
-        {form.trailKind !== "NONE" && <p>The stop only moves your way, never back.</p>}
-      </Details>
     </section>
   );
 }

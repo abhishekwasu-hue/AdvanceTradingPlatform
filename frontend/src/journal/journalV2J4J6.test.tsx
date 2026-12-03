@@ -76,8 +76,8 @@ describe("P2-8 J5 plans and goals", () => {
   it("empty states say what to do in plain words", () => {
     const t = text(html(<PlansV2 state={{ status: "ok", data: { plans: [], goals: [] } }} onRetry={noop} onAdd={async () => true} onToggle={noop}
       onRemove={async () => undefined} />));
-    expect(t).toContain("No plans yet. Write one in your own words.");
-    expect(t).toContain("No goals yet. Set one about how you trade, not about profit.");
+    expect(t).toContain("No plans yet.");
+    expect(t).toContain("No goals yet.");
   });
 });
 
@@ -92,7 +92,7 @@ describe("P2-8 J6 Today tab, tour and API", () => {
     expect(t).toContain("Your last good decision");
     const empty = text(html(<TodayTabV2 state={{ status: "ok", data: { plans: [], reminders: [], goals: [], last_good: null, after_loss: null } }}
       onRetry={noop} onOpen={noop} />));
-    expect(empty).toContain("Your if-then plans show here.");
+    expect(empty).toContain("No if-then plans yet.");
   });
 
   it("the Journal has its own page tour with 3 to 5 steps", () => {

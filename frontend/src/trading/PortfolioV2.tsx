@@ -79,7 +79,7 @@ export default function PortfolioV2(_props: PageProps = {}) {
 
       <CardV2 title="Where your money is" count={rows.length} testId="allocation" tour="portfolio-allocation">
         {firstLoad ? <LoadingRowsV2 /> : allocationFailed ? <LoadFailedV2 what="where your money is" /> : rows.length === 0 ? (
-          <EmptyStateV2 text="All cash. Open positions show here with their share of your capital." action={{ label: "Find setups", to: "/screener" }} />
+          <EmptyStateV2 text="All cash." action={{ label: "Find setups", to: "/screener" }} />
         ) : (
           <>
             {exp?.price_source === "entry" && (
@@ -96,7 +96,7 @@ export default function PortfolioV2(_props: PageProps = {}) {
 
       <CardV2 title="Booked P&L over time" testId="booked" tour="portfolio-booked">
         {trades.status === "loading" ? <LoadingRowsV2 /> : trades.status === "error" ? <LoadFailedV2 what="your closed trades" /> : curve.length < 2 ? (
-          <EmptyStateV2 text="Your booked profit and loss builds up here once you have closed two trades." />
+          <EmptyStateV2 text="No booked P&L yet." />
         ) : (
           <BookedChartV2 curve={curve} />
         )}
@@ -106,10 +106,7 @@ export default function PortfolioV2(_props: PageProps = {}) {
       {features.on("broker_book") && <BrokerBookV2 part="holdings" />}
 
       <Details id="portfolio.limits" className="mt-0">
-        <p>
-          Limits on total exposure and on how much sits in one symbol are set on{" "}
-          <InPlaceLink to="/risk-management" className="font-medium text-brand hover:underline">Risk limits</InPlaceLink>.
-        </p>
+        <InPlaceLink to="/risk-management" className="font-medium text-brand hover:underline">Risk limits</InPlaceLink>
       </Details>
       {/* UX-11 U5: the page's one footer line. */}
       <PageFootnote />

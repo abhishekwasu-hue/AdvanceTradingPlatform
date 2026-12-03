@@ -121,18 +121,18 @@ ALLOWED_TEST_DATA: Dict[str, str] = {
     # after regenerating them
     "frontend/e2e/__screenshots__/fno8b3-journal-v2-1440-dark.png": "445f6eaf5030c874e09efb555e77238bea985e6f0a840b55913d29383c6dd3fc",
     "frontend/e2e/__screenshots__/fno8b3-journal-v2-1440-light.png": "ba6c88488a77bcdc2520ac1ca7721325f0368495043f064ca8088a6ed239cd12",
-    "frontend/e2e/__screenshots__/fno8b3-journal-v2-360-dark.png": "fac00f0e47912749f1c483583ce757c07d42252f4e600f988124d1b11147763d",
-    "frontend/e2e/__screenshots__/fno8b3-journal-v2-360-light.png": "da1abb6758f9b44aff1ffd876f6c064ef6e94d20f08072c062d56d8f1c889012",
-    "frontend/e2e/__screenshots__/fno8b3-journal-v2-390-dark.png": "6193bc560462917918e4733588f743312ef2f75d553cbb1fd65abdf6a7853f5a",
-    "frontend/e2e/__screenshots__/fno8b3-journal-v2-390-light.png": "2b430ee531d3413f13a5859303c6989631aaf9bc1a6b4143b90d100f0301dc3e",
+    "frontend/e2e/__screenshots__/fno8b3-journal-v2-360-dark.png": "7567a781051ef2b6f5a0e20152b1c4910e23164e396120e2f87d98e7e98fdbd1",
+    "frontend/e2e/__screenshots__/fno8b3-journal-v2-360-light.png": "dafe147d5b1e0878d300fb2470e4515fdb446bcb3d41882bdba206394e92bd76",
+    "frontend/e2e/__screenshots__/fno8b3-journal-v2-390-dark.png": "f7941297d1f89885ba0d91a25c68aeeeeb9d829c8278ddce2e111112f4253db5",
+    "frontend/e2e/__screenshots__/fno8b3-journal-v2-390-light.png": "8eda76a56bd971cdb0d94f033ecc218262a4119e10923ba5ac33d87790125f71",
     # F&O 8b slice 4: the journal card with its chart snapshot drawn from a made-up price history (e2e/fno8b-slice4-v2.e2e.ts);
     # re-pin after regenerating them
-    "frontend/e2e/__screenshots__/fno8b4-journal-chart-v2-1440-dark.png": "5d8f83642a75107ccafeafa40ac21d2eb70c222599c5edb534fc827f91b935e0",
-    "frontend/e2e/__screenshots__/fno8b4-journal-chart-v2-1440-light.png": "e1dff6ae447cf32c1371c6d02005e42bcda010facf38bd937b16eb59184b5576",
-    "frontend/e2e/__screenshots__/fno8b4-journal-chart-v2-360-dark.png": "f29332dbb977c86bd8eb624c62d7163631f39865ec8dd994997574f09136a702",
-    "frontend/e2e/__screenshots__/fno8b4-journal-chart-v2-360-light.png": "177ad3397c620544cce95188ae463e14e1a8b3437807a67d8d4a33566a3bd335",
-    "frontend/e2e/__screenshots__/fno8b4-journal-chart-v2-390-dark.png": "e64acfe2d5604b173a9939193ac2746ecaea09513c1ccdf155b8a857d1be76c9",
-    "frontend/e2e/__screenshots__/fno8b4-journal-chart-v2-390-light.png": "62f83981eed0910df2678d1f604a7dcb9c5b71cd63f9232470eec992294dca87",
+    "frontend/e2e/__screenshots__/fno8b4-journal-chart-v2-1440-dark.png": "1ad4dd9d2838f6ce435bd19857c72f030a016b93caa1ba7c85b9b9263e28fdf9",
+    "frontend/e2e/__screenshots__/fno8b4-journal-chart-v2-1440-light.png": "36731417a40b0db5a4e1d1b4a572bb9982235620b68aaf5d35b853f9649fce7b",
+    "frontend/e2e/__screenshots__/fno8b4-journal-chart-v2-360-dark.png": "b50b2b6804d2a42de70dd87c2321655ca39c97f2a2f22bd14ded5d1d578cacb7",
+    "frontend/e2e/__screenshots__/fno8b4-journal-chart-v2-360-light.png": "6fdb497fb2ebbb38ac54e1c8cf2745872f16f04bc4c06f0bbc4d26b6d1062ebd",
+    "frontend/e2e/__screenshots__/fno8b4-journal-chart-v2-390-dark.png": "cd447b313c8502f9395a5660393a5ba928f44e7d06bd51eb40e04c054710bb20",
+    "frontend/e2e/__screenshots__/fno8b4-journal-chart-v2-390-light.png": "e574269faeb0bdf39abd6674d2209fbae1d86617a9cbc5265dda3709c1ac4e9c",
     # M95 (remade after the owner's review, 14 Nov): the front door's Journal image - one made-up practice trade on
     # "Index A" opened with its notes, every price, amount and R hidden; re-pin after regenerating it (frontend/scripts/front-images/)
     "frontend/public/front/journal.png": "1d6776ec231b55378092daf59c3522b31db3b0531fc88d3d71a244004104a5d2",

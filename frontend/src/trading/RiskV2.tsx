@@ -15,7 +15,7 @@ import { Details, PageFootnote } from "../ui/numbersFirst";
 import { useLiveHidden } from "../settings/useLiveHidden";
 import { TermHint } from "../ui/TermHint";
 import {
-  LOSS_STREAK_CHOICES, drawdownOrderProblem, drawdownSentence, entriesWord, failedText, fieldProblem, guardianLine, lastResumeText, limitDraft,
+  LOSS_STREAK_CHOICES, drawdownOrderProblem, entriesWord, failedText, fieldProblem, guardianLine, lastResumeText, limitDraft,
   limitValue, lossStreakNote, todayRisk,
 } from "./model";
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, FIELD, LABEL, NoteV2, PageTitleV2, ShareBarV2, StateChipV2, TileV2, TilesV2 } from "./PartsV2";
@@ -248,17 +248,6 @@ export default function RiskV2(_props: PageProps = {}) {
                 })}
               </ul>
             )}
-            {/* UX-11 U1: the guardian's sentence on demand, word for word. */}
-            {/* REV-H5: only the drawdown levels that are set are stated; neither set, no sentence. */}
-            {guardian && drawdownSentence(guardian.settings.dd_level_1_pct, guardian.settings.dd_level_2_pct)
-              ? (
-                <Details id="risk.today">
-                  <p className="text-t13 text-fg-muted" data-guardian-sentence>
-                    {drawdownSentence(guardian.settings.dd_level_1_pct, guardian.settings.dd_level_2_pct)}
-                  </p>
-                </Details>
-              )
-              : null /* UX-11b C5: "exits are never blocked" is said once, in the page footnote */}
           </div>
         )}
       </CardV2>
@@ -308,8 +297,7 @@ const EDIT_LIMITS_HERE: boolean = false;
 export function RiskLimitsLinkV2() {
   return (
     <CardV2 title="Your limits" testId="risk-limits-link" tour="risk-limits-link">
-      <p className="text-t13 text-fg-muted">Each check is a switch, off by default.</p>
-      <InPlaceLink to={RISK_LIMITS_PATH} className={`${BUTTON_SECONDARY} mt-space-3 inline-flex w-full items-center justify-center sm:w-auto`}
+      <InPlaceLink to={RISK_LIMITS_PATH} className={`${BUTTON_SECONDARY} inline-flex w-full items-center justify-center sm:w-auto`}
         data-testid="open-risk-limits">Open Settings › Risk limits</InPlaceLink>
     </CardV2>
   );
@@ -326,9 +314,7 @@ function OwnPaperLimitsV2({ paper }: { paper: PaperRiskStatus }) {
   return (
     <CardV2 title="Your paper limits" testId="own-paper-limits">
       <div className="space-y-space-3">
-        <p className="text-t13 text-fg-muted">
-          {none ? "You have not set any. Nothing stops a new paper trade until you do." : "Only the limits you set apply. Not set means no limit."}
-        </p>
+        {none && <p className="text-t13 text-fg-muted">You have not set any.</p>}
         <dl className="grid grid-cols-1 divide-y divide-subtle rounded-control border border-subtle sm:grid-cols-2 sm:divide-y-0">
           {SETUP_LIMIT_FIELDS.map((f) => {
             const text = limitText(f, paper.set, values[f]);
@@ -345,10 +331,6 @@ function OwnPaperLimitsV2({ paper }: { paper: PaperRiskStatus }) {
             {none ? "Set your limits" : "Change your limits"}
           </InPlaceLink>
         </div>
-        {/* UX-11 U1: the second line on demand, word for word. */}
-        <Details id="risk.paper-limits">
-          <p className="text-t13 text-fg-muted">They only stop new paper trades. Closing a trade always works.</p>
-        </Details>
       </div>
     </CardV2>
   );

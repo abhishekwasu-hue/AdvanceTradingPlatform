@@ -31,10 +31,10 @@ import {
 } from "./basketModel";
 import { PracticeFrame } from "./OrderTicketV2";
 import { StrategyCompareV2 } from "./CompareV2";
-import { ExplainV2, RiskLineV2, useRiskBudget } from "./InsightsV2";
+import { RiskLineV2, useRiskBudget } from "./InsightsV2";
 import { InPlaceLink } from "../inplace/InPlaceLink";
 import { useInPlaceOpen } from "../inplace/context";
-import { riskLine, structureOf, type RiskBudget, type RiskLine } from "./insights";
+import { riskLine, type RiskBudget, type RiskLine } from "./insights";
 import { eventLine, legLiquidity, liquidityLine, marginLine } from "./riskParts";
 import { RiskChecksV2, useEventRisk } from "./RiskPartsV2";
 import { TicketClock, basketBlocks, basketSurfaces, cardSurfaces } from "./ticketMetrics";
@@ -277,7 +277,7 @@ export default function BasketPanelV2({ open, onClose, chain, store = defaultBas
     const built = readyStrategy(name, { underlying: chain.symbol, expiry: base.expiry, rows: base.rows, around: pick, settings, next });
     if (built.problem) { setNote({ tone: "warn", text: built.problem }); return; }
     store.replace(built.legs);
-    setNote({ tone: "done", text: `${name} around ${formatNumber(pick, 0)}: ${built.legs.length} leg${built.legs.length === 1 ? "" : "s"}. Edit any leg before you execute.` });
+    setNote({ tone: "done", text: `${name} around ${formatNumber(pick, 0)}: ${built.legs.length} leg${built.legs.length === 1 ? "" : "s"}.` });
   }
 
   function moveStrike(id: string, strike: number) {
@@ -401,7 +401,7 @@ export default function BasketPanelV2({ open, onClose, chain, store = defaultBas
     store.replace(legsOf(s));
     if (s.product) setProduct(s.product);
     setTool(null);
-    setNote({ tone: "done", text: `Loaded "${s.name}". Prices are the ones saved; the confirm step reads the live ones.` });
+    setNote({ tone: "done", text: `Loaded "${s.name}".` });
   }
 
   async function remove(id: string) {
@@ -660,7 +660,7 @@ export function BasketBody({ legs, numbers, problems, settings, settingsFailed =
         <section aria-label="Legs" className="space-y-space-2">
           {legs.length === 0 && (
             <p className="rounded-control bg-surface-2 px-space-3 py-space-3 text-t13 text-fg-muted" data-basket="empty" data-empty>
-              No legs yet. Tap a price on the chain, or pick a ready strategy.
+              No legs yet.
             </p>
           )}
           <ol className="space-y-space-2" data-basket="legs">
@@ -730,12 +730,12 @@ export function BasketBody({ legs, numbers, problems, settings, settingsFailed =
                     </>
                   )}
                   {hedge && !pair && (
-                    <Figure label="Margin (estimate)" testId="margin" hint="margin" sub={`${hedge.with_hedge.basis}${hedge.hedged ? " With the hedge legs." : ""}`}>
+                    <Figure label="Margin (estimate)" testId="margin" hint="margin" sub={hedge.with_hedge.value === null ? hedge.with_hedge.basis : undefined}>
                       {hedge.with_hedge.value !== null ? moneyText(hedge.with_hedge.value) : "From your broker"}
                     </Figure>
                   )}
                   {hedge?.without_hedge && (
-                    <Figure label="Without the hedge legs" testId="margin-unhedged" sub={hedge.without_hedge.basis}>
+                    <Figure label="Without the hedge legs" testId="margin-unhedged" sub={hedge.without_hedge.value === null ? hedge.without_hedge.basis : undefined}>
                       {hedge.without_hedge.value !== null ? moneyText(hedge.without_hedge.value) : "From your broker"}
                     </Figure>
                   )}
@@ -747,8 +747,7 @@ export function BasketBody({ legs, numbers, problems, settings, settingsFailed =
                     ))}
                   </dl>
                 )}
-                {hedge && <p className="text-t12 text-fg-muted">{hedge.note} {numbers.disclaimer}</p>}
-                <ExplainV2 testId="basket" underlying={underlying} greeks={g ?? null} structure={structureOf(legs)} />
+                {hedge && <p className="text-t12 text-fg-muted">{numbers.disclaimer}</p>}
               </>
             )}
           </section>
@@ -766,7 +765,7 @@ export function BasketBody({ legs, numbers, problems, settings, settingsFailed =
         {tool === "load" && (
           <section aria-label="Saved baskets" className="space-y-space-2 rounded-control border border-subtle p-space-3" data-basket="load">
             {!saved && <p className="text-t13 text-fg-muted">Loading your saved baskets…</p>}
-            {saved && Object.keys(saved.items).length === 0 && <p className="text-t13 text-fg-muted">Saved baskets show here.</p>}
+            {saved && Object.keys(saved.items).length === 0 && <p className="text-t13 text-fg-muted">No saved baskets.</p>}
             <ul className="space-y-space-1">
               {saved && Object.entries(saved.items).map(([id, s]) => (
                 <li key={id} className="flex items-center justify-between gap-space-2" data-saved={id}>
@@ -950,7 +949,7 @@ export function ConfirmView({ preview: p, busy, onBack, onPlace, budget, checks,
             {p.smart && <SmartConfirmV2 smart={p.smart} />}
             <dl className="rounded-control border border-subtle px-space-3" data-basket="confirm-totals">
               {!p.smart && (
-                <Figure label="Total margin (estimate)" testId="total-margin" sub={hedge ? `${hedge.with_hedge.basis} ${hedge.note}` : undefined}>
+                <Figure label="Total margin (estimate)" testId="total-margin" sub={hedge && hedge.with_hedge.value === null ? hedge.with_hedge.basis : undefined}>
                   {hedge && hedge.with_hedge.value !== null ? moneyText(hedge.with_hedge.value) : "From your broker"}
                 </Figure>
               )}

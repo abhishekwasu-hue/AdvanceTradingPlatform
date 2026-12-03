@@ -110,7 +110,7 @@ test.describe("v2 portfolio 1440 desktop", () => {
     const block = page.locator("[data-block='allocation']");
     await expect(block).toContainText("All cash.");
     await expect(block.getByRole("link", { name: "Find setups" })).toHaveAttribute("href", "/screener");
-    await expect(page.locator("[data-block='booked']")).toContainText("once you have closed two trades");
+    await expect(page.locator("[data-block='booked']")).toContainText("No booked P&L yet.");
   });
 });
 

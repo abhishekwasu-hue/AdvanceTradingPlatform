@@ -4,7 +4,7 @@ import { CardV2, EmptyStateV2, LoadFailedV2, LoadingRowsV2 } from "../dashboard/
 import type { CostMeter, CostPeriod } from "../types";
 import { Chip } from "../ui/Chip";
 import { Details } from "../ui/Details";
-import { EMPTY, formatDateIST, formatINR, formatNumber } from "../ui/format";
+import { EMPTY, formatINR, formatNumber } from "../ui/format";
 import { Signed } from "../ui/Signed";
 
 /**
@@ -80,16 +80,11 @@ function PerTrade({ mode, p }: { mode: string; p: CostPeriod }) {
 }
 
 export function CostMeterView({ data }: { data: CostMeter }) {
-  if (data.modes.length === 0) return <EmptyStateV2 text="Your charges show here once a trade closes this year." />;
+  if (data.modes.length === 0) return <EmptyStateV2 text="No charges this year yet." />;
   return (
     <div className="space-y-space-4">
       {data.modes.map((m) => <ModeBlock key={m.mode} {...m} />)}
       <Details id="positions.cost-meter">
-        <p>Charges against your gross P&L, from your own closed trades.</p>
-        <p>{`This year runs from ${formatDateIST(data.year_start)} to 31 March (IST); this month from ${formatDateIST(data.month_start)}.`}</p>
-        <p>Gross P&L is before charges; net P&L is after them. Paper and live trades are counted apart.</p>
-        <p>Charges come from your uploaded contract notes where a trade matched one; otherwise they are ATP's estimate.</p>
-        <p>Charges of gross profit is shown only when the gross P&L is a profit.</p>
         {data.modes.map(({ mode, year }) => <PerTrade key={mode} mode={mode} p={year} />)}
       </Details>
     </div>

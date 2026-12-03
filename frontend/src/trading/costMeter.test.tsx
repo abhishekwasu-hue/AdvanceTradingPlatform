@@ -55,15 +55,14 @@ describe("Cost of trading", () => {
 
   it("no closed trade: one affirmative line, no figures", () => {
     const html = renderToStaticMarkup(<CostMeterView data={{ ...DATA, modes: [] }} />);
-    expect(text(html)).toContain("Your charges show here once a trade closes this year.");
+    expect(text(html)).toContain("No charges this year yet.");
     expect(html).not.toContain("<table");
   });
 
-  it("one short visible line; the method in Details", () => {
+  it("one short visible line; no method text (PROSE-2)", () => {
     const html = renderToStaticMarkup(<CostMeterView data={DATA} />);
     const lines = [...outside(html).matchAll(/<p[^>]*>([\s\S]*?)<\/p>/g)].map((m) => text(m[1]));
     expect(cardTextProblems([{ card: "Cost of trading", lines }])).toEqual([]);
-    expect(text(html)).toContain("Gross P&L is before charges");
     expect(html).toContain('data-cost-whole="PAPER"');
     expect(html).not.toMatch(/\b(buy|sell|target|stop-loss)\b/i);
   });

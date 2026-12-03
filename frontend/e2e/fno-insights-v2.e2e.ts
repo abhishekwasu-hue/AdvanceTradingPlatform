@@ -181,8 +181,6 @@ test.describe("F&O 8b slice 1 flows", () => {
     await expect(line).toContainText("That is more than your risk per trade of ₹5,000 (1%).");
     await expect(ticket.locator("[data-risk-checks='ticket']")).toContainText("It does not hold back the order or any exit.");
     await expect(ticket.locator("[data-ticket='place']")).toBeEnabled();
-    await ticket.locator("[data-explain='ticket'] summary").tap();
-    await expect(ticket.locator("[data-explain-structure='long_call']")).toContainText("Long call");
     await ticket.locator("[data-ticket='place']").tap();
     await expect(ticket.locator("[data-ticket='result']")).toContainText("Placed in practice mode");
     expect(seen.posts.filter((p) => p.url.endsWith("/paper/fno/order"))).toHaveLength(1);

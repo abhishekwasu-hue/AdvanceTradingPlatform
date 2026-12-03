@@ -199,7 +199,6 @@ describe("M62 statistics", () => {
     expect(t).toContain("1 outside ATP");
     expect(t).toContain("S1");
     expect(t).toContain("+₹67");                      // S1's expectancy 66.67 in whole rupees
-    expect(out).toContain('aria-label="Help: How these are worked out"');
     expect(t).not.toMatch(/\b(should|recommend\w*|best|buy|sell)\b/i);
   });
 
@@ -227,8 +226,7 @@ describe("M62 weekly review", () => {
     expect(t).toContain("What you tagged most");
     expect((out.match(/data-week-row=/g) ?? []).length).toBe(3);   // 2 ATP trades + 1 outside ATP
     expect(t).toContain("Outside ATP");
-    expect(componentHelp(DEMO_SCORE.components[1])).toContain("Early exit (closed by hand between the stop and the first target)");
-    expect(componentHelp(DEMO_SCORE.components[1])).toContain("Weight 25% of the score");
+    expect(componentHelp(DEMO_SCORE.components[1])).not.toMatch(/Weight|of the score/);   // PROSE-2: no scoring method
   });
 
   it("counts his tags and the detector's that were not dismissed", () => {

@@ -7,7 +7,6 @@ import { basketAsk } from "../fno/basketModel";
 import { basketOn } from "../fno/desk";
 import { moneyText } from "../fno/ticketModel";
 import { EMPTY, formatNumber } from "../ui/format";
-import { Details } from "../ui/Details";
 
 /**
  * Owner fix T1-4 (24 Oct): the spread builder of the Option-seller layout - the sold leg and its hedge as ONE group
@@ -55,8 +54,7 @@ export function SpreadBuilderV2({ underlying, legs, spot, product = null, onOpen
     return (
       <div className="space-y-space-2" data-panel-body="basket" data-spread-builder="empty">
         <p className="py-space-2 text-t13 text-fg-muted" data-empty="basket-empty">
-          Build a spread on {underlying}: tap a price on the option chain and choose Add to basket - the leg you sell and the leg that
-          protects it (bought further out). They are placed and shown as one group.
+          Your basket on {underlying} is empty.
         </p>
         {onOpen && <OpenButton onOpen={onOpen} label="Open the basket" />}
       </div>
@@ -99,19 +97,10 @@ export function SpreadBuilderV2({ underlying, legs, spot, product = null, onOpen
       {naked.length > 0 && (
         <p role="alert" className="flex items-start gap-space-2 rounded-control bg-warn-tint px-space-3 py-space-2 text-t13 text-warn" data-spread="unhedged">
           <TriangleAlert size={16} aria-hidden className="mt-0.5 shrink-0" />
-          The sold {naked.map((k) => formatNumber(k, 0)).join(", ")} has no hedge: its loss has no limit. Add a bought leg of the same type to cap it.
+          The sold {naked.map((k) => formatNumber(k, 0)).join(", ")} has no hedge: its loss has no limit.
         </p>
       )}
       {problem && <p className="text-t13 text-fg-muted" data-spread="problem">{problem}</p>}
-      <Details id="terminal.spread" className="mt-0">
-        <p data-spread="sequence">
-          Placed one after another: the hedge (buy) first, then the sell. On exit the sold leg closes first, then the hedge.
-          If a leg does not go through you are told at once, with "Complete the leg" or "Exit the filled leg".
-        </p>
-        <p data-spread="exits">
-          Next, under &quot;Exits for this strategy&quot;, you can set an overall stop-loss and target for the whole spread (the spot level by default).
-        </p>
-      </Details>
       {onOpen && <OpenButton onOpen={onOpen} label="Review and place" />}
     </div>
   );

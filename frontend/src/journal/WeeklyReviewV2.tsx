@@ -5,7 +5,7 @@ import { chipClass } from "../ui/Chip";
 import { ErrorState } from "../ui/ErrorState";
 import { formatDateIST, formatNumber } from "../ui/format";
 import { HelpPopover } from "../ui/HelpPopover";
-import { COMPONENT_LABELS, TAG_HELP, tagLabel } from "./format";
+import { COMPONENT_LABELS, tagLabel } from "./format";
 import { PnlV2, RV2 } from "./JournalPartsV2";
 import { mostTagged } from "./journalModel";
 import type { AcceptedWarningRow, DisciplineScore, EntryKind, JournalWeekV2, ScoreComponent } from "./types";
@@ -18,10 +18,9 @@ import type { AcceptedWarningRow, DisciplineScore, EntryKind, JournalWeekV2, Sco
 export type WeekState = { status: "loading" } | { status: "error"; error: unknown } | { status: "ok"; data: JournalWeekV2 };
 
 export function componentHelp(c: ScoreComponent): string {
-  const tags = c.tags.map((t) => `${tagLabel(t)} (${(TAG_HELP[t] ?? "").replace(/\.$/, "").toLowerCase() || "a behaviour tag"})`);
-  const clean = c.clean_pct == null ? "no decisions yet" : `${formatNumber(c.clean_pct, 0)}% of the week's decisions had none of them`;
-  return `The share of the week's decisions with none of these tags: ${tags.join("; ")}. This week: ${clean}`
-    + `${c.flagged ? `, ${formatNumber(c.flagged)} flagged` : ""}. Weight ${formatNumber(c.weight_share * 100, 0)}% of the score.`;
+  // PROSE-2 (owner 3 Dec): a plain one-line meaning - the tags and this week's numbers, no scoring method.
+  const clean = c.clean_pct == null ? "no decisions yet" : `${formatNumber(c.clean_pct, 0)}% of decisions without these tags`;
+  return `${c.tags.map(tagLabel).join(", ")}. This week: ${clean}${c.flagged ? `, ${formatNumber(c.flagged)} flagged` : ""}.`;
 }
 
 export function ScoreCardV2({ score }: { score: DisciplineScore }) {

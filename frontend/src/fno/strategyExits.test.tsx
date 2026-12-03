@@ -138,15 +138,11 @@ describe("F4 / F7: one UI per concept, one short line and the rest in Details", 
     expect(sheetSource).toContain("<OptionCards name=\"combined-trailing\"");
   });
 
-  it("the section's body is one short line; the longer explanations sit once in Details", () => {
+  it("PROSE-2: the section's body is one short word; no explanation text", () => {
     const html = renderToStaticMarkup(<StrategyExitsV2 form={form({ trailKind: "LOCK" })} onChange={noop} legCount={2} />);
-    expect(html.match(/data-details=/g)).toHaveLength(1);
-    const outside = text(html.replace(/<details[\s\S]*<\/details>/, ""));
-    expect(outside).toContain("Optional. All legs exit together, sold legs first.");
+    const outside = text(html);
+    expect(outside).toContain("Optional.");
     expect(outside).not.toContain("never back");
     expect(outside).not.toContain("Leave it empty");
-    const inside = text(html.match(/<details[\s\S]*<\/details>/)?.[0] ?? "");
-    expect(inside).toContain("The stop only moves your way, never back.");
-    expect(inside).toContain("When the legs fill, all 2 legs exit together");
   });
 });

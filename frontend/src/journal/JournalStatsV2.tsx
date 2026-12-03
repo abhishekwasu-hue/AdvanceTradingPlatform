@@ -4,7 +4,6 @@ import { TilesV2, TileV2 } from "../trading/PartsV2";
 import { chipClass } from "../ui/Chip";
 import { ErrorState } from "../ui/ErrorState";
 import { formatINR, formatNumber, formatPct } from "../ui/format";
-import { HelpPopover } from "../ui/HelpPopover";
 import { ResponsiveTable, type Column } from "../ui/ResponsiveTable";
 import { SubTabs } from "../ui/SubTabs";
 import { PnlV2, RV2 } from "./JournalPartsV2";
@@ -82,21 +81,9 @@ export function JournalStatsV2({ state, onRetry }: { state: StatsState; onRetry:
   const groups: Row[] = (by === "setup" ? d.by_setup.map((g) => ({ ...g, name: g.setup }))
     : by === "timeframe" ? d.by_timeframe.map((g) => ({ ...g, name: g.timeframe }))
       : d.by_weekday.map((g) => ({ ...g, name: g.weekday })));
-  const help = (
-    <HelpPopover title="How these are worked out">
-      <ul className="list-disc space-y-space-1 pl-space-4">
-        <li>Win rate: closed trades with a profit, out of all closed trades.</li>
-        <li>Profit factor: the total of the profits divided by the total of the losses (none without a loss).</li>
-        <li>Expectancy: the net P&amp;L per closed trade, after charges.</li>
-        <li>R: the net P&amp;L divided by the amount at risk from entry to the first stop.</li>
-        <li>MAE / MFE: the furthest the price went against / for the trade while open, where it was stored.</li>
-        <li>A multi-leg structure counts once. Weekdays are India time.</li>
-      </ul>
-    </HelpPopover>
-  );
   return (
     <div className="space-y-space-4" data-journal-stats-v2>
-      <CardV2 title={<span className="inline-flex items-center gap-space-1">Statistics{help}</span>} testId="journal-stats"
+      <CardV2 title="Statistics" testId="journal-stats"
         badge={d.totals.outside_atp ? <span className={chipClass({ tone: "warn" })} data-outside-count>{formatNumber(d.totals.outside_atp)} outside ATP</span> : undefined}>
         {d.totals.trades === 0 ? <EmptyStateV2 text="No trades match these filters." /> : <StatsTilesV2 t={d.totals} />}
       </CardV2>

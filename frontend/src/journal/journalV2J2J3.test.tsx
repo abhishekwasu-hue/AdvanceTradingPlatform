@@ -40,7 +40,7 @@ describe("P2-8 J2 check-in", () => {
     expect(out).toMatch(/aria-pressed="true"[^>]*>calm</);
     expect(out).toMatch(/aria-pressed="true"[^>]*>4</);
     expect(t).not.toContain("Did I follow my plan?");
-    expect(t).toContain("Only you see this. Skip any field.");
+    expect(t).toContain("Only you see this.");
     expect(out).toContain('value="Buyer area"');                                  // the setup name suggested from his strategy
   });
 
@@ -113,7 +113,7 @@ describe("P2-8 J3 reviews", () => {
     expect(out).toContain('value="keep the stop"');
     const empty = text(html(<WeeklyExtrasV2 state={{ status: "ok", data: { ...w, lines: [], feelings: [], notable: [] } }} onRetry={() => undefined}
       onOpen={() => undefined} onAnswer={async () => undefined} />));
-    expect(empty).toContain("Check in on a trade to see this part.");
+    expect(empty).toContain("No check-ins yet.");
   });
 
   it("monthly: week by week, by setup, and a Print button", () => {

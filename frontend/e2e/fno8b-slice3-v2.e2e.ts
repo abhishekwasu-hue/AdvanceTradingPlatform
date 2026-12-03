@@ -351,7 +351,6 @@ test.describe("8b slice 3 flows", () => {
     }
     page.off("request", onRequest);
     expect(duringHelp).toEqual([]);                                                                 // a help mark sends no request
-    await expect(cockpit).toContainText("each position keeps its own Exit below");
     const journal = page.locator("[data-block='fno-journal']");
     await expect(journal).toContainText("From your signal: Made-up setup");
     await expect(journal).toContainText("The pullback reached a seller area");

@@ -43,14 +43,14 @@ describe("AUD-T1: My day in one card", () => {
     expect(html).toContain("No stop set");
   });
 
-  it("since the last session: each line once; the explanation sits in Details", () => {
+  it("since the last session: each line once; no explanation lines", () => {
     const d = day([pos(1), pos(2)], { gaps: [{ underlying: "NIFTY", session: "2026-10-29", gap_pct: 0.4, text: "NIFTY opened 0.40% above the previous close today." }],
       events: ["Today: RBI policy.", "Today: RBI policy."], areas: [] });
     expect(sinceLines(d)).toEqual(["NIFTY opened 0.40% above the previous close today.", "Today: RBI policy."]);
     const html = render(d);
     expect(html).toContain("Since the last session");
     expect(html.match(/Today: RBI policy\./g)).toHaveLength(1);
-    expect(html).toMatch(/data-details="today.my-day"[\s\S]*Watch at 50% or less, near invalidation at 25% or less/);
+    expect(html).not.toContain("Watch at 50% or less");                      // PROSE-2: no how-it-is-read text
   });
 
   it("every visible line stays within the text budget", () => {

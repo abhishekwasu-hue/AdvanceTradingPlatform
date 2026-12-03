@@ -19,7 +19,7 @@ import { useChainTrading } from "./ChainTradingV2";
 import { CandleSnapshotV2 } from "./CandleSnapshotV2";
 import CockpitV2, { type CockpitApi } from "./CockpitV2";
 import type { CockpitUnit } from "./cockpit";
-import { DESK_NOTE, PANELS, chainAround, deskUnderlyings, heldOn, type DeskPanel } from "./desk";
+import { PANELS, chainAround, deskUnderlyings, heldOn, type DeskPanel } from "./desk";
 import { heldKey } from "./ticketModel";
 import { SubTabs } from "../ui/SubTabs";
 
@@ -154,7 +154,6 @@ export default function CockpitDeskV2({ units, alertsOn, deskApi = defaultApi, c
                 chain={{ symbol: focus.underlying, live, expiries, loadChain: (e) => api.optionChainLive(focus.underlying, e) }} />
             </CardV2>
           </div>
-          <p className="text-t12 text-fg-muted">{DESK_NOTE}</p>
         </div>
       </div>
       {trading.layer}

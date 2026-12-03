@@ -96,7 +96,6 @@ export function IncompleteCardV2({ item, secondsLeft, busy, onAnswer, note, ltp 
               Keep them
             </button>
           </div>
-          <p className="text-t13 text-fg-muted">Closing goes sold legs first, then the hedges. Each leg can also be closed with Exit now.</p>
         </>
       ) : (
         <p className="text-t14 text-fg" data-incomplete-part="progress">{STATE_TEXT[item.state] ?? item.message}</p>

@@ -158,7 +158,7 @@ export function WeeklyExtrasV2({ state, onRetry, onOpen, onAnswer }: {
       {(d) => (
         <>
           <GateNoteV2 gate={d.gate} />
-          {d.lines.length > 0 ? <Lines lines={d.lines} /> : <EmptyStateV2 text="Check in on a trade to see this part." />}
+          {d.lines.length > 0 ? <Lines lines={d.lines} /> : <EmptyStateV2 text="No check-ins yet." />}
           <DoneWell text={d.done_well} />
           {d.feelings.length > 0 && <ResponsiveTable caption="Results by feeling before" columns={RESULT_COLUMNS("Feeling")} rows={d.feelings} rowKey={(r) => String(r.value)} phone="stack" />}
           {d.confidence.length > 0 && <ResponsiveTable caption="Results by confidence" columns={RESULT_COLUMNS("Confidence")} rows={d.confidence} rowKey={(r) => String(r.value)} phone="stack" />}

@@ -260,12 +260,11 @@ export function SignalRow({ s }: { s: BotSignal }) {
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-space-2 gap-y-space-1">
           <span className="text-t14 font-semibold text-fg">{s.symbol}</span>
           {side && <Chip tone={side.tone} variant="meaning">{side.word}</Chip>}
-          {s.timeframe && <span className="text-t13 text-fg-muted">{s.timeframe}</span>}
         </div>
         <span className="shrink-0"><Chip tone={outcome.tone} variant="meaning">{outcome.word}</Chip></span>
       </div>
       <p className="mt-space-1 text-t12 text-fg-muted tabular-nums">
-        {s.bar_end ? formatDateTimeIST(s.bar_end) : "–"}{s.mode ? ` · ${s.mode === "LIVE" ? "Live" : "Paper"}` : ""}
+        {s.timeframe ? `${s.timeframe} · ` : ""}{s.bar_end ? formatDateTimeIST(s.bar_end) : "–"}{s.mode ? ` · ${s.mode === "LIVE" ? "Live" : "Paper"}` : ""}
       </p>
       {s.text && <p className="mt-space-1 break-words text-t13 text-fg" data-signal-text>{s.text}</p>}
       {s.reason && (

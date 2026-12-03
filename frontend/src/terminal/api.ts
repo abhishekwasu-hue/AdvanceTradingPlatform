@@ -38,6 +38,28 @@ export interface OrderRow {
   /** The linked position's real state (the order's own state stays POSITION_OPEN after an exit); absent without a trade. */
   position_closed?: boolean | null;
   exit_reason?: string | null;
+  /** Owner 3 Dec: the exit's own time / price (shown as its own Executed row); `exit_only`: an earlier day's entry
+   * listed only because its position closed today (its exit row shows, the entry does not). */
+  exit_time?: string | null;
+  exit_price?: number | null;
+  exit_only?: boolean;
+}
+
+/** One line of the Terminal's order book: an order as placed, or the exit of its position (booked on the trade, never
+ * as a new order) shown as its own filled order - the opposite side, the order's quantity, the exit's time and reason. */
+export interface BookRow { key: string; kind: "entry" | "exit"; order: OrderRow; direction: string; time: string; group: OrderGroup }
+
+export function orderBookRows(rows: readonly OrderRow[]): BookRow[] {
+  const out: BookRow[] = [];
+  const exited = new Set<number>();
+  for (const o of rows) {
+    if (!o.exit_only) out.push({ key: `o${o.id}`, kind: "entry", order: o, direction: o.direction, time: o.created_at, group: orderGroup(o.status) });
+    if (o.position_closed && o.exit_time && o.trade_id != null && !exited.has(o.trade_id)) {
+      exited.add(o.trade_id);
+      out.push({ key: `x${o.trade_id}`, kind: "exit", order: o, direction: o.direction === "LONG" ? "SHORT" : "LONG", time: o.exit_time, group: "executed" });
+    }
+  }
+  return out.sort((a, b) => Date.parse(b.time) - Date.parse(a.time));
 }
 
 export interface OrderEvent { id: number; from_status: string | null; to_status: string; detail: string; created_at: string }

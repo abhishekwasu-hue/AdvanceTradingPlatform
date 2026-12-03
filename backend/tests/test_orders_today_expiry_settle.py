@@ -199,3 +199,28 @@ def test_settlement_value_rules():
     assert X.settlement_value("PE", 22000.0, 22150.5) == 0.0
     assert X.settlement_value("FUT", None, 22150.5) == 22150.5
     assert X.settlement_value("CE", None, 22150.5) is None
+
+
+def test_the_order_book_carries_each_exit_and_lists_an_earlier_days_position_closed_today():
+    """Owner 3 Dec ("Auto closed trade not displaying in order tab"): the exit's time / price ride on the order row, and
+    `?today=true` also lists an earlier day's entry whose position closed today (exit_only) - once per trade."""
+    who = _who("exitrows")
+    start = trading_day_start()
+    if datetime.now(UTC) < start + timedelta(minutes=2):
+        return
+    shut = start + timedelta(minutes=1)
+    today_t = _trade(who, symbol="SENSEX 83800 CE 03 DEC 26", exit_time=shut, exit_price=5.0, exit_reason="Premium floor - whole basket")
+    old_t = _trade(who, symbol="SENSEX 84600 CE 03 DEC 26", entry_time=start - timedelta(hours=20), exit_time=shut, exit_price=6.8,
+                   exit_reason="Exit the whole group (live price)")
+    held_t = _trade(who, symbol="NIFTY 25600 CE 08 DEC 26", entry_time=start - timedelta(hours=20))
+    o_today = _order(who, trade_id=today_t, created_at=start + timedelta(seconds=30))
+    o_old = _order(who, trade_id=old_t, created_at=start - timedelta(hours=20))
+    o_old2 = _order(who, trade_id=old_t, created_at=start - timedelta(hours=21))
+    o_held = _order(who, trade_id=held_t, created_at=start - timedelta(hours=20))
+    rows = client.get("/api/orders", headers=who["headers"], params={"mine": "true", "today": "true"}).json()
+    by = {o["id"]: o for o in rows}
+    assert by[o_today]["exit_price"] == 5.0 and by[o_today]["exit_time"] and by[o_today]["exit_only"] is False
+    assert by[o_old]["exit_only"] is True and by[o_old]["exit_reason"] == "Exit the whole group (live price)"
+    assert o_old2 not in by and o_held not in by                    # one row per closed trade; an open old one is not listed
+    plain = {o["id"] for o in client.get("/api/orders", headers=who["headers"], params={"mine": "true"}).json()}
+    assert {o_today, o_old, o_old2, o_held} <= plain                # the full ledger is unchanged

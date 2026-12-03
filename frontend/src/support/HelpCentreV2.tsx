@@ -33,7 +33,7 @@ export function SupportContactV2({ contact }: { contact: SupportContact | null }
     const when = opensAt(contact.next_open);
     return (
       <p className="text-t13 text-fg-muted" data-support-contact="closed">
-        Chat and e-mail support is open while the market is open{when ? ` - next on ${when}` : ""}. You can report a problem at any time.
+        Chat and e-mail support is open while the market is open{when ? ` - next on ${when}` : ""}.
       </p>
     );
   }
@@ -114,7 +114,6 @@ export default function HelpCentreV2() {
       <div className="flex flex-col gap-space-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <h2 className="text-t15 font-semibold text-fg">Help centre</h2>
-          <p className="mt-space-1 text-t13 text-fg-muted">How to use each page, and what the words mean.</p>
         </div>
         <button type="button" className={`${ACTION} self-start`} onClick={() => { setReportLoaded(true); setReportOpen(true); }} data-report-open>
           <TriangleAlert size={16} aria-hidden /> Report a problem

@@ -55,7 +55,6 @@ export default function SupportDialog({ open, onOpenChange, onFeedback }: {
       title={<span className="inline-flex items-center gap-2"><LifeBuoy size={16} aria-hidden="true" /> Help</span>}
     >
       <div className="space-y-3">
-        <Details id="support.about" className="mt-0"><p>How-to answers from the help pages and the legal pages. The help desk cannot see your account, give trading advice or touch orders.</p></Details>
         <ShowGetStartedV2 onDone={() => onOpenChange(false)} />
         {turns.length === 0 && (
           <ul className="flex flex-wrap gap-1.5" aria-label="Suggested questions">

@@ -3,8 +3,6 @@ import { useEffect, useId, useRef, useState } from "react";
 import { api } from "../api/client";
 import { ApiError } from "../api/errors";
 import { LINK_PRIMARY, LINK_SECONDARY } from "../dashboard/CardV2";
-import { formatDateIST } from "../ui/format";
-import { Details } from "../ui/numbersFirst";
 import type { ByokProviderName } from "../types";
 import { BYOK_CHANGED_EVENT, PROVIDER_NAMES, checkPastedKey } from "./detect";
 import { KEY_GUIDES, VISION_CARD_GUIDES, fixFor, guideFor, guideTags, type KeyGuide } from "./guides";
@@ -25,8 +23,6 @@ import type { AiProviderName } from "./keyFormats";
  *   train on free keys" - and, in its guide, the provider's one-line data term. With the paste helper (the Vision card's
  *   path, no `ai_one_key`) the list is the three that card takes, as before.
  */
-
-export const EXPLAINER = "An API key is like a password that lets AiAlgoDesk use an AI service on your account. Free keys take about 2 minutes to create.";
 
 
 type Outcome = { ok: true; text: string } | { ok: false; text: string; fix: string | null };
@@ -68,8 +64,6 @@ export default function KeyGuidesV2({ pasteHelper = true, startOpen = null }: Ke
         <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-brand/10 text-brand"><KeyRound size={20} /></span>
         <div className="min-w-0">
           <h2 id="key-guides-title" className="text-t15 font-semibold text-fg">Get an AI key</h2>
-          {/* UX-11 U1: the explainer on demand, word for word. */}
-          <Details id="key-guides.explainer"><p data-explainer>{EXPLAINER}</p></Details>
         </div>
       </div>
 
@@ -155,7 +149,7 @@ function Guide({ guide, byokOn, onSwitch, pasteHelper }: { guide: KeyGuide; byok
       {!pasteHelper && (
         <div className="space-y-space-1 rounded-control border border-subtle p-space-3 text-t13 text-fg-muted" data-provider-terms>
           <p className="flex items-start gap-space-2"><ShieldAlert size={14} aria-hidden className="mt-0.5 shrink-0" /><span>{tags.privacy}</span></p>
-          {!tags.vision && <p data-no-vision>{guide.name} does not read charts here. Chart analysis needs Google Gemini, Claude, OpenAI, OpenRouter, Mistral or Cloudflare Workers AI.</p>}
+          {!tags.vision && <p data-no-vision>{guide.name} does not read charts here.</p>}
         </div>
       )}
 
@@ -173,9 +167,6 @@ function Guide({ guide, byokOn, onSwitch, pasteHelper }: { guide: KeyGuide; byok
         </ul>
       </details>
 
-      <p className="text-t12 text-fg-muted" data-checked-on={guide.checked_on}>
-        Last checked against {guide.name}&apos;s own page on {formatDateIST(guide.checked_on)}. If a button has moved, the provider changed its page.
-      </p>
     </div>
   );
 }

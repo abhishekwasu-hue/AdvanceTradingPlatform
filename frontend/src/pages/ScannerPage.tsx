@@ -28,7 +28,6 @@ import { WatchlistPicker } from "../screener/WatchlistPicker";
 import { splitSymbols } from "../screener/watchlists";
 import { useFeatures } from "../ui/useFeatures";
 import type { PageProps } from "../routes";
-import { Details } from "../ui/Details";
 
 const STRUCTURE_TYPES = Object.keys(STRUCTURE_FILTER_LABELS) as StructureFilterType[];
 const OPTION_TYPES = Object.keys(OPTION_FILTER_LABELS) as OptionFilterType[];
@@ -198,9 +197,9 @@ export default function ScannerPage({ embedded = false }: PageProps & { embedded
 
   return (
     <div className="space-y-4">
-      {!embedded && <PageHeader title="Market Scanner" description="Filter a watchlist by indicator conditions (same building blocks as the Strategy Builder), price-action structure, and option-chain signals - only symbols clearing every configured filter are returned." />}
+      {!embedded && <PageHeader title="Market Scanner" />}
 
-      <DataSourceBar source={source} note="Option-chain filters read the broker's live chain in Broker mode and a sample chain otherwise." />
+      <DataSourceBar source={source} />
       {readableWarnings(dataWarnings).map((w, i) => <div key={i} className="text-xs text-warn">{w}</div>)}
       <Disclaimer kind="signals" />
 
@@ -212,7 +211,6 @@ export default function ScannerPage({ embedded = false }: PageProps & { embedded
             {aiBusy ? "Planning…" : "Plan filters with AI"}
           </button>
         </div>
-        <Details id="scanner.describe-ai" className="mt-2"><p>The AI only translates your words into the filters below (same building blocks as the Strategy Builder); you review them and press Run. Without an AI key (Settings → AI) the built-in parser is used.</p></Details>
         {aiPlan && (
           <div className="mt-2 text-xs space-y-1">
             <div className="text-fg">{aiPlan.explanation}</div>
@@ -259,7 +257,7 @@ export default function ScannerPage({ embedded = false }: PageProps & { embedded
 
       <Card title="Price-action / structure filters">
         <label className="mb-2 flex flex-wrap items-center gap-2 text-xs text-fg-muted">
-          Swing window (bars on each side of a swing high or low)
+          Swing window (bars)
           <input
             type="number" min={1} max={20} step={1} inputMode="numeric" aria-label="Swing window"
             className="w-16 rounded bg-surface-2 border border-border px-1.5 py-1 text-xs"
@@ -268,7 +266,6 @@ export default function ScannerPage({ embedded = false }: PageProps & { embedded
           />
           <span>Your own number, 1 to 20.</span>
         </label>
-        <Details id="scanner.swing-window" className="mt-0 mb-2"><p>Needed when a structure filter is added.</p></Details>
         <div className="space-y-1.5">
           {structureFilters.map((f, i) => (
             <div key={i} className="flex flex-wrap items-center gap-2 rounded border border-border bg-surface-2/40 px-2 py-2">
@@ -310,10 +307,6 @@ export default function ScannerPage({ embedded = false }: PageProps & { embedded
       </Card>
 
       <Card title="Option-chain filters">
-        <Details id="scanner.option-chain-filters" className="mt-0 mb-2"><p>
-          A sample option chain is generated per symbol only when at least one option filter is
-          configured. A symbol never fabricates a pass when it has no chain data.
-        </p></Details>
         <div className="space-y-1.5">
           {optionFilters.map((f, i) => (
             <div key={i} className="flex flex-wrap items-center gap-2 rounded border border-border bg-surface-2/40 px-2 py-2">
@@ -391,7 +384,7 @@ export default function ScannerPage({ embedded = false }: PageProps & { embedded
               <button onClick={readWithAi} disabled={aiBusy || !lastRequest} className="rounded border border-border hover:bg-surface-2 px-3 py-1 text-xs text-fg disabled:opacity-50">
                 {aiBusy ? "Reading…" : "AI read of these matches"}
               </button>
-              <span className="text-xs text-fg-muted">Describes each match: the filters it cleared and the regime the platform reads. Not a ranking or advice, never an order.</span>
+              <span className="text-xs text-fg-muted">Not a ranking or advice, never an order.</span>
             </div>
           )}
           {aiRead && (

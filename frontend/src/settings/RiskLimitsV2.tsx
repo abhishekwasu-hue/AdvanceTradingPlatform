@@ -3,7 +3,6 @@ import { ApiError } from "../api/errors";
 import { CardV2, LoadFailedV2, LoadingRowsV2 } from "../dashboard/CardV2";
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, FIELD, LABEL, NoteV2 } from "../trading/PartsV2";
 import { Combobox } from "../ui/Combobox";
-import { Details } from "../ui/Details";
 import type { GlossaryKey } from "../ui/glossary";
 import { TermHint } from "../ui/TermHint";
 import { SWITCHES_OFF, SWITCH_FIELDS, loadSwitches, saveSwitches, type MyLimitSwitches } from "./myLimits";
@@ -85,8 +84,7 @@ export default function RiskLimitsV2({ load = loadRiskLimits, save = saveRiskLim
   return (
     <div className="space-y-space-4" data-testid="risk-limits">
       <CardV2 title="Risk limits" badge={<span className="text-t12 font-medium text-fg-muted" data-testid="risk-limits-count">{onCount(view)}</span>}>
-        <Details id="risk-limits.intro" className="mt-0"><p>Turn on only the checks you want. Off: your order is the lots you type. Exits are never checked.</p></Details>
-        <ul className="mt-space-3 divide-y divide-subtle" data-testid="risk-limits-main">
+        <ul className="divide-y divide-subtle" data-testid="risk-limits-main">
           {main.map((c) => <CheckRow key={c.id} check={c} draft={draft} paper={view.paper?.[c.id]} onChange={setCheck}
             pause={draft.pause} onPause={(pause) => { setDraft({ ...draft, pause }); setNote(null); }} />)}
         </ul>
@@ -111,7 +109,6 @@ export default function RiskLimitsV2({ load = loadRiskLimits, save = saveRiskLim
                 <span className="min-w-0 text-t14 font-medium text-fg">{f.label}</span>
                 <Switch on={switches[f.key]} label={f.label} onChange={(on) => { setSwitches({ ...switches, [f.key]: on }); setNote(null); }} />
               </div>
-              <Details id={`risk-limits.${f.key}`} label="What it does" className="mt-space-1"><p>{f.help}</p></Details>
             </li>
           ))}
           {/* M68 PR-5 (TS1-052, owner decision D3): Not set = allowed; only his own "Not allowed" holds a bot's entry back */}
@@ -120,9 +117,6 @@ export default function RiskLimitsV2({ load = loadRiskLimits, save = saveRiskLim
             <Combobox id="risk-limits-opposite" label="Two bots on opposite sides of one symbol" value={draft.opposite} className="w-full sm:max-w-xs"
               onChange={(v) => { setDraft({ ...draft, opposite: v as OppositePick | "" }); setNote(null); }} options={OPPOSITE_OPTIONS}
               dataAttrs={{ "data-field": "opposite" }} />
-            <Details id="risk-limits.opposite_positions" label="What it does" className="mt-space-1">
-              <p>Not allowed: a bot does not enter against an open position another of your bots holds on the same symbol. Not set: allowed. Exits always work.</p>
-            </Details>
           </li>
         </ul>
         <div className="mt-space-3">
@@ -139,7 +133,6 @@ export default function RiskLimitsV2({ load = loadRiskLimits, save = saveRiskLim
           onClick={() => { setDraft(draftOf(view)); setSwitches(switchesSaved); setNote(null); }}>Undo changes</button>
       </div>
       {note && <NoteV2 kind={note.kind} testId="risk-limits-note">{note.text}</NoteV2>}
-      <p className="text-t12 text-fg-muted">{view.exits}</p>
     </div>
   );
 }
@@ -195,7 +188,7 @@ function CheckRow({ check, draft, onChange, paper, pause, onPause, reset, resets
           <div key={f.key} className="min-w-0">
             <label htmlFor={`${id}-${f.key}`} className={LABEL}>{f.label}{f.unit.toLowerCase() === f.label.toLowerCase() ? "" : ` (${f.unit})`}</label>
             <input id={`${id}-${f.key}`} inputMode="decimal" className={FIELD} value={d.values[f.key] ?? ""}
-              placeholder={f.optional ? "Optional" : "Value"} aria-describedby={`${id}-help`}
+              placeholder={f.optional ? "Optional" : "Value"}
               onChange={(e) => onChange(check.id, { values: { ...d.values, [f.key]: e.target.value } })} data-field={f.key} />
           </div>
         ))}
@@ -217,7 +210,6 @@ function CheckRow({ check, draft, onChange, paper, pause, onPause, reset, resets
         )}
       </div>}
       {paper && <p className="mt-space-1 text-t12 text-fg-muted">Paper ticket holds {Object.values(paper).join(" · ")} from before; saving here sets both.</p>}
-      <Details id={`risk-limits.${check.id}`} label="What it does" className="mt-space-1"><p id={`${id}-help`}>{check.help}</p></Details>
     </li>
   );
 }

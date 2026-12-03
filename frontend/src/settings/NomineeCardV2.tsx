@@ -2,7 +2,6 @@ import { useEffect, useState, type FormEvent } from "react";
 import { request } from "../api/client";
 import { friendlyError } from "../api/errors";
 import { Card } from "../components/ui";
-import { Details } from "../ui/Details";
 
 /** P3-4-B10 (DPDP right to nominate): Settings -> Account -> "Your nominee" - the one person who may use your data
  * rights if you die or cannot act. View, change, remove. Shown only when the server answers (an older server has no route). */
@@ -85,14 +84,9 @@ export default function NomineeCardV2() {
         ) : (
           <div className="flex flex-wrap items-center gap-3">
             <button type="button" onClick={edit} data-nominee-add className={BTN}>Name a nominee</button>
-            <span className="text-xs text-fg-muted">One person who may use your data rights if you die or cannot act.</span>
           </div>
         )}
         {note && <p role="alert" className="text-xs text-down">{note}</p>}
-        <Details id="account.nominee" label="About nominees" className="text-xs text-fg-muted">
-          <p>Naming someone does not give them access to your account. If they write to us, we check who they are before we act.</p>
-          <p>Your nominee&apos;s details are deleted when you delete your account, and are part of &quot;Download my data&quot;.</p>
-        </Details>
       </div>
     </Card>
   );

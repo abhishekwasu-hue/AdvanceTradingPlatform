@@ -241,7 +241,6 @@ describe("wiring: behind ui_v2, PAPER only, a page Part B can link", () => {
     expect(off).toContain("Open Risk limits");
     expect(off).not.toContain("keeps asking for my Approve");
     expect(render(true)).toContain("A new bot keeps asking for my Approve before each entry");
-    expect(off.match(/Empty unless you set one\./g)?.length).toBe(2);
     for (const word of ["LIVE", "Mode", "Broker", "Routing", "order style", "deployment", "namespace", "prefs", "null", "undefined"]) expect(off).not.toContain(word);
     expect(code(pageSource)).not.toMatch(/"LIVE"|order_style|routing_policy/);
   });

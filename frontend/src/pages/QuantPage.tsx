@@ -5,7 +5,6 @@ import { Card, Disclaimer, StatTile } from "../components/ui";
 import { DataSourceBar, SampleChip, useCandleSource } from "../components/DataSource";
 import type { FactorTable, QuantRisk, QuantSymbolInput } from "../types";
 import { PageHeader } from "../components/primitives";
-import { Details } from "../ui/Details";
 import { EMPTY, formatNumber, formatPrice } from "../ui/format";
 
 const FACTOR_LABELS: Record<string, string> = {
@@ -77,8 +76,8 @@ export default function QuantPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Factor Lab" description="Cross-sectional factor scores and a descriptive risk model on your watchlist. Ranks and statistics of the supplied window; never a signal or an order." />
-      <DataSourceBar source={source} note="Value and quality come from the Fundamentals module: symbols with a company profile and financials get PE, PB, ROE, debt/equity and PAT growth filled in; the rest carry no value/quality score." />
+      <PageHeader title="Factor Lab" description="Factor scores on your watchlist. Never a signal or an order." />
+      <DataSourceBar source={source} />
       {dataWarnings.map((w, i) => <div key={i} className="text-xs text-warn">{w}</div>)}
       <Disclaimer kind="signals" />
 
@@ -113,10 +112,6 @@ export default function QuantPage() {
             <input type="checkbox" checked={useFundamentals} onChange={(e) => setUseFundamentals(e.target.checked)} />
             Fill value/quality from Fundamentals
           </label>
-          {/* UI-28 U3.7 / U1.11: the scoring note wraps on a phone and sits under "How scored", closed. */}
-          <Details id="quant.how-scored" label="How scored" className="basis-full text-xs text-fg-muted">
-            Weights are renormalised; a factor a symbol has no data for carries no weight in its composite. Value and quality use the latest stored annual financials (PE and PB at the last close of the window).
-          </Details>
         </div>
         {table?.fundamentals && (
           <div className="mt-2 text-xs text-fg-muted">
@@ -158,7 +153,6 @@ export default function QuantPage() {
               </tbody>
             </table>
           </div>
-          <div className="mt-2 text-xs text-fg-muted">z-scores across this universe, winsorised at ±3. LONG/SHORT = top/bottom quintile by composite. Momentum skips the last bars; low volatility and reversal are sign-flipped so higher is more attractive.</div>
         </Card>
       )}
 

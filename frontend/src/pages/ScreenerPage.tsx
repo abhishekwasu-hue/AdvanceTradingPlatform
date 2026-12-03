@@ -667,29 +667,25 @@ export default function ScreenerPage({ conditionsOpen: openAtStart = false }: Pa
   const dialogs = (
     <>
       {taxonomy && (
-        <Dialog wide open={galleryOpen} onOpenChange={setGalleryOpen} title="Screen library"
-                description="Pre-built screens filed by method (how a screen reasons) and setup type (what it looks for).">
+        <Dialog wide open={galleryOpen} onOpenChange={setGalleryOpen} title="Screen library">
           <ScreenGallery taxonomy={taxonomy} canOpen={canOpen} onOpen={(s) => openScreen(s)} legends={legends} mirrors={mirrorMap} intraday={intradayMap}
                          onTry={universeV2 ? (s) => openScreen(s, true) : undefined} />
         </Dialog>
       )}
       {taxonomy && mirrors && (
-        <Dialog wide open={toolsOpen} onOpenChange={setToolsOpen} title="Library tools"
-                description="Run several screens together to see where they agree, or watch a list for a ready-then-triggered move.">
+        <Dialog wide open={toolsOpen} onOpenChange={setToolsOpen} title="Library tools">
           <LibraryTools taxonomy={taxonomy} mirrors={mirrors} watchLists={watchLists} symbolsText={universeV2 ? symbols.slice(0, RUN_MAX).join(", ") : symbolsText} />
         </Dialog>
       )}
 
       {etfOn && (
-        <Dialog wide open={etfOpen} onOpenChange={setEtfOpen} title="ETFs"
-                description="NSE ETFs from the shared end-of-day history: traded value and how each moved against the index it tracks.">
+        <Dialog wide open={etfOpen} onOpenChange={setEtfOpen} title="ETFs">
           <EtfPanel />
         </Dialog>
       )}
 
       {pineOn && (
-        <Dialog wide open={pineOpen} onOpenChange={setPineOpen} title="Pine Script"
-                description="Paste a TradingView Pine script: see what translates, read each condition in plain words and run it as a screen. The script is never run.">
+        <Dialog wide open={pineOpen} onOpenChange={setPineOpen} title="Pine Script">
           {pineOpen && (
             <Suspense fallback={<SkeletonRows rows={2} label="Loading" />}>
               <PinePanel symbols={symbols.slice(0, RUN_MAX)} baseTf={scanTf} />
@@ -699,8 +695,7 @@ export default function ScreenerPage({ conditionsOpen: openAtStart = false }: Pa
       )}
 
       {ideaOn && (
-        <Dialog open={alertOpen} onOpenChange={setAlertOpen} title="Tell me when it matches"
-                description="Get a message when a symbol from your list passes this scan.">
+        <Dialog open={alertOpen} onOpenChange={setAlertOpen} title="Tell me when it matches">
           {alertOpen && (
             <Suspense fallback={<SkeletonRows rows={2} label="Loading" />}>
               <ScanAlertPanel name={name} symbols={symbols.slice(0, RUN_MAX)} scanTf={scanTf} screenId={savedId} save={saveNow}
@@ -713,8 +708,7 @@ export default function ScreenerPage({ conditionsOpen: openAtStart = false }: Pa
       )}
 
       {universeV2 && (
-        <Dialog open={pastRunsOpen} onOpenChange={setPastRunsOpen} title="Past runs"
-                description="Your earlier runs, newest first. Open one to see what matched then.">
+        <Dialog open={pastRunsOpen} onOpenChange={setPastRunsOpen} title="Past runs">
           {pastRunsOpen && (
             <Suspense fallback={<SkeletonRows rows={2} label="Loading" />}>
               <PastRunsPanel tfWords={(tf) => timeframeWords(tf, true)} canSave={watchlistsOn} onSaved={reloadMyLists} />
@@ -724,8 +718,7 @@ export default function ScreenerPage({ conditionsOpen: openAtStart = false }: Pa
       )}
 
       {universeV2 && historyOn && (
-        <Dialog open={historyOpen} onOpenChange={setHistoryOpen} title="Look back"
-                description="When this screen matched in the past, and how its matches moved afterwards.">
+        <Dialog open={historyOpen} onOpenChange={setHistoryOpen} title="Look back">
           {historyOpen && (
             <Suspense fallback={<SkeletonRows rows={2} label="Loading" />}>
               <ScreenHistoryPanel source={text} symbols={symbols} scanTf={scanTf} listName={universe.name} historyOn={historyOn} backtestOn={backtestOn} />
@@ -735,8 +728,7 @@ export default function ScreenerPage({ conditionsOpen: openAtStart = false }: Pa
       )}
 
       {universeV2 && features.on("screener_rankings") && (
-        <Dialog open={rankingsOpen} onOpenChange={setRankingsOpen} title="Rankings"
-                description="Order the symbols of your list from 0 to 100 by a ranking system.">
+        <Dialog open={rankingsOpen} onOpenChange={setRankingsOpen} title="Rankings">
           {rankingsOpen && (
             <Suspense fallback={<SkeletonRows rows={2} label="Loading" />}>
               <RankingsPanel symbols={symbols} />
@@ -746,8 +738,7 @@ export default function ScreenerPage({ conditionsOpen: openAtStart = false }: Pa
       )}
 
       {ideaOn && (
-        <Dialog open={versionsOpen} onOpenChange={setVersionsOpen} title="Versions of this scan"
-                description="Every save that changes the scan is a version. Open an older one to go back to it.">
+        <Dialog open={versionsOpen} onOpenChange={setVersionsOpen} title="Versions of this scan">
           {versionsOpen && (
             <Suspense fallback={<SkeletonRows rows={2} label="Loading" />}>
               <ScanVersionsPanel versions={scanVersions} onOpen={(v) => void openVersion(v)} max={versionsMax} opening={openingVersion} />
@@ -854,9 +845,6 @@ export default function ScreenerPage({ conditionsOpen: openAtStart = false }: Pa
                     Live counts while editing
                   </label>
                 )}
-                <Details id="screener.universe.about" className="mt-4">
-                  <p>Closed bars only, read from your broker. A scan lists symbols that meet your own conditions.</p>
-                </Details>
               </div>
             </div>
           </section>
@@ -884,7 +872,6 @@ export default function ScreenerPage({ conditionsOpen: openAtStart = false }: Pa
                        }}
                        words={ideaOn ? (
                          <Suspense fallback={<SkeletonRows rows={2} label="Loading" />}>
-                           <p className="mb-2 text-t13 text-fg-muted">Each part becomes a condition you can check. Anything ATP cannot read is listed, never guessed.</p>
                            <IdeaPanel baseTf={scanTf} onOpen={openIdea} />
                          </Suspense>
                        ) : undefined} />
@@ -1126,11 +1113,7 @@ export default function ScreenerPage({ conditionsOpen: openAtStart = false }: Pa
           </label>
           )}
           {/* SCR-FIX E1: on the v2 page the "not advice" line is the page's one footnote; the rest of the note is in Details */}
-          {universeV2 ? (
-            <Details id="screener.universe.about" className="mt-4">
-              <p>Closed bars only, read from your broker. A scan lists symbols that meet your own conditions.</p>
-            </Details>
-          ) : (
+          {universeV2 ? null : (
             <p className="mt-4 text-t12 text-fg-muted">Closed bars only, read from your broker. A scan lists symbols that meet your own conditions; it is not advice.</p>
           )}
           </div>
@@ -1187,7 +1170,6 @@ export default function ScreenerPage({ conditionsOpen: openAtStart = false }: Pa
           {universeV2 && !run && !running && stages.length === 0 && readyScans.length > 0 && (
             <section className="rounded-panel border border-border bg-surface-1 p-4" data-testid="ready-scans" aria-labelledby="ready-scans-title">
               <h2 id="ready-scans-title" className="text-t15 font-semibold text-fg">Start with a ready scan</h2>
-              <p className="mt-1 text-t13 text-fg-muted">One tap runs it on {universe.name || "your list"}. You can change every condition afterwards.</p>
               <ul className="mt-3 space-y-2">
                 {readyScans.map((s) => (
                   <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-subtle px-3 py-2">

@@ -17,7 +17,6 @@ import PageDishV2 from "../growth/PageDishV2";
 import { journalCsv, journalStats } from "../journal/stats";
 import { journalTarget } from "../journal/recall";
 import SimilarSetupsV2 from "../journal/SimilarSetupsV2";
-import { Details } from "../ui/Details";
 import { Signed as SignedV2 } from "../ui/Signed";
 import { Sparkline } from "../ui/Sparkline";
 import { useFeatures } from "../ui/useFeatures";
@@ -63,10 +62,6 @@ function ScoreCard({ score }: { score: DisciplineScore }) {
           ))}
         </div>
       </div>
-      <Details id="journal.how-scored" label="How scored">
-        Each component is the share of this week's decisions with none of its tags; the score weights them by your settings.
-        {score.count_unconfirmed ? " Suggested tags count until you dismiss them." : " Only confirmed tags count."}
-      </Details>
     </Card>
   );
 }
@@ -174,7 +169,7 @@ function WeekTab({ data, onDecide, ...recall }: { data: JournalWeek; onDecide: (
       <ScoreCard score={data.score} />
       <Card title={`Trades entered in ${data.week}`}>
         {data.entries.length === 0
-          ? <EmptyState icon={<NotebookPen size={20} />} title="No trades this week" body="Every PAPER or LIVE fill is journaled here automatically." />
+          ? <EmptyState icon={<NotebookPen size={20} />} title="No trades this week" />
           : data.entries.map((e) => <EntryRow key={e.trade_id} e={e} countUnconfirmed={data.score.count_unconfirmed} onDecide={onDecide} {...recall} />)}
       </Card>
     </div>
@@ -312,7 +307,6 @@ function SettingsTab() {
               value={texts[`w:${c}`] ?? ""} onChange={(ev) => setText(`w:${c}`, ev.target.value)} />
           ))}
         </div>
-        <Details id="journal.score-weights" className="mt-2"><p>Only the proportions matter: a weight twice another counts twice as much in your score. Each field shows its starting value; &quot;Back to defaults&quot; restores them all.</p></Details>
       </Card>
       <div className="flex gap-2">
         <Button variant="primary" onClick={save}>Save settings</Button>

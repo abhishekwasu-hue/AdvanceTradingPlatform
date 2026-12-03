@@ -50,6 +50,7 @@ from app.chart_reader.routes import router as chart_reader_router
 from app.charts.contracts import router as chart_contracts_router
 from app.charts.drawings import router as chart_drawings_router
 from app.charts.fib_ew_layer import router as chart_fib_ew_layer_router
+from app.amw_a1.chart import router as chart_amw_a1_layer_router
 from app.charts.futures_basis import router as chart_futures_basis_router
 from app.charts.layouts import router as chart_layouts_router
 from app.charts.pa_layer import router as chart_pa_layer_router
@@ -493,6 +494,7 @@ app.include_router(chart_zones_layer_router)  # Z7a-3: market-zones chart layer 
 app.include_router(chart_wyckoff_layer_router)  # M99 P4: Wyckoff range, phases and events with Why? on the chart (flag wyckoff_pack, off)
 app.include_router(chart_vsa_layer_router)  # M99 P3: volume spread readings with Why? on the chart (flag vsa_pack, off by default)
 app.include_router(chart_fib_ew_layer_router)  # M99 P5: Fibonacci tool, clusters, the wave count with its rules and Why? on the chart (flag fib_ew_pack, off)
+app.include_router(chart_amw_a1_layer_router)  # AMW-BOT B3/B4: the AMW A1 drawing of a chart, read-only (flag amw_a1_bot)
 app.include_router(chart_pa_layer_router)  # M99 P6: price patterns with Why? on the chart (flag pa_pack, off by default)
 app.include_router(chart_price_action_layer_router)  # N4 CH3: price-action chart layer as of a time (flag chart_price_action, off)
 app.include_router(chart_sd_zones_layer_router)  # M97 PR-4: Supply & Demand zones chart layer as of a time (flag sd_pack, off)

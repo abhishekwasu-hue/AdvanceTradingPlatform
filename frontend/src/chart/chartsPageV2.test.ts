@@ -123,7 +123,7 @@ describe("UI2-4b2 Indicators menu", () => {
   it("counts what is on, not a layer whose flag is off", () => {
     expect(isOn("rsi", state)).toBe(true);
     const s = { ...state, overlays: ["vwap"] as const, layers: ["trades"] };
-    expect(onCount(s, all)).toBe(4);
+    expect(onCount(s, all)).toBe(5);                                       // AMW-BOT B3: "AMW A1" is on by default where its flag is
     expect(onCount(s, none)).toBe(3);
   });
 });

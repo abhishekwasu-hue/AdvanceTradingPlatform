@@ -1,0 +1,241 @@
+"""AMW-BOT B3 / B4: the AMW A1 engine's drawing of one symbol's chart, read-only.
+
+GET /api/charts/layers/amw-a1?symbol=NIFTY&exchange=NSE&timeframe=5m
+  * The engine is `app.amw_a1.loader.load()` (the only module naming the private package). The request is built exactly
+    as the signal engine's chart reading builds it (`ai.tools.engine_read.build_request`): the calendar, the last closed
+    bar of the chart's timeframe (`engine_runner.due_bar`), the runner's windows, the user's OWN stored rows
+    (`own_bars.scope_for`) and his own session's newest bars (`engine_runner.store_read`), `frames.build_request` - nothing
+    after that bar (no look-ahead).
+  * One engine read per (organisation, user, symbol, timeframe, last closed bar); a newer closed bar reads again.
+  * The answer carries only the drawables of the chart's own timeframe (areas / bases / timeframes never merged), as
+    plain JSON, and the owner's `rsi_period` from his AMW A1 settings (None when he has not set one - never assumed).
+  * Flag `amw_a1_bot` off, engine absent, a timeframe the engine does not read, incomplete data or a failing read: an
+    empty answer with a short plain reason (never an error page).
+Settings source: the organisation's AMW A1 runner settings (platform control `SETTINGS_KEY`, the signal engine runner's
+shape: user_id, symbols, windows, engine_settings). Labels pass the signals-not-advice word check (`language.is_clean`);
+a label that fails it is left out (the shape stays). Never in an answer: model ids, instance ids, evidence, the
+invalidation reference, settings other than rsi_period, the engine's name or version.
+Signals only: nothing here places, blocks or changes an order.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import time
+from collections import OrderedDict
+from collections.abc import Mapping, Sequence
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.auth.dependencies import get_current_user
+from app.core.rate_limit import user_rate_limit
+from app.db.models import PlatformControlRecord, User
+from app.db.session import get_session
+
+router = APIRouter(prefix="/api/charts/layers", tags=["charts"])
+
+FLAG = "amw_a1_bot"
+SETTINGS_KEY = "amw_a1_runner"          # platform_controls: {"tenants": {"<tenant id>": {...runner settings...}}}
+SCHEMA = "amw-a1-layer/1"
+TIMEFRAMES: tuple[str, ...] = ("1m", "3m", "5m", "15m", "30m", "1h", "1d")
+RSI_LIMITS = (2, 200)
+CACHE_SECONDS = 15 * 60
+CACHE_SIZE = 256
+MAX_DRAWABLES = 400
+
+# Short plain reasons (labels, never developer text).
+OFF = "AMW A1 is off"
+ABSENT = "AMW A1 is not available"
+NOT_READ = "AMW A1 does not read this timeframe"
+NO_BARS = "Waiting for closed bars"
+NOT_NOW = "AMW A1 could not be read just now"
+
+rate_limited = user_rate_limit("chart_amw_a1_layer", limit=60, window_seconds=60)
+
+_CACHE: OrderedDict[tuple, tuple[float, Any]] = OrderedDict()
+
+
+def cache_clear() -> None:
+    _CACHE.clear()
+
+
+# --- the flag and the settings ------------------------------------------------------------------------------------------
+
+async def bot_on(session: AsyncSession, tenant_id: int | None) -> bool:
+    """`amw_a1_bot` for this organisation. Read through `controls.flag_enabled` once the flag is registered; until then
+    (another branch registers it) the stored entry is read the way controls.py resolves one - and a flag with no stored
+    entry is OFF here (controls treats an unknown name as ON, which must not open this layer)."""
+    from app.platform import controls
+    if FLAG in controls.FEATURE_FLAGS:
+        return bool(await controls.flag_enabled(session, FLAG, tenant_id))
+    stored = (await controls._get(session, controls.KEY_FEATURE_FLAGS)).get("flags") or {}
+    entry = stored.get(FLAG) if isinstance(stored, dict) else None
+    if not isinstance(entry, dict):
+        return False
+    if entry.get("on"):
+        return True
+    try:
+        return tenant_id is not None and int(tenant_id) in {int(t) for t in entry.get("tenants") or []}
+    except (TypeError, ValueError):
+        return False
+
+
+async def stored_settings(session: AsyncSession, tenant_id: int) -> Mapping[str, Any] | None:
+    row = await session.get(PlatformControlRecord, SETTINGS_KEY)
+    try:
+        value = json.loads(row.value_json or "{}") if row is not None else {}
+    except ValueError:
+        value = {}
+    tenants = value.get("tenants") if isinstance(value, dict) else None
+    raw = tenants.get(str(int(tenant_id))) if isinstance(tenants, dict) else None
+    return raw if isinstance(raw, Mapping) else None
+
+
+async def runner_settings(session: AsyncSession, user: User) -> Any:
+    """The organisation's AMW A1 runner settings (`engine_runner.RunnerSettings`); the runner's defaults with empty
+    engine settings when none are stored or they cannot be used."""
+    from app.workers import engine_runner as R
+    raw = await stored_settings(session, user.tenant_id)
+    if raw is not None:
+        try:
+            return R.parse_settings(user.tenant_id, raw)
+        except R.SettingsProblem:
+            pass
+    return R.RunnerSettings(tenant_id=int(user.tenant_id), user_id=int(user.id), symbols=())
+
+
+def rsi_period(engine_settings: Mapping[str, Any]) -> int | None:
+    """The owner's own RSI period from his AMW A1 settings; None when not set (never a default)."""
+    value = engine_settings.get("rsi_period")
+    if isinstance(value, bool) or not isinstance(value, int) or not RSI_LIMITS[0] <= value <= RSI_LIMITS[1]:
+        return None
+    return value
+
+
+def engine_timeframes(engine: Any, settings: Mapping[str, Any]) -> tuple[str, ...]:
+    """The timeframes the engine reads with these settings (`timeframes_for(settings)` when it has one)."""
+    pick = getattr(engine, "timeframes_for", None)
+    if callable(pick):
+        try:
+            return tuple(str(t) for t in pick(dict(settings)))
+        except Exception:  # noqa: BLE001 - a package that cannot answer falls back to its fixed list
+            pass
+    return tuple(str(t) for t in getattr(engine, "timeframes", ()) or ())
+
+
+# --- serialising (pure) --------------------------------------------------------------------------------------------------
+
+def _iso(ts: datetime) -> str:
+    return ts.astimezone(UTC).isoformat().replace("+00:00", "Z")
+
+
+def drawable_json(d: Any) -> dict[str, Any]:
+    from app.signals.language import is_clean
+    label = d.label if isinstance(d.label, str) and d.label.strip() and is_clean(d.label) else None
+    return {"concept": d.concept, "kind": d.kind, "timeframe": d.timeframe, "style": d.style, "light_from": d.light_from,
+            "label": label[:40] if label else None,
+            "points": [{"at": _iso(p.at), "price": float(p.price)} for p in d.points]}
+
+
+def drawables_of(result: Any, tf: str) -> list[dict[str, Any]]:
+    """The result's drawables of `tf` only, as plain JSON (a shape that is not a contract Drawable is left out)."""
+    from app.engine_provider.contract import Drawable
+    out = [drawable_json(d) for d in getattr(result, "drawables", ()) or () if isinstance(d, Drawable) and d.timeframe == tf]
+    return out[:MAX_DRAWABLES]
+
+
+def answer(*, on: bool, tf: str, reason: str | None = None, as_of: str | None = None, rsi: int | None = None,
+           timeframes: Sequence[str] = (), drawables: Sequence[Mapping[str, Any]] = ()) -> dict[str, Any]:
+    return {"schema": SCHEMA, "on": on, "reason": reason, "timeframe": tf, "as_of": as_of, "rsi_period": rsi,
+            "timeframes": list(timeframes), "drawables": list(drawables)}
+
+
+# --- the read -------------------------------------------------------------------------------------------------------------
+
+async def build(session: AsyncSession, user: User, cfg: Any, watch: Any, timeframes: Sequence[str], tf: str,
+                now: datetime) -> tuple[Any, bool]:
+    """(the EngineRequest as of the last closed `tf` bar or None, whether its data is complete) - the signal engine's
+    chart-read path (`engine_read.build_request`) with the chart's timeframe as the signal timeframe."""
+    from app.engine_provider import frames as F
+    from app.engine_provider import sources as S
+    from app.market_lake import own_bars
+    from app.workers import engine_runner as R
+    first = (now.astimezone(F.IST) - timedelta(days=max(cfg.daily_days, cfg.intraday_days) + R.DUE_LOOKBACK_DAYS + 7)).date()
+    cal = await S.load_calendar(session, watch.exchange, first, now.astimezone(F.IST).date() + timedelta(days=1))
+    due = R.due_bar(cal, tf, now, cfg.delay_seconds)
+    if due is None:
+        return None, False
+    starts = R.window_starts(cal, timeframes, due, cfg)
+    scope = await own_bars.scope_for(session, user, watch.key)
+    extra: dict[str, Any] = {"store": await R.store_read(session, user, watch)} if await R.store_on(session, user.tenant_id) else {}
+    data, _notes = await S.collect(session, key=watch.key, exchange=watch.exchange, timeframes=list(timeframes), starts=starts, now=due,
+                                   cal=cal, scope=scope, broker=None, broker_symbol=watch.broker_symbol, **extra)
+    built = F.build_request(data, list(timeframes), tf, due, starts, cal, settings=cfg.engine_settings)
+    if built.request is None:
+        return None, False
+    return built.request, not built.data_problems
+
+
+async def layer(session: AsyncSession, user: User, symbol: str, exchange: str, tf: str, now: datetime | None = None) -> dict[str, Any]:
+    """The AMW A1 drawing of `symbol` on a `tf` chart as of its last closed bar (see the module text)."""
+    from app.ai.tools.copilot import lake_key
+    from app.amw_a1 import loader
+    from app.engine_provider.contract import INTERFACE_VERSION, EngineResult
+    from app.workers import engine_runner as R
+    now = (now or datetime.now(UTC)).astimezone(UTC)
+    if not await bot_on(session, user.tenant_id):
+        return answer(on=False, tf=tf, reason=OFF)
+    engine = loader.load()
+    if engine is None:
+        return answer(on=False, tf=tf, reason=ABSENT)
+    cfg = await runner_settings(session, user)
+    settings = dict(cfg.engine_settings)
+    rsi = rsi_period(settings)
+    timeframes = engine_timeframes(engine, settings)
+    if tf not in timeframes or tf not in TIMEFRAMES:
+        return answer(on=True, tf=tf, reason=NOT_READ, rsi=rsi, timeframes=timeframes)
+    name = " ".join(symbol.strip().upper().split())
+    watch = R.Watch(key=lake_key(name), exchange=exchange.strip().upper() or "NSE", broker_symbol=name, name=name)
+    try:
+        request, complete = await build(session, user, cfg, watch, timeframes, tf, now)
+    except Exception:  # noqa: BLE001 - no reading now; the chart stays as it is
+        return answer(on=True, tf=tf, reason=NOT_NOW, rsi=rsi, timeframes=timeframes)
+    if request is None or not complete:
+        return answer(on=True, tf=tf, reason=NO_BARS, rsi=rsi, timeframes=timeframes)
+    as_of = _iso(request.as_of)
+    key = (user.tenant_id, user.id, watch.key, tf, as_of, json.dumps(settings, sort_keys=True, default=str))
+    hit = _CACHE.get(key)
+    if hit is not None and hit[0] >= time.monotonic():
+        _CACHE.move_to_end(key)
+        return hit[1]
+    try:
+        result = await asyncio.wait_for(asyncio.to_thread(engine.read, request), timeout=cfg.read_timeout_seconds)
+    except Exception:  # noqa: BLE001 - a failing or slow read is "no reading now"
+        return answer(on=True, tf=tf, reason=NOT_NOW, as_of=as_of, rsi=rsi, timeframes=timeframes)
+    if not isinstance(result, EngineResult) or result.interface != INTERFACE_VERSION:
+        return answer(on=True, tf=tf, reason=NOT_NOW, as_of=as_of, rsi=rsi, timeframes=timeframes)
+    if result.data_problems:
+        return answer(on=True, tf=tf, reason=NO_BARS, as_of=as_of, rsi=rsi, timeframes=timeframes)
+    out = answer(on=True, tf=tf, as_of=as_of, rsi=rsi, timeframes=timeframes, drawables=drawables_of(result, tf))
+    _CACHE[key] = (time.monotonic() + CACHE_SECONDS, out)
+    _CACHE.move_to_end(key)
+    while len(_CACHE) > CACHE_SIZE:
+        _CACHE.popitem(last=False)
+    return out
+
+
+@router.get("/amw-a1", dependencies=[Depends(rate_limited)])
+async def amw_a1_layer(symbol: str = Query(..., min_length=1, max_length=60), exchange: str = Query("NSE", max_length=10),
+                       timeframe: str = Query("5m", max_length=4),
+                       user: User = Depends(get_current_user), session: AsyncSession = Depends(get_session)) -> dict[str, Any]:
+    """The AMW A1 drawing of one of the user's charts (his own bars only). Read-only."""
+    if timeframe not in TIMEFRAMES:
+        raise HTTPException(status_code=422, detail=f"unknown timeframe {timeframe}; use {', '.join(TIMEFRAMES)}")
+    return await layer(session, user, symbol, exchange, timeframe)
+
+
+__all__ = ["router", "FLAG", "SETTINGS_KEY", "SCHEMA", "bot_on", "stored_settings", "runner_settings", "rsi_period",
+           "engine_timeframes", "drawable_json", "drawables_of", "answer", "build", "layer", "cache_clear"]

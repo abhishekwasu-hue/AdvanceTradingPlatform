@@ -249,6 +249,13 @@ FEATURE_FLAGS: Dict[str, str] = {
     # each 5M close, the entry with Vision / Telegram approval, Trade's own PAPER positions and exits in the bot's own store. Owner
     # only (his own method); needs the private package. OFF by default, not in the trader pack. ATP orders untouched; PAPER.
     "srv2_bot": "The owner's 15M SRv2 bot (owner only): needs the private package; PAPER in its own store, places no ATP orders",
+    # AMW-BOT B2 (owner 2 Dec, "default active on paper mode, default on"; app/workers/amw_a1_bot.py): the AMW A1 engine of the private
+    # package as a second engine on the closed-bar runner (NIFTY / BANKNIFTY), its signals in the signals feed, and its PAPER
+    # entries through the existing order pipeline and every gate (kill switch, risk, approval-only, the PAPER-only lock).
+    # The owner's organisation only; ON by default (the owner's order). Needs the private package. Never seeds or switches LIVE.
+    "amw_a1_bot": "AMW A1 bot (the owner's organisation): signals on NIFTY / BANKNIFTY and PAPER entries from your own settings; needs the private package",
+    # AMW-BOT Q1: the same bot for USER organisations - OFF until the owner turns it on (signals-not-advice / legal review first).
+    "amw_a1_bot_users": "AMW A1 bot for user organisations (needs amw_a1_bot): PAPER only; off until the owner decides",
     # Master Order 4 slice 3 (app/growth; needs `ui_v2`): the plan page with a usage meter (what the user's plan includes
     # and how much of it he used, from the existing limits and counters), the "my discipline this week" share card (his
     # own discipline facts only: no security names, no prices, no call words) and the admin Business view's activation
@@ -723,6 +730,8 @@ DEFAULT_ON_FLAGS: frozenset[str] = frozenset({
     "ai_copilot",          # Phase N kill switch for AI strategy drafts; the AI never places orders (ADR-0006)
     "backtest_optimizer",  # Phase N kill switch for optimisation grid runs; a simulation, places no orders
     "colour_v2",           # owner ✅ 24 Oct (DECISIONS): colour v2 ON by default; layout only, needs ui_v2, places no orders
+    "amw_a1_bot",          # owner 2 Dec (AMW-BOT, INBOX "default active on paper mode, default on"): the owner's organisation
+                           # only, PAPER; user organisations need amw_a1_bot_users (OFF); never LIVE by itself
     "colour_v3",           # owner 28 Oct (DECISIONS, UX-14): colour v3 ON by default, the flag kept to turn it off; layout only
     "marketplace",         # Phase N kill switch for marketplace listings and subscriptions
     "options_builder",     # P1-c1 research-only payoff tool, places no orders; saving is options_builder_saved (OFF)
@@ -806,6 +815,9 @@ ENGINE_MISSING_REASON = "The chart analysis engine (private package) is not inst
 TRADE_ENGINE_FLAGS = ("trade_engine", "preopen_charts")
 SRV2_BOT_FLAGS = ("srv2_bot",)
 SRV2_BOT_MISSING_REASON = "The 15M SRv2 bot (private package) is not installed on this server, so this feature is unavailable."
+# AMW-BOT B1 / B2: the AMW A1 engine of the private package (app/amw_a1/loader.py); without it the bot is unavailable.
+AMW_BOT_FLAGS = ("amw_a1_bot", "amw_a1_bot_users")
+AMW_BOT_MISSING_REASON = "The AMW A1 engine (private package) is not installed on this server, so this feature is unavailable."
 TRADE_ENGINE_MISSING_REASON = "The signal engine (private package) is not installed on this server, so this feature is unavailable."
 # M86 W1: the chart reader of the private package (app/chart_reader/loader.py); without it `chart_reader` is unavailable.
 CHART_READER_FLAGS = ("chart_reader",)
@@ -846,6 +858,13 @@ def engine_missing_flags() -> Dict[str, str]:
         bot_loaded = False
     if not bot_loaded:
         missing.update({name: SRV2_BOT_MISSING_REASON for name in SRV2_BOT_FLAGS})
+    try:
+        from app.amw_a1 import loader as amw_a1
+        amw_loaded = amw_a1.load() is not None
+    except ImportError:
+        amw_loaded = False
+    if not amw_loaded:
+        missing.update({name: AMW_BOT_MISSING_REASON for name in AMW_BOT_FLAGS})
     return missing
 
 

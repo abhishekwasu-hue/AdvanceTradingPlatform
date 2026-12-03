@@ -309,7 +309,8 @@ def test_every_order_entry_point_is_reviewed_for_approval():
                                    "app/paper/ticket.py": {"execute_signal_for_user"},
                                    "app/paper/fno_ticket.py": {"execute_signal_for_user"},
                                    "app/execution/core/dispatcher.py": {"execute_signal_for_user"},
-                                   "app/runner/loop.py": {"execute_signal_for_user", "execute_structure"}}
+                                   "app/runner/loop.py": {"execute_signal_for_user", "execute_structure"},
+                                   "app/workers/amw_a1_bot.py": {"execute_signal_for_user"}}
     # Runner S2 / S4b: the user's own runner calls the same two pipelines with their default (refusing) origin - it never
     # passes "approval" or "manual" - so under approval-only mode (his organisation's flag, synced into the runner's
     # store by S4c, his bot's entry mode or his own Automation setting, synced by S4) both refuse the entry; proposals
@@ -338,6 +339,11 @@ def test_every_order_entry_point_is_reviewed_for_approval():
     assert evaluate.index("approval.required(") < evaluate.index("execute_signal_for_user(")
     assert evaluate.index("approval.required(") < evaluate.index("self._evaluate_structure(")
     assert "origin=ORIGIN_APPROVAL, approval_action_id=action.id" in (BACKEND / "app" / "execution" / "approval.py").read_text()
+    # AMW-BOT B2b: the AMW A1 bot asks approval-only mode first (a proposal, PAPER), then places through the pipeline with
+    # its default (refusing) origin and no broker session (tests/test_amw_bot_runner.py checks the call).
+    amw = (BACKEND / "app" / "workers" / "amw_a1_bot.py").read_text()
+    assert amw.index("approval.required(") < amw.index("await execute_signal_for_user(")
+    assert "origin=" not in amw and "approval_action_id" not in amw
     # The default origin of the pipeline is the refusing one.
     pipeline = (BACKEND / "app" / "execution" / "signal_execution.py").read_text()
     assert "origin: str = approval_gate.ORIGIN_AUTOMATIC" in pipeline

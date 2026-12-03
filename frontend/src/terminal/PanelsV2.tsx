@@ -52,7 +52,7 @@ import { AGENT_CHIP, agentDetail, agentShown, fetchAgentStatus, type AgentStatus
 import { Signed } from "../ui/Signed";
 import { SubTabs } from "../ui/SubTabs";
 import type { ChartLive, TerminalSpot } from "./spot";
-import { orderGroup, orderRowWords, statusWords, type OrderEvent, type OrderGroup, type OrderRow, type TerminalApi } from "./api";
+import { orderBookRows, orderRowWords, statusWords, type OrderEvent, type OrderGroup, type OrderRow, type TerminalApi } from "./api";
 import { Details } from "../ui/numbersFirst";
 
 /**
@@ -427,6 +427,7 @@ export const PAST_ORDERS_PATH = "/positions/orders";
 
 export function OrdersPanelV2({ read, terminal }: { read: Read<OrderRow[]>; terminal: Pick<TerminalApi, "events"> }) {
   const [group, setGroup] = useState<OrderGroup>("executed");
+  const [openKey, setOpenKey] = useState<string | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
   const [trail, setTrail] = useState<Read<OrderEvent[]>>({ status: "loading" });
   useEffect(() => {
@@ -438,9 +439,10 @@ export function OrdersPanelV2({ read, terminal }: { read: Read<OrderRow[]>; term
   }, [openId, terminal]);
   if (read.status === "loading") return <LoadingRowsV2 rows={3} />;
   if (read.status === "error") return <EmptyText testId="orders-error">We could not load your orders. We will try again in a moment.</EmptyText>;
+  const book = orderBookRows(read.value);
   const counts = { open: 0, executed: 0, rejected: 0, cancelled: 0 } as Record<OrderGroup, number>;
-  for (const o of read.value) counts[orderGroup(o.status)] += 1;
-  const shown = read.value.filter((o) => orderGroup(o.status) === group);
+  for (const r of book) counts[r.group] += 1;
+  const shown = book.filter((r) => r.group === group);
   return (
     <div className="space-y-space-2" data-panel-body="orders">
       {/* UI-H: the shared SubTabs (a choice inside the panel), as every tab row of the app. */}
@@ -452,20 +454,25 @@ export function OrdersPanelV2({ read, terminal }: { read: Read<OrderRow[]>; term
         </EmptyText>
       ) : (
         <ul className="divide-y divide-subtle" data-orders-list={group}>
-          {shown.map((o) => (
-            <li key={o.id} className="py-space-1" data-order={o.id}>
-              <button type="button" onClick={() => setOpenId(openId === o.id ? null : o.id)} aria-expanded={openId === o.id}
+          {shown.map(({ key, kind, order: o, direction, time }) => (
+            <li key={key} className="py-space-1" data-order={o.id} data-order-kind={kind}>
+              <button type="button" onClick={() => { const open = openKey === key; setOpenKey(open ? null : key); setOpenId(open ? null : o.id); }}
+                aria-expanded={openKey === key}
                 className="flex min-h-11 w-full items-center gap-space-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand lg:min-h-9">
-                {openId === o.id ? <ChevronDown size={14} aria-hidden className="shrink-0 text-fg-muted" /> : <ChevronRight size={14} aria-hidden className="shrink-0 text-fg-muted" />}
+                {openKey === key ? <ChevronDown size={14} aria-hidden className="shrink-0 text-fg-muted" /> : <ChevronRight size={14} aria-hidden className="shrink-0 text-fg-muted" />}
                 <span className="min-w-0 flex-1 truncate text-t13 text-fg">
-                  <span className={o.direction === "LONG" ? "text-up" : "text-down"}>{o.direction === "LONG" ? "Buy" : "Sell"}</span> {o.symbol}
+                  <span className={direction === "LONG" ? "text-up" : "text-down"}>{direction === "LONG" ? "Buy" : "Sell"}</span> {o.symbol}
                 </span>
                 <span className="shrink-0 font-tabular text-t13 text-fg-muted">{formatNumber(o.quantity, o.quantity % 1 ? 2 : 0)}</span>
-                <span className="shrink-0 text-t12 text-fg-muted">{formatTimeIST(o.created_at)}</span>
+                <span className="shrink-0 text-t12 text-fg-muted">{formatTimeIST(time)}</span>
               </button>
-              <p className="pl-space-5 text-t12 text-fg-muted">{orderRowWords(o)}{o.mode === "PAPER" ? "" : " · Live"}</p>
+              <p className="pl-space-5 text-t12 text-fg-muted">
+                {kind === "exit"
+                  ? `Exit filled${o.exit_price != null ? ` at ${formatPrice(o.exit_price)}` : ""}${o.exit_reason ? ` (${o.exit_reason})` : ""}`
+                  : orderRowWords(o)}{o.mode === "PAPER" ? "" : " · Live"}
+              </p>
               {group === "rejected" && o.reasons.length > 0 && <p className="pl-space-5 text-t12 text-warn">{o.reasons[0]}</p>}
-              {openId === o.id && (
+              {openKey === key && (
                 <div className="pl-space-5" data-order-trail={o.id}>
                   {trail.status === "loading" ? <SkeletonRows rows={2} label="Loading the order's steps" />
                     : trail.status === "error" ? <p className={MUTED}>The order&apos;s steps could not be read just now.</p>

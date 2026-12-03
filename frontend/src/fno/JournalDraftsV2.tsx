@@ -7,7 +7,7 @@ import type { OHLCVBar } from "../types";
 import { formatDateTimeIST, formatSignedINR } from "../ui/format";
 import { CandleSnapshotV2 } from "./CandleSnapshotV2";
 import {
-  DRAFT_NOTE, NOTES_MAX, SNAPSHOT_MISSING, SNAPSHOT_NOTE, closedHow, journalApi, legLine, placedByLine, whenLine, type JournalApi, type JournalDraft,
+  NOTES_MAX, SNAPSHOT_MISSING, closedHow, journalApi, legLine, placedByLine, whenLine, type JournalApi, type JournalDraft,
   type JournalDrafts,
 } from "./journal";
 import { cropBars, snapshotWindow } from "./snapshot";
@@ -44,9 +44,7 @@ export function JournalDraftsView({ state, onSave, candles }: { state: State; on
     <CardV2 title={<span className="inline-flex items-center gap-space-2"><NotebookPen size={18} aria-hidden className="text-brand" />Your F&amp;O journal</span>}
       count={items.length} testId="fno-journal">
       <div className="space-y-space-3" data-journal-drafts>
-        <p className="text-t13 text-fg-muted">
-          {drafts ? `${drafts} ${drafts === 1 ? "draft waits" : "drafts wait"} for your notes. ` : ""}{DRAFT_NOTE}
-        </p>
+        {drafts > 0 && <p className="text-t13 text-fg-muted">{`${drafts} ${drafts === 1 ? "draft waits" : "drafts wait"} for your notes.`}</p>}
         <ul className="space-y-space-3">
           {items.map((d) => <DraftV2 key={d.key} draft={d} onSave={onSave} candles={candles} />)}
         </ul>
@@ -162,7 +160,6 @@ export function SnapshotV2({ draft, candles, now = Date.now(), download = downlo
       <p className="px-space-1 text-t12 font-semibold text-fg-muted">{symbol}: the chart while the trade was open</p>
       <CandleSnapshotV2 bars={snap.bars} marks={marks} testId={draft.key} title={`${symbol} chart for this trade`}
         summary={`${symbol} from before it opened (${formatDateTimeIST(opened)}) to after it closed (${formatDateTimeIST(closed)}).`} />
-      <p className="px-space-1 text-t12 text-fg-muted">{SNAPSHOT_NOTE}</p>
       <div className="mt-space-1 flex flex-wrap items-center gap-space-2 px-space-1">
         <button type="button" onClick={() => { void saveImage(); }} disabled={saving === "busy"} data-draft-chart="download" className={BUTTON_SECONDARY}>
           <Download size={16} aria-hidden /> {saving === "busy" ? "Making the image…" : "Download image"}

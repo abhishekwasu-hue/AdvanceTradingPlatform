@@ -272,8 +272,7 @@ export default function PositionsV2(_props: PageProps = {}) {
             <TileV2 testId="open" label="Open positions" value={positions.status === "ok" ? String(tiles.open) : EMPTY} sub={positions.status === "ok" ? openCaption(tiles, liveHidden) : undefined} />
             <TileV2 testId="open-pnl" label="Open P&L" hint="open-pnl" value={formatSignedINR(tiles.openPnl)} tone={signTone(tiles.openPnl)}
               sub={tiles.open === 0 ? undefined : tiles.openPnl === null ? "waiting for live prices" : (tiles.priceNote ?? "at live prices")} />
-            <TileV2 testId="booked" label="Booked today" hint="booked-pnl" value={formatSignedINR(tiles.booked)} tone={signTone(tiles.booked)}
-              sub={tiles.booked === null ? undefined : "closed trades since the open"} />
+            <TileV2 testId="booked" label="Booked today" hint="booked-pnl" value={formatSignedINR(tiles.booked)} tone={signTone(tiles.booked)} />
             <TileV2 testId="risk" label="Risk at stops" hint="risk-at-stops" value={formatINR(tiles.riskAtStops)}
               sub={tiles.riskPct === null ? undefined : `${formatNumber(tiles.riskPct, 1)}% of capital`} />
           </TilesV2>
@@ -300,7 +299,7 @@ export default function PositionsV2(_props: PageProps = {}) {
 
       <CardV2 title="Open positions" count={list?.length} testId="positions" tour="positions-list">
         {positions.status === "loading" ? <LoadingRowsV2 /> : positions.status === "error" ? <LoadFailedV2 what="your positions" /> : rows.length === 0 ? (
-          <EmptyStateV2 text="All positions are closed. Find a setup or let Autopilot trade for you." action={{ label: "Find setups", to: "/screener" }} />
+          <EmptyStateV2 text="All positions are closed." action={{ label: "Find setups", to: "/screener" }} />
         ) : (
           <>
             {fnoOn && (
@@ -765,7 +764,7 @@ function ClosedTradesV2({ trades, onSaved }: { trades: Loadable<TradeRecord[]>; 
   return (
     <CardV2 title="Closed today" count={rows.length} more={{ label: "Orders", to: "/positions/orders" }} testId="history">
       {trades.status === "loading" ? <LoadingRowsV2 /> : trades.status === "error" ? <LoadFailedV2 what="your closed trades" /> : rows.length === 0 ? (
-        <EmptyStateV2 text="No trades closed today. Earlier trades are in your Journal." action={{ label: "Journal", to: "/positions/results/journal" }} />
+        <EmptyStateV2 text="No trades closed today." action={{ label: "Journal", to: "/positions/results/journal" }} />
       ) : (
         <>
           <ul className="divide-y divide-subtle">

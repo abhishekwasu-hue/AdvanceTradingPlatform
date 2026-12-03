@@ -252,7 +252,7 @@ export default function TerminalClassicV2({ terminal = defaultTerminalApi }: Pag
   return (
     <div className="mx-auto w-full space-y-space-3" data-page="terminal-classic-v2" data-layout={key}>
       {confirmBox.dialog}
-      <PageIntro id="terminal" lines={["The chart, the option chain and your order on one screen. Every order is checked and shown to you before it is placed."]} />
+      <PageIntro id="terminal" lines={["The chart, the option chain and your order on one screen."]} />
       {/* Owner 14 Nov: one compact row - the underlying picker names itself (tooltip, aria-label), the layout controls as icons. */}
       <div className="flex flex-wrap items-center gap-space-2" role="toolbar" aria-label="Terminal" data-block="terminal-toolbar">
         <div title="Underlying" className="min-w-0">

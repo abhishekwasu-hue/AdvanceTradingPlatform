@@ -84,7 +84,7 @@ export function ProofV2({ state, onRetry, onPin, onAdd, onRemove, onOpen }: {
           {state.status === "loading" && <LoadingRowsV2 rows={4} />}
           {state.status === "error" && <ErrorState message={state.error} onRetry={onRetry} variant="inline" />}
           {state.status === "ok" && state.data.items.length === 0 && (
-            <EmptyStateV2 text={`No facts yet from the last ${state.data.days} days. They appear as you trade.`} />
+            <EmptyStateV2 text={`No facts yet from the last ${state.data.days} days.`} />
           )}
           {state.status === "ok" && state.data.items.length > 0 && (
             <ul data-proof-list>{state.data.items.map((i) => <ProofRow key={i.key} item={i} onPin={onPin} onRemove={setRemoving} onOpen={onOpen} />)}</ul>

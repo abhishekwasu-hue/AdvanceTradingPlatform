@@ -15,7 +15,6 @@ import {
 } from "./positionInsights";
 import { moneyText } from "./ticketModel";
 import { Combobox } from "../ui/Combobox";
-import { Details } from "../ui/Details";
 
 /**
  * F&O workspace 8b, slice 2: side-by-side outcomes, information only.
@@ -298,7 +297,6 @@ export function AdjustCompareV2({ open, onClose, title, legs, adjust, store = de
             </RD.Close>
           </div>
           <div className="min-h-0 flex-1 space-y-space-4 overflow-y-auto px-space-4 py-space-3" data-compare-body>
-            <p className="text-t13 text-fg-muted">{COMPARE_NOTE}</p>
             <CompareView columns={columns} underlying={underlying} spot={spot} testId="adjust" />
             <ChangeEditor legs={legs} closed={closed} added={change.added} adjust={adjust}
               onToggle={(id, close) => setClosed((s) => { const n = new Set(s); if (close) n.add(id); else n.delete(id); return n; })} />
@@ -342,7 +340,7 @@ export function ChangeEditor({ legs, closed, added, adjust, onToggle }: {
         <h4 className="text-t13 font-semibold text-fg">New legs from your basket</h4>
         {added.length === 0 ? (
           <p className="rounded-control bg-surface-2 px-space-3 py-space-3 text-t13 text-fg-muted">
-            Your basket has no legs on this underlying. Build the new legs on the chain (another strike, a hedge) with Add to basket, then open this again.
+            Your basket has no legs on this underlying.
           </p>
         ) : (
           <ul className="space-y-space-1">
@@ -412,7 +410,7 @@ export function StrategyCompareV2({ underlying, legs, saved, rows, expiry, aroun
   const ea = useEvaluation(askOf(a), api);
   const eb = useEvaluation(askOf(b), api);
   if (choices.length < 2 || !a || !b) {
-    return <p className="rounded-control bg-surface-2 px-space-3 py-space-3 text-t13 text-fg-muted" data-basket="compare">Two baskets are needed to compare: add legs, or open the chain to use the ready strategies.</p>;
+    return <p className="rounded-control bg-surface-2 px-space-3 py-space-3 text-t13 text-fg-muted" data-basket="compare">Two baskets are needed to compare.</p>;
   }
   const select = (i: 0 | 1, current: Choice) => (
     <div className="block min-w-0 flex-1 text-t12 text-fg-muted">
@@ -427,7 +425,6 @@ export function StrategyCompareV2({ underlying, legs, saved, rows, expiry, aroun
       <div className="flex gap-space-2">{select(0, a)}{select(1, b)}</div>
       {!spot && <p className="text-t13 text-fg-muted">The numbers appear once the chain&apos;s price is known.</p>}
       <CompareView columns={[basketColumn(a, ea.out, ea.busy), basketColumn(b, eb.out, eb.busy)]} underlying={underlying} spot={spot} testId="baskets" />
-      <Details id="baskets.compare" className="mt-0"><p>Comparing places nothing. Load a basket or pick a ready strategy to work with it.</p></Details>
     </section>
   );
 }

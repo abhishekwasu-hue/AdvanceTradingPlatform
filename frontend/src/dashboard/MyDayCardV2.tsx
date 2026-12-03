@@ -8,6 +8,7 @@ import { CHIP_TONE, factsLine, sinceLines, sortPositions, useMyDay, type MyDay, 
  * One row per open position - the symbol, one chip from the user's own stop (or "No stop set"), the expiry in sessions
  * and the nearest area - and, once, what changed since the last session. What needs the eye comes first; how the chip
  * is read, the sources and the note live in Details. No open position: no card (Open positions already says so).
+ * PROSE-2 (owner 3 Dec): Details keeps only the server's not-advice note; the how-it-is-read lines are gone.
  */
 export function MyDayView({ state }: { state: MyDayState }) {
   if (state.kind === "off") return null;
@@ -22,7 +23,6 @@ export function MyDayView({ state }: { state: MyDayState }) {
 
 function MyDayBody({ data }: { data: MyDay }) {
   const since = sinceLines(data);
-  const t = data.thresholds;
   return (
     <>
       <ul className="divide-y divide-border" data-my-day-positions>
@@ -50,10 +50,6 @@ function MyDayBody({ data }: { data: MyDay }) {
       )}
       <Details id="today.my-day">
         <p>{data.note}</p>
-        <p>{`The chip reads only your own stop: how much room is left between your entry and your stop at the last price. Watch at ${t.watch_room_left_pct}% or less, near invalidation at ${t.near_room_left_pct}% or less.`}</p>
-        <p>Areas are the stored structure areas of the underlying, measured from your strike, or from your stop.</p>
-        <p>The gap compares the newest stored daily open with the close before it. Events come from your events calendar.</p>
-        {data.since_last_session.empty && <p>{data.since_last_session.empty}</p>}
       </Details>
     </>
   );

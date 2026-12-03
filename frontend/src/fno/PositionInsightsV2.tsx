@@ -7,7 +7,7 @@ import { BUTTON_SECONDARY } from "../trading/PartsV2";
 import { formatINR, formatNumber } from "../ui/format";
 import type { Quotes } from "./CompareV2";
 import {
-  ALERT_ONLY, alertBody, alertChoices, alertSavedText, captureBar, keptChoice, premiumCapture, type AlertChoice, type Capture, type PosLeg,
+  alertBody, alertChoices, alertSavedText, captureBar, keptChoice, premiumCapture, type AlertChoice, type Capture, type PosLeg,
 } from "./positionInsights";
 
 /**
@@ -85,7 +85,6 @@ export function AlertChoicesView({ choices, picked, kept, keptLeg, note, busy, i
         <button type="button" className={BUTTON} onClick={onSave} disabled={!can || busy} data-alert-save>
           <Bell size={16} aria-hidden />{busy ? "Saving…" : "Save alert"}
         </button>
-        <span className="text-t12 text-fg-muted">{ALERT_ONLY}</span>
       </div>
       {note && <p role="status" className={cx("rounded-control px-space-3 py-space-2 text-t13", note.tone === "done" ? "bg-surface-2 text-fg" : "bg-warn-tint text-warn")} data-alert-note={note.tone}>{note.text}</p>}
     </div>

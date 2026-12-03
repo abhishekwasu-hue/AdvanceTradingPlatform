@@ -95,7 +95,7 @@ export function CheckinFormV2({ data, closed, onSave, onNote, busy }: {
         <input className={FIELD} value={setup} maxLength={100} onChange={(e) => setSetup(e.target.value)} data-checkin-field="setup_name"
           onBlur={() => { if (setup !== (data.setup_name ?? data.setup_name_suggested ?? "")) onSave({ setup_name: setup || null }); }} />
       </label>
-      <p className="text-t12 text-fg-muted">Only you see this. Skip any field.</p>
+      <p className="text-t12 text-fg-muted">Only you see this.</p>
     </div>
   );
 }

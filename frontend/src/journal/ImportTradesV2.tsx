@@ -6,7 +6,6 @@ import { useToast } from "../components/Toast";
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, LABEL } from "../trading/PartsV2";
 import { chipClass } from "../ui/Chip";
 import { Combobox } from "../ui/Combobox";
-import { Details } from "../ui/Details";
 import { formatDateIST, formatDateTimeIST, formatNumber, formatPrice } from "../ui/format";
 import { PHONE_QUERY, useMediaQuery } from "../utils/useMediaQuery";
 import type { JournalApi } from "./api";
@@ -98,16 +97,9 @@ export function ImportPreviewV2({ p, onColumn }: { p: ImportPreview; onColumn: (
         <Count label="Already in journal" value={p.counts.duplicates} />
         <Count label="Rows with a problem" value={p.counts.problems} tone="warn" />
       </div>
-      {p.pairing && (
-        <details className="text-t13 text-fg-muted" data-import-pairing>
-          <summary className="cursor-pointer text-fg">How the fills become trades</summary>
-          <p className="mt-space-1">{p.pairing}</p>
-        </details>
-      )}
 
       <details className="rounded-panel border border-subtle px-space-3 py-space-2" data-import-columns>
         <summary className="cursor-pointer text-t14 font-semibold text-fg">Columns</summary>
-        <p className="mt-space-1 text-t13 text-fg-muted">Found by their names. Change any of them; the preview reads the file again.</p>
         <div className="mt-space-3 grid grid-cols-1 gap-space-3 sm:grid-cols-2">
           {p.fields.map((f) => (
             <label key={f.key} className="min-w-0">
@@ -135,7 +127,6 @@ export function ImportPreviewV2({ p, onColumn }: { p: ImportPreview; onColumn: (
       {p.trades.length > 0 && (
         <section aria-label="Trades in the file">
           <h3 className="text-t14 font-semibold text-fg">Trades in the file</h3>
-          {p.counts.date_only > 0 && <p className="text-t13 text-fg-muted">Rows with a date and no time show the date only.</p>}
           <ul className="divide-y divide-subtle" data-import-trades>{p.trades.map((t, i) => <TradeRow key={`${t.symbol}-${t.entry_time}-${i}`} t={t} />)}</ul>
           {p.trades.length < p.counts.trades && <p className="text-t13 text-fg-muted">The first {formatNumber(p.trades.length)} of {formatNumber(p.counts.trades)} are listed.</p>}
         </section>
@@ -187,9 +178,6 @@ export function ImportTradesFormV2({ api, onImported, onCancel }: { api: ImportA
           <FileUp size={16} aria-hidden />{state.status === "idle" ? "Choose a file" : "Choose another file"}
         </button>
         <p className="text-t13 text-fg-muted">CSV or Excel, up to 5 MB.</p>
-        <Details id="journal.import.formats" label="Which files">
-          <p>A tradebook from Zerodha, Upstox, Angel One, Dhan, Groww or Fyers (.csv, .xlsx or .xls), or your own sheet with symbol, side, quantity, entry and exit.</p>
-        </Details>
         {state.status !== "idle" && state.file && <p className="truncate text-t13 text-fg" data-import-name>{state.file.name}</p>}
       </div>
 

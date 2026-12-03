@@ -135,7 +135,7 @@ export function TodaySummaryV2({ tiles, loading }: { tiles: TodayTiles; loading:
       {loading ? <LoadingRowsV2 rows={2} /> : (
         <div className="grid grid-cols-2 gap-px overflow-hidden rounded-control border border-subtle/60 bg-border-subtle/50">
           <Tile label="Booked today" value={tiles.booked === null ? EMPTY : formatSignedINR(tiles.booked, { compact: true })}
-            tone={signTone(tiles.booked)} sub={tiles.booked === null ? undefined : "closed trades since the open"} />
+            tone={signTone(tiles.booked)} />
           <Tile label="Win rate" hint="win-rate" value={tiles.winRate === null ? EMPTY : `${formatNumber(tiles.winRate, 0)}%`}
             sub={tiles.closedTrades === null ? undefined : tiles.closedTrades ? `${tiles.closedTrades} closed ${tiles.closedTrades === 1 ? "trade" : "trades"} in ${WIN_RATE_DAYS} days` : `no closed trades in ${WIN_RATE_DAYS} days`} />
           <Tile label="Risk in use" hint="risk-in-use" value={risk === null ? EMPTY : `${Math.round(risk)}%`} tone={risk !== null && risk >= 80 ? "warn" : "neutral"}

@@ -258,10 +258,6 @@ export function ChainPanelV2({ underlying, read, trading, rows = 6, spot, compac
           </tbody>
         </table>
       </div>
-      {/* UX-11 U1: how to use the chain, on demand. */}
-      <Details id="terminal.chain" className="mt-space-2">
-        <p>Tap a price to buy, sell or add it to your basket. P: a contract you hold. The ATM strike is in colour.{compact ? " Tap a strike for change in OI, IV and delta." : ""}</p>
-      </Details>
     </div>
   );
 }
@@ -333,7 +329,7 @@ export function PositionsPanelV2({ read, exposure = null, canTrade, exitNowOn, f
   if (!rows.length) {
     return (
       <div className="space-y-space-2" data-panel-body="positions">
-        <EmptyText testId="positions-empty">Your trades show here as soon as an order fills.</EmptyText>
+        <EmptyText testId="positions-empty">No open positions.</EmptyText>
         {fnoOn && canTrade && <WaitingOrdersV2 />}
       </div>
     );
@@ -476,7 +472,7 @@ export function OrdersPanelV2({ read, terminal }: { read: Read<OrderRow[]>; term
                 <div className="pl-space-5" data-order-trail={o.id}>
                   {trail.status === "loading" ? <SkeletonRows rows={2} label="Loading the order's steps" />
                     : trail.status === "error" ? <p className={MUTED}>The order&apos;s steps could not be read just now.</p>
-                      : trail.value.length === 0 ? <p className={MUTED}>Each step shows here as it happens.</p> : (
+                      : trail.value.length === 0 ? <p className={MUTED}>No steps yet.</p> : (
                         <ol className="space-y-px text-t12 text-fg-muted">
                           {trail.value.map((e) => <li key={e.id}><span className="font-tabular">{formatTimeIST(e.created_at)}</span> · {statusWords(e.to_status)}</li>)}
                         </ol>
@@ -500,7 +496,7 @@ export function BasketPanelBodyV2({ underlying, legs, onOpen }: { underlying: st
   return (
     <div className="space-y-space-2" data-panel-body="basket">
       {mine.length === 0 ? (
-        <EmptyText testId="basket-empty">Your basket on {underlying} is empty. Tap a price on the option chain and choose Add to basket to build a multi-leg order.</EmptyText>
+        <EmptyText testId="basket-empty">Your basket on {underlying} is empty.</EmptyText>
       ) : (
         <ul className="divide-y divide-subtle text-t13" data-basket-legs>
           {mine.map((l) => (
@@ -585,7 +581,7 @@ export function BotsViewV2({ bots, signals, now, agent = null, onVision }: {
         )}
         {bots.status === "loading" ? <LoadingRowsV2 rows={2} />
           : bots.status === "error" ? <EmptyText testId="bots-error">We could not load your bots. We will try again in a moment.</EmptyText>
-          : !shownBots.length ? (showAgent ? null : <EmptyText testId="bots-empty">No bot is running. Start one on the Trading bot page.</EmptyText>)
+          : !shownBots.length ? (showAgent ? null : <EmptyText testId="bots-empty">No bot is running.</EmptyText>)
           : (
             <ul className="divide-y divide-subtle text-t13">
               {shownBots.map((d) => (
@@ -679,7 +675,7 @@ export function PayoffViewV2({ underlying, expiry, columns, spot, otherExpiry = 
   if (!columns.length) {
     return (
       <div className="space-y-space-2" data-panel-body="payoff">
-        <EmptyText testId="payoff-empty">No open position or basket leg on {underlying} yet. Tap a price on the option chain to add one.</EmptyText>
+        <EmptyText testId="payoff-empty">No open position or basket leg on {underlying}.</EmptyText>
       </div>
     );
   }
@@ -699,7 +695,6 @@ export function PayoffViewV2({ underlying, expiry, columns, spot, otherExpiry = 
       <Details id="terminal.payoff" label="In plain words" className="mt-0">
         <CompareSentences columns={columns} xs={xs} underlying={underlying} />
         {otherExpiry > 0 && <p data-payoff="other-expiry">{otherExpiry} of your legs on {underlying} expire on another day and are not drawn here.</p>}
-        <p>Read only: nothing here places or changes an order. Your positions are drawn at their entry prices.</p>
       </Details>
     </div>
   );

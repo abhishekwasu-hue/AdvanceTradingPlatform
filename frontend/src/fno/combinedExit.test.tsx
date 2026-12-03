@@ -185,7 +185,6 @@ describe("CX6 the sheet's body", () => {
     expect(out).toContain("Bought");
     for (const m of ["Combined ₹ profit / loss", "Spot level", "Net premium"]) expect(out).toContain(m);
     expect(out).toContain("If combined loss reaches ₹2,500, these 3 legs exit - sold legs first.");
-    expect(out).toContain("Nothing is sent now.");
     expect(html).not.toContain("data-combined-errors");
   });
 
@@ -203,7 +202,6 @@ describe("CX6 the sheet's body", () => {
     expect(spot).toContain("Candle");
     const editing = renderToStaticMarkup(<CombinedExitFormV2 view={view({ editing: true })} onChange={vi.fn()} />);
     expect(editing.match(/<fieldset[^>]*disabled/g)).toHaveLength(2);
-    expect(text(editing)).toContain("remove this exit and set a new one");
     expect(startForm([], exit({ target_value: 3000 }))).toMatchObject({ ticked: [11, 12], measure: "MTM_INR", sl: "2500", target: "3000" });
   });
 
@@ -249,12 +247,9 @@ describe("CX2 trailing: the optional part of the sheet, the preview words and th
     const lock = renderToStaticMarkup(<CombinedExitFormV2 view={view({ form: form({ trailKind: "LOCK" }) })} onChange={vi.fn()} />);
     expect(text(lock)).toContain("Once the gain reaches (₹)");
     expect(text(lock)).toContain("Move the stop to keep (₹)");
-    expect(text(lock)).toContain("The stop only moves your way, never back.");
     expect(lock).toMatch(/data-testid="combined-trail-a"[^>]*value=""|value=""[^>]*data-testid="combined-trail-a"/);
-    // F7: the explanations sit once in Details, not in the sheet's body
-    expect(lock.match(/data-details=/g)).toHaveLength(1);
+    // PROSE-2: no explanation text in the sheet
     expect(text(lock.replace(/<details[\s\S]*<\/details>/, ""))).not.toMatch(/never back|Nothing is sent now/);
-    expect(sheetSource).toContain("One stop-loss or target for several positions together.</span>");
     expect(text(lock)).not.toMatch(/\b(buy|sell|recommended|suggested)\b/i);
     const spot = text(renderToStaticMarkup(<CombinedExitFormV2 view={view({ form: form({ measure: "SPOT", trailKind: "TRAIL" }) })} onChange={vi.fn()} />));
     expect(spot).toContain("For every move your way of (points)");

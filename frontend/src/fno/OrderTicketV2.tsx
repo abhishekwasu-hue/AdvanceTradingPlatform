@@ -23,9 +23,9 @@ import {
   PRODUCT_UNSET_TEXT, ORDER_TYPE_UNSET_TEXT, LOTS_UNSET_TEXT, firstMissing, ORDER_MODES, LIVE_OFF_TEXT,
   WAIT_ON, WAIT_TEXT, WAIT_TIMEFRAMES, waits,
 } from "./ticketModel";
-import { ExplainV2, RiskLineV2, useRiskBudget } from "./InsightsV2";
+import { RiskLineV2, useRiskBudget } from "./InsightsV2";
 import { InPlaceLink } from "../inplace/InPlaceLink";
-import { riskLine, structureOf, ticketPayoffSentence, type RiskBudget, type RiskLine } from "./insights";
+import { riskLine, ticketPayoffSentence, type RiskBudget, type RiskLine } from "./insights";
 import type { ChainRow } from "../optionChain/types";
 import { eventLine, legLiquidity, liquidityLine, marginLine, type EventRisk } from "./riskParts";
 import { RiskChecksV2, useEventRisk } from "./RiskPartsV2";
@@ -790,10 +790,6 @@ export function Review({ preview: p, budget, events, liquidity, card, onCapitalS
         <ul className="space-y-space-1 text-t13 text-fg-muted" data-ticket="warnings">
           {p.warnings.map((w) => <li key={w}>{w}</li>)}
         </ul>
-      )}
-      {c && (
-        <ExplainV2 testId="ticket" underlying={c.underlying}
-          structure={structureOf([{ side: p.side, right: c.right, strike: c.strike ?? 0, expiry: c.expiry }])} />
       )}
     </div>
   );

@@ -88,7 +88,7 @@ export function PlansV2({ state, onRetry, onAdd, onToggle, onRemove }: {
         <div className="space-y-space-4">
           {state.status === "loading" && <LoadingRowsV2 rows={3} />}
           {state.status === "error" && <ErrorState message={state.error} onRetry={onRetry} variant="inline" />}
-          {data && ifThen.length === 0 && <EmptyStateV2 text="No plans yet. Write one in your own words." />}
+          {data && ifThen.length === 0 && <EmptyStateV2 text="No plans yet." />}
           {ifThen.length > 0 && <ul>{ifThen.map((p) => row(p, `If ${p.if_text}, then ${p.then_text}`, TRIGGER_LABELS[p.trigger]))}</ul>}
           <div className="grid gap-space-2 md:grid-cols-2" data-plan-add="if-then">
             <label className="min-w-0"><span className={LABEL}>If…</span>
@@ -111,7 +111,7 @@ export function PlansV2({ state, onRetry, onAdd, onToggle, onRemove }: {
       <CardV2 title="Process goals" testId="process-goals">
         <div className="space-y-space-4">
           {data && data.goals.length > 0 && <GoalsListV2 goals={data.goals} />}
-          {data && goals.length === 0 && <EmptyStateV2 text="No goals yet. Set one about how you trade, not about profit." />}
+          {data && goals.length === 0 && <EmptyStateV2 text="No goals yet." />}
           {goals.length > 0 && <ul>{goals.map((p) => row(p, `${p.metric_label} on ${p.target_pct}% of trades`, p.period === "WEEK" ? "Each week" : "Each month"))}</ul>}
           <div className="grid grid-cols-2 gap-space-2 md:grid-cols-4" data-plan-add="goal">
             <div className="min-w-0"><span aria-hidden className={LABEL}>Measure</span>

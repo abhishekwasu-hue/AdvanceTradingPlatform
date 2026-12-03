@@ -58,7 +58,6 @@ describe("M88 import from a file", () => {
     const out = html(<ImportTradesFormV2 api={api} onImported={() => undefined} onCancel={() => undefined} />);
     expect(out).toContain(`accept="${ACCEPT}"`);
     expect(ACCEPT).toBe(".csv,.xlsx,.xls");
-    expect(text(out)).toContain("Zerodha, Upstox, Angel One, Dhan, Groww or Fyers");
     // owner 18 Nov: no greyed-out Import before a file; the main button opens the file picker and says why
     expect(out).not.toContain("data-import-save");
     expect(out).toContain("data-import-pick");
@@ -85,8 +84,6 @@ describe("M88 import from a file", () => {
     const t = text(out);
     expect(t).toContain("Read as Zerodha Console tradebook");
     expect(t).toMatch(/Rows read 5 Trades found 2 Already in journal 1 Rows with a problem 1/);
-    expect(t).toContain("How the fills become trades");
-    expect(t).toContain("first-in, first-out");
     expect(t).toContain("Row 4 No quantity.");
     expect(t).toContain("AAAA Long 20");
     expect(t).toContain("Entry 5 Oct 2026, 09:20 IST at 105.00 · Exit 6 Oct 2026, 11:00 IST at 120.00");

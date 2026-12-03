@@ -8,14 +8,14 @@ import positionsSource from "../trading/PositionsV2.tsx?raw";
 import type { AlertRule } from "../alerts/rules";
 import type { PositionGreeks } from "../types";
 import chainTradingSource from "./ChainTradingV2.tsx?raw";
-import { COCKPIT_NOTE, alertsSet, cockpitRiskLine, daysBetween, summarise, upcomingExpiries, type CockpitUnit } from "./cockpit";
+import { alertsSet, cockpitRiskLine, daysBetween, summarise, upcomingExpiries, type CockpitUnit } from "./cockpit";
 import { CockpitView } from "./CockpitV2";
 import cockpitSource from "./CockpitV2.tsx?raw";
 import {
   TRADE_NOTE, setupChainHref, setupTrade, setupTradeNote, type RiskBudget, type SetupItem, type SetupStrikes,
 } from "./insights";
 import { SetupPanelV2 } from "./InsightsV2";
-import { DRAFT_NOTE, closedHow, legLine, placedByLine, type JournalDraft } from "./journal";
+import { closedHow, legLine, placedByLine, type JournalDraft } from "./journal";
 import { JournalDraftsView } from "./JournalDraftsV2";
 import journalSource from "./JournalDraftsV2.tsx?raw";
 import type { PosLeg } from "./positionInsights";
@@ -177,7 +177,6 @@ describe("8b-i the cockpit: his own open PAPER F&O positions, read only", () => 
     expect(html).not.toContain("<a ");
     const words = text(html);
     expect(words).toContain("F&O at a glance");
-    expect(words).toContain(COCKPIT_NOTE);
     expect(words).toContain("Premium kept so far");
     expect(words).toContain("Net theta");
     expect(hasCallWords(words)).toBe(false);
@@ -219,7 +218,6 @@ describe("8b-k the auto journal: a draft from facts and his signal's structure w
     expect(words).toContain("1 draft waits for your notes");
     expect(words).toContain("From your signal: Made-up setup");
     expect(words).toContain("The pullback reached a seller area");
-    expect(words).toContain(DRAFT_NOTE);
     expect(html.match(/<button/g)?.length).toBe(2);              // "Save notes" on each draft, nothing else
     expect(html).toContain("data-draft-status=\"noted\"");
     expect(words).not.toMatch(ADVICE);

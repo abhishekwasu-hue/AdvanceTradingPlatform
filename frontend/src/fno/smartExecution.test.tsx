@@ -80,7 +80,6 @@ describe("the incomplete state", () => {
     expect(t).toMatch(/Complete the legs?/);
     expect(t).toMatch(/Exit the filled legs?/);
     expect(t).toContain("Nothing happens until you choose");
-    expect(t).toContain("sold legs first, then the hedges");
   });
 
   it("replaces 'Place the remaining legs' in the basket result and passes the filled legs", () => {

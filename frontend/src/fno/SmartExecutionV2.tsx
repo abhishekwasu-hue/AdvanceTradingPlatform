@@ -130,7 +130,6 @@ export function IncompleteV2({ message, filledTradeIds, pendingCount, onComplete
           </button>
         </div>
       )}
-      <p className="text-t12 text-fg-muted">Closing goes sold legs first, then the hedges.</p>
       {error && <p className="text-t13 text-warn" role="alert">{error}</p>}
     </section>
   );

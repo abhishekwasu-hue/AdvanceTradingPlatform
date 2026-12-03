@@ -390,7 +390,7 @@ describe("panels: plain words", () => {
     expect(t).toContain("At expiry 3 Nov");
     expect(html).not.toMatch(/<button/);                                     // read only
     expect(text(renderToStaticMarkup(<MemoryRouter><PayoffViewV2 underlying="NIFTY" expiry={null} spot={null} columns={[]} /></MemoryRouter>)))
-      .toContain("No open position or basket leg on NIFTY yet.");
+      .toContain("No open position or basket leg on NIFTY.");
   });
 
   it("M63 I-5 Payoff: a basket still being worked out is listed, not drawn as a flat line", () => {
@@ -543,7 +543,6 @@ describe("owner fixes T1-2 .. T1-7", () => {
     expect(out).toContain('data-col="call-oi"');
     expect(out).toMatch(/data-expand="24500"/);
     expect(out).toMatch(/aria-expanded="false"/);
-    expect(text(out)).toContain("Tap a strike for change in OI, IV and delta.");
   });
 
   it("T1-3: the chain's spot is the chart's spot - one read, one time, shown once", () => {
@@ -558,9 +557,6 @@ describe("owner fixes T1-2 .. T1-7", () => {
     const out = text(renderToStaticMarkup(<MemoryRouter><ChainPanelV2 underlying="NIFTY" read={{ status: "ok", value: CHAIN }} trading={TRADING} spot={spot} /></MemoryRouter>));
     expect(out).toContain(`spot ${formatPrice(24533.4)} (as of ${formatTimeIST(tick.ts)})`);
     expect(out.match(/as of/g)).toHaveLength(1);
-    // UX-11 U1: how to use the chain sits in the panel's Details (closed by default), word for word.
-    const html = renderToStaticMarkup(<MemoryRouter><ChainPanelV2 underlying="NIFTY" read={{ status: "ok", value: CHAIN }} trading={TRADING} spot={spot} /></MemoryRouter>);
-    expect(html).toMatch(/<details data-details="terminal.chain"[\s\S]*Tap a price to buy, sell or add it to your basket\.[\s\S]*<\/details>/);
     expect(pageSource).toMatch(/useTerminalSpot\(/);
     expect(pageSource).toMatch(/chartLiveOf\(spot, live\?\.market_open === true\)/);
     expect(pageSource).toContain("areaMarks={areaMarks.size ? areaMarks : undefined} spot={spot}");         // the chain view shows the page's ONE spot
@@ -578,8 +574,6 @@ describe("owner fixes T1-2 .. T1-7", () => {
     const t = text(out);
     expect(t).toMatch(/1\. Hedge · Buy 24,300 PE.*2\. Sell · Sell 24,500 PE/);
     for (const f of ["Net premium", "Max loss", "Breakeven", "Margin with the hedge"]) expect(t).toContain(f);
-    expect(t).toContain("the hedge (buy) first, then the sell. On exit the sold leg closes first, then the hedge.");
-    expect(t).toContain('"Complete the leg" or "Exit the filled leg"');
     const naked = text(renderToStaticMarkup(<SpreadBuilderV2 underlying="NIFTY" legs={[legs[0]]} spot={24510} api={{ evaluate: async () => ({ ok: false, errors: [] }) }} />));
     expect(naked).toContain("has no hedge: its loss has no limit");
     expect(PANELS.basket.label).toBe("Basket");                      // TERM-2 step 2: the one basket panel

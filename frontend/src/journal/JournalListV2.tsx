@@ -204,7 +204,7 @@ export function JournalListV2({ state, filters, onFilters, onOpen, onAddManual, 
         {state.status === "loading" && <LoadingRowsV2 rows={4} />}
         {state.status === "error" && <ErrorState message={state.error} onRetry={onRetry} variant="inline" />}
         {state.status === "ok" && rows.length === 0 && (
-          <EmptyStateV2 text={filtersOn(filters) ? "No entries match these filters." : "No trades in your journal yet. Every PAPER or LIVE fill lands here."}
+          <EmptyStateV2 text={filtersOn(filters) ? "No entries match these filters." : "No trades in your journal yet."}
             action={filtersOn(filters) ? { label: "Clear filters", onClick: () => onFilters({}) } : undefined} />
         )}
         {rows.length > 0 && (phone

@@ -356,7 +356,7 @@ export function ListDetailView({ state, view, period, onBack, onRetry }: {
 function Board({ data, view, period }: { data: MarketsOverview; view: View; period: Period }) {
   const bench = data.benchmark.name;
   if (view === "sectors") {
-    if (!data.sectors.length) return <Message text="The sector lists are not ready yet. They are built once a day after the market data update." />;
+    if (!data.sectors.length) return <Message text="The sector lists are not ready yet." />;
     return (
       <div className="space-y-space-4">
         <LeadersCard data={data} period={period} view={view} />

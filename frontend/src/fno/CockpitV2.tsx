@@ -11,7 +11,7 @@ import { TermHint } from "../ui/TermHint";
 import { EMPTY, formatINR, formatNumber, formatSignedINR } from "../ui/format";
 import { RiskLineV2, useRiskBudget } from "./InsightsV2";
 import {
-  COCKPIT_NOTE, alertsSet, cockpitRiskLine, summarise, todayIST, upcomingExpiries, type CockpitSummary, type CockpitUnit, type ExpiryLine,
+  alertsSet, cockpitRiskLine, summarise, todayIST, upcomingExpiries, type CockpitSummary, type CockpitUnit, type ExpiryLine,
 } from "./cockpit";
 import type { RiskLine } from "./insights";
 
@@ -71,10 +71,9 @@ export function CockpitView({ units, summary, greeks, line, expiries, alerts }: 
             sub={`${summary.lines} ${summary.lines === 1 ? "line" : "lines"} · ${summary.positions} ${summary.positions === 1 ? "leg" : "legs"}`} />
           <TileV2 testId="cockpit-kept" label="Premium kept so far" value={p ? (p.kept === null ? EMPTY : formatSignedINR(p.kept)) : EMPTY}
             sub={p ? `${p.pct === null ? "waiting for live prices" : `${formatNumber(p.pct, 1)}%`} of ${formatINR(p.received)} received` : "no premium received"} />
-          <TileV2 testId="cockpit-theta" label="Theta a day" hint="theta" value={greeks ? formatSignedINR(greeks.net.net_theta) : EMPTY}
-            sub={greeks ? "time decay, all options together" : undefined} />
+          <TileV2 testId="cockpit-theta" label="Theta a day" hint="theta" value={greeks ? formatSignedINR(greeks.net.net_theta) : EMPTY} />
           <TileV2 testId="cockpit-worst" label="Most it can lose" value={summary.unbounded ? "No fixed limit" : formatINR(summary.worst)}
-            sub="at expiry, all lines together" />
+            sub="at expiry" />
         </TilesV2>
 
         <RiskLineV2 line={line} />
@@ -115,7 +114,7 @@ export function CockpitView({ units, summary, greeks, line, expiries, alerts }: 
             <section aria-label="Your alerts" data-cockpit="alerts">
               <h3 className="mb-space-2 flex items-center gap-space-2 text-t14 font-semibold text-fg"><Bell size={16} aria-hidden className="text-fg-muted" />Your alerts</h3>
               {alerts.length === 0 ? (
-                <p className="text-t13 text-fg-muted">No alert set on these yet. "Tell me when" on a position sets one.</p>
+                <p className="text-t13 text-fg-muted">No alerts set.</p>
               ) : (
                 <ul className="divide-y divide-subtle text-t13">
                   {alerts.map((a) => <li key={a.id} className="py-space-1 text-fg" data-alert={a.id}>{a.name}</li>)}
@@ -124,7 +123,6 @@ export function CockpitView({ units, summary, greeks, line, expiries, alerts }: 
             </section>
           )}
         </div>
-        <p className="text-t12 text-fg-muted">{COCKPIT_NOTE}</p>
       </div>
     </CardV2>
   );

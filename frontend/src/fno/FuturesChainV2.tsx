@@ -292,7 +292,7 @@ export function FuturesChainView({ data, problem, loading, trading, watchlistsOn
         </div>
       )}
       {data && problem && <p className="text-t12 text-fg-muted">{FUTURES_TEXT[problem]}</p>}
-      {data && <p className="text-t12 text-fg-muted">Basis is the future's price minus the spot price. Prices from your broker, {formatTimeIST(data.fetched_at)}.</p>}
+      {data && <p className="text-t12 text-fg-muted">Prices from your broker, {formatTimeIST(data.fetched_at)}.</p>}
       {note && (
         <p role="status" data-futures-note={note.tone}
           className={cx("rounded-control px-space-3 py-space-2 text-t13", note.tone === "done" ? "bg-surface-2 text-fg" : "bg-warn-tint text-warn")}>

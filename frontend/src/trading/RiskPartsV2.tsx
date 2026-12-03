@@ -6,7 +6,6 @@ import type { MarketEvent, RiskEvent, RiskLimit, RiskLimitType, RiskScope, UserR
 import { Combobox } from "../ui/Combobox";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { SymbolPicker, recentKeyFor, type PickedSymbol } from "../ui/SymbolPicker";
-import { Details } from "../ui/numbersFirst";
 import { formatDateIST, formatDateTimeIST } from "../ui/format";
 import { strategyDisplayName } from "../ui/strategyName";
 import { eventActionOf, useTradeSettings } from "../settings/tradeSettings";
@@ -105,12 +104,6 @@ export function MarketEventsV2({ user, defaultCut, nonce, onChanged }: {
 
   return (
     <CardV2 title="Market events" count={events?.length} testId="events" tour="risk-events">
-      <Details id="risk.events" className="mb-space-3">
-        <p className="text-t13 text-fg-muted">
-          On a budget, policy, expiry or results day - and inside its hours, if you give them - an event either stops new entries
-          or cuts the size of each trade. Leave the symbol empty for every symbol, or write INDEX for NIFTY, BANK NIFTY and SENSEX together.
-        </p>
-      </Details>
       <form onSubmit={add} noValidate className="mt-space-4 grid grid-cols-1 gap-space-3 sm:grid-cols-2 lg:grid-cols-4" data-event-form>
         <Field label="Day">{(id) => <input id={id} type="date" value={date} onChange={(e) => setDate(e.target.value)} className={FIELD} />}</Field>
         {/* CT-1 C6: the one symbol picker; empty = every symbol, INDEX = the indices together (a typed symbol is kept). */}
@@ -227,13 +220,6 @@ export function OrgLimitsV2({ canEdit }: { canEdit: boolean }) {
 
   return (
     <CardV2 title="Organisation limits" count={limits?.length} testId="org-limits">
-      <Details id="risk.org-limits" className="mb-space-3">
-        <p className="text-t13 text-fg-muted">
-          Every order is checked against each limit that applies to it - the organisation, a member, a broker account, a
-          strategy, a symbol - and the strictest of each kind counts. Reaching a loss limit also turns on the matching kill
-          switch, so the next signal is refused. A warning comes at 80% of a limit.
-        </p>
-      </Details>
       {canEdit && (
         <form onSubmit={add} noValidate className="mt-space-4 grid grid-cols-1 gap-space-3 sm:grid-cols-2 lg:grid-cols-4" data-limit-form>
           <Field label="Applies to">{(id) => (
@@ -255,7 +241,7 @@ export function OrgLimitsV2({ canEdit }: { canEdit: boolean }) {
       {notice && <div className="mt-space-3"><NoteV2 kind={notice.kind}>{notice.text}</NoteV2></div>}
       <div className="mt-space-4">
         {limits === null && !failed ? <LoadingRowsV2 /> : failed ? <LoadFailedV2 what="the organisation's limits" /> : limits && limits.length === 0 ? (
-          <EmptyStateV2 text="Your own limits above are the check." />
+          <EmptyStateV2 text="No organisation limits." />
         ) : (
           <ul className="divide-y divide-subtle border-t border-subtle">
             {(limits ?? []).map((l) => (
@@ -299,7 +285,7 @@ export function RiskChecksV2() {
   return (
     <CardV2 title="Recent risk checks" count={events?.length} testId="checks">
       {events === null ? <LoadingRowsV2 /> : events.length === 0 ? (
-        <EmptyStateV2 text="Each order's checks show here as it is placed." />
+        <EmptyStateV2 text="No checks yet." />
       ) : (
         <>
           <ul className="divide-y divide-subtle">

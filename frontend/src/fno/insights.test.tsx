@@ -222,15 +222,11 @@ describe("8b-h Explain: the structure and each Greek in plain words (education)"
     }
   });
 
-  it("the basket shows Explain with the Greeks; the ticket with the structure", () => {
+  it("Explain renders the structure and the Greeks (PROSE-2: no longer placed on the basket or the ticket)", () => {
     const html = text(renderToStaticMarkup(<ExplainV2 structure="bull_put_spread" greeks={{ delta: 12.3, gamma: -0.004, theta: 410, vega: -800 }} underlying="NIFTY" testId="basket" />));
     expect(html).toContain("Explain this");
     expect(html).toContain("Bull put spread");
     expect(html).toContain(GREEKS_NOTE);
-    expect(panelSource).toContain("<ExplainV2 testId=\"basket\"");
-    const review = renderToStaticMarkup(<MemoryRouter><Review preview={preview()} /></MemoryRouter>);
-    expect(review).toContain("data-explain=\"ticket\"");
-    expect(text(review)).toContain("Long call");
   });
 });
 

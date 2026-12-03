@@ -36,7 +36,7 @@ export function TodayTabV2({ state, onRetry, onOpen }: { state: Load<JournalToda
       )}
       <CardV2 title="Before the open" testId="journal-today" tour="journal-today">
         {d.plans.length > 0 ? <IfThenListV2 plans={d.plans} />
-          : <p className="text-t14 text-fg-muted">Your if-then plans show here. Add one on the Plans tab.</p>}
+          : <p className="text-t14 text-fg-muted">No if-then plans yet.</p>}
         {d.goals.length > 0 && <div className="mt-space-4"><GoalsListV2 goals={d.goals} /></div>}
       </CardV2>
       <LastGoodV2 fact={d.last_good} afterLoss={d.after_loss} onOpen={onOpen} />

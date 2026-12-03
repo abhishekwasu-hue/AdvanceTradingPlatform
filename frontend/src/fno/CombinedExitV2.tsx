@@ -7,7 +7,6 @@ import { cx } from "../components/primitives/cx";
 import { dataOf, usePolled } from "../dashboard/useDashboardData";
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, FIELD, LABEL } from "../trading/PartsV2";
 import type { TradeRecord } from "../types";
-import { Details } from "../ui/Details";
 import { formatNumber } from "../ui/format";
 import { OptionCards } from "../ui/OptionCards";
 import { Signed } from "../ui/Signed";
@@ -182,14 +181,6 @@ export function CombinedExitFormV2({ view, onChange }: { view: FormView; onChang
           ))}
         </ul>
       )}
-
-      {/* F7 / UX-11 U1: the longer explanations, once per dialog. */}
-      <Details id="fno.combined-exit">
-        <p>The ticked positions close as one group, sold legs first.</p>
-        <p>Nothing is sent now. When the level is reached, the ticked positions close together at the current price.</p>
-        {(form.trailKind ?? "NONE") !== "NONE" && <p>The stop only moves your way, never back.</p>}
-        {editing && <p>To change the positions, remove this exit and set a new one.</p>}
-      </Details>
     </div>
   );
 }
@@ -333,7 +324,6 @@ export function CombinedExitSheetV2({ open, legs, editing, onClose, onDone, api 
 
   return (
     <Shell open onOpenChange={(o) => { if (!o) onClose(); }} title={editing ? "Change combined exit" : "Set combined stop-loss"}
-      description={<span className="text-t14 text-fg-muted">One stop-loss or target for several positions together.</span>}
       footer={(
         <>
           <button type="button" onClick={onClose} className={BUTTON_SECONDARY}>Cancel</button>

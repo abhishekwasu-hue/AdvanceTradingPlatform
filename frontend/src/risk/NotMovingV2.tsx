@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { request } from "../api/client";
 import { CardV2 } from "../dashboard/CardV2";
 import { Chip } from "../ui/Chip";
-import { Details } from "../ui/Details";
 import { formatNumber } from "../ui/format";
 
 /**
@@ -48,10 +47,6 @@ export default function NotMovingV2({ refreshKey = 0, load = loadStagnation }: {
           </li>
         ))}
       </ul>
-      <Details id="positions.not-moving" label="What it means" className="mt-space-1">
-        <p>Your own setting: moved at most {formatNumber(view?.move_pct ?? 0, 2)}% of the entry price in {formatNumber(view?.bars ?? 0)} bars.
-          {" "}{view?.note ?? "Nothing is closed by it."}</p>
-      </Details>
     </CardV2>
   );
 }

@@ -420,7 +420,7 @@ test.describe("8b slice 4 flows", () => {
     page.on("request", (r) => { if (/\/market-data\/candles$/.test(r.url())) reads.push(r.method()); });
     const journal = page.locator("[data-block='fno-journal']");
     await journal.locator("[data-draft-chart='show']").tap();
-    await expect(journal.locator("[data-draft-chart='shown']")).toContainText("the lines mark when the trade opened and closed");
+    await expect(journal.locator("[data-draft-chart='shown']")).toBeVisible();
     expect(reads).toEqual(["POST"]);                                     // the one candle read (the chart page's own)
     const sent = seen.writes.filter((w) => !/\/auth\/refresh$|\/paper\/fno\/contracts$|\/market-data\/(quotes|candles)$/.test(w.url));
     expect(sent).toEqual([]);

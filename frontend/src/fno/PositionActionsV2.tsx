@@ -185,12 +185,11 @@ export function WaitingOrdersV2({ api = positionActionsApi, onChanged, refresh =
             {editing === o.id && (
               <ModifyFormV2 order={o} api={api} onDone={(text, ok) => { setEditing(null); setNote({ ok, text }); load(); onChanged?.(); }} />
             )}
-            <Details id="terminal.waiting-order" className="mt-space-1">
-              {o.purpose === "ENTRY" && <p>{waitingQuantity(o)}</p>}
-              <p>{o.purpose === "ENTRY"
-                ? "Modify changes its price, trigger or lots; every entry check runs again when it is placed."
-                : "A stop or target closes the whole position: Modify changes its level only. Use Exit part to close some lots now."}</p>
-            </Details>
+            {o.purpose === "ENTRY" && (
+              <Details id="terminal.waiting-order" className="mt-space-1">
+                <p>{waitingQuantity(o)}</p>
+              </Details>
+            )}
           </li>
         ))}
       </ul>

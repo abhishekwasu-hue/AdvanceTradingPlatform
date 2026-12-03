@@ -38,7 +38,6 @@ export function RiskLineV2({ line }: { line: RiskLine | null }) {
       <Icon size={16} aria-hidden className="mt-0.5 shrink-0" />
       <span>
         <span className="block">{line.text}</span>
-        <span className={cx("block text-t12", line.tone === "warn" ? "" : "text-fg-muted")}>{line.note}</span>
       </span>
     </div>
   );

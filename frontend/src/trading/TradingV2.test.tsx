@@ -175,7 +175,6 @@ describe("TT-12 Risk limits: his own paper limits, 'Not set' until he sets them"
     expect(riskSource).toContain("Your paper limits");
     expect(code(riskSource)).toMatch(/limitText\(f, paper\.set, values\[f\]\)/);
     expect(code(riskSource)).toContain("to={SETUP_PATH}");
-    expect(riskSource).toContain("Closing a trade always works.");
     expect(riskSource).not.toMatch(/\b1\.5\b.*min_rr|min_rr.*\b1\.5\b/);
   });
 });

@@ -86,7 +86,6 @@ export default function OiThresholdAlertsV2({ alerts, onSave }: { alerts: OiAler
                  onSave({ pcr_level: pcr.trim() && Number.isFinite(v) && v > 0 ? v : null });
                  setPcr(null);
                }} /></label>
-      <p className="text-fg-muted">Each alert comes once when the number crosses your level.</p>
     </div>
   );
 }

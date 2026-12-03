@@ -41,8 +41,6 @@ describe("SCR-FIX E1: one not-advice line per page", () => {
     const html = renderToStaticMarkup(
       <MemoryRouter><ScanAlertPanel name="My scan" symbols={["A", "B"]} scanTf="1d" screenId={9} save={async () => 9} api={api} initialRules={[]} /></MemoryRouter>);
     expect(count(html, "data-disclaimer")).toBe(1);
-    expect(html).toContain('data-details="screener.alert.how"');
-    expect(html).toContain('href="/settings/alerts"');
     expect(DONE).not.toMatch(/advice/);
   });
 

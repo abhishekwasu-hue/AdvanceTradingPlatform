@@ -5,7 +5,6 @@ import { isFeatureOff } from "../chartAnalyze/api";
 import { guardText } from "../chartAnalyze/signalLanguage";
 import { Button, Skeleton } from "../components/primitives";
 import { Combobox } from "../ui/Combobox";
-import { HelpPopover } from "../ui/HelpPopover";
 import { useFeatures } from "../ui/useFeatures";
 import type { LayerBand } from "../charting/engine";
 import { chartReaderApi } from "./api";
@@ -126,13 +125,6 @@ export default function ChartReaderSectionV2({ itemId, symbol: knownSymbol, onMa
   const header = (
     <div className="flex items-center gap-space-2">
       <h2 id="reader-title" className="text-t15 font-semibold text-fg">Chart reader</h2>
-      <HelpPopover title="Chart reader">
-        {list && ownMethodShown(list) ? (
-          <p>My method reads the trend, the buyer and seller areas, the correction and the commitment candle, and names the area of interest.</p>
-        ) : null}
-        <p>Each book strategy is a separate read in its own card, named after its book. It never changes another card.</p>
-        <p>A read runs only when you press a read button. A chart read before, with the same structure, is shown from the cache at no cost.</p>
-      </HelpPopover>
     </div>
   );
 

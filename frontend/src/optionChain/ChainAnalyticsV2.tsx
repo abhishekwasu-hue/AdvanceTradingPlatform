@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { request } from "../api/client";
 import { friendlyError } from "../api/errors";
 import { cx } from "../components/primitives/cx";
-import { Details } from "../ui/Details";
 import { SubTabs } from "../ui/SubTabs";
 import { EMPTY, formatNumber, formatTimeIST } from "../ui/format";
 import { type AnalysesResponse, fetchAnalyses, fetchAnalysesShared, stateMessage } from "./analyses";
@@ -16,7 +15,7 @@ import {
 /**
  * M96 N1 (owner 11 Nov): "Chain analytics" below the option chain's analysis tabs, for the symbol and expiry on screen.
  * Six sections (build-up, OI walls, PCR, IV rank, DEX / GEX, volume / OI): numbers first, a table and a small chart each,
- * how each is worked out inside Details. It reads the same shared analyses answer as the tabs above (one broker chain
+ * no method text (PROSE-2). It reads the same shared analyses answer as the tabs above (one broker chain
  * read per refresh); every number comes from the server. Information only: nothing here places an order.
  */
 export interface ChainAnalyticsProps {
@@ -110,10 +109,6 @@ export function ChainAnalyticsView({ data, error, loading, section, onSection, e
         {section === "iv" && <Iv s={a.iv} spot={spot} each={each} />}
         {section === "exposure" && <Exposure s={a.exposure} spot={spot} each={each} />}
         {section === "volume_oi" && <VolOi s={a.volume_oi} spot={spot} each={each} threshold={threshold} />}
-        <Details id={`option-chain.analytics.${section}`} label="How it is worked out">
-          <p>{current.method}</p>
-          {a.snapshots > 0 && a.since && <p>{a.snapshots} earlier snapshots of this session since {formatTimeIST(a.since)}.</p>}
-        </Details>
       </div>
     </section>
   );

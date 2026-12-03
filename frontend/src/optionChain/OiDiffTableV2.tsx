@@ -93,16 +93,6 @@ function DiffSection({ live, units, centreKey, onPickLeg, toggle, collapsed = fa
           </div>
         </>
       )}
-      <details className="text-t12 text-fg-muted" data-oi-diff-help>
-        <summary className="inline-flex min-h-11 cursor-pointer items-center md:min-h-8">How to read this table</summary>
-        <ul className="list-disc space-y-space-1 pl-space-5">
-          <li>Chg OI is the change since today's baseline: the app's first reading of that strike today (not the exchange's
-            previous-day change).</li>
-          <li>Net Diff = PE Chg OI − CE Chg OI: where new put or call OI came in today. Dominance is its sign: Bulls above 0,
-            Bears below 0, Neutral at 0.</li>
-          <li>The History table's Diff is different: Total Put OI − Total Call OI (a level). Do not compare the two directly.</li>
-        </ul>
-      </details>
       </>}
     </section>
   );

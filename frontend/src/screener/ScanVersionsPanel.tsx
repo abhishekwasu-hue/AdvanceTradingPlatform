@@ -5,7 +5,6 @@
  * the server (at most `max` per scan); the history this device kept before was uploaded once.
  */
 import { Button } from "../components/primitives";
-import { Details } from "../ui/Details";
 import type { ServerVersion } from "./api";
 import { savedAt } from "./versions";
 
@@ -16,9 +15,9 @@ export interface ScanVersionsPanelProps {
   opening?: number | null;  // the version being loaded
 }
 
-export default function ScanVersionsPanel({ versions, onOpen, max = 50, opening = null }: ScanVersionsPanelProps) {
+export default function ScanVersionsPanel({ versions, onOpen, opening = null }: ScanVersionsPanelProps) {
   if (!versions.length) {
-    return <p className="text-t13 text-fg-muted" data-testid="scan-versions-empty">Save the scan to start its history. Every save that changes it adds a version.</p>;
+    return <p className="text-t13 text-fg-muted" data-testid="scan-versions-empty">No saved versions yet.</p>;
   }
   const rows = [...versions].reverse();
   return (
@@ -44,9 +43,6 @@ export default function ScanVersionsPanel({ versions, onOpen, max = 50, opening 
           </li>
         ))}
       </ol>
-      <Details id="screener.versions" className="mt-0"><p>
-        Kept with your account, the newest {max} for each scan. Opening a version changes nothing until you save; saving adds it as the newest version.
-      </p></Details>
     </div>
   );
 }

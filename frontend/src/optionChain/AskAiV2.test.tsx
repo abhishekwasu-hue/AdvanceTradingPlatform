@@ -109,7 +109,6 @@ describe("OC3 Ask AI box", () => {
     expect(html).toMatch(/<details[^>]*data-oc-ask-how/);
     expect(words).toContain("How this was calculated");
     for (const line of DESCRIPTION) expect(words).toContain(line);
-    expect(words).toContain("the AI only wrote the analysis");
     expect(words).toContain(DISCLAIMER);
     expect(words).toContain("Save as My analysis");
     expect(words).toContain("ATM 22050 · spot 22,040 · 5 of 5 strikes");
@@ -245,7 +244,7 @@ describe("OC3 My analyses", () => {
   });
 
   it("no saved analyses: says how to make one; a plain state shows its sentence", () => {
-    expect(text(my(null, { items: {}, version: 0 }, null))).toContain("Ask AI about this chain and choose Save as My analysis to keep it here.");
+    expect(text(my(null, { items: {}, version: 0 }, null))).toContain("No saved analyses yet.");
     const plain = text(my({ ...QUOTA, state: "no_broker", message: "Connect your broker and log in to it today to run an analysis." }));
     expect(plain).toContain("Connect your broker");
   });

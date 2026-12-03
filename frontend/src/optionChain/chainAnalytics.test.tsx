@@ -135,7 +135,6 @@ describe("M96 N1 chain analytics: the view", () => {
     expect(html).toMatch(/text-up[^>]*>Long build-up/);
     expect(html).toMatch(/text-down[^>]*>Short build-up/);
     expect(html).toContain('data-tile="futures-tag"');
-    expect(html).toContain("How it is worked out");
   });
 
   it("phone 390: a mirrored table shows the strike first and one side at a time; plain tables pin their first column", () => {

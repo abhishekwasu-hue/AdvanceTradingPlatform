@@ -84,7 +84,7 @@ export function ReportCardBodyV2({ data, view, onView, onShare, note, names }: {
   names?: ReadonlyMap<string, string>;
 }) {
   const rows = view === "bot" ? data.bots : data.strategies;
-  if (data.total.closed === 0) return <p className="text-t14 text-fg-muted">No closed paper trades yet. The card fills in as your trades close.</p>;
+  if (data.total.closed === 0) return <p className="text-t14 text-fg-muted">No closed paper trades yet.</p>;
   const pick = (v: View, label: string) => (
     <button type="button" aria-pressed={view === v} onClick={() => onView(v)} data-report-view={v}
       className={`inline-flex min-h-11 items-center rounded-control px-space-3 text-t13 font-medium md:min-h-9 ${view === v ? "bg-surface-2 text-fg" : "text-fg-muted hover:text-fg"}`}>
@@ -97,12 +97,6 @@ export function ReportCardBodyV2({ data, view, onView, onShare, note, names }: {
       <ul className="divide-y divide-border-subtle">{rows.map((r) => <ReportRowV2 key={`${r.kind}:${r.key}`} row={r} names={names} onShare={onShare} />)}</ul>
       {note && <p className="mt-space-2 text-t12 text-fg-muted" role="status">{note}</p>}
       <Details id="paperbot.report-card">
-        <p>A forward test: your own closed paper trades, not a backtest. Legs of one options structure count as one trade.</p>
-        <p>Avg R: the net result divided by the risk at entry (entry to the invalidation level, times the quantity; for a structure, its
-          maximum loss). Trades without an invalidation level are counted in the closed trades but left out of Avg R.</p>
-        <p>Max drawdown: the largest fall of your running net result from its high, trades in the order they closed.</p>
-        <p>Credit kept: for options you wrote, the realised net result as a share of the premium received at entry.</p>
-        <p>{data.plan_note ?? "Plan followed: the share of your journaled trades without a FOMO entry or early exit tag, counted as your journal counts them."}</p>
         <p>{data.calibration.shown && data.calibration.brier != null
           ? `Calibration (Brier score, lower is closer): ${data.calibration.brier} over ${data.calibration.trades} trades.`
           : data.calibration.note}</p>

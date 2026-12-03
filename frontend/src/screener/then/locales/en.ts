@@ -16,12 +16,10 @@ export const SCAN_THEN_EN = {
   hide: "Hide Then",
   drawer: {
     title: "Then - after this rule matches",
-    intro: "Once this rule matches a symbol, the level gate watches it for the rest of the session: the Daily trend first, a market zone as the area, then a dominant commitment candle on higher volume. A confirmed setup is sent the way you pick below. Nothing is ever placed without your approval, and only in PAPER.",
     mode: "When a setup is confirmed",
     confirmTf: "Confirmation candles",
     enabled: "Watch this rule's matches",
     gate: "Gate settings",
-    gateHint: "Leave a field empty to use the default shown.",
     defaultValue: "default {{value}}",
     yes: "Yes",
     no: "No",

@@ -52,7 +52,6 @@ describe("AUD-T4 paper report card", () => {
     const html = renderToStaticMarkup(<ReportCardBodyV2 data={data} view="bot" onView={() => undefined} />);
     expect(html).toContain('data-details="paperbot.report-card"');
     expect(html).toContain("nothing to check its calibration");
-    expect(html).toContain("not a backtest");
     expect(html).toContain('aria-pressed="true"');
     expect(html).not.toMatch(/\b(buy|sell|target|stop-loss|stop loss)\b/i);
     const empty = renderToStaticMarkup(<ReportCardBodyV2 data={{ ...data, bots: [], strategies: [], total: { ...row, closed: 0 } }} view="bot" onView={() => undefined} />);

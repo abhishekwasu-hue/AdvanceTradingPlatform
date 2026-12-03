@@ -69,7 +69,6 @@ describe("LibraryTools (U9 TX2)", () => {
     expect(t).toContain("2 methods · 3 screens");
     expect(t).toContain("New 10-day high");
     expect(t).toContain("Not flagged: FLAT");
-    expect(t).toContain(RESULT.note);
     const table = text(html.slice(html.indexOf("<table"), html.indexOf("</table>")));
     expect(table).not.toMatch(/\b(score|rank|buy|sell|recommended|best|target)\b/i);         // the rows: counts and evidence only
     // SCR-FIX D9: the table scrolls inside its own box on a phone, never the page

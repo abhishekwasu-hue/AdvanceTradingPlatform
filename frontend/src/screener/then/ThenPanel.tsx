@@ -144,7 +144,6 @@ export function ThenDrawerView({ template, intents, body, onBody, errors, notice
   return (
     <div className="mt-2 space-y-3 rounded border border-border px-3 py-2" data-testid="then-drawer">
       <div className="text-sm font-medium text-fg">{t("drawer.title")}</div>
-      <p className="text-xs text-fg-muted">{t("drawer.intro")}</p>
       {!template?.configured && <p className="text-xs text-fg-muted">{t("drawer.notSet")}</p>}
       {template?.configured && (
         <p className="text-xs text-fg-muted" data-testid="then-set-by">{t(template.set_by_you === false ? "drawer.setByOther" : "drawer.setByYou")}</p>
@@ -159,7 +158,6 @@ export function ThenDrawerView({ template, intents, body, onBody, errors, notice
       </div>
       <div className="space-y-1">
         <div className="text-xs font-medium text-fg">{t("drawer.gate")}</div>
-        <div className="text-xs text-fg-muted">{t("drawer.gateHint")}</div>
         <div className="grid gap-2 sm:grid-cols-2">
           {GATE_FIELDS.map((f) => f.kind === "bool" ? (
             <Select key={f.key} label={t(`gate.${f.key}`)} value={body.gate[f.key] === undefined ? "default" : body.gate[f.key] ? "yes" : "no"}

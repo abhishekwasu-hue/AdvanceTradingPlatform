@@ -49,7 +49,6 @@ describe("M49 U6: one Start a scan chooser", () => {
       libraryCount: 24, onRunReady: () => undefined, onSeeAll: () => undefined, templates: STARTERS, onTemplate: () => undefined,
       onBlank: () => undefined, listName: "NIFTY 50" };
     const ready = text(renderToStaticMarkup(<StartScan {...props} way="ready" />));
-    expect(ready).toContain("One tap runs it on NIFTY 50.");
     expect(ready).toContain("See all ready scans (24)");
     const template = text(renderToStaticMarkup(<StartScan {...props} way="template" />));
     for (const t of STARTERS) expect(template).toContain(t.name);

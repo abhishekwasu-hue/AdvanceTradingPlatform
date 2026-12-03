@@ -304,7 +304,6 @@ export default function HybridResultV2({ result, userImageSrc, readingSrc, image
         </div>
         <Details id="chart-analyze.reading-picture" label="The picture and the download">
           {live && picture && <>{picture}<Legend /></>}
-          <p data-testid="side-by-side-note">{pictureNote(title)}</p>
           {actions && onDownload && (
             <Button className="h-11 md:h-9" icon={<Download size={16} aria-hidden />} loading={downloading} onClick={onDownload}>Download image</Button>
           )}
@@ -404,7 +403,7 @@ export default function HybridResultV2({ result, userImageSrc, readingSrc, image
               <span><span className="font-semibold">What to watch: </span>{ai.what_to_wait_for.condition}</span>
             </p>
           )}
-          <Details id="chart-analyze.ai-study"><p>The AI wrote this study from ATP&apos;s own reading above; every price in it is one of that reading&apos;s prices. These are conditions the method watches, not an instruction to trade.</p></Details>
+          <Details id="chart-analyze.ai-study"><p>These are conditions the method watches, not an instruction to trade.</p></Details>
         </Block>
       )}
       {result.notes.length > 0 && (

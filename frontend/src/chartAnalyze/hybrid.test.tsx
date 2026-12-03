@@ -25,7 +25,7 @@ describe("Advanced analysis: the result", () => {
     expect(html).toContain('src="blob:yours"');
     expect(html).toContain('src="blob:atp"');
     expect(html).not.toContain("does not know");
-    expect(html).toMatch(/data-details="chart-analyze.reading-picture".*data-testid="side-by-side-note"[^>]*>ATP draws its reading.*Download image/s);
+    expect(html).toMatch(/data-details="chart-analyze.reading-picture".*Download image/s);
     expect(html).toContain("Advanced analysis (code + AI)");
     expect(html).toContain("Area of interest above");
     expect(html).toContain("Trigger candle");

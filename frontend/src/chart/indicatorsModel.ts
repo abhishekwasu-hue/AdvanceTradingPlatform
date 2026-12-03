@@ -23,6 +23,8 @@ export interface MenuItem {
   note?: string;
   /** A layer's feature flag. */
   flag?: string;
+  /** AMW-BOT B3: a layer that is on until the trader turns it off (stored in the view as `<id>:off`). */
+  defaultOn?: boolean;
   keywords: string;
 }
 
@@ -54,6 +56,9 @@ export const MENU_ITEMS: readonly MenuItem[] = [
   { id: "price_patterns", group: "layers", label: "Price patterns", note: "Patterns of the swings and bars, with a Why? for each mark.",
     flag: "pa_pack", keywords: "price patterns fault double trap climax missing link pullback trigger inside outside hammer two-bar head shoulders cup handle" },
   // M96 N1: the expected move the nearest expiry's option prices imply (ATM straddle and ATM IV), off until turned on.
+  // AMW-BOT B3 (flag amw_a1_bot): the AMW A1 strategy layer - on by default where the bot is on.
+  { id: "amw_a1", group: "layers", label: "AMW A1", flag: "amw_a1_bot", defaultOn: true,
+    keywords: "amw a1 elliott wave fibonacci channel triangle setup demand supply structure rsi divergence" },
   { id: "options_expected_move", group: "layers", label: "Expected move (from the option prices)",
     note: "The range the nearest expiry's ATM straddle and ATM IV imply around the spot.", flag: "ui_v2", keywords: "expected move straddle iv option range" },
 ];
@@ -74,8 +79,13 @@ export function menuGroups(query: string, on: (flag: string) => boolean, only?: 
     .filter((g) => g.items.length > 0);
 }
 
+/** The view entry that turns a default-on layer off. */
+export const offKey = (id: string) => `${id}:off`;
+const defaultOn = (id: string) => MENU_ITEMS.some((i) => i.id === id && i.defaultOn);
+
 export function isOn(id: string, s: IndicatorState): boolean {
   if (isPane(id)) return s.panes[id];
+  if (defaultOn(id)) return !s.layers.includes(offKey(id));
   return (s.overlays as readonly string[]).includes(id) || s.layers.includes(id);
 }
 
@@ -90,6 +100,7 @@ export function toggle(id: string, s: IndicatorState):
     if (next) set.add(id); else set.delete(id);
     return { overlays: MENU_ITEMS.filter((i) => i.group === "popular" && set.has(i.id)).map((i) => i.id as OverlayId) };
   }
+  if (defaultOn(id)) return { layers: next ? s.layers.filter((l) => l !== offKey(id)) : [...s.layers, offKey(id)] };
   return { layers: next ? [...s.layers, id] : s.layers.filter((l) => l !== id) };
 }
 

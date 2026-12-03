@@ -7,8 +7,7 @@ import { useId } from "react";
 
 import { FIELD, LABEL } from "../trading/PartsV2";
 import { Combobox } from "../ui/Combobox";
-import { Details } from "../ui/numbersFirst";
-import { MANAGEMENT_NOTES, referenceHint, type ManagementChoices, type ManagementPick, type Trail } from "./management";
+import { referenceHint, type ManagementChoices, type ManagementPick, type Trail } from "./management";
 
 interface Props {
   choices: ManagementChoices;
@@ -80,11 +79,6 @@ export function ManagementFields({ choices, pick, onChange, problem, touched }: 
       {pick.maxBars && (
         <NumberField id={`${id}-bars`} label="Bars in the trade" value={pick.maxBarsN} hint="" bad={bad} onChange={(v) => onChange({ maxBarsN: v })} />
       )}
-      <Details id="paperbot.management">
-        <ul className="list-disc space-y-space-1 pl-space-4">
-          {MANAGEMENT_NOTES.map((n) => <li key={n}>{n}</li>)}
-        </ul>
-      </Details>
     </div>
   );
 }

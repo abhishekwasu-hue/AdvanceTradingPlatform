@@ -118,7 +118,6 @@ export function OiTabView({ underlying, state, interval, onInterval, statusOpen,
 function DataTimes({ sources }: { sources: readonly SourceTime[] }) {
   return (
     <HelpPopover title="Data times">
-      <p>The tab shows the oldest of these times, so no figure on it is newer than it says.</p>
       <ul className="space-y-space-1">
         {sources.map((s) => (
           <li key={s.label} className="flex justify-between gap-space-3"><span>{s.label}</span>

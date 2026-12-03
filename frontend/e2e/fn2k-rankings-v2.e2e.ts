@@ -131,8 +131,6 @@ for (const size of [{ width: 390, height: 844, phone: true }, { width: 1440, hei
       await why.click();
       await expect(result.getByTestId(`ranking-factors-${FIFTY[0]}`)).toContainText("12m return");
       await expect(result.getByTestId(`ranking-factors-${FIFTY[0]}`)).toContainText("0.42");
-      await result.locator("details[data-details='screener.rankings.about'] summary").click();
-      await expect(result.getByText(/percentile across the symbols ranked/)).toBeVisible();
 
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       if (size.phone) {

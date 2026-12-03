@@ -7,10 +7,8 @@
  * changes an order.
  */
 import { useEffect, useState } from "react";
-import { InPlaceLink } from "../inplace/InPlaceLink";
 import { friendlyError } from "../api/errors";
 import { Button, cx } from "../components/primitives";
-import { Details } from "../ui/Details";
 import { PageFootnote } from "../ui/PageFootnote";
 import { scanAlertsApi, type ScanAlertInput, type ScanAlertRule } from "./api";
 import TelegramConnectV2 from "../alerts/TelegramConnectV2";
@@ -125,23 +123,17 @@ export default function ScanAlertPanel({ name, symbols, scanTf, screenId, save, 
             <legend className="text-t12 text-fg-muted">When to check</legend>
             <label className="flex items-start gap-2">
               <input type="radio" name="scan-alert-when" checked={fireOn === "bar_close"} onChange={() => setFireOn("bar_close")} className="mt-0.5 accent-[rgb(var(--signal))]" />
-              <span><span className="text-fg">When the bar closes</span> <span className="text-t12 text-fg-muted">(recommended: the bar is final)</span></span>
+              <span className="text-fg">When the bar closes</span>
             </label>
             {canIntrabar && (
               <label className="flex items-start gap-2">
                 <input type="radio" name="scan-alert-when" checked={fireOn === "intrabar"} onChange={() => setFireOn("intrabar")} className="mt-0.5 accent-[rgb(var(--signal))]" />
-                <span><span className="text-fg">While the bar is forming</span> <span className="text-t12 text-fg-muted">(earlier, but it can change before the close)</span></span>
+                <span className="text-fg">While the bar is forming</span>
               </label>
             )}
           </fieldset>
           {/* UI-28 U5.2: Telegram connects here, in place (one tap, then Start in Telegram) - not a pointer to Settings. */}
           <div data-testid="scan-alert-telegram"><TelegramConnectV2 title={false} /></div>
-          <Details id="screener.alert.how" label="How you are told" className="mt-0">
-            <p>
-              In the app, on Telegram once it is connected above, and by e-mail if you set it up in{" "}
-              <InPlaceLink to="/settings/alerts" className="underline">Settings › Alerts</InPlaceLink>. Your scan is saved first, so the alert checks exactly what you see.
-            </p>
-          </Details>
           {done ? (
             <p role="status" className="rounded-panel border border-border bg-surface-2 p-3 text-fg" data-testid="scan-alert-done">{DONE}</p>
           ) : (

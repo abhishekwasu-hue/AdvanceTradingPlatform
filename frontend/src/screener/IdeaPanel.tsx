@@ -132,7 +132,7 @@ export default function IdeaPanel({ baseTf, onOpen, api = screenerApi, initialTe
                   {p.ok ? (
                     <>
                       <p className="mt-1 text-fg">Checks: {p.reads}.</p>
-                      {p.assumptions.length > 0 && <p className="mt-1 text-t12 text-fg-muted">Assumed: {p.assumptions.join("; ")}. You can change it in the block.</p>}
+                      {p.assumptions.length > 0 && <p className="mt-1 text-t12 text-fg-muted">Assumed: {p.assumptions.join("; ")}.</p>}
                     </>
                   ) : (
                     <p className="mt-1 text-t12 text-warn">{NOT_AVAILABLE}: left out of the scan.</p>

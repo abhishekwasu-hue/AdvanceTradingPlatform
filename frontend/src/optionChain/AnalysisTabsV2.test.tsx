@@ -74,7 +74,6 @@ describe("OC2 analysis tabs", () => {
     for (const s of shown) expect(words).toContain(s.replace(/\s+/g, " "));
     expect(html).toMatch(/data-chart="(bar|line)"><svg[^>]*role="img"/);
     expect(html).toContain("<table");
-    expect(words).toContain("How it is worked out:");
     // Only the selected tab's panel is drawn.
     for (const other of TABS.filter((t) => t.key !== key)) expect(html).not.toContain(`data-analysis="${other.key}"`);
   });

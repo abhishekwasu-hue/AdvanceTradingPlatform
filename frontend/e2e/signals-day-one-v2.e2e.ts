@@ -127,7 +127,6 @@ for (const size of SIZES) {
         await expect(watch.getByText("1 new setup, 1 waiting for its trigger on your list of 50.")).toBeVisible();
         await expect(watch.getByText("Buyer area: 1,412.5–1,436")).toBeVisible();
         await expect(watch.locator("[data-day-one-row='watching']")).toHaveCount(0);           // folded
-        await expect(page.getByText("Your watch above shows where each symbol on your list stands.")).toBeVisible();
         if (size.phone && !process.env.SIG1_SHOTS) await expectPhoneLayout(page);   // a full-page capture resizes the page
         await shot(page, `day-one-${size.width}-${theme}-3-watch`);
         await watch.getByRole("button", { name: /Show the other 48 symbols/ }).click();

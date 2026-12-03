@@ -198,7 +198,6 @@ export function TradeOiBannerView({ symbol, live, state, interval, onInterval, n
         {l.expiry && <div className={cx("mt-space-1 text-t13 font-semibold", l.expiryNear ? "text-down" : "text-fg")} data-banner-expiry>{l.expiry}</div>}
         <div className="mt-space-1 text-t12 text-fg-muted" data-banner-time>{l.readingAt ? `OI reading at ${l.readingAt}` : "No OI reading yet"}</div>
       </div>
-      {l.firstReading && <p className="text-t12 text-fg-muted" data-banner-caption>The first reading of the day shows "Not enough data": the reading needs history.</p>}
       <IntervalPicker id={intervalId} interval={interval} onPick={(n) => { onInterval(n); setOpen(true); }} />
       {bell}
       <details className="rounded-panel border border-subtle bg-surface-1" data-oi-history-trade open={open}
@@ -238,9 +237,6 @@ export function TradeOiBannerView({ symbol, live, state, interval, onInterval, n
             </div>
             </>
           )}
-          <p className="text-t12 text-fg-muted">Diff = Total Put OI − Total Call OI over ATM ± 6 (a level). Δ Diff = the change from the
-            reading before. "Weakening": the side is not confirmed yet (a change of side needs three readings in a row and a real
-            opposite move of call and put OI).</p>
         </div>
       </details>
     </section>

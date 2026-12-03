@@ -75,11 +75,11 @@ export default function ShareDialogV2({ item, onClose, onChanged }: { item: Anal
               <input readOnly value={link} onFocus={(e) => e.currentTarget.select()} data-testid="share-link"
                 className="h-11 w-full min-w-0 rounded-control border border-border bg-surface-2 px-space-3 font-mono text-t12 text-fg md:h-9" />
             </label>
-            <p className="text-t12 text-fg-muted">Open until {day(item.share?.expires_at ?? "")}. Stop sharing ends it at once; a new link ends the old one.</p>
+            <p className="text-t12 text-fg-muted">Open until {day(item.share?.expires_at ?? "")}.</p>
             <Button className="h-11 md:h-9" variant="ghost" icon={<Link2Off size={16} aria-hidden />} loading={busy === "stop"} onClick={() => void run("stop")}>Stop sharing</Button>
           </>
         ) : (
-          <p className="text-t14 text-fg">Not shared. Create a link to show this reading to your organisation.</p>
+          <p className="text-t14 text-fg">Not shared.</p>
         )}
         {error && <p role="alert" className="text-t12 text-warn">{error}</p>}
       </div>

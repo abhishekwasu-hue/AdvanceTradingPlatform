@@ -101,6 +101,11 @@ describe("UI2-0 v2 tokens", () => {
 /** UI2-4b1 (Charts page plan §3): the chart tokens. A chart follows the app theme or carries its own
  * (`data-chart-theme`), so each chart theme is checked as the app's own and as a scoped one inside the other app theme,
  * each also in the colour-blind variant. Everything is measured against the chart's solid background. */
+// AMW-BOT B3: one token per AMW A1 concept; the red / green pairs move in the colour-blind mode.
+const AMW = ["wave", "wave-alt", "fib", "channel", "triangle", "setup", "zone-demand", "zone-supply", "structure", "trade-entry", "trade-stop",
+  "trade-target", "divergence"];
+const AMW_CVD = ["zone-demand", "zone-supply", "trade-target", "trade-stop"];
+
 describe("UI2-4b1 chart tokens", () => {
   const scoped = (selector: string) => block(selector);
   const CHART_THEMES = {
@@ -119,7 +124,9 @@ describe("UI2-4b1 chart tokens", () => {
     ["chart-text", 4.5],
     ...["chart-crosshair", "chart-crosshair-label", "chart-drawing", "chart-rsi", "chart-rsi-band", "chart-up", "chart-down",
         "chart-ov-1", "chart-ov-2", "chart-ov-3", "chart-ov-4",
-        "chart-strat-1", "chart-strat-2", "chart-strat-3", "chart-strat-4", "chart-strat-5", "chart-strat-6"].map((t): [string, number] => [t, 3]),
+        "chart-strat-1", "chart-strat-2", "chart-strat-3", "chart-strat-4", "chart-strat-5", "chart-strat-6",
+        // AMW-BOT B3: the AMW A1 layer's concept colours
+        ...AMW.map((k) => `chart-amw-${k}`)].map((t): [string, number] => [t, 3]),
   ];
 
   it.each(Object.entries(CHART_THEMES))("%s: every chart colour meets AA on the chart background", (_, t) => {
@@ -133,8 +140,8 @@ describe("UI2-4b1 chart tokens", () => {
 
   it("a scoped chart theme repeats the app theme's values, so a chart looks the same either way", () => {
     for (const theme of ["dark", "light"]) {
-      expect(Object.keys(scoped(`[data-chart-theme="${theme}"]`))).toHaveLength(21);      // every chart token
-      expect(Object.keys(scoped(`:root[data-cvd="on"] [data-chart-theme="${theme}"]`))).toEqual(["chart-up", "chart-down"]);
+      expect(Object.keys(scoped(`[data-chart-theme="${theme}"]`))).toHaveLength(21 + AMW.length);      // every chart token
+      expect(Object.keys(scoped(`:root[data-cvd="on"] [data-chart-theme="${theme}"]`))).toEqual(["chart-up", "chart-down", ...AMW_CVD.map((k) => `chart-amw-${k}`)]);
     }
     expect({ ...dark, ...scoped('[data-chart-theme="dark"]') }).toEqual(dark);
     expect({ ...light, ...scoped('[data-chart-theme="light"]') }).toEqual(light);

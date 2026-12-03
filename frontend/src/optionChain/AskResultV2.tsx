@@ -29,7 +29,6 @@ export function AnalysisResultView({ evaluated, disclaimer, asOf }: { evaluated:
           {result.history.filter((h) => h.at).map((h) => (
             <li key={h.ref}>{`Earlier values (${h.ref === "open" ? "session start" : h.ref.replace("-", "").replace("m", " minutes ago")}) were read from the snapshot stored at ${formatTimeIST(h.at)}.`}</li>
           ))}
-          <li>Every number in the table is computed by the server from your broker&apos;s option chain; the AI only wrote the analysis.</li>
         </ul>
       </details>
       <p className="text-t12 text-fg-muted" data-oc-ask-disclaimer>{disclaimer}</p>

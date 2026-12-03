@@ -48,8 +48,8 @@ class PortfolioSnapshot:
     warnings: List[str]
     # PNL-MODE (owner 3 Dec: "Pnl creates confusion"): PAPER and LIVE money are never added into one figure on a page;
     # these carry each mode's own booked-today and open P&L (the totals above stay for older readers).
-    realised_today_by_mode: Dict[str, float] = field(default_factory=dict)
-    unrealised_by_mode: Dict[str, float] = field(default_factory=dict)
+    realised_today_by_mode: dict[str, float] = field(default_factory=dict)
+    unrealised_by_mode: dict[str, float] = field(default_factory=dict)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -71,8 +71,8 @@ def _risk_at_stop(trade: TradeRecord, price: float) -> float:
 
 
 def snapshot(trades: List[TradeRecord], prices: Dict[str, float], *, capital: float, realised_today: float = 0.0,
-             realised_by_mode: Dict[str, float] | None = None) -> PortfolioSnapshot:
-    unreal_mode: Dict[str, float] = {}
+             realised_by_mode: dict[str, float] | None = None) -> PortfolioSnapshot:
+    unreal_mode: dict[str, float] = {}
     by_symbol: Dict[str, SymbolExposure] = {}
     by_strategy: Dict[str, float] = {}
     by_mode: Dict[str, float] = {}
@@ -149,7 +149,7 @@ def _ist_day_start() -> datetime:
     return now.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
 
 
-async def realised_today_by_mode(session: AsyncSession, tenant_id: int, *, user_id: int | None = None) -> Dict[str, float]:
+async def realised_today_by_mode(session: AsyncSession, tenant_id: int, *, user_id: int | None = None) -> dict[str, float]:
     """Booked P&L of the trades closed today (IST day), per mode (PAPER / LIVE)."""
     query = (select(TradeRecord.mode, func.coalesce(func.sum(TradeRecord.pnl), 0.0))
              .where(TradeRecord.tenant_id == tenant_id, TradeRecord.exit_time >= _ist_day_start()).group_by(TradeRecord.mode))

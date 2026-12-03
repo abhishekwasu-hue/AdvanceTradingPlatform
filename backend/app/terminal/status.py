@@ -184,7 +184,7 @@ async def funds_of(session: AsyncSession, user: User, trades: Sequence[TradeReco
                       "note": "Your practice balance minus the margin estimate."}, "margin": margin}
 
 
-async def _live_today(session: AsyncSession, user: User, today) -> Optional[Dict[str, Any]]:
+async def _live_today(session: AsyncSession, user: User, today) -> dict[str, Any] | None:
     """His own LIVE trades: booked today (IST day) + open P&L at their last mark. None when he has no live trade today
     and none open (the Terminal then shows only the paper figure)."""
     rows = list(await session.scalars(select(TradeRecord).where(

@@ -6,7 +6,7 @@ entry), realised P&L today, and open risk at the stops. Pure over records + a pr
 risk hierarchy (PORTFOLIO scope) and the API share one implementation.
 """
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional
 
 from sqlalchemy import func, select
@@ -46,6 +46,10 @@ class PortfolioSnapshot:
     by_strategy: Dict[str, float]
     by_mode: Dict[str, float]
     warnings: List[str]
+    # PNL-MODE (owner 3 Dec: "Pnl creates confusion"): PAPER and LIVE money are never added into one figure on a page;
+    # these carry each mode's own booked-today and open P&L (the totals above stay for older readers).
+    realised_today_by_mode: Dict[str, float] = field(default_factory=dict)
+    unrealised_by_mode: Dict[str, float] = field(default_factory=dict)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -66,7 +70,9 @@ def _risk_at_stop(trade: TradeRecord, price: float) -> float:
     return max(0.0, -loss_if_stopped)
 
 
-def snapshot(trades: List[TradeRecord], prices: Dict[str, float], *, capital: float, realised_today: float = 0.0) -> PortfolioSnapshot:
+def snapshot(trades: List[TradeRecord], prices: Dict[str, float], *, capital: float, realised_today: float = 0.0,
+             realised_by_mode: Dict[str, float] | None = None) -> PortfolioSnapshot:
+    unreal_mode: Dict[str, float] = {}
     by_symbol: Dict[str, SymbolExposure] = {}
     by_strategy: Dict[str, float] = {}
     by_mode: Dict[str, float] = {}
@@ -85,6 +91,7 @@ def snapshot(trades: List[TradeRecord], prices: Dict[str, float], *, capital: fl
             net -= notional
         by_strategy[t.strategy_id] = by_strategy.get(t.strategy_id, 0.0) + notional
         by_mode[t.mode] = by_mode.get(t.mode, 0.0) + notional
+        unreal_mode[t.mode] = unreal_mode.get(t.mode, 0.0) + pnl
         row = by_symbol.get(t.symbol)
         if row is None:
             row = by_symbol[t.symbol] = SymbolExposure(t.symbol, 0, 0.0, 0.0, 0.0, 0.0, 0.0, [])
@@ -120,6 +127,8 @@ def snapshot(trades: List[TradeRecord], prices: Dict[str, float], *, capital: fl
         risk_at_stops=round(risk, 2), risk_pct_of_capital=round(risk / cap * 100.0, 2) if known else 0.0, largest_symbol_pct=largest,
         by_symbol=rows, by_strategy={k: round(v, 2) for k, v in by_strategy.items()}, by_mode={k: round(v, 2) for k, v in by_mode.items()},
         warnings=warnings,
+        realised_today_by_mode={k: round(v, 2) for k, v in (realised_by_mode or {}).items()},
+        unrealised_by_mode={k: round(v, 2) for k, v in unreal_mode.items()},
     )
 
 
@@ -133,13 +142,24 @@ async def open_trades(session: AsyncSession, tenant_id: int, *, mode: str | None
     return list(await session.scalars(query.order_by(TradeRecord.id)))
 
 
-async def realised_today(session: AsyncSession, tenant_id: int, *, user_id: int | None = None) -> float:
-    start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
-    query = select(func.coalesce(func.sum(TradeRecord.pnl), 0.0)).where(TradeRecord.tenant_id == tenant_id, TradeRecord.exit_time >= start)
+def _ist_day_start() -> datetime:
+    """The start of today's Indian trading day (00:00 IST) in UTC - the Terminal's "today" too (PNL-MODE)."""
+    ist = timezone(timedelta(hours=5, minutes=30))
+    now = datetime.now(ist)
+    return now.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
+
+
+async def realised_today_by_mode(session: AsyncSession, tenant_id: int, *, user_id: int | None = None) -> Dict[str, float]:
+    """Booked P&L of the trades closed today (IST day), per mode (PAPER / LIVE)."""
+    query = (select(TradeRecord.mode, func.coalesce(func.sum(TradeRecord.pnl), 0.0))
+             .where(TradeRecord.tenant_id == tenant_id, TradeRecord.exit_time >= _ist_day_start()).group_by(TradeRecord.mode))
     if user_id is not None:
         query = query.where(TradeRecord.user_id == user_id)
-    value = await session.scalar(query)
-    return float(value or 0.0)
+    return {mode: float(value or 0.0) for mode, value in (await session.execute(query)).all()}
+
+
+async def realised_today(session: AsyncSession, tenant_id: int, *, user_id: int | None = None) -> float:
+    return sum((await realised_today_by_mode(session, tenant_id, user_id=user_id)).values())
 
 
 async def gross_exposure(session: AsyncSession, tenant_id: int, *, symbol: Optional[str] = None) -> float:

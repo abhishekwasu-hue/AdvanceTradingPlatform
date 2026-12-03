@@ -12,6 +12,8 @@ export type FeedState = "live" | "connecting" | "reconnecting" | "renew_needed" 
 
 export interface TerminalStatus {
   today: { mtm: number; booked: number; note: string };
+  /** PNL-MODE: his LIVE money today (booked + open), never added to `today` (paper); null / absent without live trades. */
+  live_today?: { mtm: number; booked: number; open: number | null; note: string } | null;
   open: { count: number; priced: number; mtm: number | null; as_of: string | null };
   /** M68 PR-7: null while his paper starting capital is Not set (`needs_capital`). */
   funds: { balance: number | null; available: number | null; source: string; note: string; needs_capital?: boolean };

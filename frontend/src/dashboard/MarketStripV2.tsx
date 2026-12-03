@@ -150,6 +150,17 @@ export default function MarketStripV2({ strip, oi, marketText, broker, pnl, nowM
         <div className={`flex shrink-0 items-center gap-space-1 whitespace-nowrap text-t14 text-fg-muted ${L("xl:text-t13")}`}>
           Today&apos;s P&amp;L <TermHint term="todays-pnl" align="end" />
         </div>
+        {pnl.modes ? (
+          // PNL-MODE (owner 3 Dec): Paper and Live each on its own row - practice money is never added to real money.
+          <div className="grid gap-space-1 text-right" data-pnl-modes>
+            {pnl.modes.map((m) => (
+              <div key={m.mode} className="flex items-baseline justify-end gap-space-2" data-pnl-mode={m.mode}>
+                <span className="text-t12 font-medium uppercase text-fg-muted">{m.mode}</span>
+                <span className="font-tabular text-t18 font-semibold md:text-t20"><Signed value={m.total} /></span>
+              </div>
+            ))}
+          </div>
+        ) : (
         <div className="text-right">
           <div className="font-tabular text-t20 font-semibold md:text-t24"><Signed value={total} /></div>
           {pnl.booked !== null && (
@@ -159,6 +170,7 @@ export default function MarketStripV2({ strip, oi, marketText, broker, pnl, nowM
             </div>
           )}
         </div>
+        )}
       </div>
     </section>
   );

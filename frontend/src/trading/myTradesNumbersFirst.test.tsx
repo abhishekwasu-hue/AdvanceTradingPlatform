@@ -5,7 +5,6 @@ import ticketSource from "../components/PaperTicketCard.tsx?raw";
 import { PortfolioRiskView } from "../portfolio/PortfolioRiskCard";
 import riskSample from "../portfolio/riskSample.json";
 import type { PortfolioRiskView as RiskView } from "../portfolio/model";
-import decisionSource from "../progression/DecisionToolsCard.tsx?raw";
 import { ExperiencePanel } from "../progression/ExperienceCard";
 import LadderEvidence from "../progression/LadderEvidence";
 import { BEGINNER_STATUS } from "../progression/samples.experience";
@@ -25,12 +24,12 @@ const outside = (html: string) => html.replace(/<details[\s\S]*<\/details>/g, ""
 describe("Experience level", () => {
   const panel = (on: boolean) => v2(<ExperiencePanel status={BEGINNER_STATUS} canTrade onOptOut={async () => true} />, on);
 
-  it("v2: the record as key-value rows (drawdown signed ▼), intro / counts / exits under Details", () => {
+  it("v2: the record as key-value rows (drawdown signed ▼), counts / exits under Details", () => {
     const html = panel(true);
     expect(html).toContain("<dl");
     expect(text(outside(html))).toContain("Closed PAPER trades 12");
     expect(outside(html)).toContain("▼");
-    for (const moved of ["Your level comes from your own PAPER record", "Your record: 12 closed trades", "Opt-outs: 1 today", "Exits are never gated"]) {
+    for (const moved of ["Your record: 12 closed trades", "Opt-outs: 1 today", "Exits are never gated"]) {
       expect(text(inDetails(html)), moved).toContain(moved);
       expect(text(outside(html)), moved).not.toContain(moved);
     }
@@ -76,8 +75,7 @@ describe("Portfolio risk", () => {
 describe("wiring of the other cards and the page footnote", () => {
   it("each card moves its long text into its own Details only on v2", () => {
     for (const [name, src, id] of [
-      ["PAPER account", paperAccountSource, "mytrades.paper-account"],
-      ["Decision tools", decisionSource, "mytrades.decision-tools"], ["Plan before trade", ticketSource, "mytrades.plan-before-trade"],
+      ["PAPER account", paperAccountSource, "mytrades.paper-account"], ["Plan before trade", ticketSource, "mytrades.plan-before-trade"],
     ] as const) {
       expect(src, name).toContain("useUiV2()");
       expect(src, name).toContain(`id="${id}"`);

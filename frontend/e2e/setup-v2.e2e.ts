@@ -217,7 +217,6 @@ test.describe("setup wizard 390 x 844", () => {
       await expect(form.locator(`[data-field='${field}']`)).toHaveValue("");
       await expect(form.locator(`[data-field='${field}']`)).toHaveAttribute("placeholder", "Off");
     }
-    await expect(form).toContainText("leave a box empty for no limit");
     await expect(form.locator("[data-risk-sentence]")).toHaveCount(0);
     await form.locator("[data-field='dailyLossPct']").fill("140");          // M68 PR-5 (TS1-049): no ATP cap, only "at most 100 %"
     await form.locator("[data-field='dailyLossPct']").blur();

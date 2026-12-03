@@ -1,4 +1,4 @@
-import { Copy, Webhook } from "lucide-react";
+import { Copy } from "lucide-react";
 import { useCallback, useEffect, useReducer, useState } from "react";
 import { api } from "../api/client";
 import { ApiError } from "../api/errors";
@@ -29,11 +29,6 @@ export function SignedWebhooksBodyV2({ state, busy, url, label, onUrl, onLabel, 
   if (!list) return <Skeleton className="h-20" label="Loading" />;
   return (
     <div className="space-y-space-3" data-signed-webhooks>
-      <div className="flex items-start gap-space-3">
-        <Webhook size={18} aria-hidden className="mt-px shrink-0 text-fg-muted" />
-        <p className="min-w-0 flex-1 text-t14 text-fg-muted">{WEBHOOK_TEXT.intro}</p>
-      </div>
-
       {state.revealed && (
         <div className="space-y-space-2 rounded-control border border-subtle p-space-3" role="group" aria-label="Your new secret" data-webhook-secret>
           <p className="text-t14 text-fg">{WEBHOOK_TEXT.secretOnce}</p>

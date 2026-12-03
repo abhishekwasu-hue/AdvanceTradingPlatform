@@ -22,7 +22,6 @@ import { formatDateTimeIST } from "../ui/format";
 import MyDataCardV2 from "../settings/MyDataCardV2";
 import NomineeCardV2 from "../settings/NomineeCardV2";
 import { SkeletonRows } from "../components/primitives";
-import { Details } from "../ui/Details";
 import { toast } from "../components/Toast";
 
 /** The signed-in trader's account: e-mail, two-factor, password, sessions. Signed out, App.tsx shows the sign-in screen
@@ -139,7 +138,6 @@ export default function AccountPage() {
           <div className="flex flex-wrap gap-1.5">
             {user.scopes.map((s) => <span key={s} className="rounded-md border border-border bg-surface-2 px-2 py-0.5 text-xs font-mono text-fg-muted">{s}</span>)}
           </div>
-          <p className="mt-2 text-xs text-fg-muted">Derived from your role; your organisation's owner can deny or grant individual permissions from the Team tab.</p>
         </Card>
       )}
       {v2 && <SignInMethodsCardV2 />}{/* M73 SL-2: link / unlink Google, Facebook (ui_v2) */}
@@ -198,7 +196,6 @@ export default function AccountPage() {
           </button>
         )}
         {sessionsMessage && <div className="mt-2 text-xs text-fg-muted">{sessionsMessage}</div>}
-        <Details id="account.sessions" className="mt-2"><p>For your safety you are asked to sign in again after a while, even on a device you use every day.</p></Details>
       </Card>
       <MyDataCardV2 copilot={v2} studies={studies} />
       {v2 && <NomineeCardV2 />}
@@ -227,7 +224,6 @@ export function SupportAccessCard() {
   return (
     <Card title="Support access">
       <div data-support-access className="space-y-2 text-xs">
-        <Details id="account.support-access" className="mt-0"><p>ATP support can open a read-only view of your account to help you. Nothing can be changed, placed or downloaded during it, and every view is listed here.</p></Details>
         {views === null ? <SkeletonRows rows={2} label="Loading" /> : views.length === 0 ? (
           <p className="text-fg">Support has never viewed your account.</p>
         ) : (

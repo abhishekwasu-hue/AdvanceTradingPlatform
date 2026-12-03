@@ -32,7 +32,6 @@ import { ACCOUNT_ID, MAY_TRAIN_ON_FREE_TIER, PICKER_ORDER, PROVIDER_FACTS, PROVI
  */
 
 export const CONSENT_LINE = (label: string) => `Your questions and chart images are sent to ${label} to answer you. Never your broker login or passwords.`;
-const INTRO = "Paste one AI key and every AI feature works: the Copilot, chart analysis and the idea tools.";
 const FREE_TIER = (label: string) => `Free keys from ${label} may be used to train its models. Do not paste anything private into the chat.`;
 export const ACCOUNT_ID_HELP = "Cloudflare also needs your Account ID. It is on the Workers AI page, under Use REST API.";
 const ACCOUNT_ID_HELP_BAD = "An Account ID is 32 letters and numbers. Copy it again from the Workers AI page.";
@@ -98,7 +97,6 @@ export function ConnectAiView(p: ConnectAiViewProps) {
         <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-brand/10 text-brand"><Sparkles size={20} /></span>
         <div className="min-w-0">
           <h2 id="connect-ai-title" className="text-t15 font-semibold text-fg">Connect AI</h2>
-          {!conn.connected && <p className="mt-space-1 text-t14 text-fg-muted">{INTRO}</p>}
         </div>
       </div>
       {conn.connected && <Connected {...p} />}

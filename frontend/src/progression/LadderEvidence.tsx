@@ -109,9 +109,6 @@ function LadderEvidenceV2({ evidence: ev }: { evidence: Evidence }) {
       <Details id="mytrades.your-figures">
         {!ev.enough && <p>{t("evidence.tooFew", { count: ev.trades, needed: ev.min_trades })}</p>}
         {ev.enough && <p>{t("evidence.avgWinLoss", { win: rupees(ev.avg_win), loss: rupees(ev.avg_loss) })}</p>}
-        {ev.enough && <p>{t("evidence.kelly.caveat")}</p>}
-        {ev.enough && <p>{t("evidence.ruin.caveat")}</p>}
-        <p>{t("evidence.basis")}</p>
       </Details>
     </section>
   );

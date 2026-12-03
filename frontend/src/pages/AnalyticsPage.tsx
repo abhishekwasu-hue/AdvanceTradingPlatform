@@ -139,7 +139,7 @@ export default function AnalyticsPage() {
         <PageHeader title="Performance" />
         <Card>
           <p className="text-sm text-fg-muted">
-            Sign in to see your win rate and P&amp;L by strategy and symbol, from your own trades.
+            Sign in to see your performance.
           </p>
         </Card>
       </div>

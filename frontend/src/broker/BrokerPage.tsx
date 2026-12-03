@@ -206,7 +206,6 @@ export default function BrokerPage() {
       <section aria-labelledby="connect-broker" className="space-y-space-3">
         <div data-tour="broker-connect">
           <h2 id="connect-broker" className="text-t20 font-semibold text-fg">Connect your broker</h2>
-          <p className="mt-space-1 text-t14 text-fg-muted">See live charts and start paper trading.</p>
           {!canChange && <p data-ask-owner className="mt-space-2 text-t14 text-fg">{ASK_OWNER}</p>}
         </div>
         {catalog.entries === null && !catalog.failed ? (

@@ -2,7 +2,6 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { InPlaceLink } from "../inplace/InPlaceLink";
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation } from "react-router";
-import { Details } from "../ui/numbersFirst";
 import AlertChannelsCard from "../components/AlertChannelsCard";
 import AiProviderCard from "../components/AiProviderCard";
 import ApiKeysCard from "../components/ApiKeysCard";
@@ -174,13 +173,10 @@ export function HelpSection() {
         <div className="space-y-4">
           {user?.role !== "VIEWER" && (
             <div id="get-started" className="flex scroll-mt-20 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-sm text-fg-muted">Bring back the Get started steps on your Dashboard: broker, trading bot and Telegram alerts.</p>
               <ShowGetStartedV2 className="self-start sm:self-auto" />
             </div>
           )}
           <div id="tips" className="flex scroll-mt-20 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between" data-tips-row>
-            {/* UX-11 U1: the tips sentence on demand; the Get started line above stays the one visible line. */}
-            <Details id="help.tips" label="About tips"><p>Tips explain each page on your first visit. See them all again, or turn them off.</p></Details>
             <TipsButtonsV2 className="self-start sm:self-auto" />
           </div>
         </div>
@@ -199,7 +195,6 @@ function AdvancedSection() {
   useEffect(() => { if (location.hash === "#go-live") setGoLiveOpen(true); }, [location.hash]);
   return (
     <div id="advanced" className="space-y-space-3">
-      <p className="text-t14 text-fg-muted">For connecting other tools. Most people never need these.</p>
       <Fold id="amw-breakout" title="AMW Breakout Signal Intelligence" onOpen={(open) => { if (open) setBreakoutOpened(true); }}>
         {breakoutOpened && <Suspense fallback={<p>Loading breakout settings…</p>}>
           <BreakoutSettingsV2 />

@@ -3,7 +3,6 @@ import { useState } from "react";
 import { api } from "../api/client";
 import type { AlertChannel, AlertDelivery, NotificationSeverity } from "../types";
 import { PUSH_CATEGORIES, currentPushEnv, pushReadiness, selectedCategories, vapidKeyBytes } from "./push";
-import { Details } from "../ui/Details";
 
 /**
  * PW3: browser push on every platform, inside Settings -> Alert delivery.
@@ -52,13 +51,6 @@ export default function WebPushSection({ channel, deliveries, busy, run, test }:
   return (
     <div className="rounded-lg border border-border bg-surface-2/40 p-3 space-y-2" data-testid="push-section">
       <div className="flex items-center gap-2 text-sm font-bold text-fg"><Smartphone size={14} /> Push notifications</div>
-      <Details id="alerts.push" className="mt-0">
-        <p className="text-xs text-fg-muted">
-          Alerts as system notifications on this phone or computer, even with the app closed. Messages are encrypted to this
-          device; the push service in between cannot read them. Tapping one opens the exact screen - the proposal, the position
-          or the alert. Add each device you use.
-        </p>
-      </Details>
 
       {readiness === "ios-install-first" && (
         <p className="rounded border border-warn/40 bg-warn/10 p-2 text-xs text-fg" data-testid="push-ios">
@@ -86,8 +78,7 @@ export default function WebPushSection({ channel, deliveries, busy, run, test }:
       {explaining ? (
         <div className="space-y-2 rounded border border-brand/40 bg-brand/5 p-2 text-xs text-fg" data-testid="push-explain">
           <p className="flex items-center gap-1 font-semibold"><BellRing size={13} /> Before your browser asks</p>
-          <p>You will get the kinds of alert ticked below at <b>{floor}</b> severity or higher, as notifications on this device.
-             Emergencies always come through. Nothing is sent to anyone else, and you can turn it off here or in the browser at any time.</p>
+          <p>You will get the kinds of alert ticked below at <b>{floor}</b> severity or higher, as notifications on this device.</p>
           <div className="flex gap-2">
             <button disabled={busy} onClick={() => { setExplaining(false); run("Push enabled on this device.", enableHere); }}
                     className="rounded bg-brand px-3 py-1 font-semibold text-on-brand hover:bg-brand-strong disabled:opacity-50">Continue</button>

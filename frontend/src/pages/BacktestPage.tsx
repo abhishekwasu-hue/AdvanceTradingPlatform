@@ -1,4 +1,3 @@
-import { Details } from "../ui/Details";
 import { useAddress } from "../inplace/address";
 import { errorSentence } from "../api/errors";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -352,7 +351,7 @@ export default function BacktestPage() {
         </div>
         <div>
           <label className="block text-xs text-fg-muted mb-1">Implied volatility % {pricing !== "synthetic" ? "(fallback)" : ""}</label>
-          <input type="number" min={1} max={300} step="0.5" placeholder="realised vol" className="w-full rounded bg-surface-2 border border-border px-2 py-1.5 text-sm" value={ivPct} onChange={(e) => setIvPct(e.target.value)} title="blank = annualised realised volatility of the trailing closes" />
+          <input type="number" min={1} max={300} step="0.5" placeholder="realised vol" className="w-full rounded bg-surface-2 border border-border px-2 py-1.5 text-sm" value={ivPct} onChange={(e) => setIvPct(e.target.value)} />
         </div>
         <div>
           <label className="block text-xs text-fg-muted mb-1">Lot size / strike step</label>
@@ -387,13 +386,10 @@ export default function BacktestPage() {
       )}
       {pricing === "snapshots" && (
         <div className="text-xs text-fg-muted">
-          {coverage.length === 0 ? "No recorded chain quotes yet - the worker records the chains of ACTIVE option deployments every few minutes while the market is open." :
+          {coverage.length === 0 ? "No recorded chain quotes yet." :
             <>Recorded: {coverage.map((c) => `${c.underlying} ${c.rows} quotes, ${c.expiries} expiries, ${c.from?.slice(0, 10)} to ${c.to?.slice(0, 10)}`).join(" · ")}</>}
         </div>
       )}
-      <Details id="backtest.pricing" className="mt-0"><p>
-        Synthetic premiums approximate the market (no smile, no bid/ask, no liquidity): use them to study structure mechanics - strikes, expiries, exits, sizing - not to claim an edge. Recorded quotes are what the market actually showed.
-      </p></Details>
     </div>
   );
   const sampleBarsField = (
@@ -407,9 +403,9 @@ export default function BacktestPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Backtesting" description="Event-driven simulation with position sizing, stop / target management and dated Indian charges." />
+      <PageHeader title="Backtesting" />
 
-      <DataSourceBar source={source} note="Bars below applies to sample data; broker candles use the lookback." />
+      <DataSourceBar source={source} />
       {dataWarnings.map((w, i) => <div key={i} className="text-xs text-warn">{w}</div>)}
       <Disclaimer kind="backtest" />
 
@@ -474,7 +470,7 @@ export default function BacktestPage() {
           </p>
         )}
         <div className="mt-3 rounded-lg border border-border bg-surface-2/40 p-3">
-          <div className="text-xs font-bold uppercase tracking-wider text-fg-muted mb-2">Dynamic exits (same rules the live monitor applies)</div>
+          <div className="text-xs font-bold uppercase tracking-wider text-fg-muted mb-2">Dynamic exits</div>
           <div className="grid sm:grid-cols-4 gap-3">
             <div>
               <label className="block text-xs text-fg-muted mb-1">Trailing stop %</label>
@@ -502,7 +498,6 @@ export default function BacktestPage() {
               <option value="UNDERLYING">Underlying (cash / index level)</option>
               <option value="OPTION">Options (historical option-chain backtest)</option>
             </select>
-            {tradeAs === "OPTION" && <span className="text-xs text-fg-muted">Same structures, strikes, expiries, exits and lot sizing a deployment uses - priced bar by bar.</span>}
           </div>
           {tradeAs === "OPTION" && (
             <div className="space-y-3">
@@ -798,7 +793,6 @@ export default function BacktestPage() {
               <button onClick={runRobustness} disabled={robustBusy || !result} className="rounded border border-border hover:bg-surface-2 px-3 py-1 text-fg disabled:opacity-50">
                 {robustBusy ? "Running…" : "Run Monte Carlo + walk-forward"}
               </button>
-              <span className="text-fg-muted">Monte Carlo reshuffles the trade sequence; walk-forward reruns the same parameters on consecutive windows.</span>
             </div>
             {monteCarlo && monteCarlo.runs > 0 && monteCarlo.final_pnl && monteCarlo.max_drawdown && (
               <div className="grid sm:grid-cols-4 gap-3 text-xs mb-3">

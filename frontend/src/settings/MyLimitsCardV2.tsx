@@ -4,7 +4,6 @@ import { api } from "../api/client";
 import { CardV2, LoadFailedV2, LoadingRowsV2 } from "../dashboard/CardV2";
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, FIELD, LABEL, NoteV2 } from "../trading/PartsV2";
 import type { RiskConfig } from "../types";
-import { Details } from "../ui/Details";
 import {
   LIMIT_FIELDS, NOT_SET, SWITCHES_OFF, SWITCH_FIELDS, configOf, countSet, loadSwitches, saveFailedText, saveSwitches, textOf,
   type LimitsText, type MyLimitSwitches,
@@ -22,8 +21,7 @@ export default function MyLimitsCardV2({ testId = "my-limits", editHere = false 
   if (!editHere) {
     return (
       <CardV2 title="My limits" testId={testId}>
-        <p className="text-t13 text-fg-muted">Each check is a switch, off by default. Exits always work.</p>
-        <InPlaceLink to={RISK_LIMITS_PATH} className="mt-space-2 inline-flex min-h-11 items-center text-t14 font-medium text-brand underline md:min-h-9"
+        <InPlaceLink to={RISK_LIMITS_PATH} className="inline-flex min-h-11 items-center text-t14 font-medium text-brand underline md:min-h-9"
           data-testid="my-limits-open">Open Settings › Risk limits</InPlaceLink>
       </CardV2>
     );
@@ -77,9 +75,8 @@ function MyLimitsEditor({ testId }: { testId: string }) {
 
   return (
     <CardV2 title="My limits" testId={testId}>
-      <Details id="my-limits.about" className="mt-0"><p className="text-t13 text-fg-muted">Your own limits. A blank one is not set: nothing is held back for it. Exits always work.</p></Details>
       {!editing && !anySet && (
-        <div className="mt-space-3 flex flex-wrap items-center gap-space-3" data-testid="my-limits-empty">
+        <div className="flex flex-wrap items-center gap-space-3" data-testid="my-limits-empty">
           <span className="text-t14 text-fg">All limits are off.</span>
           <button type="button" className={BUTTON_SECONDARY} onClick={() => setEditing(true)} data-testid="my-limits-set">Set my limits</button>
         </div>
@@ -95,7 +92,6 @@ function MyLimitsEditor({ testId }: { testId: string }) {
               ) : (
                 <p id={`${id}-${f.key}`} className="text-t14 text-fg">{text[f.key] === "" ? NOT_SET : `${text[f.key]} ${f.unit}`}</p>
               )}
-              <Details id={`my-limits.${f.key}`} className="mt-space-1"><p>{f.help}</p></Details>
             </div>
           ))}
           {SWITCH_FIELDS.map((f) => (
@@ -105,7 +101,6 @@ function MyLimitsEditor({ testId }: { testId: string }) {
                   onChange={(e) => setSwitches({ ...switches, [f.key]: e.target.checked })} />
                 {f.label} <span className="text-fg-muted">({switches[f.key] ? "on" : "off"})</span>
               </label>
-              <Details id={`my-limits.${f.key}`}><p>{f.help}</p></Details>
             </div>
           ))}
         </div>

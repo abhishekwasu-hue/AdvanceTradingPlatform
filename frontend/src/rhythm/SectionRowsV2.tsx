@@ -206,7 +206,7 @@ function EventChips({ rows }: { rows: readonly SectionRow[] }) {
             {notes.map((e, i) => (
               <li key={i}>
                 {dayLabel(e.date)} · {e.label}{e.window ? ` ${e.window}` : ""}{e.detail ? ` - ${e.detail}` : ""}
-                {e.pauses_entries ? ". New entries pause in its window; exits always work." : ""}
+                {e.pauses_entries ? ". New entries pause in its window." : ""}
               </li>
             ))}
             {holidays.filter((h) => h.name).map((h) => <li key={h.date}>{dayLabel(h.date)}: {h.name}</li>)}

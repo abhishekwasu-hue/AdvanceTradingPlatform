@@ -32,7 +32,6 @@ export default function TradeSettingsV2({ load = loadTradeSettings, save = saveT
 
   return (
     <div className="space-y-space-4" data-testid="trade-settings">
-      <NoteV2 kind="info" testId="trade-settings-intro">ATP sets no trading value for you. Every choice starts as {NOT_SET} until you save your own.</NoteV2>
       {view.sections.map((s) => <SectionCard key={s.id} section={s} admin={view.admin} save={save} onSaved={setView} />)}
     </div>
   );
@@ -48,7 +47,7 @@ function SectionCard({ section, admin, save, onSaved }: {
   const savedSig = JSON.stringify(section.fields.map((f) => [f.key, f.value ?? null]));
   useEffect(() => { setDraft(draftOf(section)); }, [savedSig]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const { main, facts, advanced } = partsOf(section, admin);
+  const { main, advanced } = partsOf(section, admin);
   // The section's page of today (one link, said two ways below; M75: no new click-navigation site)
   const todayLink = section.today
     ? <InPlaceLink to={section.today.path} className="font-medium text-brand hover:underline">{section.today.label}</InPlaceLink> : null;
@@ -90,18 +89,6 @@ function SectionCard({ section, admin, save, onSaved }: {
             More in {todayLink}.
           </p>
         )}
-        {facts.length > 0 && (
-          <Details id={`trade-settings.${section.id}.facts`} label="Set by the exchange or your broker" className="mt-space-2">
-            <ul className="space-y-space-2" data-part="facts">
-              {facts.map((f) => (
-                <li key={f.key} data-fact={f.key}>
-                  <p className="flex items-center gap-space-1 text-t13 font-medium text-fg">{f.label}{termOf(f) && <TermHint term={termOf(f)!} />}</p>
-                  <p className="text-t12 text-fg-muted">{f.help}</p>
-                </li>
-              ))}
-            </ul>
-          </Details>
-        )}
         {advanced.length > 0 && (
           <Details id={`trade-settings.${section.id}.advanced`} label={`Advanced (admin): not wired yet · ${advanced.length}`} className="mt-space-2">
             <ul className="divide-y divide-subtle" data-part="advanced">
@@ -133,7 +120,6 @@ function FieldRow({ field: f, text, onText }: { field: TradeField; text: string;
       data-saved={f.saved ? "yes" : "no"}>
       <div className="min-w-0">
         <label htmlFor={`${id}-input`} className={LABEL}>{f.label}{unit}{term && <TermHint term={term} />}</label>
-        <p id={`${id}-help`} className="text-t12 text-fg-muted">{f.help}</p>
         <p className={`text-t12 ${f.saved ? "text-fg" : "text-fg-muted"}`} data-value>{f.scope === "organisation"      /* M68 PR-5: a team ceiling an admin set, else none */
           ? (f.value != null ? `Your admin: ${valueWords(f)}` : "No ceiling")
           : f.saved ? `Saved: ${valueWords(f)}` : unsavedWords(f)}</p>
@@ -145,7 +131,7 @@ function FieldRow({ field: f, text, onText }: { field: TradeField; text: string;
           <Combobox id={`${id}-input`} label={f.label} value={text} className="w-full" onChange={(v) => onText(f.key, v)}
             options={f.kind === "switch" ? SWITCH_OPTIONS : [{ value: "", label: NOT_SET }, ...f.choices]} dataAttrs={{ "data-input": f.key }} />
         ) : (
-          <input id={`${id}-input`} className={FIELD} value={text} aria-describedby={`${id}-help`} placeholder={NOT_SET}
+          <input id={`${id}-input`} className={FIELD} value={text} placeholder={NOT_SET}
             inputMode={f.kind === "time" ? "numeric" : "decimal"} onChange={(e) => onText(f.key, e.target.value)} data-input={f.key} />
         )}
       </div>

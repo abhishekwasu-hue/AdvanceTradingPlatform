@@ -152,7 +152,7 @@ export default function SignInMethodsCardV2() {
         </form>
       )}
       {!unlinkable && state.identities.length > 0 && (
-        <p className="mt-space-2 text-t12 text-fg-muted">Your only way to sign in stays linked. Set a password with "Forgot password?" on the sign-in page to unlink it.</p>
+        <p className="mt-space-2 text-t12 text-fg-muted">Your only way to sign in stays linked.</p>
       )}
       {message && <p role="status" className="mt-space-2 text-t12 text-up">{message}</p>}
       {error && <p role="alert" className="mt-space-2 text-t12 text-down">{error}</p>}

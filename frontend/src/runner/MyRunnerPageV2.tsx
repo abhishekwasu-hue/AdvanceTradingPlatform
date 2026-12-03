@@ -1,4 +1,4 @@
-import { Check, Copy, KeyRound, Plug, Power, Server, ShieldCheck, Trash2, Wrench } from "lucide-react";
+import { Check, Copy, KeyRound, Plug, Power, Server, Trash2, Wrench } from "lucide-react";
 import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
 import { errorSentence } from "../api/errors";
 import { Button } from "../components/primitives/Button";
@@ -131,8 +131,7 @@ function Step({ n, title, children }: { n: number; title: string; children?: Rea
 function SetupSteps() {
   return (
     <Card title="Set up your runner" icon={<Server size={18} aria-hidden />} testId="runner-steps">
-      <p className="text-t13 text-fg-muted">About 10 minutes. Your broker keys stay on your own VPS.</p>
-      <ol className="mt-space-4 space-y-space-4">
+      <ol className="space-y-space-4">
         <Step n={1} title="Rent a small VPS with a static IP">Ubuntu 22.04 / 24.04 · 1 vCPU · 1 GB RAM · 10 GB disk</Step>
         <Step n={2} title="Paste this one line on your VPS">
           <CommandLine line={INSTALL_LINE} label="install line" />
@@ -142,9 +141,6 @@ function SetupSteps() {
         </Step>
         <Step n={4} title="Register your VPS IP at Angel One">
           Add the IP the installer prints to your SmartAPI app.
-          <Details id="runner.static-ip" label="Why">
-            <p>Angel One accepts orders only from the static IP registered in your own SmartAPI app. The primary IP can be changed once a week.</p>
-          </Details>
         </Step>
         <Step n={5} title="Add your broker keys on the VPS">
           <CommandLine line={BROKER_KEYS_LINE} label="broker keys" />
@@ -258,7 +254,6 @@ export function DeviceCard({ device, now, onRevoke, onChanged }: { device: Runne
         <Details id="runner.device" label="Advanced">
           <p>VPS IP it reports from: <span className="font-mono">{device.egress_ip ?? "-"}</span></p>
           <p>Paired: {device.paired_at ? formatDateTimeIST(device.paired_at) : "-"}</p>
-          <p>Removing a runner here does not stop it: it keeps managing its exits on your VPS. To stop it, use your VPS.</p>
         </Details>
         <Button size="v2" variant="outline" className={BTN} onClick={onRevoke} icon={<Trash2 size={16} aria-hidden />} data-revoke>
           Remove runner
@@ -436,7 +431,6 @@ export function RunnerBody({ devices, settings, failed, now, onRevoke, onChanged
           <div><p className="text-fg">Pair another runner</p><PairingCodeBlock /></div>
           <div><p className="text-fg">Pair a runner that is already installed</p><CommandLine line={PAIR_AGAIN_LINE} label="pair again" /></div>
           <div><p className="text-fg">Check your runner on the VPS</p><CommandLine line={STATUS_LINE} label="status" /></div>
-          <p className="flex items-center gap-space-1"><ShieldCheck size={14} aria-hidden /> Only you turn the kill switch on or off. Exits always run.</p>
           {removed > 0 && <p data-removed>Removed runners: {removed}</p>}
         </div>
       </AdvancedFold>
@@ -473,7 +467,7 @@ export default function MyRunnerPageV2() {
 
   return (
     <div className="mx-auto w-full max-w-[880px] space-y-space-4" data-page="my-runner">
-      <PageTitleV2 title="My runner" subtitle="Your own runner on your own VPS: your broker keys and your static IP stay with you." />
+      <PageTitleV2 title="My runner" subtitle="Your own runner on your own VPS." />
       {note && <p role="status" className="text-t13 text-fg-muted">{note}</p>}
       <RunnerBody devices={devices} settings={settings} failed={failed} now={now} onRevoke={setRevoking} onChanged={load} onSettings={setSettings} />
       <ConfirmDialog open={revoking !== null} onOpenChange={(o) => { if (!o) setRevoking(null); }} title={REVOKE_TITLE}

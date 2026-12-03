@@ -10,7 +10,6 @@ import { BUTTON_PRIMARY, BUTTON_SECONDARY, FIELD, LABEL, NoteV2, PageTitleV2 } f
 import { DEBIT_STRUCTURES, WIDTH_STRUCTURES, WINGED_STRUCTURES } from "../types";
 import { SIGN_IN_PATH } from "../ui/BrokerGate";
 import { Combobox } from "../ui/Combobox";
-import { Details } from "../ui/Details";
 import { useFeatures } from "../ui/useFeatures";
 import ChainSettingsV2 from "./chainSettings";
 import MyLimitsCardV2 from "./MyLimitsCardV2";
@@ -90,7 +89,7 @@ export default function TradingDefaultsV2(_props: PageProps = {}) {
   return (
     <div className="mx-auto w-full max-w-[760px] space-y-space-4" data-page="trading-defaults-v2">
       <PageTitleV2 title="My trading defaults"
-        subtitle="Your own starting values for a new trading bot and a chain order. They only fill in the form: you see each one marked there and can change it." />
+        subtitle="Your own starting values for a new trading bot and a chain order." />
       {/* DEF-0 D9: his own limits - every one not set until he sets it */}
       <MyLimitsCardV2 />
       {failed && !form ? <CardV2 title="My trading defaults"><LoadFailedV2 what="your defaults" /></CardV2>
@@ -175,7 +174,7 @@ export function DefaultsFormV2({ form, onChange, approvalAllowed, busy, note, on
             </Field>
           )}
           {options && (form.strike_rule === "ITM" || form.strike_rule === "OTM") && (
-            <Field id={id("offset")} label="Strike steps from the money" hint="1 or more. Empty: Not set (the form asks).">
+            <Field id={id("offset")} label="Strike steps from the money" hint="1 or more.">
               <NumberBox id={id("offset")} value={form.strike_offset} onChange={(v) => set("strike_offset", v)} />
             </Field>
           )}
@@ -185,7 +184,7 @@ export function DefaultsFormV2({ form, onChange, approvalAllowed, busy, note, on
             </Field>
           )}
           {kind !== "UNDERLYING" && (
-            <Field id={id("lots")} label="Lots for a new bot" hint="1 or more. Your risk limits still apply.">
+            <Field id={id("lots")} label="Lots for a new bot" hint="1 or more.">
               <NumberBox id={id("lots")} value={form.max_lots} onChange={(v) => set("max_lots", v)} />
             </Field>
           )}
@@ -210,11 +209,9 @@ export function DefaultsFormV2({ form, onChange, approvalAllowed, busy, note, on
             </Field>
           )}
         </div>
-        <Details id="settings.what"><p className="text-t12 text-fg-muted">On an index the bot trades its options unless you pick futures.</p></Details>
       </CardV2>
 
       <CardV2 title="Exits" testId="exits">
-        <p className="mb-space-3 text-t14 text-fg-muted">Optional. Your strategy's own exits still apply.</p>
         <div className={grid}>
           <Field id={id("trail")} label="Trailing stop %" hint="Above 0, up to 50.">
             <NumberBox id={id("trail")} value={form.trailing_stop_pct} onChange={(v) => set("trailing_stop_pct", v)} decimal />
@@ -222,19 +219,19 @@ export function DefaultsFormV2({ form, onChange, approvalAllowed, busy, note, on
           <Field id={id("be")} label="Move to break-even at R" hint="Above 0, up to 10.">
             <NumberBox id={id("be")} value={form.break_even_at_r} onChange={(v) => set("break_even_at_r", v)} decimal />
           </Field>
-          <Field id={id("minutes")} label="Time exit after (minutes)" hint="Empty unless you set one.">
+          <Field id={id("minutes")} label="Time exit after (minutes)">
             <NumberBox id={id("minutes")} value={form.time_exit_minutes} onChange={(v) => set("time_exit_minutes", v)} />
           </Field>
-          <Field id={id("at")} label="Flat at (HH:MM)" hint="Empty unless you set one.">
+          <Field id={id("at")} label="Flat at (HH:MM)">
             <input id={id("at")} className={FIELD} value={form.time_exit_at} placeholder="Off" autoComplete="off" inputMode="numeric"
               onChange={(e) => set("time_exit_at", e.target.value)} />
           </Field>
           {/* M99 P7 (flag risk_options): his own scale-out - part of the lots at his level, the rest keeps its stop and target */}
           {scaleOutOn && <>
-            <Field id={id("so-r")} label="Scale out at R" hint="Empty unless you set one. Both or neither.">
+            <Field id={id("so-r")} label="Scale out at R" hint="Both or neither.">
               <NumberBox id={id("so-r")} value={form.scale_out_at_r ?? ""} onChange={(v) => set("scale_out_at_r", v)} decimal />
             </Field>
-            <Field id={id("so-pct")} label="Scale out share of lots %" hint="Whole lots, at least one; the rest stays open.">
+            <Field id={id("so-pct")} label="Scale out share of lots %" hint="Whole lots, at least one.">
               <NumberBox id={id("so-pct")} value={form.scale_out_pct ?? ""} onChange={(v) => set("scale_out_pct", v)} decimal />
             </Field>
           </>}
@@ -266,14 +263,6 @@ export function DefaultsFormV2({ form, onChange, approvalAllowed, busy, note, on
 
       {limits && onLimits && (
         <CardV2 title="My own liquidity limits (F&O)" testId="liquidity">
-          {/* UX-11b C5: one line, the rest on demand. */}
-          <p className="text-t14 text-fg-muted">Your own limits for an F&amp;O strike, checked before you place it.</p>
-          <Details id="settings.liquidity" label="How the check works" className="mb-space-3">
-            <p>
-              Before you place an F&amp;O order, its strike is compared with the other strikes on the chain. You can also add your own limits;
-              the check then says whether the strike is inside them. It never holds back an order or an exit.
-            </p>
-          </Details>
           <label className="flex min-h-11 cursor-pointer items-start gap-space-2 text-t14 text-fg">
             <input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-brand" checked={limits.on} data-limits="on"
               onChange={(e) => onLimits({ ...limits, on: e.target.checked })} />
@@ -284,7 +273,7 @@ export function DefaultsFormV2({ form, onChange, approvalAllowed, busy, note, on
               <Field id={id("spread")} label="Max bid-ask gap %" hint="Of the price. Above 0, up to 100.">
                 <NumberBox id={id("spread")} value={limits.max_spread_pct} onChange={(v) => onLimits({ ...limits, max_spread_pct: v })} decimal />
               </Field>
-              <Field id={id("minoi")} label="Min open interest" hint="A whole number. Empty means not checked.">
+              <Field id={id("minoi")} label="Min open interest" hint="A whole number.">
                 <NumberBox id={id("minoi")} value={limits.min_oi} onChange={(v) => onLimits({ ...limits, min_oi: v })} />
               </Field>
             </div>
@@ -293,9 +282,8 @@ export function DefaultsFormV2({ form, onChange, approvalAllowed, busy, note, on
       )}
 
       <CardV2 title="Risk limits" testId="risk">
-        <Details id="settings.risk" className="mt-0"><p className="text-t14 text-fg-muted">Your daily loss limit and the most open positions live on their own page and apply to every trade.</p></Details>
         <InPlaceLink to={RISK_LIMITS_PATH}
-          className="mt-space-2 inline-flex min-h-11 items-center gap-space-1 rounded-control text-t14 font-medium text-brand hover:underline md:min-h-0">
+          className="inline-flex min-h-11 items-center gap-space-1 rounded-control text-t14 font-medium text-brand hover:underline md:min-h-0">
           Open Risk limits <ChevronRight size={16} aria-hidden />
         </InPlaceLink>
       </CardV2>

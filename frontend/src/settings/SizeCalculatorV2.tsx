@@ -3,9 +3,8 @@ import { ApiError } from "../api/errors";
 import { CardV2 } from "../dashboard/CardV2";
 import { BUTTON_SECONDARY, FIELD, LABEL, NoteV2 } from "../trading/PartsV2";
 import { Combobox } from "../ui/Combobox";
-import { Details } from "../ui/Details";
 import {
-  EMPTY_SIZE_DRAFT, RISK_HINT, calculateSize, sizeBodyOf, sizeWords, type SizeDraft, type SizeResult, type SizeUnit,
+  EMPTY_SIZE_DRAFT, calculateSize, sizeBodyOf, sizeWords, type SizeDraft, type SizeResult, type SizeUnit,
 } from "./sizeCalculator";
 
 const UNIT_OPTIONS = [{ value: "", label: "Not set" }, { value: "SHARES", label: "Shares (cash)" }, { value: "LOTS", label: "F&O lots" }] as const;
@@ -61,9 +60,8 @@ export default function SizeCalculatorV2({ calculate = calculateSize, initiallyO
             {field("account", "Account", "₹", "Your account")}
             <div className="min-w-0">
               <label htmlFor={`${id}-riskPct`} className={LABEL}>Risk per trade (%)</label>
-              <input id={`${id}-riskPct`} inputMode="decimal" className={FIELD} value={draft.riskPct} placeholder="Value" aria-describedby={`${id}-hint`}
+              <input id={`${id}-riskPct`} inputMode="decimal" className={FIELD} value={draft.riskPct} placeholder="Value"
                 onChange={(e) => set({ riskPct: e.target.value })} data-field="riskPct" />
-              <p id={`${id}-hint`} className="mt-space-1 text-t12 text-fg-muted" data-testid="size-calculator-hint">Hint: {RISK_HINT}</p>
             </div>
             {field("riskRupees", "Or risk per trade", "₹", "Optional")}
             {field("entry", "Entry price", "₹")}
@@ -90,10 +88,6 @@ export default function SizeCalculatorV2({ calculate = calculateSize, initiallyO
               <p className="mt-space-1 text-t12 text-fg-muted tabular-nums">{words.detail}</p>
             </div>
           )}
-          <Details id="size-calculator.how" label="How it works" className="mt-0">
-            <p>Your risk per trade ÷ the stop distance, rounded down to whole lots or shares. Places and saves nothing.</p>
-            <p>With both a % and a rupee amount, the smaller applies - as Risk-based sizing does when an entry is placed. Less than one lot is never rounded up.</p>
-          </Details>
         </div>
       )}
     </CardV2>

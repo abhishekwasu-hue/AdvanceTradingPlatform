@@ -47,6 +47,18 @@ def role_of(trade: TradeRecord) -> str:
     return "SHORT" if (trade.direction or "").upper() == "SHORT" else "LONG"
 
 
+def linked_key(trade: TradeRecord) -> Optional[str]:
+    """Owner 3 Dec ("basket aso wa manual niyam sarkhech"): option legs placed as separate orders - not one basket, not a
+    strategy structure - are one group for the exit order when they share the holder, the mode, the underlying and the
+    expiry and side (CE / PE: a bought CE protects a sold CE, never a sold PE): an exit reaching a hedge closes the sold
+    legs first, as the broker needs. None otherwise (a future, an unknown side, a structure leg). Pure."""
+    right = _right(trade)
+    if ((trade.instrument_kind or "").upper() != "OPTION" or trade.leg_group_id or trade.user_id is None
+            or trade.expiry is None or not (trade.underlying_symbol or "").strip() or right is None):
+        return None
+    return f"link:{trade.user_id}:{trade.mode}:{trade.underlying_symbol.strip().upper()}:{trade.expiry.isoformat()}:{right}"
+
+
 def stored_group(trade: TradeRecord) -> Optional[str]:
     ref = _meta(trade).get(GROUP_KEY)
     return str(ref) if ref else None
@@ -102,12 +114,17 @@ async def group_of(session: AsyncSession, trade: TradeRecord) -> Tuple[Optional[
     if trade.user_id is None:
         return None, [trade]
     ref = (await basket_refs(session, trade.tenant_id, trade.user_id, [trade])).get(trade.id)
-    if ref is None:
+    link = linked_key(trade) if ref is None else None
+    if ref is None and link is None:
         return None, [trade]
     open_trades = list(await session.scalars(select(TradeRecord).where(
         TradeRecord.tenant_id == trade.tenant_id, TradeRecord.user_id == trade.user_id, TradeRecord.exit_time.is_(None),
         TradeRecord.leg_group_id.is_(None)).order_by(TradeRecord.id)))
     refs = await basket_refs(session, trade.tenant_id, trade.user_id, open_trades)
+    if ref is None:
+        # Owner 3 Dec: the separate-order legs on the same underlying and expiry (never a basket's legs).
+        legs = [t for t in open_trades if refs.get(t.id) is None and linked_key(t) == link]
+        return None, legs or [trade]
     legs = [t for t in open_trades if refs.get(t.id) == ref]
     return ref, legs or [trade]
 

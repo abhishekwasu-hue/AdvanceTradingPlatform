@@ -21,7 +21,7 @@ export default function CoachGuidePage() {
   if (!user) return <Card><p className="text-sm text-fg-muted">Log in to see your trade review.</p></Card>;
   return (
     <div className="space-y-4">
-      <PageHeader title={<span className="inline-flex items-center gap-2"><GraduationCap size={18} /> Coach & Guide</span>} description="The coach shows patterns in your own trades (rules followed or broken); the guide explains the concepts behind them. Decisions are yours." />
+      <PageHeader title={<span className="inline-flex items-center gap-2"><GraduationCap size={18} /> Coach & Guide</span>} description="Patterns in your own trades. Decisions are yours." />
       {/* UI-H Wave 0 (H2): the v2 shell draws this row with the shared SubTabs; the old shell keeps its underline row. */}
       {v2 ? (
         <SubTabs label="Coach" value={tab} onChange={choose}

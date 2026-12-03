@@ -54,7 +54,6 @@ describe("M68 PR-0: Settings › Trade settings", () => {
 
   it("renders every field as Not set until saved, no value pre-filled", () => {
     const out = html(VIEW(false));
-    expect(out).toContain("Every choice starts as Not set");
     expect(out.match(/data-value="true">Not set</g)?.length).toBe(3);                 // product, lots, expiry-day roll
     expect(out).not.toContain("Saved:");
     expect(out).toMatch(/data-input="position_size.lots"[^>]*value=""|value=""[^>]*data-input="position_size.lots"/);
@@ -67,7 +66,6 @@ describe("M68 PR-0: Settings › Trade settings", () => {
     expect(user).not.toContain("Advanced (admin)");
     expect(user).toContain('href="/settings/trading-defaults"');                   // a section with nothing here yet says where
     expect(user).toContain("Nothing to choose here yet.");
-    expect(user).toContain('data-fact="order_defaults.freeze_quantity"');          // a fact is information, not a control
     expect(user).not.toContain('data-input="order_defaults.freeze_quantity"');
     const admin = html(VIEW(true));
     expect(admin).toContain("Advanced (admin): not wired yet · 1");

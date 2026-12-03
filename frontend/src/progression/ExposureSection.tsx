@@ -4,7 +4,6 @@ import { api } from "../api/client";
 import type { ExposureView } from "../types";
 import { rupees0, strongestPairs } from "./exposure";
 import { useProgressionT } from "./i18n";
-import { TextOnDemand } from "../ui/numbersFirst";
 import { useUiV2 } from "../ui/useFeatures";
 import { formatNumber } from "../ui/format";
 
@@ -26,7 +25,7 @@ export default function ExposureSection() {
   return (
     <section className="space-y-2" aria-label={t("decision.exposure.title")}>
       <h3 className="font-semibold text-fg">{t("decision.exposure.title")}</h3>
-      <TextOnDemand id="mytrades.exposure" on={v2}><p className="text-fg-muted">{t("decision.exposure.intro")}</p></TextOnDemand>
+      {!v2 && <p className="text-fg-muted">{t("decision.exposure.intro")}</p>}
       <button type="button" disabled={busy} onClick={() => void load()}
               className="min-h-[44px] rounded border border-border px-3 py-1 text-fg hover:bg-surface-2 disabled:opacity-50 sm:min-h-0">
         {t("decision.exposure.load")}
@@ -90,7 +89,7 @@ export function ExposureViewPanel({ view }: { view: ExposureView }) {
       {!!view.not_computed?.length && (
         <p className="text-warn">{t("decision.exposure.notComputed", { max: view.max_computed ?? 0, list: view.not_computed.join(", ") })}</p>
       )}
-      <TextOnDemand id="mytrades.exposure-note" on={v2}><p className="text-xs text-fg-muted">{view.note}</p></TextOnDemand>
+      {!v2 && <p className="text-xs text-fg-muted">{view.note}</p>}
     </div>
   );
 }

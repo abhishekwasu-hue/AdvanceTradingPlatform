@@ -5,7 +5,6 @@ import { useAuth } from "../auth/AuthContext";
 import { Card, Disclaimer } from "../components/ui";
 import { PageHeader, SkeletonRows } from "../components/primitives";
 import { EmptyStateV2 } from "../dashboard/CardV2";
-import { Details } from "../ui/Details";
 import { INDICATOR_LABEL, timeframeWords } from "../ui/strategyLabels";
 import {
   defaultCondition,
@@ -109,7 +108,7 @@ export function OperandEditor({ operand, onChange }: { operand: Operand; onChang
             />
           )}
           <select
-            title="Evaluate on a higher timeframe (completed bars only)"
+            title="Timeframe"
             className="rounded bg-surface-2 border border-border px-1 py-1 text-xs text-fg-muted"
             value={operand.timeframe ?? ""}
             onChange={(e) => onChange({ ...operand, timeframe: e.target.value || null })}
@@ -264,10 +263,7 @@ export function StrategyBuilderFull({ onOpenFlow }: { onOpenFlow?: () => void } 
       <div className="space-y-4">
         <PageHeader title="Strategy Builder" />
         <Card>
-          <p className="text-sm text-fg-muted">
-            Log in from the Account tab to build and save your own no-code strategies. A saved
-            strategy runs through the exact same signal/backtest engine as the inbuilt ones.
-          </p>
+          <p className="text-sm text-fg-muted">Log in from the Account tab to build and save your own strategies.</p>
         </Card>
       </div>
     );
@@ -281,7 +277,6 @@ export function StrategyBuilderFull({ onOpenFlow }: { onOpenFlow?: () => void } 
 
       {onOpenFlow ? (
         <Card title="Describe your strategy in plain words">
-          <p className="text-xs text-fg-muted mb-2">The step-by-step builder reads your words and shows what it understood.</p>
           <button onClick={onOpenFlow} data-open-flow
             className="rounded border border-brand/40 text-brand hover:bg-brand/10 px-3 py-2 text-sm min-h-11">
             Describe it in the step-by-step builder
@@ -289,12 +284,6 @@ export function StrategyBuilderFull({ onOpenFlow }: { onOpenFlow?: () => void } 
         </Card>
       ) : (
       <Card title="Describe your strategy in plain English">
-        <p className="text-xs text-fg-muted mb-2">
-          Write your idea in plain words (for example "Buy when RSI(14) crosses above 60 and price
-          is above EMA 50. Use the 15min timeframe."). You see what was understood - and what was
-          not - before anything is loaded into the builder. Nothing is saved until you review it
-          below and press "Save strategy".
-        </p>
         <textarea
           className="w-full rounded bg-surface-2 border border-border px-2 py-1.5 text-sm"
           rows={4}
@@ -434,9 +423,6 @@ export function StrategyBuilderFull({ onOpenFlow }: { onOpenFlow?: () => void } 
               />
             </div>
           </div>
-          <Details id="strategy-builder.exits" className="mt-0"><p data-testid="sb-exits-own">
-            Your own values only. A blank box is off: no stop-loss, no target, no minimum R:R.
-          </p></Details>
           {problem && <div className="text-sm text-warn" role="status">{problem}</div>}
 
           {error && <div className="text-sm text-down">{error}</div>}

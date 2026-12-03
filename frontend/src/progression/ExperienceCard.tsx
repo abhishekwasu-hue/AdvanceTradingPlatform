@@ -137,7 +137,6 @@ export function ExperiencePanel({ status, canTrade, onOptOut, error }: {
         {(done || error) && <p role="status" className={error ? "text-down" : "text-fg-muted"}>{error ?? done}</p>}
 
         <TextOnDemand id="mytrades.experience" on={v2}>
-          {v2 && <p>{t("experience.intro")}</p>}
           {v2 && <p>{t("experience.record", { trades: r.closed_trades, sessions: r.sessions, dd: formatNumber(r.max_drawdown_pct, 2) })}</p>}
           <p className="text-fg-muted" data-testid="experience-counts">
             {t("experience.counts", { today: status.opt_outs.today, week: status.opt_outs.last_7_days, total: status.opt_outs.total })}

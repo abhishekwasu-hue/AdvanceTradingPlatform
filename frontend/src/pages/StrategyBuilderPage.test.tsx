@@ -42,7 +42,6 @@ describe("Strategy Builder exits (SB-UX SU4)", () => {
     expect(html).toMatch(/id="sb-stop"[^>]*value=""/);
     expect(html).not.toMatch(/value="1(\.5)?"|value="2"/);
     expect(html.match(/placeholder="Off"/g)?.length).toBe(4);
-    expect(html).toContain("A blank box is off");
     // the old prefilled numbers are gone from the source
     expect(source).not.toMatch(/stop_loss_atr_mult: Number\(|target_rr: \[Number\(/);
   });

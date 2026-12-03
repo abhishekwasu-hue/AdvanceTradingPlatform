@@ -7,7 +7,6 @@ import { chartGeometry, pnl, ruinBody, ruinPrefill, type RuinInputs } from "./de
 import ExposureSection from "./ExposureSection";
 import { pct, probability } from "./evidence";
 import { useProgressionT } from "./i18n";
-import { Details, TextOnDemand } from "../ui/numbersFirst";
 import { formatNumber, formatPct } from "../ui/format";
 import { useUiV2 } from "../ui/useFeatures";
 
@@ -70,13 +69,6 @@ export default function DecisionToolsCard() {
         <WhatIfSection subjects={subjects} />
         <ExposureSection />
         {error && <p role="status" className="text-down">{error}</p>}
-        {/* UX-11 (v2 pages): what these tools are, under Details. */}
-        {v2 && (
-          <Details id="mytrades.decision-tools">
-            <p>{t("decision.intro")}</p>
-            {prefilled && <p>{t("decision.ruin.prefilled")}</p>}
-          </Details>
-        )}
       </div>
     </Card>
   );
@@ -109,7 +101,7 @@ export function RuinResultView({ calc }: { calc: RuinCalc }) {
           </tbody>
         </table>
       </div>
-      <TextOnDemand id="mytrades.decision-ruin" on={v2}><p className="text-xs text-fg-muted">{calc.note}.</p></TextOnDemand>
+      {!v2 && <p className="text-xs text-fg-muted">{calc.note}.</p>}
     </div>
   );
 }
@@ -200,7 +192,7 @@ export function WhatIfView({ result }: { result: WhatIfResult }) {
       <p className="text-fg-muted tabular-nums">{t("decision.whatIf.greeks", {
         delta: formatNumber(result.greeks.delta, 2), gamma: formatNumber(result.greeks.gamma, 4), theta: formatNumber(result.greeks.theta, 2), vega: formatNumber(result.greeks.vega, 2) })}</p>
       {result.skipped.map((x) => <p key={x.trade_id} className="text-warn">{t("decision.whatIf.skipped", { symbol: x.symbol, reason: x.reason })}</p>)}
-      <TextOnDemand id="mytrades.decision-whatif" on={v2}><p className="text-xs text-fg-muted">{result.note}</p></TextOnDemand>
+      {!v2 && <p className="text-xs text-fg-muted">{result.note}</p>}
     </div>
   );
 }

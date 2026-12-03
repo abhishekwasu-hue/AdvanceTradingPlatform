@@ -76,7 +76,7 @@ export default function FeedbackDialog({ open, onOpenChange, pathname, initialTe
               <dt className="text-fg-muted">App version</dt><dd className="font-mono text-fg break-all">{version}</dd>
               <dt className="text-fg-muted">Screen</dt><dd className="font-mono text-fg break-all">{screen}</dd>
             </dl>
-            <p className="mt-2 text-fg-muted">Your account and browser type are recorded with it so we can follow up. Nothing else is attached: no positions, orders, broker details or keys.</p>
+            <p className="mt-2 text-fg-muted">Your account and browser type are recorded with it. Nothing else is attached.</p>
           </div>
           {error && <p className="text-xs text-down" role="alert">{error}</p>}
         </div>

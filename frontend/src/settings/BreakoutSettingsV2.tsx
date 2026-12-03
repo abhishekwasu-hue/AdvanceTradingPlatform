@@ -309,7 +309,7 @@ export default function BreakoutSettingsV2() {
                   ["rsi_period", "RSI period", 14, 2, 200, 1],
                   ["swing_degree", "Swing degree", 1, 0, 3, 1],
                   ["max_age", "Pending setup age (candles)", 5, 0, 32, 1],
-                  ["min_score", "Publication score preference (effective floor 70)", 70, 55, 100, 1],
+                  ["min_score", "Publication score preference", 70, 55, 100, 1],
                 ] as const).map(([key, title, fallback, min, max, step]) =>
                   <label className="grid gap-space-1" key={key}>
                     {title}

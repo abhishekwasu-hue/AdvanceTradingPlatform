@@ -68,7 +68,7 @@ export function MyStudiesV2({ refresh = 0 }: { refresh?: number }) {
       {load.status === "loading" && <p role="status" className="text-t13 text-fg-muted">Loading your studies…</p>}
       {load.status === "failed" && <p role="alert" className="text-t13 text-down">{load.text}</p>}
       {load.status === "ready" && !load.items.length && (
-        <p className="text-t13 text-fg-muted">No saved studies{applied.symbol || applied.dateFrom || applied.dateTo ? " match this search" : " yet. Save one from the chart in the Copilot"}.</p>
+        <p className="text-t13 text-fg-muted">No saved studies{applied.symbol || applied.dateFrom || applied.dateTo ? " match this search" : " yet"}.</p>
       )}
       {load.status === "ready" && load.items.length > 0 && (
         <ul className="divide-y divide-border rounded-panel border border-subtle" data-studies-list>
@@ -91,7 +91,7 @@ export function MyStudiesV2({ refresh = 0 }: { refresh?: number }) {
         </ul>
       )}
       {load.status === "ready" && load.total > load.items.length && (
-        <p className="text-t13 text-fg-muted">Showing the newest {load.items.length} of {load.total}. Search by symbol or date to find older ones.</p>
+        <p className="text-t13 text-fg-muted">Showing the newest {load.items.length} of {load.total}.</p>
       )}
       <Dialog open={!!confirm} onOpenChange={(o) => !o && setConfirm(null)} title="Delete this study?"
         footer={<><Button variant="ghost" onClick={() => setConfirm(null)}>Keep it</Button>

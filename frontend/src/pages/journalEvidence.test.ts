@@ -11,8 +11,7 @@ describe("UI-28 U1.5 Journal evidence and scoring", () => {
     expect(evidenceText({ amount: 125000 })).toBe("amount 1,25,000");
   });
 
-  it("the page never prints JSON; 'How scored' holds the explanation", () => {
+  it("the page never prints JSON", () => {
     expect(journalSource).not.toContain("JSON.stringify(t.evidence)");
-    expect(journalSource).toMatch(/<Details id="journal\.how-scored" label="How scored">[\s\S]*Each component is the share/);
   });
 });

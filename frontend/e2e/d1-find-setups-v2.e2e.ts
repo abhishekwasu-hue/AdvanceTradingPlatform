@@ -205,7 +205,6 @@ for (const size of [{ width: 390, height: 844, phone: true }, { width: 1440, hei
         await expect(page.getByTestId("pine-open")).toHaveCount(0);
         await expect(page.getByTestId("live-counts")).toHaveCount(0);
         const ready = page.getByTestId("ready-scans");
-        await expect(ready).toContainText("One tap runs it on NIFTY 50.");
         await expect(ready.getByTestId("ready-scan-run")).toHaveCount(3);
         await shot("01-find-setups-on-open");
 

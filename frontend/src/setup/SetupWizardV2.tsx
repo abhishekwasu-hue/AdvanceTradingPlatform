@@ -8,9 +8,6 @@ import {
 } from "./model";
 import { ActionV2, AlertsStepV2, BrokerStepV2, RiskStepV2, StrategyStepV2 } from "./StepsV2";
 import { useSetup } from "./useSetup";
-import { Details } from "../ui/Details";
-
-const WIZARD_INTRO = "Four short steps to start trading on paper. Skip any of them and come back here later.";
 
 /**
  * UI2-7 (UI v2 proposal §11): the setup wizard - four steps, each skippable ("Skip for now") and resumable: the progress
@@ -76,12 +73,9 @@ export default function SetupWizardV2() {
   };
   const forward = () => { if (step) setShown(stepAfter(view, step.key) ?? "finished"); };
   const props = { done: !!step?.done, onChanged: setup.reload };
-  // PROSE-1: the intro is shown only inside a Details (here, and in the broker step's Details).
-  const intro = <p className="text-t14 text-fg-muted">{WIZARD_INTRO}</p>;
 
   return (
     <section className={`${CARD} space-y-space-4 p-space-4 md:p-space-5`} data-block="wizard" data-step={shown}>
-      {(shown === "finished" || step?.key !== "broker") && <Details id="setup.wizard" className="mt-0">{intro}</Details>}
       <Stepper view={view} current={shown} onPick={setShown} />
       {step ? (
         <>
@@ -89,7 +83,7 @@ export default function SetupWizardV2() {
             <span className="block text-t13 text-fg-muted">Step {at + 1} of {SETUP_STEPS.length}{step.done ? " · Done" : step.skipped ? " · Skipped for now" : ""}</span>
             <h2 className="mt-px text-t18 font-semibold text-fg">{STEP_TEXT[step.key].title}</h2>
           </header>
-          {step.key === "broker" && <BrokerStepV2 {...props} onSkip={() => skip("broker")} intro={intro} />}
+          {step.key === "broker" && <BrokerStepV2 {...props} onSkip={() => skip("broker")} />}
           {step.key === "risk" && <RiskStepV2 key="risk" {...props} />}
           {step.key === "strategy" && <StrategyStepV2 {...props} />}
           {step.key === "alerts" && <AlertsStepV2 {...props} />}
@@ -105,11 +99,7 @@ export default function SetupWizardV2() {
       ) : (
         <div className="space-y-space-3" data-finished>
           <h2 className="text-t18 font-semibold text-fg">{isComplete(view) ? "Setup is complete." : "You are set up for now."}</h2>
-          <p className="text-t14 text-fg-muted">
-            {isComplete(view)
-              ? "You can change any step above at any time."
-              : "The steps you skipped are still open. The Setup reminder on Today stays until they are done, or until you close it."}
-          </p>
+          {!isComplete(view) && <p className="text-t14 text-fg-muted">The steps you skipped are still open.</p>}
           <InPlaceLink to="/" className={LINK_SECONDARY}>Go to Today</InPlaceLink>
         </div>
       )}

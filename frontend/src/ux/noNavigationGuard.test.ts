@@ -81,6 +81,7 @@ const EXCLUDED_SITES: { file: string; text?: RegExp; line?: RegExp; reason: stri
   { file: "src/trading/RiskV2.tsx", text: /to="\/account"/, reason: "AUTH - sign in" },
   { file: "src/shell/askAiEntry.tsx", text: /^\{ id: "(?:analyze|copilot)",/, reason: "INPLACE - an Ask AI sheet row: the sheet opens it with <InPlaceLink> (NAV-2), in place" },
   { file: "src/chart/EmbeddedChartV2.tsx", text: /^\{ id: "open",/, reason: "INPLACE - a chart toolbar item: ChartToolbar draws it with <InPlaceLink> (NAV-3), the chart opens in place" },
+  { file: "src/chart/ChartsPageV2.tsx", text: /^\{ id: "open", label: openLabel/, reason: "INPLACE - the Terminal's chart (Charts page embed): ChartToolbar draws it with <InPlaceLink> (NAV-3), the chart opens in place" },
   { file: "src/chart/ChartsPageV2.tsx", text: /^\{ id: "analyze",/, reason: "INPLACE - a chart toolbar item: ChartToolbar draws it with <InPlaceLink> (NAV-3), Analyze a chart opens in place" },
   { file: "*", text: /^(?:more|action)=\{\{/, reason: "INPLACE - a card's \"more\" link or an empty state's action: CardV2 / EmptyStateV2 (the only renderers taking them with `to`) draw it with <InPlaceLink> (NAV-6a), the facility opens in place" },
   { file: "src/dashboard/model.ts", text: /^\{ id: "/, reason: "INPLACE - an attention item: NeedsAttentionV2 draws its action with <InPlaceLink> (NAV-6a), the facility opens in place" },

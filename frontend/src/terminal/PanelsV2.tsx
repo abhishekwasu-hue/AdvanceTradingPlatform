@@ -117,7 +117,7 @@ export function ChartPanelV2({ symbol, onSymbol, live, levels, onTimeframe, onTi
       {/* CTB-1: Buy / Sell / Exit when the chart shows an F&O contract; on NSE a share gets Buy / Sell (the equity ticket, 15 Nov), an index none */}
       <ChartTradeBar symbol={symbol} exchange={spotExchange(symbol)} ltp={live?.ltp ?? null} onTicket={onTicket} />
       <div className="min-h-0 flex-1 [&>section]:flex [&>section]:h-full [&>section]:flex-col">
-        <EmbeddedChartV2 symbol={symbol} exchange={spotExchange(symbol)} className="min-h-[12rem] flex-1" live={live} levels={levels} onTimeframe={onTimeframe} screenId={screenId} drawing />
+        <EmbeddedChartV2 symbol={symbol} exchange={spotExchange(symbol)} className="min-h-[12rem] flex-1" live={live} levels={levels} onTimeframe={onTimeframe} screenId={screenId} amw drawing />
       </div>
     </div>
   );

@@ -91,6 +91,7 @@ KIND_PROPOSAL, KIND_SCAN, KIND_DAILY = "proposal", "scan_alert", "daily_review"
 KIND_BOT_VIEW = "bot_view"                # BOT-VISION V3: the Vision button on one of his bots (app/bot_vision/service.py)
 KIND_BOT_WATCH, KIND_BOT_REVIEW = "bot_watch", "bot_review"   # BOT-VISION V6: R4 watchman, R5 post-trade review
 BOT_KINDS = (KIND_BOT_VIEW, KIND_BOT_WATCH, KIND_BOT_REVIEW)
+KIND_AMW_CHARTS = "amw_charts"            # AMW-BOT B8: an AMW A1 signal's Daily / 1H / 15M charts (app/amw_a1/vision.py)
 KINDS = (KIND_PROPOSAL, KIND_SCAN, KIND_DAILY, *BOT_KINDS)
 DAILY_STALE_AFTER = timedelta(hours=12)   # a daily review not audited within this is dropped (the next day queues anew)
 IST = ZoneInfo("Asia/Kolkata")
@@ -669,6 +670,10 @@ async def _audit(session: AsyncSession, row: VisionReportRecord, *, client: Opti
     if row.subject_kind in BOT_KINDS:
         from app.bot_vision.service import audit as bot_view_audit
         await bot_view_audit(session, row, client=client, telegram=telegram, now=now)
+        return
+    if row.subject_kind == KIND_AMW_CHARTS:
+        from app.amw_a1.vision import audit as amw_charts_audit
+        await amw_charts_audit(session, row, client=client, telegram=telegram, now=now)
         return
     if row.subject_kind in (KIND_SCAN, KIND_DAILY):
         await _audit_subject(session, row, client=client, telegram=telegram, loader=loader, now=now)

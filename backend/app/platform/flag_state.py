@@ -42,6 +42,8 @@ PROBE_LABELS: dict[str, str] = {
     "broker": "Broker connected",
     "chart_engine": "Private package on this server",
     "signal_engine": "Private package on this server",
+    "srv2_package": "Private package on this server",
+    "srv2_settings": "Your bot settings saved",
     "telegram": "Telegram set up",
 }
 
@@ -197,7 +199,7 @@ FLAG_STATUS: dict[str, FlagStatus] = {
     "terminal": _ready(),
     "trade_engine": _setup("Private package on the server", HOST, ("signal_engine",)),
     "preopen_charts": _setup("Private package on the server and the signal engine runner settings", HOST),
-    "srv2_bot": _setup("Private package on the server and the owner's bot settings", HOST),
+    "srv2_bot": _setup("Private package on the server and the owner's bot settings", HOST, ("srv2_package", "srv2_settings")),
     "amw_a1_bot": _setup("Private package on the server", HOST),
     "amw_a1_bot_users": _setup("Private package on the server", HOST),
     "strategy_templates": _ready(),
@@ -329,6 +331,23 @@ async def _signal_engine(session: AsyncSession, user: User) -> bool:
     return loader.load() is not None
 
 
+async def _srv2_package(session: AsyncSession, user: User) -> bool:
+    try:   # Runner S6: as _chart_engine
+        from app.srv2bot import loader
+    except ImportError:
+        return False
+    return loader.load() is not None
+
+
+async def _srv2_settings(session: AsyncSession, user: User) -> bool:
+    """At least one symbol's settings row saved on the owner's SRv2 page (the "__...__" rows are the bot-wide ones)."""
+    try:
+        from app.srv2bot import store
+    except ImportError:
+        return False
+    return any(not key.startswith("__") for key in await store.rows(session))
+
+
 async def _telegram(session: AsyncSession, user: User) -> bool:
     from app.core import config
     from app.core.enums import AlertChannelType
@@ -343,7 +362,7 @@ async def _telegram(session: AsyncSession, user: User) -> bool:
 
 PROBES: dict[str, Callable[[AsyncSession, User], Awaitable[bool]]] = {
     "ai_key": _ai_key, "broker": _broker, "chart_engine": _chart_engine, "signal_engine": _signal_engine,
-    "telegram": _telegram,
+    "srv2_package": _srv2_package, "srv2_settings": _srv2_settings, "telegram": _telegram,
 }
 
 

@@ -1,4 +1,4 @@
-import { Filter, Layers, LayoutGrid, ListTree, Maximize2, Minimize2, ScanSearch, ScanText, Square, Workflow } from "lucide-react";
+import { ExternalLink, Filter, Layers, LayoutGrid, ListTree, Maximize2, Minimize2, ScanSearch, ScanText, Square, Workflow } from "lucide-react";
 import { MAX_STRATEGIES, StrategyLayerV2, StrategyPickerV2, useStrategyList } from "../strategyChart/StrategyOverlay";
 import { StrategyBuilderV2 } from "../strategyChart/BuilderV2";
 import { strategyChartApi } from "../strategyChart/model";
@@ -27,6 +27,7 @@ import { PageIntro } from "../ui/PageIntro";
 import { SubTabs } from "../ui/SubTabs";
 import { recentKeyFor, type PickedSymbol } from "../ui/SymbolPicker";
 import { useFeatures } from "../ui/useFeatures";
+import { useInPlace } from "../inplace/context";
 import PageDishV2 from "../growth/PageDishV2";
 import { PHONE_QUERY, useMediaQuery } from "../utils/useMediaQuery";
 import { ChartToolbar, toolbarIconBtn, type ToolbarAction } from "./ChartToolbar";
@@ -34,7 +35,7 @@ import ChartV2 from "./ChartV2";
 import { CollapsibleDrawingRail, DrawingRail } from "./DrawingRail";
 import { placeHint } from "./drawingRail";
 import {
-  addressTimeframe, chartsSymbol, drawingNote, marketChip, toolbarMarketChip, offeredTimeframes, readLastSymbol, readView, saveLastSymbol, saveView, volumeLabelFor,
+  addressTimeframe, chartTabPath, chartsSymbol, drawingNote, marketChip, toolbarMarketChip, offeredTimeframes, readLastSymbol, readView, saveLastSymbol, saveView, volumeLabelFor,
   type ChartsView,
 } from "./chartsPage";
 import { offKey, toggle as toggleIndicator } from "./indicatorsModel";
@@ -345,6 +346,9 @@ export default function ChartsPageV2({ embed }: Partial<PageProps> & { embed?: C
     ...(!shellAsk && readOn && readTf ? [{ id: "read", label: "Read this chart", title: reading ? "Hide the reading" : "Read this chart", moreLabel: reading ? "Hide the reading" : "Read this chart",
       icon: <ScanText size={16} aria-hidden />, pressed: reading, testId: "read-chart-button", onClick: () => setReading((v) => !v) }] : []),
   ];
+  const inPlace = useInPlace();
+  const openTo = chartTabPath(symbol, exchange, chosen);
+  const openLabel = inPlace.handles(openTo) ? "Open a larger chart" : "Open in Chart tab";
   const endActions: ToolbarAction[] = [
     { id: "fullscreen", label: fs.on ? "Leave full screen" : "Full screen", title: fs.on ? "Leave full screen (Esc)" : "Full screen (F)", pressed: fs.on,
       icon: fs.on ? <Minimize2 size={16} aria-hidden /> : <Maximize2 size={16} aria-hidden />, onClick: fs.toggle },
@@ -353,6 +357,8 @@ export default function ChartsPageV2({ embed }: Partial<PageProps> & { embed?: C
       pressed: wide ? view.watchlist_open : undefined, haspopup: wide ? undefined : "dialog" as const, icon: <ListTree size={16} aria-hidden />, onClick: toggleWatchlist }] : []),
     // CT-1 L1: on a phone Multi-chart is a toolbar item (under More), not a second tab row; from 768 px the tab stays.
     ...(multi && phone && !fs.on ? [{ id: "multi", label: "Multi-chart", icon: <LayoutGrid size={16} aria-hidden />, onClick: () => setTab("multi") }] : []),
+    // In the Terminal: the same chart larger (in place), as the Terminal's chart always offered.
+    ...(embed ? [{ id: "open", label: openLabel, icon: <ExternalLink size={16} aria-hidden />, to: openTo }] : []),
   ];
   const emptyText = data.loading || waiting ? "Loading prices…" : data.error ? "" : data.empty ?? `No prices for ${symbol} on this timeframe yet.`;
   // UI2-4d: a cell's "Open in Chart tab" - its symbol on the Chart tab, with its timeframe.
@@ -382,7 +388,8 @@ export default function ChartsPageV2({ embed }: Partial<PageProps> & { embed?: C
 
   return (
     <div ref={root} data-page={embed ? undefined : "charts-v2"} data-charts-embed={embed ? "terminal" : undefined} data-fullscreen={fs.on ? "on" : "off"}
-      className={cx("flex flex-col gap-space-3", embed && "h-full min-h-0", fs.on && "h-full bg-surface p-space-2 md:p-space-3", fs.fallback && "fixed inset-0 z-[60] overflow-y-auto")}>
+      // isolate: the chart library's own layers (z 50) stay inside the Terminal's panel, under the page's menus.
+      className={cx("flex flex-col gap-space-3", embed && "isolate h-full min-h-0", fs.on && "h-full bg-surface p-space-2 md:p-space-3", fs.fallback && "fixed inset-0 z-[60] overflow-y-auto")}>
       {!fs.on && !embed && <PageIntro id="charts" lines={["Press F for full screen."]} />}
 
       {!fs.on && !embed && <HubTabsView info={hubInfo} current={hubView ?? "chart"} carry={{ expiry: readCarry(params).expiry, timeframe }} />}
@@ -403,13 +410,13 @@ export default function ChartsPageV2({ embed }: Partial<PageProps> & { embed?: C
 
       {/* MO4 slice 4: what this chart shows, in structure words, and what is his on it (ui_v2 + growth_v2); folded at
           first so the chart comes first. */}
-      {features.on("growth_v2") && !embed && !fs.on && !hubView && tab === "chart" && (
+      {features.on("growth_v2") && !fs.on && !hubView && tab === "chart" && !embed && (
         <PageDishV2 page="charts" symbol={symbol} exchange={exchange} folded />
       )}
 
       {tab === "chart" && !hubView && (
         <div className={cx("flex min-h-0 gap-space-3", (fs.on || embed) && "flex-1")}>
-          <section aria-label={`Chart of ${symbol}`} data-embedded-chart={embed ? symbol : undefined} className="flex min-h-0 min-w-0 flex-1 flex-col rounded-panel border border-subtle bg-surface-1">
+          <section aria-label={`Chart of ${symbol}`} data-embedded-chart={embed ? symbol : undefined} className={cx("flex min-h-0 min-w-0 flex-1 flex-col rounded-panel border border-subtle bg-surface-1", embed && "relative")}>
             <ChartToolbar mode="full" label={embed ? `Chart controls for ${symbol}` : "Chart controls"} tour={embed ? undefined : "charts-toolbar"} phone={phone}
               symbol={embed && !embed.onSymbol ? undefined : { value: symbol, exchange, onPick: pick, storageKey: recentKeyFor(userId) }}
               status={shownChip && (
@@ -477,7 +484,10 @@ export default function ChartsPageV2({ embed }: Partial<PageProps> & { embed?: C
             {paOn && !fs.on && <PaBar state={paLayer} options={paOptions} onChange={setPaOptions} />}
             {readOn && readTf && reading && !fs.on && <ReadChartPanel state={read} onHide={shellAsk ? () => setReading(false) : undefined} />}
             {(data.error || tradesNote || emNote || data.loadingOlder || drawingText) && (
-              <div role="status" className="flex flex-wrap items-center gap-x-space-3 gap-y-space-1 border-t border-subtle px-space-3 py-space-2 text-t13 text-fg-muted">
+              // In the Terminal the panel's height is fixed: the notes lie over the chart's foot, so the chart never shrinks
+              // under a drawing being placed (its points would move).
+              <div role="status" className={cx("flex flex-wrap items-center gap-x-space-3 gap-y-space-1 border-t border-subtle px-space-3 py-space-2 text-t13 text-fg-muted",
+                embed && "absolute inset-x-0 bottom-0 z-20 rounded-b-panel bg-surface-1/95")}>
                 {data.error && <span className="text-fg">{data.error}</span>}
                 {data.error && <button type="button" onClick={data.retry} className={cx("min-h-11 font-semibold text-brand hover:underline md:min-h-9", focus)}>Try again</button>}
                 {data.loadingOlder && <span>Loading older history…</span>}

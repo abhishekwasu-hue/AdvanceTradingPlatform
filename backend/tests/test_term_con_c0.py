@@ -259,12 +259,26 @@ def test_chart_view_is_a_ladder_around_the_last_close_with_the_nearest_areas_mar
     assert (v["event"], v["event_direction"]) == ("a change of character", "down")
     assert v["price_text"] == "24,400" and v["trend"]["direction"] == "up"
     order = [(a["side"], a["range"], a["where"], a["next"]) for a in v["areas"]]
-    assert order == [("seller", "24,900–24,900", "above", False), ("seller", "24,600–24,650.5", "above", True),
+    # owner screenshot 4 Dec: the stored LINE (24,900 - one price) is not an area - no "24,900–24,900" row
+    assert order == [("seller", "24,600–24,650.5", "above", True),
                      ("buyer", "24,350–24,450", "inside", False), ("buyer", "24,180–24,220", "below", True),
                      ("seller", "24,000–24,100", "below", False)]
     flipped = v["areas"][-1]
     assert (flipped["acts_as"], flipped["state_short"]) == ("buyer", "Flipped")
-    assert [a["commitment"] for a in v["areas"]] == [False, False, False, True, False]
+    assert [a["commitment"] for a in v["areas"]] == [False, False, True, False]
+
+
+def test_a_stored_line_is_never_shown_as_an_area_with_one_price():
+    """Owner screenshot 4 Dec ("Seller area 25,885.3–25,885.3"): a line (low == high) is a single price dressed as a
+    range - left out of the lines, the ladder and the commitment line (CLAUDE.md 3: no single prices)."""
+    line = {"role": "supply", "low": 25885.3, "high": 25885.3, "state": "fresh"}
+    read = {**READ, "close": 25613.65, "areas": [*READ["areas"], line],
+            "commitment": {**(READ.get("commitment") or {}), "role": "supply", "area": {"low": 25885.3, "high": 25885.3}}}
+    sec = S.chart_section(read, "NIFTY", "15m")
+    texts = " ".join(x["text"] for x in sec["lines"])
+    assert "25,885.3" not in texts
+    assert all(a["low"] != a["high"] for a in sec["view"]["areas"])
+    assert not S.is_band(line) and S.is_band({"low": 1.0, "high": 2.0}) and not S.is_band({"low": None, "high": 2.0})
 
 
 def test_chart_view_without_a_close_marks_no_side():

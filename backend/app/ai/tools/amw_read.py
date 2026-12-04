@@ -90,7 +90,8 @@ def public_reading(layer: dict[str, Any], *, symbol: str) -> dict[str, Any]:
 async def get_amw_a1_read(ctx: ToolContext, args: _AmwArgs) -> ToolResult:
     """The AMW A1 strategy's own reading of one chart (the same drawing as the chart's AMW A1 layer) as of the last closed
     bar of the timeframe, in public words: its demand / supply areas and setup boxes as price ranges, the wave count's
-    labels, and which Fibonacci, channel, triangle and RSI divergence parts it drew. No single price to act on; not advice."""
+    labels, and which Fibonacci, channel, triangle and RSI divergence parts it drew. Use it when the user asks about AMW A1.
+    No single price to act on; not advice."""
     from app.amw_a1 import chart
     symbol = " ".join(args.symbol.strip().upper().split())
     layer = await chart.layer(ctx.session, ctx.user, symbol, args.exchange, args.timeframe, ctx.now)

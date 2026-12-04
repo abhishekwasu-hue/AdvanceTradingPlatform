@@ -126,9 +126,10 @@ def test_no_reading_and_other_timeframes_are_plain_errors(ctx, monkeypatch):
     assert not res.ok and "waiting for closed bars" in res.error and "get_chart_structure" in res.error
 
 
-def test_the_chart_wording_guard_and_the_planner_prompt_name_the_tool():
+def test_the_chart_wording_guard_names_the_tool_and_the_planner_prompt_is_unchanged():
     from app.ai import agent
     assert amw_read.NAME in chart_answer.CHART_TOOLS
-    assert amw_read.NAME in agent.SYSTEM
+    assert amw_read.NAME not in agent.SYSTEM                                # the tool's own text says when to use it
+    assert "AMW A1" in tools.registry()[amw_read.NAME].description
     tool = tools.registry()[amw_read.NAME]
     assert tool.kind == "read" and tool.flag == "amw_a1_bot" and tool.ready is amw_read.amw_ready

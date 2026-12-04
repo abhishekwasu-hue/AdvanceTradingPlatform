@@ -1071,6 +1071,8 @@ for (const size of [{ width: 390, height: 844, shape: "bottom", phone: true }, {
       await open(page, "light");
       const host = size.phone ? page.locator("[data-phone-panel='chart']") : page.locator("[data-panel='chart-1']");
       const before = size.phone ? null : await page.locator("[data-page='terminal-v2']").getAttribute("data-layout");
+      // On a phone the Terminal's chart is the Charts page's phone bar: Open a larger chart is a row under More.
+      if (size.phone) await host.getByRole("button", { name: "More chart controls" }).click();
       await host.locator("a[data-action='open']").first().click();
       const chart = page.locator("[data-inplace-panel='chart']");
       await expect(chart.locator("[data-embedded-chart]")).toBeVisible();

@@ -52,6 +52,8 @@ OFF = "AMW A1 is off"
 ABSENT = "AMW A1 is not available"
 NOT_READ = "AMW A1 does not read this timeframe"
 NO_BARS = "Waiting for closed bars"
+GAPS = "Not drawn: some bars are missing"            # + the gaps in plain words (owner 4 Dec: say what is missing)
+MAX_GAPS_SHOWN = 2
 NOT_NOW = "AMW A1 could not be read just now"
 
 rate_limited = user_rate_limit("chart_amw_a1_layer", limit=60, window_seconds=60)
@@ -156,8 +158,8 @@ def answer(*, on: bool, tf: str, reason: str | None = None, as_of: str | None = 
 # --- the read -------------------------------------------------------------------------------------------------------------
 
 async def build(session: AsyncSession, user: User, cfg: Any, watch: Any, timeframes: Sequence[str], tf: str,
-                now: datetime) -> tuple[Any, bool]:
-    """(the EngineRequest as of the last closed `tf` bar or None, whether its data is complete) - the signal engine's
+                now: datetime) -> tuple[Any, tuple[Any, ...]]:
+    """(the EngineRequest as of the last closed `tf` bar or None, the gaps that block it - none when complete) - the signal engine's
     chart-read path (`engine_read.build_request`) with the chart's timeframe as the signal timeframe."""
     from app.engine_provider import frames as F
     from app.engine_provider import sources as S
@@ -167,7 +169,7 @@ async def build(session: AsyncSession, user: User, cfg: Any, watch: Any, timefra
     cal = await S.load_calendar(session, watch.exchange, first, now.astimezone(F.IST).date() + timedelta(days=1))
     due = R.due_bar(cal, tf, now, cfg.delay_seconds)
     if due is None:
-        return None, False
+        return None, ()
     starts = R.window_starts(cal, timeframes, due, cfg)
     scope = await own_bars.scope_for(session, user, watch.key)
     extra: dict[str, Any] = {"store": await R.store_read(session, user, watch)} if await R.store_on(session, user.tenant_id) else {}
@@ -175,8 +177,15 @@ async def build(session: AsyncSession, user: User, cfg: Any, watch: Any, timefra
                                    cal=cal, scope=scope, broker=None, broker_symbol=watch.broker_symbol, **extra)
     built = F.build_request(data, list(timeframes), tf, due, starts, cal, settings=cfg.engine_settings)
     if built.request is None:
-        return None, False
-    return built.request, not built.data_problems
+        return None, tuple(built.gaps)
+    return built.request, tuple(built.gaps)
+
+
+def gaps_reason(gaps: Sequence[Any]) -> str:
+    """The blocking gaps in plain words: the first MAX_GAPS_SHOWN of them and how many more (labels, no ids)."""
+    lines = [str(g.text).rstrip(".") for g in gaps[:MAX_GAPS_SHOWN]]
+    more = len(gaps) - len(lines)
+    return f"{GAPS}: " + "; ".join(lines) + (f" (and {more} more)" if more > 0 else "") + "."
 
 
 async def layer(session: AsyncSession, user: User, symbol: str, exchange: str, tf: str, now: datetime | None = None) -> dict[str, Any]:
@@ -200,10 +209,13 @@ async def layer(session: AsyncSession, user: User, symbol: str, exchange: str, t
     name = " ".join(symbol.strip().upper().split())
     watch = R.Watch(key=lake_key(name), exchange=exchange.strip().upper() or "NSE", broker_symbol=name, name=name)
     try:
-        request, complete = await build(session, user, cfg, watch, timeframes, tf, now)
+        request, gaps = await build(session, user, cfg, watch, timeframes, tf, now)
     except Exception:  # noqa: BLE001 - no reading now; the chart stays as it is
         return answer(on=True, tf=tf, reason=NOT_NOW, rsi=rsi, timeframes=timeframes)
-    if request is None or not complete:
+    if gaps:
+        return answer(on=True, tf=tf, reason=gaps_reason(gaps), as_of=_iso(request.as_of) if request is not None else None,
+                      rsi=rsi, timeframes=timeframes)
+    if request is None:
         return answer(on=True, tf=tf, reason=NO_BARS, rsi=rsi, timeframes=timeframes)
     as_of = _iso(request.as_of)
     key = (user.tenant_id, user.id, watch.key, tf, as_of, json.dumps(settings, sort_keys=True, default=str))
@@ -218,7 +230,8 @@ async def layer(session: AsyncSession, user: User, symbol: str, exchange: str, t
     if not isinstance(result, EngineResult) or result.interface != INTERFACE_VERSION:
         return answer(on=True, tf=tf, reason=NOT_NOW, as_of=as_of, rsi=rsi, timeframes=timeframes)
     if result.data_problems:
-        return answer(on=True, tf=tf, reason=NO_BARS, as_of=as_of, rsi=rsi, timeframes=timeframes)
+        missing = ", ".join(" ".join(str(t).replace(":", " ").replace("_", " ").split()) for t in result.data_problems[:MAX_GAPS_SHOWN])
+        return answer(on=True, tf=tf, reason=f"{GAPS}: {missing}.", as_of=as_of, rsi=rsi, timeframes=timeframes)
     out = answer(on=True, tf=tf, as_of=as_of, rsi=rsi, timeframes=timeframes, drawables=drawables_of(result, tf))
     _CACHE[key] = (time.monotonic() + CACHE_SECONDS, out)
     _CACHE.move_to_end(key)

@@ -1,4 +1,4 @@
-import { Filter, Layers, LayoutGrid, ListTree, Maximize2, Minimize2, ScanSearch, ScanText, Square, Workflow } from "lucide-react";
+import { ExternalLink, Filter, Layers, LayoutGrid, ListTree, Maximize2, Minimize2, ScanSearch, ScanText, Square, Workflow } from "lucide-react";
 import { MAX_STRATEGIES, StrategyLayerV2, StrategyPickerV2, useStrategyList } from "../strategyChart/StrategyOverlay";
 import { StrategyBuilderV2 } from "../strategyChart/BuilderV2";
 import { strategyChartApi } from "../strategyChart/model";
@@ -27,19 +27,21 @@ import { PageIntro } from "../ui/PageIntro";
 import { SubTabs } from "../ui/SubTabs";
 import { recentKeyFor, type PickedSymbol } from "../ui/SymbolPicker";
 import { useFeatures } from "../ui/useFeatures";
+import { useInPlace } from "../inplace/context";
 import PageDishV2 from "../growth/PageDishV2";
 import { PHONE_QUERY, useMediaQuery } from "../utils/useMediaQuery";
 import { ChartToolbar, toolbarIconBtn, type ToolbarAction } from "./ChartToolbar";
 import ChartV2 from "./ChartV2";
-import { DrawingRail } from "./DrawingRail";
+import { CollapsibleDrawingRail, DrawingRail } from "./DrawingRail";
 import { placeHint } from "./drawingRail";
 import {
-  addressTimeframe, chartsSymbol, drawingNote, marketChip, toolbarMarketChip, offeredTimeframes, readLastSymbol, readView, saveLastSymbol, saveView, volumeLabelFor,
+  addressTimeframe, chartTabPath, chartsSymbol, drawingNote, marketChip, toolbarMarketChip, offeredTimeframes, readLastSymbol, readView, saveLastSymbol, saveView, volumeLabelFor,
   type ChartsView,
 } from "./chartsPage";
 import { offKey, toggle as toggleIndicator } from "./indicatorsModel";
 import { CandlePool, START_PARAMS, startChartFrom } from "./multiChart";
 import MultiChartV2 from "./MultiChartV2";
+import type { LevelLine } from "./chartCore";
 import { DAILY_OR_LONGER, DEFAULT_TIMEFRAME, timeframeLabel, type TimeframeId } from "./timeframes";
 import { useNoBroker } from "../ui/noBroker";
 import { useChartCandles } from "./useChartCandles";
@@ -116,27 +118,42 @@ function useChartsContext() {
   return { status, timeframes, now: at || Date.now() };
 }
 
-export default function ChartsPageV2(_props: PageProps) {
-  const { symbol: fromPath } = useParams<{ symbol?: string }>();
+/** Owner 4 Dec ("every Charts tab feature on the Terminal's chart, as it is - no half here, half there"): the Terminal's
+ * chart panel IS this page (as its chain is the Option chain page) - one component, every layer, menu, reading and tool.
+ * Embedded: the host's symbol (his picks go back to the host), the host's levels, the timeframe reported to the host; the
+ * page-level parts (intro, hub tabs, Multi-chart, watchlist, the page's own order bar and Ask AI hand-over) stay on the
+ * Charts tab. The saved view (layers, overlays, timeframe) is the Charts tab's own, so both show the same chart. */
+export interface ChartsEmbed {
+  symbol: string;
+  exchange?: string;
+  onSymbol?: (symbol: string | null) => void;
+  onTimeframe?: (tf: TimeframeId) => void;
+  levels?: readonly LevelLine[];
+  screenId?: number | null;
+}
+
+export default function ChartsPageV2({ embed }: Partial<PageProps> & { embed?: ChartsEmbed }) {
+  const { symbol: pathSymbol } = useParams<{ symbol?: string }>();
+  const fromPath = embed ? embed.symbol : pathSymbol;
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const { user } = useAuth();
   const userId = user?.id ?? null;
   const features = useFeatures();
   const symbol = chartsSymbol(fromPath?.trim() ? fromPath : null, readLastSymbol(userId));
-  const exchange = (params.get("exchange") ?? "NSE").trim().toUpperCase() || "NSE";
-  const multi = features.on("chart_workspace");
-  const watchOn = features.on("watchlists");
+  const exchange = ((embed ? embed.exchange : params.get("exchange")) ?? "NSE").trim().toUpperCase() || "NSE";
+  const multi = !embed && features.on("chart_workspace");
+  const watchOn = !embed && features.on("watchlists");
   const hubOn = features.on("data_hub");
   // AUD-G2.2 (flag live_push): the charts follow the live price stream; their timers are only the fallback.
   const pushOn = livePushOn((name) => features.on(name));
   const wide = useMediaQuery("(min-width: 1024px)");
   const phone = useMediaQuery(PHONE_QUERY);
   const [sheet, setSheet] = useState(false);
-  const hubView = hubViewOf(params);
+  const hubView = embed ? null : hubViewOf(params);
   const hubInfo = useHubInfo(symbol);
   const tab = multi && !hubView && params.get("tab") === "multi" ? "multi" : "chart";
-  useEffect(() => { saveLastSymbol(userId, symbol); }, [userId, symbol]);
+  useEffect(() => { if (!embed) saveLastSymbol(userId, symbol); }, [embed, userId, symbol]);
 
   const { status, timeframes, now } = useChartsContext();
   const offered = useMemo(() => offeredTimeframes(timeframes), [timeframes]);
@@ -151,7 +168,7 @@ export default function ChartsPageV2(_props: PageProps) {
   }), [userId]);
   // UI2-4e: a timeframe in the address (an embedded chart's "Open in Chart tab", an old chart window link) is taken
   // before anything is read, then leaves the address.
-  const fromAddress = tab === "chart" ? addressTimeframe(params) : null;
+  const fromAddress = tab === "chart" && !embed ? addressTimeframe(params) : null;
   if (fromAddress && fromAddress !== view.timeframe) setView({ timeframe: fromAddress });
   useEffect(() => {
     if (fromAddress) setParams((prev) => { const next = new URLSearchParams(prev); next.delete("tf"); return next; }, { replace: true });
@@ -165,6 +182,9 @@ export default function ChartsPageV2(_props: PageProps) {
   const [picked, setPicked] = useState(false);
   const timeframe: TimeframeId = noBroker && !picked && !fromAddress && !DAILY_OR_LONGER.has(chosen) ? "day" : chosen;
   const chip = marketChip(status, exchange, now);
+  const tellTimeframe = useRef(embed?.onTimeframe);
+  tellTimeframe.current = embed?.onTimeframe;
+  useEffect(() => { tellTimeframe.current?.(timeframe); }, [timeframe]);
 
   const prefs = useChartPrefs(userId);
   // While the Multi-chart tab shows, the Chart tab keeps its bars and reads nothing (one refresh when it shows again).
@@ -179,7 +199,7 @@ export default function ChartsPageV2(_props: PageProps) {
   const [engine, setEngine] = useState<LightweightEngine | null>(null);
   const [tools, setTools] = useState<Tools | null>(null);
   // M91 C1: the screen of the watchlist this stock was opened from (none: nothing drawn), and its one toggle.
-  const screenId = watchOn && features.on("watchlist_screen") ? Number(params.get(SCREEN_PARAM)) || null : null;
+  const screenId = embed ? embed.screenId ?? null : watchOn && features.on("watchlist_screen") ? Number(params.get(SCREEN_PARAM)) || null : null;
   const [screenShown, setScreenShown] = useState(true);
   const screen = useScreenOverlay(engine, { screenId, symbol, exchange, timeframe, candles: data.candles,
     on: screenShown && tab === "chart" && !hubView });
@@ -251,7 +271,7 @@ export default function ChartsPageV2(_props: PageProps) {
   const read = useReadChart(engine, `${exchange}:${symbol}`, readTf, readOn && reading && tab === "chart" && !hubView);
   // CT-1 C10: inside the shell, Read this chart and Analyze a chart live in the top bar's one Ask AI (src/shell/askAiEntry.tsx);
   // the page hands it the symbol, the timeframe and the reading's switch. Outside the shell the toolbar keeps its buttons.
-  const shellAsk = useHasAskAiEntry();
+  const shellAsk = useHasAskAiEntry() && !embed;      // embedded: the toolbar keeps Read this chart (the host owns Ask AI)
   const onChartTab = tab === "chart" && !hubView;
   useRegisterAskAi(shellAsk ? {
     symbol, timeframe: onChartTab ? timeframeLabel(timeframe) : undefined,
@@ -277,9 +297,10 @@ export default function ChartsPageV2(_props: PageProps) {
 
   const root = useRef<HTMLDivElement>(null);
   const busy = useCallback(() => !!tools?.controller?.view().tool || !!root.current?.querySelector("[role='dialog'], [role='alertdialog'], [role='listbox']"), [tools]);
-  const fs = useFullscreen(root, busy, tab === "chart");
+  const fs = useFullscreen(root, busy, tab === "chart" && !embed);      // embedded: its button only (the F key belongs to the page)
 
   const pick = (p: PickedSymbol, from?: ScreenFrom) => {
+    if (embed) { if (p.symbol !== symbol) embed.onSymbol?.(p.symbol); return; }
     const base = screenParam(p.exchange && p.exchange !== "NSE" ? `?exchange=${encodeURIComponent(p.exchange)}` : "", from);
     // M94 F16: the template overlay stays with the chart when another symbol is picked
     const keep = tplAsk ? `${OVERLAY_PARAM}=${encodeURIComponent(tplAsk.template)}${tplAsk.timeframe ? `&${OVERLAY_TF_PARAM}=${encodeURIComponent(tplAsk.timeframe)}` : ""}` : "";
@@ -325,6 +346,9 @@ export default function ChartsPageV2(_props: PageProps) {
     ...(!shellAsk && readOn && readTf ? [{ id: "read", label: "Read this chart", title: reading ? "Hide the reading" : "Read this chart", moreLabel: reading ? "Hide the reading" : "Read this chart",
       icon: <ScanText size={16} aria-hidden />, pressed: reading, testId: "read-chart-button", onClick: () => setReading((v) => !v) }] : []),
   ];
+  const inPlace = useInPlace();
+  const openTo = chartTabPath(symbol, exchange, chosen);
+  const openLabel = inPlace.handles(openTo) ? "Open a larger chart" : "Open in Chart tab";
   const endActions: ToolbarAction[] = [
     { id: "fullscreen", label: fs.on ? "Leave full screen" : "Full screen", title: fs.on ? "Leave full screen (Esc)" : "Full screen (F)", pressed: fs.on,
       icon: fs.on ? <Minimize2 size={16} aria-hidden /> : <Maximize2 size={16} aria-hidden />, onClick: fs.toggle },
@@ -333,6 +357,8 @@ export default function ChartsPageV2(_props: PageProps) {
       pressed: wide ? view.watchlist_open : undefined, haspopup: wide ? undefined : "dialog" as const, icon: <ListTree size={16} aria-hidden />, onClick: toggleWatchlist }] : []),
     // CT-1 L1: on a phone Multi-chart is a toolbar item (under More), not a second tab row; from 768 px the tab stays.
     ...(multi && phone && !fs.on ? [{ id: "multi", label: "Multi-chart", icon: <LayoutGrid size={16} aria-hidden />, onClick: () => setTab("multi") }] : []),
+    // In the Terminal: the same chart larger (in place), as the Terminal's chart always offered.
+    ...(embed ? [{ id: "open", label: openLabel, icon: <ExternalLink size={16} aria-hidden />, to: openTo }] : []),
   ];
   const emptyText = data.loading || waiting ? "Loading prices…" : data.error ? "" : data.empty ?? `No prices for ${symbol} on this timeframe yet.`;
   // UI2-4d: a cell's "Open in Chart tab" - its symbol on the Chart tab, with its timeframe.
@@ -348,7 +374,7 @@ export default function ChartsPageV2(_props: PageProps) {
     return next;
   }, { replace: true }), [setParams]);
   // Without the Multi-chart tab those parameters mean nothing here: they leave the address.
-  const stray = tab === "chart" && params.has("symbol");
+  const stray = !embed && tab === "chart" && params.has("symbol");
   useEffect(() => { if (stray) clearStart(); }, [stray, clearStart]);
   // The Multi-chart tab's shared reads, for the page's life; the tab itself stays mounted (hidden) after its first visit.
   const pool = useMemo(() => new CandlePool(api.marketDataCandles), [userId]);  // eslint-disable-line react-hooks/exhaustive-deps
@@ -361,11 +387,12 @@ export default function ChartsPageV2(_props: PageProps) {
   if (tab === "multi" && !multiSeen) setMultiSeen(true);
 
   return (
-    <div ref={root} data-page="charts-v2" data-fullscreen={fs.on ? "on" : "off"}
-      className={cx("flex flex-col gap-space-3", fs.on && "h-full bg-surface p-space-2 md:p-space-3", fs.fallback && "fixed inset-0 z-[60] overflow-y-auto")}>
-      {!fs.on && <PageIntro id="charts" lines={["Press F for full screen."]} />}
+    <div ref={root} data-page={embed ? undefined : "charts-v2"} data-charts-embed={embed ? "terminal" : undefined} data-fullscreen={fs.on ? "on" : "off"}
+      // isolate: the chart library's own layers (z 50) stay inside the Terminal's panel, under the page's menus.
+      className={cx("flex flex-col gap-space-3", embed && "isolate h-full min-h-0", fs.on && "h-full bg-surface p-space-2 md:p-space-3", fs.fallback && "fixed inset-0 z-[60] overflow-y-auto")}>
+      {!fs.on && !embed && <PageIntro id="charts" lines={["Press F for full screen."]} />}
 
-      {!fs.on && <HubTabsView info={hubInfo} current={hubView ?? "chart"} carry={{ expiry: readCarry(params).expiry, timeframe }} />}
+      {!fs.on && !embed && <HubTabsView info={hubInfo} current={hubView ?? "chart"} carry={{ expiry: readCarry(params).expiry, timeframe }} />}
 
       {hubView && (
         <Suspense fallback={<Skeleton className="h-40" panel label="Loading" />}>
@@ -383,15 +410,15 @@ export default function ChartsPageV2(_props: PageProps) {
 
       {/* MO4 slice 4: what this chart shows, in structure words, and what is his on it (ui_v2 + growth_v2); folded at
           first so the chart comes first. */}
-      {features.on("growth_v2") && !fs.on && !hubView && tab === "chart" && (
+      {features.on("growth_v2") && !fs.on && !hubView && tab === "chart" && !embed && (
         <PageDishV2 page="charts" symbol={symbol} exchange={exchange} folded />
       )}
 
       {tab === "chart" && !hubView && (
-        <div className={cx("flex min-h-0 gap-space-3", fs.on && "flex-1")}>
-          <section aria-label={`Chart of ${symbol}`} className="flex min-h-0 min-w-0 flex-1 flex-col rounded-panel border border-subtle bg-surface-1">
-            <ChartToolbar mode="full" label="Chart controls" tour="charts-toolbar" phone={phone}
-              symbol={{ value: symbol, exchange, onPick: pick, storageKey: recentKeyFor(userId) }}
+        <div className={cx("flex min-h-0 gap-space-3", (fs.on || embed) && "flex-1")}>
+          <section aria-label={`Chart of ${symbol}`} data-embedded-chart={embed ? symbol : undefined} className={cx("flex min-h-0 min-w-0 flex-1 flex-col rounded-panel border border-subtle bg-surface-1", embed && "relative")}>
+            <ChartToolbar mode="full" label={embed ? `Chart controls for ${symbol}` : "Chart controls"} tour={embed ? undefined : "charts-toolbar"} phone={phone}
+              symbol={embed && !embed.onSymbol ? undefined : { value: symbol, exchange, onPick: pick, storageKey: recentKeyFor(userId) }}
               status={shownChip && (
                 <span data-market={shownChip.open ? "open" : "closed"} className="inline-flex items-center gap-space-1 whitespace-nowrap rounded-pill border border-subtle px-space-2 py-space-1 text-t12 text-fg-muted">
                   <span aria-hidden className={cx("h-2 w-2 rounded-pill", shownChip.open ? "bg-up" : "bg-fg-muted")} />
@@ -412,17 +439,20 @@ export default function ChartsPageV2(_props: PageProps) {
               </div>
             )}
             {/* CTB-1 (owner 14 Nov): Buy / Sell / Exit on a contract's chart; Buy / Sell on an NSE share's (15 Nov); nothing on an index */}
-            <ChartTradeBar symbol={symbol} exchange={exchange} ltp={live.ltp?.ltp ?? null} className="border-b border-subtle px-space-3 py-space-1" />
-            <div data-tour="charts-chart" className={cx("relative flex min-h-0", fs.on && "flex-1")}>
+            {!embed && <ChartTradeBar symbol={symbol} exchange={exchange} ltp={live.ltp?.ltp ?? null} className="border-b border-subtle px-space-3 py-space-1" />}
+            <div data-tour={embed ? undefined : "charts-chart"} className={cx("relative flex min-h-0", (fs.on || embed) && "flex-1")}>
               {/* SFC P3: a marker's "why" floats here, over the price pane's top (clear of the price axis) */}
               <div ref={setWhySlot} data-strategy-why-slot className="pointer-events-none absolute left-space-3 top-space-12 z-20 max-w-[min(30rem,calc(100%-6.5rem))] md:left-space-12" />
-              <DrawingRail tools={tools} symbol={symbol} hidden={view.drawings_hidden} onHidden={(h) => setView({ drawings_hidden: h })} />
+              {/* embedded (a Terminal panel): the foldable rail every chart window has (owner 14 Nov), the same tools */}
+              {embed
+                ? <CollapsibleDrawingRail tools={tools} symbol={symbol} hidden={view.drawings_hidden} onHidden={(h) => setView({ drawings_hidden: h })} />
+                : <DrawingRail tools={tools} symbol={symbol} hidden={view.drawings_hidden} onHidden={(h) => setView({ drawings_hidden: h })} />}
               <ChartV2 candles={data.candles} timeframe={timeframe} symbol={symbol} exchange={exchange} chartType={view.type}
                 prefs={prefs.prefs} overlays={view.overlays} live={live.ltp} marketOpen={chip ? chip.open : null} livePush={pushOn} onLoadOlder={data.loadOlder} drawingTools={!view.drawings_hidden} drawingMessage={false}
-                levels={tpl.levels.length ? [...screen.levels, ...tpl.levels] : screen.levels}
+                levels={embed?.levels?.length ? [...embed.levels, ...screen.levels, ...tpl.levels] : tpl.levels.length ? [...screen.levels, ...tpl.levels] : screen.levels}
                 markers={chartMarkers}
                 volumeLabel={volumeLabelFor(data.volumeSource)} emptyText={emptyText} onEngine={setEngine} onTools={setTools} onBandTip={setTipBand} captureTouch={fs.on} rememberViewFor={userId}
-                className={cx("min-w-0 flex-1", fs.on ? "min-h-[240px]" : "h-[60vh] min-h-[320px] md:h-[calc(100vh-17rem)] md:min-h-[420px]")} />
+                className={cx("min-w-0 flex-1", fs.on ? "min-h-[240px]" : embed ? "min-h-[16rem]" : "h-[60vh] min-h-[320px] md:h-[calc(100vh-17rem)] md:min-h-[420px]")} />
             </div>
             {strategyOn && stratChosen.map((c) => (
               <StrategyLayerV2 key={`${c.id}:${stratRev}`} engine={engine} strategyId={c.id} slot={c.slot} symbol={symbol} exchange={exchange} timeframe={timeframe}
@@ -454,7 +484,10 @@ export default function ChartsPageV2(_props: PageProps) {
             {paOn && !fs.on && <PaBar state={paLayer} options={paOptions} onChange={setPaOptions} />}
             {readOn && readTf && reading && !fs.on && <ReadChartPanel state={read} onHide={shellAsk ? () => setReading(false) : undefined} />}
             {(data.error || tradesNote || emNote || data.loadingOlder || drawingText) && (
-              <div role="status" className="flex flex-wrap items-center gap-x-space-3 gap-y-space-1 border-t border-subtle px-space-3 py-space-2 text-t13 text-fg-muted">
+              // In the Terminal the panel's height is fixed: the notes lie over the chart's foot, so the chart never shrinks
+              // under a drawing being placed (its points would move).
+              <div role="status" className={cx("flex flex-wrap items-center gap-x-space-3 gap-y-space-1 border-t border-subtle px-space-3 py-space-2 text-t13 text-fg-muted",
+                embed && "absolute inset-x-0 bottom-0 z-20 rounded-b-panel bg-surface-1/95")}>
                 {data.error && <span className="text-fg">{data.error}</span>}
                 {data.error && <button type="button" onClick={data.retry} className={cx("min-h-11 font-semibold text-brand hover:underline md:min-h-9", focus)}>Try again</button>}
                 {data.loadingOlder && <span>Loading older history…</span>}

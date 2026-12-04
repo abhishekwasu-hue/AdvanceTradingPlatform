@@ -132,3 +132,63 @@ for (const [width, theme] of [[390, "dark"], [1440, "light"]] as const) {
     await expect(bar.getByRole("button", { name: "Alternate count" })).toHaveAttribute("aria-pressed", "false");
   });
 }
+
+/** Owner 4 Dec ("Terminal chart var pan AMW dakhav"; "every Charts tab feature on the Terminal's chart, as it is"): the
+ * Terminal's chart is the Charts page itself, so the same layer, on by default, with the AMW A1 bar under the chart. */
+async function openTerminal(page: Page, width: number, theme: "dark" | "light", bot: boolean) {
+  await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+  await page.clock.install({ time: new Date("2026-10-19T11:00:00+05:30") });
+  await page.addInitScript((t) => {
+    try {
+      localStorage.setItem("atp_appearance", JSON.stringify({ theme: t }));
+      localStorage.setItem("atp_install_dismissed", "1");
+      localStorage.setItem("atp_page_intro_dismissed:2", JSON.stringify(["terminal"]));
+    } catch { /* storage unavailable */ }
+  }, theme);
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+  await mockApi(page, { features: { ui_v2: true, terminal: true, paper_account: true, amw_a1_bot: bot }, brokers: CONNECTED });
+  await mockCharts(page, { market: "closed", prefs: { theme, indicators: { volume: false, rsi: false } } });
+  const asks: URLSearchParams[] = [];
+  await page.route(api("/charts/layers/amw-a1"), (r) => {
+    const q = new URL(r.request().url()).searchParams;
+    asks.push(q);
+    const tf = q.get("timeframe") ?? "5m";
+    const f = fixture();
+    return r.fulfill({ json: { ...f, timeframe: tf, timeframes: [...new Set([...f.timeframes, tf])], drawables: f.drawables.map((d) => ({ ...d, timeframe: tf })) } });
+  });
+  await page.goto("/terminal");
+  await page.addStyleTag({ content: "*, *::before, *::after { font-family: 'DejaVu Sans', sans-serif !important; caret-color: transparent !important; }" });
+  await page.waitForLoadState("networkidle");
+  const chart = page.locator("[data-panel-body='chart'] [data-charts-embed]").first();
+  await chart.scrollIntoViewIfNeeded();
+  await expect(chart.locator(".tv-lightweight-charts canvas").first()).toBeVisible();
+  return { asks, chart };
+}
+
+async function terminalProof(page: Page, name: string) {
+  if (!PROOF_DIR) return;
+  mkdirSync(PROOF_DIR, { recursive: true });
+  await page.waitForTimeout(400);
+  await page.locator("[data-panel-body='chart']").first().screenshot({ path: `${PROOF_DIR}/${name}.png` });
+}
+
+for (const [width, theme] of [[390, "dark"], [1440, "light"]] as const) {
+  test(`AMW A1 on the Terminal chart ${width} ${theme}: the bot off - nothing`, async ({ page }) => {
+    const { asks, chart } = await openTerminal(page, width, theme, false);
+    await expect(chart.getByTestId("amw-bar")).toHaveCount(0);
+    expect(asks).toHaveLength(0);
+    await terminalProof(page, `terminal-amw-before-${width}-${theme}`);
+  });
+
+  test(`AMW A1 on the Terminal chart ${width} ${theme}: on by default, the bar under the chart`, async ({ page }) => {
+    const { asks, chart } = await openTerminal(page, width, theme, true);
+    const bar = chart.getByTestId("amw-bar");
+    await expect(bar).toBeVisible();
+    expect(asks.length).toBeGreaterThan(0);
+    await expect(bar.getByRole("heading", { name: "AMW A1" })).toBeVisible();
+    await expect(bar.locator("[data-amw-toggle]")).toHaveCount(9);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+    await terminalProof(page, `terminal-amw-after-${width}-${theme}`);
+  });
+}

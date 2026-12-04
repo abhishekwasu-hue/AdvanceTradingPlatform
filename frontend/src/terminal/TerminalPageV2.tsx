@@ -410,7 +410,8 @@ function TerminalNowV2({ terminal = defaultTerminalApi }: PageProps & { terminal
           <section id={`terminal-panel-${tab}`} role="tabpanel" aria-labelledby={`terminal-tab-${tab}`} data-phone-panel={tab}
             className="rounded-panel border border-subtle bg-surface-1 p-space-3">
             {tab === "watchlist" && watchOn && <div className="h-[28rem]">{panel("watchlist")}</div>}
-            {tab === "chart" && <div className="h-[22rem]">{panel("chart-1")}</div>}
+            {/* The Charts page grows with what it shows under the chart (the AMW chips): the phone tab scrolls as a page. */}
+            {tab === "chart" && <div className="min-h-[22rem]">{panel("chart-1")}</div>}
             {tab === "conclusion" && conclusionOn && panel("conclusion")}
             {tab === "chain" && panel("chain")}
             {/* TERM-2 step 3: the one basket has its own tab on a phone. */}

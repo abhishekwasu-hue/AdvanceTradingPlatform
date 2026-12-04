@@ -70,7 +70,7 @@ def org(monkeypatch):
 
     async def fake_build(session, user, cfg, watch, timeframes, tf, now):
         seen["users"].append((user.id, watch.key, tuple(timeframes), tf))
-        return Req(seen["as_of"]), True
+        return Req(seen["as_of"]), ()
     monkeypatch.setattr(AC, "build", fake_build)
     tenant_id, a, b = _org(f"amwb3-{datetime.now().timestamp()}")
     from app.platform import phase0_lock
@@ -206,8 +206,8 @@ def test_rsi_period_from_his_settings_never_assumed(org):
 def test_data_problems_and_a_failing_read_are_empty(org, monkeypatch):
     fake, _, tenant_id, a, _ = org
     _run(_flag(AC.FLAG, False, [tenant_id]))
-    monkeypatch.setattr(fake, "read", lambda r: c.EngineResult(interface=1, version="x", data_problems=("missing_5m",)))
-    assert _layer(a)["reason"] == AC.NO_BARS
+    monkeypatch.setattr(fake, "read", lambda r: c.EngineResult(interface=1, version="x", data_problems=("missing_bars:5m",)))
+    assert _layer(a)["reason"] == f"{AC.GAPS}: missing bars 5m."            # owner 4 Dec: what is missing, not "waiting"
 
     def boom(r):
         raise RuntimeError("x")
@@ -246,4 +246,29 @@ def test_the_real_build_with_no_stored_bars_reads_nothing(org, monkeypatch):
         return tenant_id
     monkeypatch.setattr(phase0_lock, "owner_tenant_id", owner_is)               # still the owner's organisation
     out = _layer(a)
-    assert out["on"] is True and out["drawables"] == [] and out["reason"] in (AC.NO_BARS, AC.NOT_NOW) and not fake.requests
+    assert out["on"] is True and out["drawables"] == [] and (out["reason"].startswith(AC.GAPS) or out["reason"] == AC.NOT_NOW) and not fake.requests
+
+
+def test_the_missing_data_is_named_not_waiting(org, monkeypatch):
+    """Owner 4 Dec ("market is closed, bars close every 5 / 15 minutes, yet it says waiting for closed bars"): blocking
+    gaps are said in plain words - which timeframe and what is missing - never as "waiting"."""
+    from app.engine_provider import frames as F
+    _, _, tenant_id, a, _ = org
+    _run(_flag(AC.FLAG, False, [tenant_id]))
+    gaps = (F.DataGap("NIFTY", "5m", F.MISSING_FUTURES_VOLUME, 40), F.DataGap("NIFTY", "1h", F.MISSING_BARS, 3),
+            F.DataGap("NIFTY", "1d", F.MISSING_SOURCE, 0))
+
+    async def gappy(session, user, cfg, watch, timeframes, tf, now):
+        return Req(T2), gaps
+    monkeypatch.setattr(AC, "build", gappy)
+    out = _layer(a)
+    assert out["reason"] == ("Not drawn: some bars are missing: NIFTY 5m: futures volume missing on 40 bars; "
+                             "NIFTY 1h: 3 bars missing (and 1 more).")
+    assert out["drawables"] == [] and out["as_of"] is not None and AC.NO_BARS not in out["reason"]
+    assert is_clean(out["reason"]) and "engine" not in out["reason"].lower()
+
+    async def none_closed(session, user, cfg, watch, timeframes, tf, now):
+        return None, ()
+    monkeypatch.setattr(AC, "build", none_closed)
+    AC.cache_clear()
+    assert _layer(a)["reason"] == AC.NO_BARS                                      # only when no bar has closed at all

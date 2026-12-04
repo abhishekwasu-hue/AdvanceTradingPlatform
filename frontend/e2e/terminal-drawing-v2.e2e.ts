@@ -144,7 +144,8 @@ test.describe("Terminal drawing selection bar 1440", () => {
     const { mid, box } = await drawTrendLine(page, calls);
     const bar = barOf(page);
     await expect(bar).toBeVisible();                                                    // a new drawing is selected
-    await page.mouse.click(box.x + box.width * 0.15, box.y + box.height * 0.85);          // empty chart: deselect
+    // Empty price pane: deselect (the Terminal's chart is the Charts page, with its volume pane at the foot).
+    await page.mouse.click(box.x + box.width * 0.15, box.y + box.height * 0.45);
     await expect(bar).toHaveCount(0);
     await page.mouse.click(mid.x, mid.y);
     await expect(bar).toBeVisible();
@@ -187,13 +188,14 @@ test.describe("Terminal drawing selection bar 1440", () => {
     await expect(toolbar.getByRole("button", { name: "Delete" })).toBeDisabled();
     await expect(toolbar.getByRole("button", { name: "Colour" })).toBeDisabled();
     await drag(page, mid, 60, 40);
-    await expect(bar.locator("[data-drawing-bar-message]")).toHaveText("This drawing is locked. Unlock it to move it.");
+    // The Charts page says it in the chart's notes row (the Terminal's chart is that page).
+    await expect(chartOf(page).getByRole("status").filter({ hasText: "This drawing is locked. Unlock it to move it." })).toBeVisible();
     expect(calls.drawingPuts).toHaveLength(4);                                          // the move was refused
 
     await toolbar.getByRole("button", { name: "Unlock" }).click();
     await expect(toolbar.getByRole("button", { name: "Lock" })).toHaveAttribute("aria-pressed", "false");   // the answer came
     expect(calls.drawingLocks).toEqual([{ id: 1, locked: true }, { id: 1, locked: false }]);
-    await expect(bar.locator("[data-drawing-bar-message]")).toHaveCount(0);
+    await expect(chartOf(page).getByText("This drawing is locked. Unlock it to move it.")).toHaveCount(0);
     await drag(page, mid, 60, 40);
     await expect.poll(() => calls.drawingPuts.length).toBe(5);
     expect(anchorsOf(calls.drawingPuts[4])).not.toEqual(anchorsOf(calls.drawingPuts[3]));
@@ -247,7 +249,9 @@ test.describe("Terminal drawing selection bar 390", () => {
     await expect(bar).toBeVisible();
     const toolbar = bar.getByRole("toolbar", { name: "Trend line settings" });
     const tb = (await toolbar.boundingBox())!;
-    expect(tb.y).toBeGreaterThan(box.y + box.height / 2);                                // docked low on the chart
+    // Docked low on the chart: its foot in the chart's lower half, just above the volume pane and the time axis.
+    expect(tb.y + tb.height).toBeGreaterThan(box.y + box.height * 0.4);
+    expect(tb.y + tb.height).toBeLessThan(box.y + box.height);
     expect(tb.x).toBeGreaterThanOrEqual(0);
     expect(tb.x + tb.width).toBeLessThanOrEqual(390);
     expect(await toolbar.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);     // every button in view

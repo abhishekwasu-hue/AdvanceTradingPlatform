@@ -13,7 +13,7 @@ import { formatDateTimeIST, formatPrice } from "../ui/format";
 import { LiveBadge, PaperBadge } from "../ui/PaperBadge";
 import { Signed } from "../ui/Signed";
 import {
-  STATE_WORD, amwBotApi, changes, formOf, lotsText, needsLabel, outcomeWord, showsOptionFields, sideWord,
+  STATE_WORD, amwBotApi, changes, formOf, isBotSetting, lotsText, needsLabel, outcomeWord, showsOptionFields, sideWord,
   type BotPage, type BotSignal, type BotTrade, type Choice, type FieldErrors, type FormValues,
 } from "./model";
 
@@ -75,9 +75,20 @@ export function StatusCard({ page }: { page: BotPage }) {
           <ul className="mt-space-1 list-disc space-y-space-1 pl-space-4 text-t13 text-fg">
             {status.needs.map((n) => <li key={n}>{needsLabel(n)}</li>)}
           </ul>
-          <InPlaceLink to={SETTINGS_PATH["trade-settings"]} className="mt-space-2 inline-block text-t13 font-medium text-brand underline-offset-2 hover:underline">
-            Open Trade settings
-          </InPlaceLink>
+          {/* A bot setting is set on this page (the form below); any other need is one of his Trade settings. */}
+          <div className="mt-space-2 flex flex-wrap gap-x-space-4 gap-y-space-1">
+            {status.needs.some(isBotSetting) && (
+              <button type="button" data-needs-here className="text-t13 font-medium text-brand underline-offset-2 hover:underline"
+                onClick={() => document.querySelector("[data-card='amw-settings']")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+                Set it below
+              </button>
+            )}
+            {status.needs.some((n) => !isBotSetting(n)) && (
+              <InPlaceLink to={SETTINGS_PATH["trade-settings"]} className="inline-block text-t13 font-medium text-brand underline-offset-2 hover:underline">
+                Open Trade settings
+              </InPlaceLink>
+            )}
+          </div>
         </div>
       )}
       <Details id="amw-bot.status">

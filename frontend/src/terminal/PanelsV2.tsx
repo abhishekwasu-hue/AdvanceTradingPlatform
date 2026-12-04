@@ -13,13 +13,13 @@ import { Direction, StatusChip } from "../signals/SignalPartsV2";
 import { setupWords } from "../signals/signalText";
 import { heldOn, heldSide, payoffScope } from "./payoffModel";
 import { LivePayoffV2 } from "./PayoffLiveV2";
-import { Fragment, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, Suspense, lazy, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { api } from "../api/client";
 import { BROKER_PATH } from "../broker/paths";
 import type { LevelLine } from "../chart/chartCore";
 import ChartTradeBar from "../chart/ChartTradeBar";
 import type { ChartTicket } from "../chart/chartTrade";
-import EmbeddedChartV2 from "../chart/EmbeddedChartV2";
+import { Skeleton } from "../components/primitives/Feedback";
 import { BotVisionSheetV2, VisionButtonV2 } from "../botVision/BotVisionV2";
 import { spotExchange } from "../ui/symbolUniverse";
 import { useFeatures } from "../ui/useFeatures";
@@ -55,10 +55,11 @@ import { SubTabs } from "../ui/SubTabs";
 import type { ChartLive, TerminalSpot } from "./spot";
 import { orderBookRows, orderRowWords, statusWords, type OrderEvent, type OrderGroup, type OrderRow, type TerminalApi } from "./api";
 import { Details } from "../ui/numbersFirst";
+const ChartsPageV2 = lazy(() => import("../chart/ChartsPageV2"));
 
 /**
  * Trading Terminal T1: the panels. Each one wraps an existing part of ATP - nothing is rewritten:
- * - Chart: the v2 embedded chart (src/chart/EmbeddedChartV2.tsx, the chart core inside).
+ * - Chart: the Charts page itself (src/chart/ChartsPageV2.tsx, embedded - owner 4 Dec: every Charts tab feature, as it is).
  * - Option chain: a compact ladder around the ATM (or his strikes) whose call / put cells open the existing action sheet
  *   of the chain's trading layer (src/fno/ChainTradingV2.tsx useChainTrading); his own strikes carry "P".
  * - Order: the ONE order ticket's body and confirm step (src/fno/OrderTicketV2.tsx TicketBody / Review through
@@ -117,7 +118,9 @@ export function ChartPanelV2({ symbol, onSymbol, live, levels, onTimeframe, onTi
       {/* CTB-1: Buy / Sell / Exit when the chart shows an F&O contract; on NSE a share gets Buy / Sell (the equity ticket, 15 Nov), an index none */}
       <ChartTradeBar symbol={symbol} exchange={spotExchange(symbol)} ltp={live?.ltp ?? null} onTicket={onTicket} />
       <div className="min-h-0 flex-1 [&>section]:flex [&>section]:h-full [&>section]:flex-col">
-        <EmbeddedChartV2 symbol={symbol} exchange={spotExchange(symbol)} className="min-h-[12rem] flex-1" live={live} levels={levels} onTimeframe={onTimeframe} screenId={screenId} amw drawing />
+        <Suspense fallback={<Skeleton className="h-64" panel label="Loading the chart" />}>
+          <ChartsPageV2 embed={{ symbol, exchange: spotExchange(symbol), onSymbol, onTimeframe, levels, screenId }} />
+        </Suspense>
       </div>
     </div>
   );

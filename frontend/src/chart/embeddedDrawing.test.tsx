@@ -11,18 +11,20 @@ const { default: EmbeddedChartV2 } = await import("./EmbeddedChartV2");
 const { ChartPanelV2 } = await import("../terminal/PanelsV2");
 const { AuthProvider } = await import("../auth/AuthContext");
 const { default: ChartPanel } = await import("../inplace/panels/ChartPanel");
+const { default: ChartsPageV2 } = await import("./ChartsPageV2");
 
 const render = (node: React.ReactNode) => renderToStaticMarkup(<AuthProvider><MemoryRouter>{node}</MemoryRouter></AuthProvider>);
 
 describe("drawing tools on the Terminal chart", () => {
   it("the Terminal's chart panel renders the drawing rail and the phone's Draw menu", () => {
-    const html = render(<ChartPanelV2 symbol="DEMO 50" />);
-    expect(html).toContain('data-embedded-chart="DEMO 50"');
-    expect(html).toContain("data-drawing-rail-open");                       // the rail, open by default
-    expect(html).toContain('aria-label="Fold drawing tools"');
-    for (const tool of ["Trend line", "Horizontal line"]) expect(html).toContain(`aria-label="${tool}"`);
-    expect(html).toMatch(/<button[^>]*aria-label="Drawing tools"[^>]*aria-haspopup="dialog"/);   // the phone's one Draw button
-    expect(panelsSource).toMatch(/<EmbeddedChartV2 [^>]*\bdrawing \/>/);
+    // Owner 4 Dec: the panel is the Charts page itself (lazy), so its drawing tools are the Charts page's own
+    expect(renderToStaticMarkup(<ChartPanelV2 symbol="DEMO 50" />)).toBeTruthy();
+    expect(panelsSource).toMatch(/<ChartsPageV2 embed=\{\{ symbol,/);
+    const html = render(<ChartsPageV2 embed={{ symbol: "DEMO 50" }} />);
+    expect(html).toContain('data-charts-embed="terminal"');
+    expect(html).toContain('aria-label="Chart controls for DEMO 50"');
+    expect(html).toContain('aria-label="Fold drawing tools"');                 // the foldable rail of a chart window (owner 14 Nov)
+    for (const tool of ["Trend line", "Horizontal line"]) expect(html).toContain(`aria-label="${tool}"`);   // the Charts page's own rail
   });
 
   it("owner 14 Nov: every chart window has them - on by default, the Draw menu over the chart itself without a bar", () => {

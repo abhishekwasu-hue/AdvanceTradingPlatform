@@ -26,8 +26,6 @@ import type { useDrawingTools } from "../charting/DrawingToolbar";
 import { CollapsibleDrawingRail, DrawingMenu } from "./DrawingRail";
 import { readingIsEmpty, type AtpReading } from "./atpReading";
 import { ReadingLegend } from "./ReadingLegend";
-import { AMW_LABEL, AmwBar, DEFAULT_AMW_SHOW, useAmwLayer, type AmwShow } from "./amwLayer";
-import { useFeatures } from "../ui/useFeatures";
 
 type DrawingTools = ReturnType<typeof useDrawingTools>;
 
@@ -101,15 +99,11 @@ export interface EmbeddedChartV2Props {
   reading?: AtpReading | null;
   /** BOT-VISION V2: the reading layer's name on its toggle and legend ("ATP reading" unless the host names it, e.g. "Bot view"). */
   readingLabel?: string;
-  /** AMW-BOT (owner 4 Dec, "Terminal chart var pan AMW dakhav"): the AMW A1 layer on this chart, as on the Charts page -
-   *  on by default where the bot is on (flag `amw_a1_bot`), with a toolbar toggle and the AMW A1 bar under the chart. */
-  amw?: boolean;
 }
 
 export default function EmbeddedChartV2({
   symbol, exchange = "NSE", levels, areas, timeframe: given, onTimeframe, openLink = true, className = "h-64", live: hostLive, onSymbol, symbolUniverse,
   onEngine, emptyNote, screenId = null, drawing = true, toolbar = true, overlays: hostOverlays, onOverlays, onCandles, onRead, reading = null, readingLabel = "ATP reading",
-  amw = false,
 }: EmbeddedChartV2Props) {
   const { user } = useAuth();
   const [ownOverlays, setOwnOverlays] = useState<OverlayId[]>([]);
@@ -161,13 +155,6 @@ export default function EmbeddedChartV2({
   const takeEngine = useCallback((e: LightweightEngine | null) => { setEngine(e); onEngine?.(e); }, [onEngine]);
   const [screenShown, setScreenShown] = useState(true);
   const screen = useScreenOverlay(engine, { screenId, symbol: sym, exchange, timeframe, candles: data.candles, on: screenShown && screenId != null });
-  // AMW-BOT: the AMW A1 drawing as of the last closed bar (the Charts page's layer, the same read and the same shapes)
-  const features = useFeatures();
-  const amwAvailable = amw && features.on("amw_a1_bot");
-  const [amwShown, setAmwShown] = useState(true);
-  const [amwShow, setAmwShow] = useState<AmwShow>(DEFAULT_AMW_SHOW);
-  const amwOn = amwAvailable && amwShown;
-  const amwState = useAmwLayer({ engine, symbol: sym, exchange, timeframe, candles: data.candles, on: amwOn, show: amwShow });
   const [readingShown, setReadingShown] = useState(true);
   const hasReading = !readingIsEmpty(reading);
   const readingOn = hasReading && readingShown;
@@ -201,9 +188,6 @@ export default function EmbeddedChartV2({
           ...(hasReading ? [{ id: "atp-reading", label: readingLabel, title: readingShown ? `Hide ${readingLabel}` : `Show ${readingLabel}`,
             moreLabel: readingShown ? `Hide ${readingLabel}` : `Show ${readingLabel}`, pressed: readingShown, testId: "atp-reading-button",
             icon: <Layers size={16} aria-hidden />, onClick: () => setReadingShown((v) => !v) }] : []),
-          ...(amwAvailable ? [{ id: "amw-a1", label: AMW_LABEL, title: amwShown ? `Hide ${AMW_LABEL}` : `Show ${AMW_LABEL}`,
-            moreLabel: amwShown ? `Hide ${AMW_LABEL}` : `Show ${AMW_LABEL}`, pressed: amwShown, testId: "amw-a1-button",
-            icon: <Layers size={16} aria-hidden />, onClick: () => setAmwShown((v) => !v) }] : []),
           ...(openLink ? [{ id: "open", label: openLabel, icon: <ExternalLink size={16} aria-hidden />, to: openTo }] : []),
         ]} />}
       {!toolbar && drawingProps && (
@@ -229,7 +213,6 @@ export default function EmbeddedChartV2({
         )}
       </div>
       </div>
-      {amwOn && <AmwBar state={amwState} show={amwShow} onShow={setAmwShow} />}
       {readingOn && <ReadingLegend reading={reading!} label={readingLabel} />}
       {screenId != null && screenShown && <ScreenLegend state={screen} onShowTf={setTimeframe} />}
       {data.error && (

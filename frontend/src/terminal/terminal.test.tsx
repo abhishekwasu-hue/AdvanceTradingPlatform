@@ -11,7 +11,7 @@ import {
 import { BasketPanelBodyV2, BotsViewV2, ChainPanelV2, OrdersPanelV2, PAYOFF_NEEDS_SPOT, PayoffViewV2, chainProblem, exitAllConfirmText, exitAllConsequence, exitAllPlan, legFigures } from "./PanelsV2";
 import { SPOT_AS_OF_AFTER_MS, TICK_FRESH_MS, chartLiveOf, freshTick, pickSpot, spotAsOf } from "./spot";
 import { SpreadBuilderV2, placementOrder, unhedgedSells } from "./SpreadBuilderV2";
-import embeddedSource from "../chart/EmbeddedChartV2.tsx?raw";
+import toolbarSource from "../chart/ChartToolbar.tsx?raw";
 import { TicketBody } from "../fno/OrderTicketV2";
 import { PRODUCT_MISSING, PRODUCT_UNSET_TEXT, draftProblems, newDraft } from "../fno/ticketModel";
 import { completeLabel, exitFilledLabel } from "../fno/incompleteApi";
@@ -626,8 +626,9 @@ describe("owner fixes T1-2 .. T1-7", () => {
   });
 
   it("T1-7 / TF-1: the terminal chart's timeframe control is the shared TimeframePicker", () => {
-    expect(embeddedSource).toContain("<TimeframePicker");
-    expect(panelsSource).toContain("<EmbeddedChartV2");
+    // Owner 4 Dec: the Terminal's chart is the Charts page itself (its one toolbar, with the shared TimeframePicker)
+    expect(toolbarSource).toContain("<TimeframePicker");
+    expect(panelsSource).toContain("<ChartsPageV2 embed=");
   });
 });
 

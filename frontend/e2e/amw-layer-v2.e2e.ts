@@ -133,8 +133,8 @@ for (const [width, theme] of [[390, "dark"], [1440, "light"]] as const) {
   });
 }
 
-/** Owner 4 Dec ("Terminal chart var pan AMW dakhav"): the same layer on the Terminal's chart - the toolbar toggle and the
- * AMW A1 bar under the chart, the same read; the bot off: neither. */
+/** Owner 4 Dec ("Terminal chart var pan AMW dakhav"; "every Charts tab feature on the Terminal's chart, as it is"): the
+ * Terminal's chart is the Charts page itself, so the same layer, on by default, with the AMW A1 bar under the chart. */
 async function openTerminal(page: Page, width: number, theme: "dark" | "light", bot: boolean) {
   await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
   await page.clock.install({ time: new Date("2026-10-19T11:00:00+05:30") });
@@ -159,7 +159,7 @@ async function openTerminal(page: Page, width: number, theme: "dark" | "light", 
   await page.goto("/terminal");
   await page.addStyleTag({ content: "*, *::before, *::after { font-family: 'DejaVu Sans', sans-serif !important; caret-color: transparent !important; }" });
   await page.waitForLoadState("networkidle");
-  const chart = page.locator("[data-panel-body='chart'] [data-embedded-chart]").first();
+  const chart = page.locator("[data-panel-body='chart'] [data-charts-embed]").first();
   await chart.scrollIntoViewIfNeeded();
   await expect(chart.locator(".tv-lightweight-charts canvas").first()).toBeVisible();
   return { asks, chart };

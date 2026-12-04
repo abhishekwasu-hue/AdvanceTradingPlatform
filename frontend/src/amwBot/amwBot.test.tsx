@@ -121,7 +121,13 @@ describe("AMW A1 bot page: the views", () => {
     expect(t).toContain("NIFTY, BANKNIFTY");
     expect(t).toContain("Needs your setting");
     expect(t).toContain("Instrument - its future or an option");
-    expect(t).toContain("Open Trade settings");
+    expect(t).toContain("Set it below");                   // the instrument is set on this page, not in Trade settings
+    expect(t).not.toContain("Open Trade settings");
+    const both = text(render(<AmwBotBody page={page({ status: { ...page().status,
+      needs: [...page().status.needs, "Needs your setting: Ask me first or auto-enter (Trade settings, Automation)"] } })}
+      failed={false} onSaved={() => {}} />));
+    expect(both).toContain("Set it below");
+    expect(both).toContain("Open Trade settings");
   });
 
   it("engine not installed / not open: the plain reason, and nothing else", () => {

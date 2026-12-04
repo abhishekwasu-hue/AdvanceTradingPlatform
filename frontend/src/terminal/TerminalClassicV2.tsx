@@ -206,7 +206,7 @@ export default function TerminalClassicV2({ terminal = defaultTerminalApi }: Pag
       // M63 I-5: the same two read-only panels as the Terminal (terminal/PanelsV2.tsx).
       case "bots": return <BotsPanelV2 enabled={signedIn} />;
       case "payoff": return <PayoffPanelV2 underlying={underlying} expiry={live?.expiry ?? null} positions={dataOf(positionsL) ?? null}
-        basket={legs} spot={spot?.ltp ?? null} fnoOn={features.on("paper_account") && canTrade} />;
+        basket={legs} spot={spot?.ltp ?? null} fnoOn={features.on("paper_account") && canTrade} prices={dataOf(exposureL)?.prices ?? null} />;
       default: return null;
     }
   }

@@ -12,6 +12,7 @@ import { fetchFeed, sourceCaption, type SignalFeedItem } from "../signals/feed";
 import { Direction, StatusChip } from "../signals/SignalPartsV2";
 import { setupWords } from "../signals/signalText";
 import { heldOn, heldSide, payoffScope } from "./payoffModel";
+import { LivePayoffV2 } from "./PayoffLiveV2";
 import { Fragment, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { api } from "../api/client";
 import { BROKER_PATH } from "../broker/paths";
@@ -642,11 +643,14 @@ export const signalPath = (s: Pick<SignalFeedItem, "action_id">): string => (s.a
  * "Compare a change" chart, figures and plain words (fno/CompareV2.tsx), read only: no order button here. The positions
  * are drawn exactly from his own legs (fno/positionInsights.ts); the basket's lot sizes and probability come from the
  * basket's own engine read (`POST /api/paper/fno/basket/evaluate`, which only computes). What is drawn: payoffModel.ts. */
-export function PayoffPanelV2({ underlying, expiry, positions, basket, spot, fnoOn, api: evaluator = basketApi }: {
+export function PayoffPanelV2({ underlying, expiry, positions, basket, spot, fnoOn, prices, api: evaluator = basketApi, payoffApi = basketApi }: {
   underlying: string; expiry: string | null; positions: readonly TradeRecord[] | null; basket: readonly BasketLeg[]; spot: number | null;
   /** The PAPER account on and signed in (his F&O positions are looked up, as on the Positions panel). */
   fnoOn: boolean;
+  /** Owner 4 Dec: his live prices by trading symbol (the Positions read), for today's line of the live payoff. */
+  prices?: Readonly<Record<string, number>> | null;
   api?: Pick<BasketApi, "evaluate">;
+  payoffApi?: Pick<BasketApi, "positionsPayoff">;
 }) {
   const list = useMemo(() => (positions ? [...positions] : null), [positions]);
   const fno = useFnoPositions(list, fnoOn);
@@ -663,7 +667,20 @@ export function PayoffPanelV2({ underlying, expiry, positions, basket, spot, fno
       ? { name: "Your basket", legs: [], shift: 0, pop: null, note: PAYOFF_NEEDS_SPOT }
       : { ...basketColumn(choice, ev.out, ev.busy), margin: undefined });
   }
-  return <PayoffViewV2 underlying={underlying} expiry={scope.expiry} columns={columns} spot={spot} otherExpiry={scope.otherExpiry} />;
+  const plain = <PayoffViewV2 underlying={underlying} expiry={scope.expiry} columns={columns} spot={spot} otherExpiry={scope.otherExpiry} />;
+  if (!scope.held.length) return plain;
+  // Owner 4 Dec ("dynamic pay off"): his positions on the live, coloured canvas; with a basket, the comparison follows.
+  return (
+    <div className="space-y-space-4" data-panel-body="payoff-live">
+      <LivePayoffV2 underlying={underlying} expiry={scope.expiry} held={scope.held} spot={spot} prices={prices} api={payoffApi} fallback={plain}
+        after={scope.basket.length > 0 ? <LivePayoffCompare>{plain}</LivePayoffCompare> : null} />
+    </div>
+  );
+}
+
+/** With a basket on the same underlying: the expiry comparison (positions and basket) below the live payoff. */
+function LivePayoffCompare({ children }: { children: ReactNode }) {
+  return <section aria-label="Compare with your basket" className="space-y-space-2"><h3 className="text-t13 font-semibold text-fg">Compare with your basket</h3>{children}</section>;
 }
 
 export const PAYOFF_NEEDS_SPOT = "The basket's numbers show once the price of the underlying is known.";

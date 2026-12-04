@@ -128,6 +128,41 @@ async def whatif(session: AsyncSession, user: User, legs: list[fno_basket.LegAsk
     return out
 
 
+async def positions_payoff(session: AsyncSession, user: User, underlying: str, expiry: date, spot: float, marks: dict[str, float], *,
+                           rate: float | None = None, days_forward: int = 0) -> dict[str, Any]:
+    """The Terminal's Payoff panel (owner 4 Dec, "dynamic pay off"): his own open PAPER legs on `underlying` and `expiry`
+    through the basket's own engine - at expiry, today and `days_forward` days on. P&L counts from each leg's entry
+    price; the curves before expiry use each leg's IV solved from its live price (`marks`, his own Positions read, by
+    trading symbol) when every leg has one (`marked` true), else from the entry price (`marked` false: the panel says so).
+    Reads only; places nothing."""
+    from dataclasses import replace
+    held = await open_legs(session, user, underlying, {expiry})
+    if not held:
+        return {"ok": False, "open": [], "errors": []}
+    legs = [leg for _, leg, _ in held]
+    keyed = {k.upper(): v for k, v in marks.items() if v and v > 0}
+    marked = all(t.symbol.upper() in keyed for t, _, _ in held)
+    if marked:
+        live = await fno_basket.evaluate(session, [replace(leg, price=keyed[t.symbol.upper()]) for t, leg, _ in held], spot, rate=rate)
+        ivs = [leg.get("iv") for leg in live.get("legs") or []] if live.get("ok") else []
+        if len(ivs) == len(legs):
+            legs = [leg if leg.right == fno_ticket.FUTURE or iv is None else replace(leg, iv=float(iv)) for leg, iv in zip(legs, ivs)]
+        else:
+            marked = False
+    out = await fno_basket.evaluate(session, legs, spot, rate=rate, days_forward=days_forward)
+    opened = [{"trade_id": t.id, "label": label, "side": leg.side, "lots": leg.lots, "price": leg.price} for t, leg, label in held]
+    if not out.get("ok"):
+        return {"ok": False, "open": opened, "errors": list(out.get("errors") or [])}
+    sizes = out.get("lot_sizes") or []
+    out["open"] = opened
+    out["marked"] = marked
+    out["open_legs"] = [{"id": f"open-{t.id}", "direction": leg.side, "option_type": leg.right,
+                         "strike": float(leg.price or 0) if leg.right == fno_ticket.FUTURE else float(leg.strike or 0),
+                         "premium": float(leg.price or 0), "lots": leg.lots, "lot_size": int(sizes[i] or 1) if i < len(sizes) else 1,
+                         "expiry": leg.expiry.isoformat(), "iv": None} for i, (t, leg, _) in enumerate(held)]
+    return out
+
+
 # --- R4 margin pair ------------------------------------------------------------------------------------------------------
 
 async def margin_pair(session: AsyncSession, user: User, legs: list[fno_basket.LegAsk], numbers: dict[str, Any], product: str) -> dict[str, Any]:
@@ -272,5 +307,5 @@ async def roll_preview(session: AsyncSession, user: User, trade_ids: list[int], 
             "atomic": False, "steps": ROLL_STEPS, "as_of": now.isoformat()}
 
 
-__all__ = ["FLAGS", "ROLL_FLAG", "WHATIF_FLAG", "STRIKE_AREA_FLAG", "MARGIN_PAIR_FLAG", "enabled", "open_legs", "whatif", "margin_pair",
+__all__ = ["FLAGS", "ROLL_FLAG", "WHATIF_FLAG", "STRIKE_AREA_FLAG", "MARGIN_PAIR_FLAG", "enabled", "open_legs", "whatif", "positions_payoff", "margin_pair",
            "roll_preview", "ROLL_STEPS"]

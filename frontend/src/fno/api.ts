@@ -225,6 +225,12 @@ export type WhatIf =
   | (Evaluation & { ok: true; errors: string[]; open: WhatIfOpen[]; open_legs: Omit<BuilderLeg, "premium_source" | "priced_for">[] })
   | { ok: false; open: WhatIfOpen[]; errors: string[] };
 
+/** Owner 4 Dec ("dynamic pay off"): his own open PAPER legs on one underlying and expiry through the basket's engine -
+ *  at expiry, today and `days_forward` days on. `marks` are his own live prices by trading symbol (Positions' read);
+ *  `marked` says the curves before expiry use them (else the entry prices). Reads only. */
+export interface PositionsPayoffAsk { underlying: string; expiry: string; spot: number; marks: Record<string, number>; days_forward: number }
+export type PositionsPayoff = (Extract<WhatIf, { ok: true }> & { marked: boolean }) | Extract<WhatIf, { ok: false }>;
+
 /** TERM-2 R4: margin required (the broker's basket margin through his own session, else ATP's labelled estimate) and
  *  available (the Terminal status funds). */
 export interface MarginPair {
@@ -351,5 +357,6 @@ export const basketApi = {
   brokerLink: (ask: BasketAsk) => request<BasketBrokerLink>("/paper/fno/basket/broker-link", post(ask)),
   closeFilled: (trade_ids: number[]) => request<CloseFilledResult>("/paper/fno/basket/close-filled", post({ trade_ids })),
   settlement: () => request<SettlementView>("/paper/fno/settlement"),
+  positionsPayoff: (ask: PositionsPayoffAsk) => request<PositionsPayoff>("/paper/fno/positions/payoff", post(ask)),
 };
 export type BasketApi = typeof basketApi;

@@ -2227,3 +2227,61 @@ test.describe("v2 terminal BOT-VISION V2: the Vision button", () => {
     }
   }
 });
+
+// --- Owner 4 Dec ("Smjle nahi, and make it attractive and colourfull, dynamic pay off"): the live payoff --------------
+
+/** The engine's answer for his two open legs (the shape only): the expiry payoff, today's line, his live prices used. */
+function livePayoff(days: number) {
+  const base = payoffOf(OPEN_LEGS);
+  const line = (d: number) => base.at_expiry.map((v, i) => v * (0.45 + d * 0.1) + 650 * Math.exp(-(((PRICES[i] - 25050) / 400) ** 2)));
+  return { ...base, ok: true, errors: [], marked: true, days_forward: days, today: line(0), on_date: line(days),
+    open: [{ trade_id: 41, label: "NIFTY 03 NOV 25000 CE", side: "SELL", lots: 1, price: 120 }, { trade_id: 42, label: "NIFTY 03 NOV 25100 CE", side: "BUY", lots: 1, price: 80 }],
+    open_legs: OPEN_LEGS.map((l, i) => ({ id: `open-${41 + i}`, direction: l.side, option_type: l.right, strike: l.strike, premium: l.price, lots: 1, lot_size: 75, expiry: "2026-11-03", iv: null })) };
+}
+
+test.describe("v2 terminal live payoff 390 (owner 4 Dec)", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+
+  for (const theme of THEMES) {
+    test(`his positions: numbers in colour, profit and loss zones, the canvas and the day slider (${theme})`, async ({ page }) => {
+      const asks: Record<string, unknown>[] = [];
+      let live = false;
+      await open(page, theme, { routes: async (p) => {
+        await m63Routes(p);
+        await p.route(/\/api(?:\/v1)?\/paper\/fno\/positions\/payoff$/, (r) => {
+          const body = r.request().postDataJSON() as { days_forward: number };
+          asks.push(body);
+          return live ? r.fulfill({ json: livePayoff(body.days_forward) }) : r.abort();
+        });
+      } });
+      await page.locator("[data-tab='payoff']").tap();
+      await settle(page);
+      const panel = page.locator("[data-phone-panel='payoff']");
+      await expect(panel.locator("[data-compare-chart]")).toBeVisible();           // before: the plain expiry chart
+      await shot(page, `payoff-live-before-390-${theme}`);
+
+      live = true;
+      await page.locator("[data-tab='bots']").tap();
+      await page.locator("[data-tab='payoff']").tap();
+      await expect(panel.locator("[data-payoff='live']")).toBeVisible();
+      await expect(panel.locator("[data-payoff-card='now']")).toBeVisible();
+      await expect(panel.locator("[data-payoff-card='max-profit']")).toContainText("₹3,000.00");
+      await expect(panel.locator("[data-payoff-card='max-loss']")).toContainText("₹4,500.00");
+      await expect(panel.locator("[data-zone='profit']")).toContainText("Below");
+      await expect(panel.locator("[data-zone='loss']")).toContainText("Above");
+      await expect(panel.locator("[data-testid='strike-mark']")).toHaveCount(2);
+      await expect(panel.locator("[data-testid='strike-handle']")).toHaveCount(0);
+      await expect(panel.locator("[data-panel-body='payoff-live'] button")).toHaveCount(0);   // read only: nothing to place
+      expect(asks.at(-1)).toMatchObject({ underlying: "NIFTY", expiry: "2026-11-03", days_forward: 0 });
+      await expectPhoneLayout(page);
+      await shot(page, `payoff-live-after-390-${theme}`);
+
+      await panel.locator("[data-payoff='days'] input").fill("3");
+      await expect(panel.locator("[data-payoff='day-label']")).toContainText("In 3 days");
+      await expect.poll(() => asks.at(-1)?.days_forward).toBe(3);
+      await settle(page);
+      await expect(panel.locator("[data-payoff-card='now']")).toContainText("₹1,435.31");   // P&L now is today's line, whatever day is shown
+      await shot(page, `payoff-live-after-390-${theme}-day3`);
+    });
+  }
+});

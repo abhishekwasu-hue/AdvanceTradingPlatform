@@ -901,6 +901,7 @@ ROUTE_TABLE: Dict[Tuple[str, str], str] = {
     # FNO-2: the basket's numbers (instrument master + the body); TERM-2 R2 / R4 (flags term_whatif / term_margin_pair):
     # also the caller's OWN open PAPER legs (tenant and user) and his own funds - stores nothing, changes no order.
     ("POST", "/api/paper/fno/basket/evaluate"): S_OWN_WHATIF,
+    ("POST", "/api/paper/fno/positions/payoff"): S_OWN_WHATIF,  # owner 4 Dec: the payoff of the caller's OWN open PAPER legs; reads only
     ("POST", "/api/paper/fno/roll/preview"): "trader",         # TERM-2 R1: the caller's own open legs (404 other tenant, 403 another member's); reads only
     ("GET", "/api/paper/fno/basket/settings"): "member: the caller's own options settings (their deployments) only",
     ("POST", "/api/paper/fno/basket/preview"): "trader",

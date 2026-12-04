@@ -309,7 +309,7 @@ function TerminalNowV2({ terminal = defaultTerminalApi }: PageProps & { terminal
       // M63 I-5: his bots and waiting signals; the payoff of his positions and basket on the one symbol + expiry (read only).
       case "bots": return <BotsPanelV2 enabled={signedIn} />;
       case "payoff": return <PayoffPanelV2 underlying={underlying} expiry={live?.expiry ?? chain.expiry ?? null} positions={dataOf(positionsL) ?? null}
-        basket={legs} spot={spot?.ltp ?? null} fnoOn={features.on("paper_account") && canTrade} />;
+        basket={legs} spot={spot?.ltp ?? null} fnoOn={features.on("paper_account") && canTrade} prices={dataOf(exposureL)?.prices ?? null} />;
       // TERM-CON C2: what the chart, the OI, his own signals, positions, orders and the broker show together (read only).
       case "conclusion": return <ConclusionPanelV2 symbol={underlying} expiry={live?.expiry ?? chain.expiry ?? null} tf={mainTf ?? "15m"} also={conclusionAlso}
         enabled={signedIn && conclusionOn}

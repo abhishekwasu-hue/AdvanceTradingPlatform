@@ -25,6 +25,8 @@ export interface PayoffCanvasProps {
   onStrikeChange: (legId: string, strike: number) => void;
   /** a strike drag started (true) or ended (false): the page holds the chart's range still meanwhile */
   onDragging?: (dragging: boolean) => void;
+  /** his own open positions (the Terminal's Payoff panel): the strikes are marked, never dragged */
+  readOnly?: boolean;
 }
 
 function Handle({ buy, active }: { buy: boolean; active: boolean }) {
@@ -34,7 +36,7 @@ function Handle({ buy, active }: { buy: boolean; active: boolean }) {
     : <rect x={-6.5} y={-6.5} width={13} height={13} transform="rotate(45)" className={cx("stroke-2", tone, active && "stroke-fg")} />;
 }
 
-export function PayoffCanvas({ evaluation: e, legs, spot, step, onStrikeChange, onDragging }: PayoffCanvasProps) {
+export function PayoffCanvas({ evaluation: e, legs, spot, step, onStrikeChange, onDragging, readOnly = false }: PayoffCanvasProps) {
   const svg = useRef<SVGSVGElement>(null);
   const uid = useId().replace(/:/g, "");
   const [hover, setHover] = useState<number | null>(null);
@@ -142,6 +144,16 @@ export function PayoffCanvas({ evaluation: e, legs, spot, step, onStrikeChange, 
         {optionLegs.map(({ l, n }) => {
           const x = clampX(sx(l.strike));
           const buy = l.direction === "BUY";
+          if (readOnly) {
+            return (
+              <g key={l.id} transform={`translate(${x},${H - M.bottom + 10})`} pointerEvents="none" data-testid="strike-mark"
+                 aria-label={`Strike of leg ${n} (${l.direction} ${l.option_type}) ${l.strike}`}>
+                <line y1={-10 - (H - M.bottom - M.top)} y2={-10} className={buy ? "stroke-up/40" : "stroke-down/40"} strokeDasharray="1 3" />
+                <Handle buy={buy} active={false} />
+                <text dy="0.32em" textAnchor="middle" className="fill-surface font-mono text-xs font-semibold">{n}</text>
+              </g>
+            );
+          }
           return (
             <g key={l.id} transform={`translate(${x},${H - M.bottom + 10})`} role="slider" tabIndex={0}
                aria-label={`Strike of leg ${n} (${l.direction} ${l.option_type})`} aria-valuenow={l.strike} aria-valuemin={bounds[0]} aria-valuemax={bounds[1]}
@@ -180,7 +192,7 @@ export function PayoffCanvas({ evaluation: e, legs, spot, step, onStrikeChange, 
           <svg width="12" height="12" viewBox="-7 -7 14 14" aria-hidden><circle r={5.5} className="fill-up/85 stroke-up" /></svg>Buy
           <svg width="12" height="12" viewBox="-7 -7 14 14" aria-hidden className="ml-2"><rect x={-4.5} y={-4.5} width={9} height={9} transform="rotate(45)" className="fill-down/85 stroke-down" /></svg>Sell
         </span>
-        <span>Drag a strike, or focus it and use ← →</span>
+        {!readOnly && <span>Drag a strike, or focus it and use ← →</span>}
       </div>
     </figure>
   );

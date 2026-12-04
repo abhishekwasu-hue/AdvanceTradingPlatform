@@ -549,6 +549,27 @@ async def basket_evaluate(body: EvaluateBody, user: User = Depends(get_current_u
     return out
 
 
+class PositionsPayoffBody(BaseModel):
+    """The Terminal's Payoff panel: his own open PAPER legs on one underlying and expiry (owner 4 Dec, "dynamic pay off")."""
+    model_config = ConfigDict(extra="forbid")
+    underlying: str = Field(min_length=1, max_length=40)
+    expiry: date
+    spot: float = Field(gt=0, lt=MAX_PRICE, allow_inf_nan=False)
+    marks: dict[str, float] = Field(default_factory=dict, max_length=fno_basket.MAX_LEGS * 2)
+    days_forward: int = Field(default=0, ge=0, le=400)
+
+
+@router.post("/positions/payoff", dependencies=[Depends(evaluate_rate_limit)])
+async def positions_payoff(body: PositionsPayoffBody, user: User = Depends(get_current_user),
+                           session: AsyncSession = Depends(get_session)) -> Dict[str, Any]:
+    """Reads only: the payoff of his own open legs (at expiry, today, a later day). Places nothing."""
+    await _enabled(session, user)
+    from app.option_chain.chain_view import risk_free_rate_for
+    from app.paper import fno_term
+    return await fno_term.positions_payoff(session, user, body.underlying, body.expiry, body.spot, body.marks,
+                                           rate=await risk_free_rate_for(session, user), days_forward=body.days_forward)
+
+
 # --- TERM-2 R1: Roll to the next weekly (a preview; the exit and the new legs are two confirmed steps) --------------------
 
 class RollBody(BaseModel):

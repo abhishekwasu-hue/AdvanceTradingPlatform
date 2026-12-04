@@ -27,6 +27,7 @@ export function usePositionsPayoff(ask: PositionsPayoffAsk | null, api: Api): { 
   const seq = useRef(0);
   useEffect(() => {
     const n = ++seq.current;
+    const ask: PositionsPayoffAsk | null = key ? JSON.parse(key) : null;   // the same ask, read through its key
     if (!ask) { setState({ out: null, busy: false }); return undefined; }
     setState((s) => ({ out: s.out, busy: true }));
     const timer = window.setTimeout(() => {
@@ -34,7 +35,7 @@ export function usePositionsPayoff(ask: PositionsPayoffAsk | null, api: Api): { 
         () => { if (n === seq.current) setState((s) => ({ out: s.out, busy: false })); });
     }, 250);
     return () => window.clearTimeout(timer);
-  }, [key, api]);                                                    // `ask` is read through `key`
+  }, [key, api]);
   return state;
 }
 

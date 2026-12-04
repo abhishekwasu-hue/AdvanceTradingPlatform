@@ -120,6 +120,12 @@ export function sideWord(side: BotSignal["side"]): { word: string; tone: Tone } 
 export const NEEDS_PREFIX = "Needs your setting: ";
 
 /** "Needs your setting: X (where)" -> "X (where)"; any other line as it is. */
+/** A need the bot page itself sets (the bot's own words name "AMW A1 bot settings"); the rest are his Trade settings. */
+export const BOT_SETTINGS_MARK = "(AMW A1 bot settings)";
+export function isBotSetting(line: string): boolean {
+  return line.includes(BOT_SETTINGS_MARK);
+}
+
 export function needsLabel(line: string): string {
   return line.startsWith(NEEDS_PREFIX) ? line.slice(NEEDS_PREFIX.length) : line;
 }

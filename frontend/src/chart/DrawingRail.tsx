@@ -91,7 +91,10 @@ export function DrawingRail(props: DrawingToolsProps) {
   const { hidden, onHidden } = props;
   return (
     <div role="group" aria-label="Drawing tools" data-drawing-rail
-      className="relative hidden shrink-0 flex-col items-center gap-space-1 border-r border-subtle p-space-1 md:flex">
+      className="relative hidden min-h-0 shrink-0 flex-col border-r border-subtle md:flex">
+      {/* A short chart (a Terminal panel): the tools scroll inside the rail, never over what sits below the chart; the
+          confirm box stays outside the scroll, beside the rail. */}
+      <div className="flex min-h-0 flex-1 flex-col items-center gap-space-1 overflow-y-auto p-space-1 [scrollbar-width:thin] [&>*]:shrink-0">
       {RAIL_TOOLS.map((t) => {
         const Icon = ICONS[t.kind] ?? PenLine;
         return (
@@ -111,6 +114,7 @@ export function DrawingRail(props: DrawingToolsProps) {
         onClick={() => setAsking(true)} className={cx("h-9 w-9", toolBtn(false))}>
         <Trash2 size={16} aria-hidden />
       </button>
+      </div>
       {asking && (
         <ConfirmBox {...question} confirm="Delete all" onConfirm={confirm} onCancel={() => setAsking(false)}
           className="absolute bottom-space-1 left-full z-30 ml-space-2 w-72" />
@@ -144,12 +148,13 @@ export function CollapsibleDrawingRail(props: DrawingToolsProps) {
     );
   }
   return (
-    <div className="hidden shrink-0 flex-col md:flex" data-drawing-rail-open>
+    <div className="hidden min-h-0 shrink-0 flex-col md:flex" data-drawing-rail-open>
       <button type="button" aria-label="Fold drawing tools" title="Fold drawing tools" aria-expanded onClick={() => set(false)}
         className={cx("mx-space-1 mt-space-1 h-7 w-9 border-r-0", toolBtn(false))}>
         <ChevronsLeft size={16} aria-hidden />
       </button>
-      <DrawingRail {...props} />
+      {/* a row that shrinks with a short chart, so the rail's tools scroll inside it */}
+      <div className="flex min-h-0 flex-1"><DrawingRail {...props} /></div>
     </div>
   );
 }

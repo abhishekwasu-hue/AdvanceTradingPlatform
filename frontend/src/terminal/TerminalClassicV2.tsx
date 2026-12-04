@@ -293,7 +293,7 @@ export default function TerminalClassicV2({ terminal = defaultTerminalApi }: Pag
           <PhoneTabsV2 tab={tab} onTab={setTab} counts={{ positions: dataOf(positionsL)?.length ?? 0 }} />
           <section id={`terminal-panel-${tab}`} role="tabpanel" aria-labelledby={`terminal-tab-${tab}`} data-phone-panel={tab}
             className="rounded-panel border border-subtle bg-surface-1 p-space-3">
-            {tab === "chart" && <div className="h-[22rem]">{panel("chart-1")}</div>}
+            {tab === "chart" && <div className="min-h-[22rem]">{panel("chart-1")}</div>}
             {tab === "chain" && (
               <div className="space-y-space-3">
                 {panel("chain")}

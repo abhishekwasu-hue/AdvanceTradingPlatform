@@ -771,6 +771,15 @@ class TradingWorker:
                         except Exception:
                             await bot_vision_session.rollback()
                             raise
+                    # AMW-BOT B8: each new AMW A1 signal -> one row (its Daily / 1H / 15M charts through Vision to his
+                    # Telegram), only with his Vision and its Telegram channel on (rows only; the drain makes the calls).
+                    from app.amw_a1.vision import enqueue_signals as amw_charts_enqueue
+                    async with self.session_factory() as amw_session:
+                        try:
+                            await amw_charts_enqueue(amw_session, now)
+                        except Exception as exc:  # noqa: BLE001 - its own step: the drain below still runs
+                            await amw_session.rollback()
+                            logger.warning("AMW charts queue failed: %s", exc.__class__.__name__)
                     # On the cycle's session: in a savepoint, so a failed read never leaves that session's transaction
                     # aborted for the steps after it (ADR-0004).
                     async with guarded(session):

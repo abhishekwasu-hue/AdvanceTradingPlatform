@@ -168,6 +168,45 @@ def test_private_package_probes_follow_the_loaders_and_keep_the_not_installed_li
         loader.set_for_tests(None)
 
 
+def test_srv2_probes_read_the_package_and_a_saved_symbol_row():
+    """Owner 4 Dec "Ho, live check jod": srv2_bot shows live checks - the private package, and a symbol's settings saved."""
+    from app.srv2bot import loader, store
+    assert status_for("srv2_bot").probes == ("srv2_package", "srv2_settings")
+    email = _email("srv2")
+    _register(email)
+    user = _run(_user(email))
+
+    async def put(rows):
+        from app.db.models import PlatformControlRecord
+        async with _session_factory() as session:
+            rec = await session.get(PlatformControlRecord, store.KEY)
+            if rec is not None:
+                await session.delete(rec)
+                await session.flush()
+            for (strategy, symbol), values in rows.items():
+                await store.save_row(session, strategy, symbol, values)
+            await session.commit()
+
+    async def saved():
+        async with _session_factory() as session:
+            return await store.rows(session)
+    before = _run(saved())     # the test DB is shared: put the rows back as they were
+    loader.set_for_tests(None)
+    try:
+        _run(put({}))
+        assert _probe(user, ["srv2_package", "srv2_settings"]) == {"srv2_package": False, "srv2_settings": False}
+        _run(put({("__signal_symbols__", "ALL"): {"symbols": ["NIFTY"]}}))
+        assert _probe(user, ["srv2_settings"]) == {"srv2_settings": False}      # a bot-wide row is not a symbol's settings
+        _run(put({("15m_dynamic_sr", "NIFTY"): {"enabled": True}}))
+        loader.set_for_tests(object())
+        assert _probe(user, ["srv2_package", "srv2_settings"]) == {"srv2_package": True, "srv2_settings": True}
+        assert [c["label"] for c in flag_state.checks_for("srv2_bot", {"srv2_package": True, "srv2_settings": True})] == [
+            "Private package on this server", "Your bot settings saved"]
+    finally:
+        loader.set_for_tests(loader._UNSET)
+        _run(put({tuple(k.split("|", 1)): v for k, v in before.items()}))
+
+
 def test_the_admin_list_serves_the_state_and_the_checks():
     headers, _ = _admin(_email("list"))
     flags = client.get("/api/admin/controls/flags", headers=headers).json()

@@ -88,6 +88,17 @@ def _tone(direction: str) -> str:
 
 # --- chart -----------------------------------------------------------------------------------------------------------
 
+def is_band(area: Mapping[str, Any]) -> bool:
+    """An area with two different edges. A stored LINE (one price: low == high, the "levels" family) is not an area: shown
+    as "Seller area 25,885.3-25,885.3" it is a single price dressed as a range (owner screenshot 4 Dec; CLAUDE.md 3), so
+    the Chart section leaves it out."""
+    lo, hi = area.get("low"), area.get("high")
+    try:
+        return lo is not None and hi is not None and float(lo) != float(hi)
+    except (TypeError, ValueError):
+        return False
+
+
 def chart_section(read: Mapping[str, Any], symbol: str, tf: str) -> Section:
     """From GET /api/charts/read (app/charts/read_chart.read_closed): structure, the Daily trend, the stored areas and
     the commitment candle - as of the last CLOSED bar only."""
@@ -111,7 +122,7 @@ def chart_section(read: Mapping[str, Any], symbol: str, tf: str) -> Section:
                         source="Daily trend (previous close)", as_of=pull.get("as_of")))
     for area in read.get("areas") or []:
         side = AREA_SIDE.get(str(area.get("role") or "").lower())
-        if side is None or area.get("low") is None or area.get("high") is None:
+        if side is None or not is_band(area):
             continue
         words = L.area_label(side, float(area["low"]), float(area["high"]))
         if area.get("state_words"):
@@ -119,7 +130,7 @@ def chart_section(read: Mapping[str, Any], symbol: str, tf: str) -> Section:
         out.append(line(words + ".", tone="up" if side == "buyer" else "down", kind="signal", source="Stored areas", as_of=as_of))
     commit = read.get("commitment") or None
     area = (commit or {}).get("area") or {}
-    if commit and area.get("low") is not None and area.get("high") is not None:
+    if commit and is_band(area):
         side = AREA_SIDE.get(str(commit.get("role") or "").lower())
         if side is not None:
             out.append(line(f"Commitment candle at the {L.area_label(side, float(area['low']), float(area['high']))}.",
@@ -151,7 +162,7 @@ def chart_view(read: Mapping[str, Any], symbol: str, tf: str) -> dict[str, Any]:
     areas: list[dict[str, Any]] = []
     for area in read.get("areas") or []:
         side = AREA_SIDE.get(str(area.get("role") or "").lower())
-        if side is None or area.get("low") is None or area.get("high") is None:
+        if side is None or not is_band(area):
             continue
         lo, hi = sorted((float(area["low"]), float(area["high"])))
         text = L.area_label(side, lo, hi)

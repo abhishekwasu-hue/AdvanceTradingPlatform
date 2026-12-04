@@ -24,7 +24,7 @@ private bars only. Read-only: nothing here places, changes or blocks an order.
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from typing import Any, Dict, Mapping, Optional, Sequence
 
 import pandas as pd
@@ -327,7 +327,7 @@ async def with_session_bars(session: AsyncSession, user: User, key: str, tf: str
     last = pd.Timestamp(frame["bar_end"].iloc[-1]) if len(frame) else None
     last = (last.tz_localize("UTC") if last.tzinfo is None else last) if last is not None else None
     since = (last.to_pydatetime() if last is not None else now - timedelta(days=5)).astimezone(job.IST)
-    start = since.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)   # the session open's bucket edge
+    start = since.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(UTC)   # the session open's bucket edge
     try:
         rest = await own_rest(session, user, symbol, exchange)
         got = await read_bars(session, symbol, "1m", start, now, user=user, purpose="chart", exchange=exchange, rest=rest, now=now)

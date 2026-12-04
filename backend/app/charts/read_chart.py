@@ -23,6 +23,7 @@ private bars only. Read-only: nothing here places, changes or blocks an order.
 """
 from __future__ import annotations
 
+import logging
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Mapping, Optional, Sequence
 
@@ -41,6 +42,7 @@ from app.price_action.level_gate import gate as G
 
 router = APIRouter(prefix="/api/charts", tags=["charts"])
 FLAG = "read_chart"
+log = logging.getLogger(__name__)
 rate_limited = user_rate_limit("read_chart", limit=config.READ_CHART_PER_MINUTE, window_seconds=60)
 TIMEFRAMES = ("1m", "3m", "5m", "15m", "30m", "1h", "1d")
 NOTE = "A reading of past prices in structure words - reference, not advice."
@@ -294,6 +296,62 @@ async def workspace_annotations(session: AsyncSession, user: User, key: str, tf:
     return result
 
 
+def live_symbol(key: str) -> tuple[str, str] | None:
+    """The (trading name, exchange) the own store reads a chart key's 1-minute bars by: an index by its name ("NSE_INDEX:NIFTY50"
+    -> ("NIFTY", "NSE"), the name the signal engine's own store read uses), an NSE / BSE stock by its symbol; else None."""
+    from app.instruments import master
+    from app.market_lake.index_history import lake_key_for
+    for name in master.INDEX_SYMBOLS:
+        if lake_key_for(name) == key:
+            return name, master.INDEX_EXCHANGE.get(name, "NSE")
+    exchange, _, symbol = key.partition(":")
+    return (symbol, exchange) if exchange in ("NSE", "BSE") and symbol else None
+
+
+async def with_session_bars(session: AsyncSession, user: User, key: str, tf: str, frame: pd.DataFrame, now: datetime) -> pd.DataFrame:
+    """Owner 4 Dec ("2 ho": the Terminal chart reads his session's closed bars live): the stored frame plus the closed `tf`
+    bars after its last one, built from his own 1-minute store rows and the newest ones through his OWN broker session
+    (`market_store.read_bars`, the read the signal engine and the AMW A1 layer use; flag `market_store_reads`), bucketed
+    from the session open exactly as the stored path rebuilds them. Intraday only; nothing is stored; any failure keeps
+    the stored frame as it is."""
+    if tf not in pal.INTRADAY_MINUTES:
+        return frame
+    from app.workers import engine_runner as R
+    live = live_symbol(key)
+    if live is None or not await R.store_on(session, user.tenant_id):
+        return frame
+    from app.market_store import read_bars
+    from app.market_store.sources import own_rest
+    from app.price_action.zones import job
+    symbol, exchange = live
+    last = pd.Timestamp(frame["bar_end"].iloc[-1]) if len(frame) else None
+    last = (last.tz_localize("UTC") if last.tzinfo is None else last) if last is not None else None
+    since = (last.to_pydatetime() if last is not None else now - timedelta(days=5)).astimezone(job.IST)
+    start = since.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)   # the session open's bucket edge
+    try:
+        rest = await own_rest(session, user, symbol, exchange)
+        got = await read_bars(session, symbol, "1m", start, now, user=user, purpose="chart", exchange=exchange, rest=rest, now=now)
+    except Exception as exc:  # noqa: BLE001 - no live bars now: the stored frame as it is
+        log.info("read_chart: session bars of %s not read (%s)", key, type(exc).__name__)
+        return frame
+    m = got.frame
+    if m.empty:
+        return frame
+    begin = pd.to_datetime(m.index, utc=True)
+    df1m = pd.DataFrame({"timestamp": begin, "open": m["open"].astype(float).to_numpy(), "high": m["high"].astype(float).to_numpy(),
+                         "low": m["low"].astype(float).to_numpy(), "close": m["close"].astype(float).to_numpy(),
+                         "volume": m["volume"].fillna(0).astype("int64").to_numpy(), "close_at": begin + pd.Timedelta(minutes=1)})
+    sess = job.exchange_session(key)
+    built = df1m if tf == "1m" else job.resample_closed(df1m, pal.INTRADAY_MINUTES[tf], now, sess)
+    built = built.rename(columns={"close_at": "bar_end"})
+    built = built[pd.to_datetime(built["bar_end"], utc=True) <= pd.Timestamp(now)]
+    if last is not None:                                   # only bars after the stored ones: never one that overlaps them
+        built = built[pd.to_datetime(built["timestamp"], utc=True) >= last]
+    if not len(built):
+        return frame
+    return pd.concat([frame, built[pal.FRAME_COLS]], ignore_index=True) if len(frame) else built[pal.FRAME_COLS].reset_index(drop=True)
+
+
 @router.get("/read", dependencies=[Depends(rate_limited)])
 async def read_chart(instrument: str = Query(..., min_length=1, max_length=100), tf: pal.Timeframe = "15m",
                      user: User = Depends(get_current_user), session: AsyncSession = Depends(get_session)) -> Dict[str, Any]:
@@ -316,7 +374,7 @@ async def read_chart(instrument: str = Query(..., min_length=1, max_length=100),
                                               provisional=True)
     except pal.WindowTooLarge as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
-    frame = closed_only(frame, now)
+    frame = closed_only(await with_session_bars(session, user, key, tf, frame, now), now)
     if not len(frame):
         return {**head, **read_closed(frame, tf, now)}
     last_end = pd.Timestamp(frame["bar_end"].iloc[-1]).to_pydatetime()
@@ -341,4 +399,4 @@ async def read_chart(instrument: str = Query(..., min_length=1, max_length=100),
     return {**head, **content}
 
 
-__all__ = ["router", "FLAG", "read_closed", "closed_only", "commitment_part", "area_commitment", "pullback_part", "structure_part", "area_part"]
+__all__ = ["router", "FLAG", "live_symbol", "with_session_bars", "read_closed", "closed_only", "commitment_part", "area_commitment", "pullback_part", "structure_part", "area_part"]

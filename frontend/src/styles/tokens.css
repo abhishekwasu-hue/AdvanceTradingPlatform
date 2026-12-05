@@ -281,7 +281,8 @@ html { font-size: calc(100% * var(--text-scale)); }
 /* AMW-BOT B3: the AMW A1 strategy layer, one colour per concept (ATP's own values): wave, alternate count (wave-alt),
    Fibonacci, channel, triangle thrust, setup, demand / supply areas, market structure, the trade lines (entry / stop /
    target) and the RSI divergence. Repeated for the chart's own Light / Dark choice; colour-blind mode moves the
-   red / green pairs (demand / supply, target / stop) to blue / orange hues. */
+   red / green pairs (demand / supply, target / stop) to blue / orange hues. AMW P13: the reading's invalidation line
+   (invalid), its "Next" lines (next) and the deciding level / key highs and lows (key). */
 :root {
   --chart-amw-wave: 129 140 248;
   --chart-amw-wave-alt: 148 163 184;
@@ -296,6 +297,9 @@ html { font-size: calc(100% * var(--text-scale)); }
   --chart-amw-trade-stop: 251 146 60;
   --chart-amw-trade-target: 163 230 53;
   --chart-amw-divergence: 232 121 249;
+  --chart-amw-invalid: 248 113 113;
+  --chart-amw-next: 251 191 36;
+  --chart-amw-key: 148 163 184;
 }
 :root[data-theme="light"] {
   --chart-amw-wave: 67 56 202;
@@ -311,6 +315,9 @@ html { font-size: calc(100% * var(--text-scale)); }
   --chart-amw-trade-stop: 194 65 12;
   --chart-amw-trade-target: 77 124 15;
   --chart-amw-divergence: 162 28 175;
+  --chart-amw-invalid: 185 28 28;
+  --chart-amw-next: 180 83 9;
+  --chart-amw-key: 100 116 139;
 }
 [data-chart-theme="dark"] {
   --chart-amw-wave: 129 140 248;
@@ -326,6 +333,9 @@ html { font-size: calc(100% * var(--text-scale)); }
   --chart-amw-trade-stop: 251 146 60;
   --chart-amw-trade-target: 163 230 53;
   --chart-amw-divergence: 232 121 249;
+  --chart-amw-invalid: 248 113 113;
+  --chart-amw-next: 251 191 36;
+  --chart-amw-key: 148 163 184;
 }
 [data-chart-theme="light"] {
   --chart-amw-wave: 67 56 202;
@@ -341,6 +351,9 @@ html { font-size: calc(100% * var(--text-scale)); }
   --chart-amw-trade-stop: 194 65 12;
   --chart-amw-trade-target: 77 124 15;
   --chart-amw-divergence: 162 28 175;
+  --chart-amw-invalid: 185 28 28;
+  --chart-amw-next: 180 83 9;
+  --chart-amw-key: 100 116 139;
 }
 :root[data-cvd="on"] { --chart-amw-zone-demand: 86 180 233; --chart-amw-zone-supply: 249 115 22; --chart-amw-trade-target: 0 158 115; --chart-amw-trade-stop: 213 94 0; }
 :root[data-theme="light"][data-cvd="on"] { --chart-amw-zone-demand: 0 114 178; --chart-amw-zone-supply: 194 65 12; --chart-amw-trade-target: 0 120 90; --chart-amw-trade-stop: 166 60 0; }

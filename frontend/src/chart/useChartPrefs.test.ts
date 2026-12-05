@@ -32,7 +32,9 @@ describe("UI2-4b1 chart prefs", () => {
   it("defaults: the app theme (which follows the app), no grid, the theme's candle colours, volume and RSI on", () => {
     expect(DEFAULT_CHART_PREFS).toEqual({ theme: "app", grid: false, candle_colors: null, indicators: { volume: true, rsi: true }, reader_overlay: false,
       sd_zones: false, sd_overlay: { style: null, timeframes: null, presets: {}, show_violated: false, kind: "base", swap: false },      // M97 PR-5, M99 P1
-      timeframe_favourites: ["5min", "15min", "60min", "day"] });
+      timeframe_favourites: ["5min", "15min", "60min", "day"],
+      amw_layers: { waves: true, keys: true, live: true, next: true, structure: false, history: false, sweeps: false,   // AMW P13 TD2
+                    alt: false, fib: false, channels: false, triangle: false, setups: false, trade: false } });
     expect(resolveChartTheme(DEFAULT_CHART_PREFS.theme, "light")).toBe("light");
     expect(resolveChartTheme(DEFAULT_CHART_PREFS.theme, "dark")).toBe("dark");
   });

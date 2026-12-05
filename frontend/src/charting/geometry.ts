@@ -17,8 +17,9 @@ export interface Converters {
   height: number;
   /** M75 W-1: pane rectangles a layer label must never sit on (the floating view controls, the chip / legend row). */
   avoid?: readonly Rect[];
-  /** M75 W-1: a label's real width in pixels (the canvas's `measureText` at the paint); left out, it is estimated. */
-  measure?: (text: string) => number;
+  /** M75 W-1: a label's real width in pixels (the canvas's `measureText` at the paint); left out, it is estimated.
+   * AMW P13: `font` (a canvas font, `canvasFont`) measures in that font instead of the band label's. */
+  measure?: (text: string, font?: string) => number;
   /** M78 (F1 / F2): how band labels are drawn - the chart's axis-label font size, the chip colour (the chart
    * background token) and the fallback ink (the chart text token). Left out: the 12 px default, no chip, band colour. */
   labelStyle?: BandLabelStyle;
@@ -61,7 +62,8 @@ export type Shape =
       /** the outline's width and dash (left out: 1 px solid) */ strokeWidth?: number; dash?: Dash; /** M98 F1: painted above the series */ top?: true }
   | { type: "polygon"; points: [number, number][]; fill: string }
   | { type: "text"; x: number; y: number; text: string; color: string; align: "left" | "right" | "center"; baseline: "top" | "middle" | "bottom";
-      /** M78: painted above the series (a band label), in this font size. */ top?: true; size?: number }
+      /** M78: painted above the series (a band label), in this font size. */ top?: true; size?: number;
+      /** AMW P13: bold text (a count label). */ bold?: true }
   /** M78 (F1): a band label's rounded background chip, painted above the series under the label's text; `band`: the
    * band it names (its prices for the tooltip, F5). An empty `fill` paints nothing (the box still counts). */
   | { type: "chip"; x: number; y: number; w: number; h: number; r: number; fill: string; top: true; band: BandRef };
@@ -280,6 +282,9 @@ export const AA_CONTRAST = 4.5;
 export const LABEL_PAD = 4;
 
 export const textWidth = (text: string) => text.length * LABEL_CHAR_PX;
+
+/** The canvas font a text shape is painted (and measured) in. */
+export const canvasFont = (px: number = LABEL_FONT_PX, bold = false) => `${bold ? "bold " : ""}${px}px sans-serif`;
 
 /** The box a text shape takes (its align / baseline read the same way the canvas does). */
 export function textRect(s: Extract<Shape, { type: "text" }>, measure: (text: string) => number = textWidth): Rect {

@@ -1,9 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { Info } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { request } from "../api/client";
 import type { BandRole, LayerBand, LayerData, LayerLabel, LayerMark, LayerSegment, StudyLine } from "../charting/engine";
 import type { LightweightEngine } from "../charting/lightweight";
 import { cx } from "../components/primitives/cx";
 import { rsi } from "../utils/indicators";
+import { AMW_READING_TOGGLES, DEFAULT_AMW_LAYERS, defaultZoom, isAmwReading, levelText, pickZones, readingPlan, readingShapes,
+         stripOf, type AmwLayers, type AmwReading, type AmwStrip } from "./amwReading";
 import { withAlpha } from "./chartTheme";
 import type { ChartBar, TimeframeId } from "./timeframes";
 import { onCandles } from "./watchScreen";
@@ -40,6 +43,8 @@ export interface AmwReply {
   note?: string | null;
   /** The timeframes the read drew on (owner 5 Dec: a 15 min chart said "Nothing drawn yet" while it drew on 1 hour and 5 min). */
   drawn_on?: string[];
+  /** AMW P13: the engine's reading of this timeframe (null / absent: an older answer - drawn as before). */
+  reading?: AmwReading | null;
 }
 /** The timeframes AMW A1 counts on with the organisation's settings ("AMW A1 counts on 1 hour, 15 min and 5 min"). */
 export interface AmwCounts { on: boolean; timeframes: string[]; text: string }
@@ -71,15 +76,22 @@ const FALLBACK: Record<AmwConcept, string> = {
   setup: "192 132 252", zone_demand: "74 222 128", zone_supply: "248 113 113", structure: "203 213 225",
   trade_entry: "56 189 248", trade_stop: "251 146 60", trade_target: "163 230 53", divergence: "232 121 249",
 };
-export type AmwPalette = Record<AmwConcept, string>;
+/** AMW P13: the reading's own colours - the invalidation line (red), the "Next" lines (amber), the deciding level and
+ * the key highs / lows (grey). */
+export const AMW_READING_COLOURS = ["invalid", "next", "key"] as const;
+export type AmwReadingColour = (typeof AMW_READING_COLOURS)[number];
+const FALLBACK_READING: Record<AmwReadingColour, string> = { invalid: "248 113 113", next: "251 191 36", key: "148 163 184" };
+export type AmwPalette = Record<AmwConcept | AmwReadingColour, string>;
 
 export function readAmwPalette(root: Element | null): AmwPalette {
   const style = root && typeof getComputedStyle === "function" ? getComputedStyle(root) : null;
   const out = {} as AmwPalette;
-  for (const k of AMW_CONCEPTS) {
-    const triple = style?.getPropertyValue(`--${AMW_TOKEN[k]}`).trim() || FALLBACK[k];
-    out[k] = `rgb(${triple.split(/\s+/).join(", ")})`;
-  }
+  const read = (name: string, fallback: string) => {
+    const triple = style?.getPropertyValue(`--${name}`).trim() || fallback;
+    return `rgb(${triple.split(/\s+/).join(", ")})`;
+  };
+  for (const k of AMW_CONCEPTS) out[k] = read(AMW_TOKEN[k], FALLBACK[k]);
+  for (const k of AMW_READING_COLOURS) out[k] = read(`chart-amw-${k}`, FALLBACK_READING[k]);
   return out;
 }
 
@@ -181,6 +193,25 @@ export function amwLayerData(reply: AmwReply | null, candles: readonly Pick<Char
   return Object.keys(out).length ? out : null;
 }
 
+/** AMW P13: the reading drawn as the approved layout (TD1-TD3) - a plan in data coordinates, placed and decluttered in
+ * pane pixels at every paint (zoom, scroll, resize). Null without a reading or bars (the old drawing is used then). */
+export function amwReadingLayer(reply: AmwReply | null, candles: readonly Pick<ChartBar, "timestamp" | "high" | "low" | "close">[],
+  palette: AmwPalette, layers: AmwLayers = DEFAULT_AMW_LAYERS, index = true): LayerData | null {
+  const reading = reply?.on && isAmwReading(reply.reading) ? reply.reading : null;
+  if (!reply || !reading || !candles.length) return null;
+  const plan = readingPlan({ reading, drawables: reply.drawables, candles, at: snapper(candles, reply.timeframe), palette, show: layers,
+                             price: (p) => levelText(p, index) });
+  return { paint: (c) => readingShapes(plan, c) };
+}
+
+/** AMW P13: the one-line strip of a reading (null without one). */
+export function amwStrip(reply: AmwReply | null, candles: readonly Pick<ChartBar, "close">[], index = true): AmwStrip | null {
+  const reading = reply?.on && isAmwReading(reply.reading) ? reply.reading : null;
+  if (!reply || !reading) return null;
+  const last = candles.length ? candles[candles.length - 1].close : null;
+  return stripOf(reading, pickZones(reply.drawables, last, reading.invalidation), (p) => levelText(p, index));
+}
+
 /** B4: the RSI pane with the owner's own period and the engine's divergence lines on it, as study lines of one pane
  * (pure). No period set: nothing (never a default period). */
 export function amwStudies(reply: AmwReply | null, candles: readonly Pick<ChartBar, "timestamp" | "close" | "forming">[],
@@ -205,7 +236,9 @@ export function amwStudies(reply: AmwReply | null, candles: readonly Pick<ChartB
   return out;
 }
 
-export interface AmwState { reply: AmwReply | null; loading: boolean; failed: boolean; unsupported: boolean; counts?: AmwCounts | null }
+export interface AmwState { reply: AmwReply | null; loading: boolean; failed: boolean; unsupported: boolean; counts?: AmwCounts | null;
+  /** AMW P13: the reading's one-line strip (null: no reading). */
+  strip?: AmwStrip | null }
 
 type AmwApi = Pick<typeof amwApi, "layer"> & Partial<Pick<typeof amwApi, "timeframes">>;
 
@@ -215,8 +248,8 @@ function chartRoot(): Element | null {
 }
 
 export function useAmwLayer(args: { engine: LightweightEngine | null; symbol: string; exchange: string; timeframe: TimeframeId;
-  candles: readonly ChartBar[]; on: boolean; show: AmwShow; theme?: string }, api: AmwApi = amwApi): AmwState {
-  const { engine, symbol, exchange, timeframe, candles, on, show, theme } = args;
+  candles: readonly ChartBar[]; on: boolean; show: AmwShow; theme?: string; layers?: AmwLayers; index?: boolean }, api: AmwApi = amwApi): AmwState {
+  const { engine, symbol, exchange, timeframe, candles, on, show, theme, layers = DEFAULT_AMW_LAYERS, index = true } = args;
   const [reply, setReply] = useState<AmwReply | null>(null);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -249,7 +282,21 @@ export function useAmwLayer(args: { engine: LightweightEngine | null; symbol: st
     const v = root && typeof getComputedStyle === "function" ? getComputedStyle(root).getPropertyValue("--chart-rsi").trim() : "";
     return `rgb(${(v || "56 189 248").split(/\s+/).join(", ")})`;
   }, [engine, theme]);  // eslint-disable-line react-hooks/exhaustive-deps
-  const data = useMemo(() => (on && palette ? amwLayerData(reply, candles, palette, show) : null), [on, palette, reply, candles, show]);
+  const data = useMemo(() => (on && palette ? amwReadingLayer(reply, candles, palette, layers, index) ?? (isAmwReading(reply?.reading) ? null : amwLayerData(reply, candles, palette, show)) : null),
+    [on, palette, reply, candles, show, layers, index]);
+  const strip = useMemo(() => (on ? amwStrip(reply, closed, index) : null), [on, reply, newest, index]);  // eslint-disable-line react-hooks/exhaustive-deps
+  // AMW P13 default zoom: once per chart (symbol, timeframe), frame the counted structure - from just before the first
+  // degree-0 label to the last bar - instead of the library default
+  const framed = useRef<string | null>(null);
+  useEffect(() => {
+    const reading = on && reply?.on && isAmwReading(reply.reading) ? reply.reading : null;
+    const key = `${symbol}|${tf}`;
+    if (!engine || !reading || !candles.length || framed.current === key) return;
+    const range = defaultZoom(reading, candles, snapper(candles, reply!.timeframe));
+    if (!range) return;
+    framed.current = key;
+    engine.setVisibleTimeRange(range.from, range.to);
+  }, [engine, on, reply, candles, symbol, tf]);
   useEffect(() => {
     if (!engine) return undefined;
     engine.setLayer(AMW_LAYER_ID, data);
@@ -262,7 +309,7 @@ export function useAmwLayer(args: { engine: LightweightEngine | null; symbol: st
     for (const s of studies) engine.setStudy(s.id, s.line);
     return () => { for (const s of studies) engine.setStudy(s.id, null); };
   }, [engine, studies]);
-  return { reply, loading, failed, unsupported: on && !tf, counts };
+  return { reply, loading, failed, unsupported: on && !tf, counts, strip };
 }
 
 const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand";
@@ -274,7 +321,9 @@ export function amwStatus(state: AmwState): string | null {
   if (loading && !reply) return "Loading";
   if (failed) return "Not available now";
   if (reply && reply.reason) return reply.reason;
-  if (reply && reply.on && !reply.drawables.length) return reply.drawn_on?.length ? drawnOn(reply.drawn_on) : "Nothing drawn yet";
+  if (reply && reply.on && !reply.drawables.length && !reply.reading?.labels?.length) {
+    return reply.drawn_on?.length ? drawnOn(reply.drawn_on) : "Nothing drawn yet";
+  }
   return null;
 }
 
@@ -293,12 +342,16 @@ export function countsOn(counts: AmwCounts): string {
   return counts.text.replace(/^AMW A1 counts on/, "Counts on");
 }
 
-export function AmwBar({ state, show, onShow }: { state: AmwState; show: AmwShow; onShow: (next: AmwShow) => void }) {
+export function AmwBar({ state, show, onShow, layers = DEFAULT_AMW_LAYERS, onLayers }: { state: AmwState; show: AmwShow; onShow: (next: AmwShow) => void;
+  layers?: AmwLayers; onLayers?: (next: AmwLayers) => void }) {
   const raw = amwStatus(state);
   const status = raw ? raw.replace(/^AMW A1 counts on/, "Counts on") : raw;
   const counts = state.counts?.on && state.counts.timeframes.length ? countsOn(state.counts) : null;
   const note = state.reply?.on && !state.reply.reason ? state.reply.note ?? null : null;
   const period = state.reply?.on ? state.reply.rsi_period : null;
+  if (state.strip && state.reply?.on && !state.reply.reason) {
+    return <AmwReadingBar strip={state.strip} note={note} period={period} counts={counts} status={status} layers={layers} onLayers={onLayers} />;
+  }
   return (
     <section aria-label={AMW_LABEL} data-testid="amw-bar" className="border-t border-subtle px-space-3 py-space-2 text-t13">
       <div className="flex flex-wrap items-center gap-x-space-3 gap-y-space-1">
@@ -313,6 +366,48 @@ export function AmwBar({ state, show, onShow }: { state: AmwState; show: AmwShow
           <button key={t.key} type="button" aria-pressed={show[t.key]} data-amw-toggle={t.key} onClick={() => onShow({ ...show, [t.key]: !show[t.key] })}
             className={cx("min-h-11 rounded-pill border px-space-2 text-t12 md:min-h-8", focus,
               show[t.key] ? "border-brand bg-surface-2 text-fg" : "border-subtle text-fg-muted")}>{t.label}</button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** AMW P13 (TD4): the reading's one-line strip under the chart - the AMBIGUOUS chip first, the larger context and the
+ * data notes collapsed (the notes behind an info icon, never the first line), then the TD2 layer toggles. */
+function AmwReadingBar({ strip, note, period, counts, status, layers, onLayers }: { strip: AmwStrip; note: string | null; period: number | null;
+  counts: string | null; status: string | null; layers: AmwLayers; onLayers?: (next: AmwLayers) => void }) {
+  return (
+    <section aria-label={AMW_LABEL} data-testid="amw-bar" className="border-t border-subtle px-space-3 py-space-2 text-t13">
+      <div className="flex flex-wrap items-center gap-x-space-2 gap-y-space-1">
+        <h3 className="text-t13 font-semibold text-fg">{AMW_LABEL}</h3>
+        {strip.chip ? <span data-testid="amw-chip" className="rounded-pill border border-subtle px-space-2 text-t12 text-fg">{strip.chip}</span> : null}
+        <p data-testid="amw-strip" className="min-w-0 text-t12 text-fg tabular-nums">{strip.text}</p>
+        {note ? (
+          <details data-testid="amw-note" className="text-t12 text-fg-muted">
+            <summary aria-label="Data notes" className={cx("inline-flex min-h-8 cursor-pointer list-none items-center", focus)}>
+              <Info aria-hidden className="size-4" />
+            </summary>
+            <p className="mt-space-1">{note}</p>
+          </details>
+        ) : null}
+      </div>
+      {strip.details.length || period || counts || status ? (
+        <details data-testid="amw-details" className="mt-space-1 text-t12 text-fg-muted">
+          <summary className={cx("cursor-pointer", focus)}>Details</summary>
+          <ul className="mt-space-1 flex flex-col gap-space-1">
+            {strip.details.map((d) => <li key={d}>{d}</li>)}
+            {period ? <li data-testid="amw-rsi" className="tabular-nums">RSI {period}</li> : null}
+            {counts ? <li data-testid="amw-counts">{counts}</li> : null}
+            {status ? <li role="status">{status}</li> : null}
+          </ul>
+        </details>
+      ) : null}
+      <div className="mt-space-1 flex flex-wrap gap-space-1" role="group" aria-label="Show">
+        {AMW_READING_TOGGLES.map((t) => (
+          <button key={t.key} type="button" aria-pressed={layers[t.key]} data-amw-layer={t.key} disabled={!onLayers}
+            onClick={() => onLayers?.({ ...layers, [t.key]: !layers[t.key] })}
+            className={cx("min-h-11 rounded-pill border px-space-2 text-t12 md:min-h-8", focus,
+              layers[t.key] ? "border-brand bg-surface-2 text-fg" : "border-subtle text-fg-muted")}>{t.label}</button>
         ))}
       </div>
     </section>

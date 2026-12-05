@@ -139,6 +139,24 @@ class SdOverlayPrefs(_Prefs):
     swap: bool = False
 
 
+class AmwLayerPrefs(_Prefs):
+    """`chart.amw_layers` (AMW P13, TD2): which parts of the AMW A1 chart reading are drawn - Waves, Key highs / lows, Live
+    zones and Next levels on; Structure labels, Zone history, Sweeps and the extra layers off (frontend amwReading.ts)."""
+    waves: bool = True
+    keys: bool = True
+    live: bool = True
+    next: bool = True
+    structure: bool = False
+    history: bool = False
+    sweeps: bool = False
+    alt: bool = False
+    fib: bool = False
+    channels: bool = False
+    triangle: bool = False
+    setups: bool = False
+    trade: bool = False
+
+
 class ChartPrefs(_Prefs):
     """`chart`: one setting place for every chart (both chart tabs, Signals, Positions, the Option chain)."""
     theme: Literal["app", "light", "dark"] = Field(default="app", description="app = follow the app theme (which follows the device)")
@@ -153,6 +171,7 @@ class ChartPrefs(_Prefs):
     timeframe_favourites: Annotated[List[ChartTimeframe], AfterValidator(_unique_favourites)] = Field(
         default_factory=lambda: list(DEFAULT_TIMEFRAME_FAVOURITES), max_length=11,
         description="TF-1: the starred timeframes, shown as one-click buttons beside the dropdown (in this order)")
+    amw_layers: AmwLayerPrefs = Field(default_factory=AmwLayerPrefs)
 
 
 EARLIEST_MARK = datetime(2020, 1, 1, tzinfo=timezone.utc)

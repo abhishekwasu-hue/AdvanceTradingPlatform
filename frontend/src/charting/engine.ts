@@ -10,6 +10,7 @@
  * - no method places, changes or proposes an order.
  */
 import type { DrawingKind, DrawingV1 } from "./drawings";
+import type { Converters, Shape } from "./geometry";
 
 export interface EngineBar { time: number; open: number; high: number; low: number; close: number; volume?: number }
 
@@ -47,7 +48,10 @@ export interface LayerLabel { time: number; price: number; text: string; color?:
  * from its low to its high, and an optional text above or below the box. `role` paints it in the buyer / seller colour. */
 export interface LayerMark { time: number; end?: number; low: number; high: number; text?: string; position?: "above" | "below"; role?: BandRole; color?: string }
 /** A platform overlay (price-action levels, market-zone bands, option walls, trade markers...), computed server-side with an as-of time. */
-export interface LayerData { asOf?: string; lines?: LayerLine[]; markers?: LayerMarker[]; bands?: LayerBand[]; segments?: LayerSegment[]; labels?: LayerLabel[]; marks?: LayerMark[] }
+export interface LayerData { asOf?: string; lines?: LayerLine[]; markers?: LayerMarker[]; bands?: LayerBand[]; segments?: LayerSegment[]; labels?: LayerLabel[]; marks?: LayerMark[];
+  /** AMW P13: the layer's own placement in pane pixels, run at every paint (zoom, scroll, resize) with the paint's
+   * converters - for a layer that declutters its labels by their measured boxes. Painted after the other shapes. */
+  paint?: (c: Converters) => Shape[] }
 
 /** N4 CH6: a study line from the server (ScreenQL via the screener runtime): on the price pane or in its own pane. */
 export interface StudyLine { data: { time: number; value: number }[]; color?: string; pane: "price" | "own"; title?: string;

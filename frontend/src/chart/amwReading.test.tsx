@@ -1,0 +1,318 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { overlaps, type Converters, type Rect, type Shape } from "../charting/geometry";
+import { AmwBar, DEFAULT_AMW_SHOW, amwLayerData, amwReadingLayer, amwStatus, amwStrip, readAmwPalette, snapper, type AmwDrawable,
+         type AmwReply, type AmwState } from "./amwLayer";
+import { AMW_POLICY, AMW_READING_TOGGLES, DEFAULT_AMW_LAYERS, DROP_ORDER, TIER, clampRect, cleanAmwLayers, defaultZoom, labelBudget,
+         levelText, pickZones, placeLabels, readingPlan, readingShapes, stripOf, waveText, withinBudget, type AmwReading,
+         type PlanLabel } from "./amwReading";
+
+/** AMW P13 (TD1-TD3): the AMW A1 reading drawn as the approved layout. Made-up bars and a hand-made reading only. */
+const STEP = 300;                                                                     // 5m
+const START = Date.UTC(2030, 0, 7, 3, 45) / 1000;
+const N = 120;
+const T = (i: number) => new Date((START + i * STEP) * 1000).toISOString();          // a bar's START (the chart's stamp)
+const E = (i: number) => T(i + 1);                                                    // its CLOSE (the server's time)
+const S = (i: number) => START + i * STEP;
+const px = (i: number) => 1000 + 40 * Math.sin(i / 9) - i * 0.5;                    // a made-up wave around 1,000
+const CANDLES = Array.from({ length: N }, (_, i) => ({ timestamp: T(i), open: px(i), high: px(i) + 3, low: px(i) - 3, close: px(i), volume: 0, forming: false }));
+const LAST = CANDLES[N - 1].close;
+const PALETTE = readAmwPalette(null);
+const D = (d: Partial<AmwDrawable> & Pick<AmwDrawable, "concept" | "kind" | "points">): AmwDrawable =>
+  ({ timeframe: "5m", style: "solid", light_from: null, label: null, ...d });
+const box = (concept: "zone_demand" | "zone_supply", from: number, low: number, high: number, extra: Partial<AmwDrawable> = {}) =>
+  D({ concept, kind: "box", points: [{ at: E(from), price: low }, { at: E(N - 1), price: high }], ...extra });
+
+const DRAWABLES: AmwDrawable[] = [
+  box("zone_supply", 10, LAST + 30, LAST + 36, { label: "Supply tested" }),
+  box("zone_supply", 12, LAST + 8, LAST + 12, { label: "Supply fresh" }),                   // the nearest live one above
+  box("zone_supply", 14, LAST + 4, LAST + 6, { label: "Supply broken, awaiting return" }),  // ended: never live
+  box("zone_demand", 20, LAST - 15, LAST - 10, { label: "Demand fresh" }),                  // the nearest live one below
+  box("zone_demand", 22, LAST - 40, LAST - 35, { label: "Demand tested" }),
+  box("zone_demand", 24, LAST - 5, LAST - 2, { style: "light", label: "Demand dead" }),     // faded: never live
+  box("zone_demand", 26, LAST - 8, LAST - 7, { label: "Swap level (was Supply)" }),
+  ...["HH", "HL", "LH", "LL", "EQH"].map((l, k) => D({ concept: "structure", kind: "label", label: l, points: [{ at: E(30 + k * 5), price: px(30 + k * 5) }] })),
+  D({ concept: "structure", kind: "label", label: "sweep", points: [{ at: E(60), price: px(60) }] }),
+  D({ concept: "structure", kind: "label", label: "BOS", points: [{ at: E(70), price: px(70) }] }),
+  D({ concept: "structure", kind: "label", label: "CHoCH", points: [{ at: E(90), price: px(90) }] }),
+  D({ concept: "wave_alt", kind: "polyline", label: "alt C?", points: [{ at: E(40), price: px(40) }, { at: E(100), price: px(100) }] }),
+  D({ concept: "divergence", kind: "line", points: [{ at: E(80), price: px(80) }, { at: E(95), price: px(95) }] }),
+];
+
+const READING: AmwReading = {
+  status: "PRIMARY", trend: "down", larger: { pattern: "zigzag", direction: "down", timeframe: "1h" },
+  wave: { label: "C", state: "forming", pattern: "zigzag", b_pct: 84.4 },
+  labels: [
+    { at: E(20), price: px(20), label: "(0)", degree: 0 }, { at: E(50), price: px(50), label: "A", degree: 0 },
+    { at: E(75), price: px(75), label: "B", degree: 0 }, { at: E(100), price: px(100), label: "C", degree: 0 },
+    { at: E(80), price: px(80), label: "i", degree: 1 }, { at: E(85), price: px(85), label: "ii", degree: 1 },
+    { at: E(90), price: px(90), label: "iii", degree: 1 }, { at: E(95), price: px(95), label: "iv", degree: 1 },
+  ],
+  invalidation: 1023.4, next: [941.2, 938.7], deciding_level: null, alternate: null, reasons: ["margin"],
+  key_highs: [{ at: E(20), price: px(20) }, { at: E(75), price: px(75) }], key_lows: [{ at: E(50), price: px(50) }, { at: E(100), price: px(100) }],
+  context: { timeframe: "1d", pattern: "zigzag", leg: "B" }, pending: "close beyond the deciding level",
+};
+const AMBIGUOUS: AmwReading = { ...READING, status: "AMBIGUOUS", deciding_level: 1004.6, alternate: { pattern: "flat", b_pct: 96 } };
+const REPLY: AmwReply = { on: true, reason: null, timeframe: "5m", as_of: E(N - 1), rsi_period: null, timeframes: ["1h", "15m", "5m"],
+                          drawables: DRAWABLES, reading: READING };
+const price = (p: number) => levelText(p, true);
+const at = snapper(CANDLES, "5m");
+
+/** Converters of a pane `width` x `height` showing bars [from, to] and the prices [lo, hi] (no canvas: estimated widths). */
+function pane(width: number, height = 420, from = 0, to = N - 1, lo = 900, hi = 1060): Converters {
+  const per = width / (to - from + 1);
+  return {
+    width, height,
+    x: (t) => ((t - S(from)) / STEP) * per + per / 2,
+    y: (p) => ((hi - p) / (hi - lo)) * height,
+  };
+}
+const plan = (r: AmwReading = READING, show = DEFAULT_AMW_LAYERS) =>
+  readingPlan({ reading: r, drawables: DRAWABLES, candles: CANDLES, at, palette: PALETTE, show, price });
+const texts = (shapes: Shape[]) => shapes.flatMap((s) => (s.type === "text" ? [s.text] : []));
+const textRects = (shapes: Shape[]) => shapes.flatMap((s) => (s.type === "text" ? [s] : []));
+
+describe("AMW P13: zones, strip and words", () => {
+  it("keeps only the nearest live zone above and below the last price (fresh / tested, never broken / dead / swap)", () => {
+    const { above, below } = pickZones(DRAWABLES, LAST);
+    expect(above?.drawable.label).toBe("Supply fresh");
+    expect(below?.drawable.label).toBe("Demand fresh");
+    expect(pickZones(DRAWABLES, null)).toEqual({ above: null, below: null });
+    expect(pickZones(DRAWABLES.filter((d) => !/fresh|tested/i.test(d.label ?? "")), LAST)).toEqual({ above: null, below: null });
+  });
+
+  it("owner G0 round 2: a zone beyond the invalidation is not offered (the count would be void there)", () => {
+    const below = pickZones(DRAWABLES, LAST, LAST - 12);           // invalidation under the price, above "Demand fresh"'s middle
+    expect(below.below).toBeNull();                                 // both live demand zones lie beyond it
+    expect(below.above?.drawable.label).toBe("Supply fresh");
+    const above = pickZones(DRAWABLES, LAST, LAST + 9);            // invalidation over the price: no supply beyond it
+    expect(above.above).toBeNull();
+    expect(above.below?.drawable.label).toBe("Demand fresh");
+  });
+
+  it("prices in Indian grouping, an index without decimals", () => {
+    expect(levelText(23593.4, true)).toBe("23,593");
+    expect(levelText(123456.75, true)).toBe("1,23,457");
+    expect(levelText(512.3, false)).toBe("512.3");
+  });
+
+  it("one strip line: trend, wave (B %), areas, WAIT, invalid, next", () => {
+    const s = stripOf(READING, pickZones(DRAWABLES, LAST), price);
+    const z = pickZones(DRAWABLES, LAST);
+    expect(s.text).toBe(`Trend down · Wave C forming (B 84%) · Area S ${price(z.above!.low)}-${price(z.above!.high)} / D ${price(z.below!.low)}-${price(z.below!.high)}`
+      + " · WAIT: close beyond the deciding level · Invalid 1,023 · Next 941-939");
+    expect(s.chip).toBeNull();
+    expect(s.details).toEqual(["Larger: down zigzag (1 hour)", "Context: leg B of 1 day zigzag"]);
+    expect(s.text).not.toMatch(/\b(buy|sell|target|stop[\s-]?loss|SL)\b/i);
+  });
+
+  it("wave words and an unclear trend", () => {
+    expect(waveText({ label: "C", state: "complete", pattern: null, b_pct: null })).toBe("Wave after C");
+    expect(waveText({ label: "C", state: "complete_or_extending", pattern: null, b_pct: null })).toBe("Wave C complete or extending");
+    expect(waveText(null)).toBeNull();
+    const none = stripOf({ ...READING, status: "NONE", trend: null, wave: null, invalidation: null, next: [], pending: null }, { above: null, below: null }, price);
+    expect(none.text).toBe("Trend unclear");
+    expect(stripOf({ ...READING, trend: null }, { above: null, below: null }, price).text.startsWith("Trend unclear")).toBe(true);
+  });
+
+  it("AMBIGUOUS: the prefix, the chip with both counts' names and the deciding level", () => {
+    const s = stripOf(AMBIGUOUS, { above: null, below: null }, price);
+    expect(s.text.startsWith("AMBIGUOUS · Trend down")).toBe(true);
+    expect(s.text).toContain("Decides 1,005");
+    expect(s.chip).toBe("zigzag or flat");
+  });
+});
+
+describe("AMW P13: what is drawn by default (TD1 / TD2)", () => {
+  it("the count, the invalidation, two Next lines, key prices, two zones - no HH / HL / LH / LL / BOS / CHoCH / MSS text", () => {
+    const p = plan();
+    const words = p.labels.map((l) => l.text);
+    expect(words).toEqual(expect.arrayContaining(["(0)", "A", "B", "C", "i", "ii", "iii", "iv"]));
+    expect(words).not.toEqual(expect.arrayContaining(["HH"]));
+    for (const w of ["HH", "HL", "LH", "LL", "EQH", "sweep", "BOS", "CHoCH", "MSS", "alt C?"]) expect(words).not.toContain(w);   // owner G0 round 2
+    expect(p.levels.map((l) => l.text)).toEqual(["Invalid 1,023", "Next 941", "Next 939"]);
+    expect(p.levels[0].color).toBe(PALETTE.invalid);
+    expect(p.levels[1].color).toBe(PALETTE.next);
+    expect(p.dots).toHaveLength(4);
+    expect(p.rects).toHaveLength(2);                                                          // one zone above, one below
+    const edge = p.labels.filter((l) => l.kind === "edge").map((l) => l.text);
+    expect(edge).toHaveLength(2);
+    expect(edge[0]).toMatch(/^S \d/);
+    expect(edge[1]).toMatch(/^D \d/);
+    expect(p.labels.every((l) => l.text.length <= AMW_POLICY.maxLabelChars)).toBe(true);
+    // degree 0 bold and larger; degree 1 smaller and lighter
+    const big = p.labels.find((l) => l.text === "A")!, small = p.labels.find((l) => l.text === "ii")!;
+    expect(big).toMatchObject({ bold: true, tier: TIER.degree0, color: PALETTE.wave });
+    expect(small.scale).toBeLessThan(big.scale);
+    expect(small.color).not.toBe(PALETTE.wave);
+    // a thin line through the degree-0 labels in time order
+    expect(p.lines.filter((l) => l.color === PALETTE.wave).map((l) => [l.t1, l.t2])).toEqual([[S(20), S(50)], [S(50), S(75)], [S(75), S(100)]]);
+  });
+
+  it("AMBIGUOUS: one label set and the deciding level as one grey line", () => {
+    const p = plan(AMBIGUOUS);
+    expect(p.labels.filter((l) => l.text === "A")).toHaveLength(1);
+    expect(p.labels.filter((l) => l.tier === TIER.degree0)).toHaveLength(4);
+    expect(p.levels.find((l) => l.text === "Decides 1,005")).toMatchObject({ color: PALETTE.key });
+    expect(plan().levels.some((l) => l.text.startsWith("Decides"))).toBe(false);
+  });
+
+  it("each toggle adds only its own parts; history is faded", () => {
+    const on = (k: keyof typeof DEFAULT_AMW_LAYERS) => plan(READING, { ...DEFAULT_AMW_LAYERS, [k]: true });
+    expect(on("structure").labels.map((l) => l.text)).toEqual(expect.arrayContaining(["HH", "HL", "LH", "LL", "EQH", "BOS"]));
+    expect(on("structure").labels.map((l) => l.text)).not.toContain("sweep");
+    expect(on("sweeps").labels.filter((l) => l.text === "sweep")).toHaveLength(1);
+    const hist = on("history");
+    expect(hist.rects.length).toBe(2 + 5);                                                   // every other zone, faded
+    expect(hist.labels.filter((l) => l.tier === TIER.history).every((l) => l.color.includes(`${AMW_POLICY.historyAlpha})`))).toBe(true);
+    expect(on("alt").labels.map((l) => l.text)).toContain("alt C?");
+    const off = plan(READING, { ...DEFAULT_AMW_LAYERS, waves: false, next: false, keys: false, live: false });
+    expect(off.labels).toEqual([]);
+    expect(off.levels).toEqual([]);
+    expect(cleanAmwLayers({ waves: false, bogus: true, fib: "yes" })).toEqual({ ...DEFAULT_AMW_LAYERS, waves: false });
+    expect(AMW_READING_TOGGLES.map((t) => t.label).slice(0, 7)).toEqual(["Waves", "Key highs / lows", "Live zones", "Next levels",
+      "Structure labels", "Zone history", "Sweeps"]);
+  });
+
+  it("an old answer (no reading) keeps today's drawing; a reading replaces it", () => {
+    const old = { ...REPLY, reading: null };
+    expect(amwReadingLayer(old, CANDLES, PALETTE)).toBeNull();
+    expect(amwLayerData(old, CANDLES, PALETTE, DEFAULT_AMW_SHOW)?.labels?.map((l) => l.text)).toContain("HH");
+    const layer = amwReadingLayer(REPLY, CANDLES, PALETTE)!;
+    expect(Object.keys(layer)).toEqual(["paint"]);
+    const shapes = layer.paint!(pane(1100, 500));
+    expect(texts(shapes)).not.toContain("HH");
+    expect(texts(shapes)).toContain("C");
+    expect(amwStrip(old, CANDLES)).toBeNull();
+    expect(amwStrip(REPLY, CANDLES)?.text.startsWith("Trend down")).toBe(true);
+  });
+});
+
+describe("AMW P13: the declutter (TD3)", () => {
+  it("budget: 1.5 labels per 100 px, 1 on a phone", () => {
+    expect(labelBudget(1100)).toBe(16);
+    expect(labelBudget(479)).toBe(4);
+    expect(labelBudget(350)).toBe(3);
+  });
+
+  it("drops whole tiers in order: zone history, sweeps, structure, degree-1; degree 0 and the core never", () => {
+    const items = [TIER.history, TIER.sweep, TIER.structure, TIER.degree1, TIER.core, TIER.degree0].map((tier) => ({ tier }));
+    expect(DROP_ORDER).toEqual([TIER.history, TIER.sweep, TIER.structure, TIER.degree1]);
+    expect(withinBudget(items, 6).map((i) => i.tier)).toEqual(items.map((i) => i.tier));
+    expect(withinBudget(items, 5).map((i) => i.tier)).toEqual([TIER.sweep, TIER.structure, TIER.degree1, TIER.core, TIER.degree0]);
+    expect(withinBudget(items, 3).map((i) => i.tier)).toEqual([TIER.degree1, TIER.core, TIER.degree0]);
+    expect(withinBudget(items, 0).map((i) => i.tier)).toEqual([TIER.core, TIER.degree0]);
+  });
+
+  it("zoomed out: degree 0 only; zoomed in: the forming leg's sub-count appears", () => {
+    const all = { ...DEFAULT_AMW_LAYERS, structure: true, sweeps: true, history: true };
+    const wide = texts(readingShapes(plan(READING, all), pane(380)));                       // a phone: the whole series
+    expect(wide).toEqual(expect.arrayContaining(["(0)", "A", "B", "C"]));
+    for (const w of ["i", "ii", "iii", "iv", "HH", "sweep"]) expect(wide).not.toContain(w);
+    const zoomed = texts(readingShapes(plan(), pane(1300, 600, 70, 119)));                  // a desktop, the last 50 bars
+    expect(zoomed).toEqual(expect.arrayContaining(["B", "C", "i", "ii", "iii", "iv"]));
+  });
+
+  it("no label overlaps another or a pivot candle; every label inside the plot at 412 px and at 1366 px", () => {
+    const all = { ...DEFAULT_AMW_LAYERS, structure: true, sweeps: true, history: true, alt: true };
+    for (const c of [pane(412 - 50, 600), pane(1366 - 70, 640), pane(412 - 50, 300, 60, 119), pane(1366 - 70, 640, 90, 119)]) {
+      const p = plan(READING, all);
+      const placed = placeLabels([...p.labels, ...p.levels.map((v): PlanLabel => ({ text: v.text, tier: v.tier, kind: "edge", time: 0,
+        price: v.price, position: "above", color: v.color, scale: 1, bold: false }))], c);
+      const rects = placed.map((q) => q.rect);
+      rects.forEach((a, i) => rects.slice(i + 1).forEach((b) => expect(overlaps(a, b), `${placed[i].label.text}`).toBe(false)));
+      for (const r of rects) {
+        expect(r.x).toBeGreaterThanOrEqual(0);
+        expect(r.y).toBeGreaterThanOrEqual(0);
+        expect(r.x + r.w).toBeLessThanOrEqual(c.width);
+        expect(r.y + r.h).toBeLessThanOrEqual(c.height);
+      }
+      const pivots: Rect[] = placed.flatMap((q) => {
+        const v = q.label.pivot;
+        if (!v) return [];
+        const x = c.x(v.time)!, yh = c.y(v.high)!, yl = c.y(v.low)!;
+        return [{ x: x - 3, y: yh, w: 6, h: yl - yh }];
+      });
+      for (const r of rects) for (const v of pivots) expect(overlaps(r, v)).toBe(false);
+      expect(placed.length).toBeGreaterThan(0);
+      expect(placed.filter((q) => q.label.tier === TIER.history || q.label.tier === TIER.sweep || q.label.tier === TIER.structure
+        || q.label.tier === TIER.degree1).length + placed.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("a crowded label moves away from its pivot with a thin leader line; right-edge labels stack inside the pane", () => {
+    const c = pane(360, 400);
+    const mk = (text: string, tier: number, i: number, p = 1000): PlanLabel => ({ text, tier, kind: "point", time: S(i), price: p,
+      position: "above", color: "rgb(1, 2, 3)", scale: 1, bold: true });
+    const placed = placeLabels([mk("A", TIER.degree0, 60), mk("B", TIER.degree0, 60), mk("C", TIER.degree0, 60)], c);
+    expect(placed).toHaveLength(3);
+    expect(placed.filter((q) => q.leader).length).toBeGreaterThan(0);
+    const edge = (text: string): PlanLabel => ({ text, tier: TIER.core, kind: "edge", time: 0, price: 1000, position: "above",
+      color: "rgb(1, 2, 3)", scale: 1, bold: false });
+    const stack = placeLabels([edge("Invalid 1,000"), edge("Next 1,000"), edge("S 999-1,001")], c);
+    expect(stack).toHaveLength(3);
+    stack.forEach((a, i) => stack.slice(i + 1).forEach((b) => expect(overlaps(a.rect, b.rect)).toBe(false)));
+    for (const q of stack) expect(q.rect.x + q.rect.w).toBeLessThanOrEqual(c.width - AMW_POLICY.pad);
+    // the view controls' corner is kept clear: a label on that line moves left along it
+    const blocked = placeLabels([edge("Invalid 1,000")], { ...c, avoid: [{ x: c.width - 80, y: 0, w: 80, h: c.height }] });
+    expect(blocked[0].rect.x + blocked[0].rect.w).toBeLessThanOrEqual(c.width - 80);
+    expect(blocked[0].rect.y + blocked[0].rect.h / 2).toBeCloseTo(c.y(1000)!, 0);
+  });
+
+  it("clamps a box inside the plot", () => {
+    expect(clampRect({ x: 400, y: -5, w: 60, h: 14 }, { width: 412, height: 300 }, 4)).toEqual({ x: 348, y: 4, w: 60, h: 14 });
+    expect(clampRect({ x: -20, y: 295, w: 60, h: 14 }, { width: 412, height: 300 }, 4)).toEqual({ x: 4, y: 282, w: 60, h: 14 });
+  });
+
+  it("the labels are bold text without a box; levels are dashed lines", () => {
+    const shapes = readingShapes(plan(), pane(1100, 500));
+    expect(shapes.some((s) => s.type === "chip")).toBe(false);
+    const c = textRects(shapes).find((s) => s.text === "C")!;
+    expect(c).toMatchObject({ bold: true, top: true });
+    expect(shapes.filter((s) => s.type === "segment" && s.dash === "dashed" && s.x1 === 0).length).toBe(3);
+  });
+});
+
+describe("AMW P13: default zoom", () => {
+  it("frames the counted structure: a few bars before the first degree-0 label to the last bar", () => {
+    expect(defaultZoom(READING, CANDLES, at)).toEqual({ from: S(20 - AMW_POLICY.zoomPadBars), to: S(N - 1) });
+    const early = { ...READING, labels: [{ at: E(1), price: 1, label: "A", degree: 0 }] };
+    expect(defaultZoom(early, CANDLES, at)).toEqual({ from: S(0), to: S(N - 1) });
+    expect(defaultZoom({ ...READING, labels: READING.labels.filter((l) => l.degree === 1) }, CANDLES, at)).toBeNull();
+    expect(defaultZoom(null, CANDLES, at)).toBeNull();
+    expect(defaultZoom(READING, [], at)).toBeNull();
+  });
+});
+
+describe("AMW P13: the bar", () => {
+  const st = (extra: Partial<AmwState> = {}): AmwState => ({ reply: REPLY, loading: false, failed: false, unsupported: false,
+    strip: amwStrip(REPLY, CANDLES), ...extra });
+
+  it("the strip first, details and data notes collapsed, the TD2 toggles", () => {
+    const note = "Some bars are missing: 5 min: futures volume missing on 40 bars.";
+    const html = renderToStaticMarkup(<AmwBar state={st({ reply: { ...REPLY, note } })} show={DEFAULT_AMW_SHOW} onShow={() => undefined}
+      layers={DEFAULT_AMW_LAYERS} onLayers={() => undefined} />);
+    expect(html).toContain('data-testid="amw-strip"');
+    expect(html.indexOf("amw-strip")).toBeLessThan(html.indexOf("amw-note"));
+    expect(html).toContain("Trend down · Wave C forming (B 84%)");
+    expect(html).not.toMatch(/<details[^>]*open/);
+    expect(html).toContain("Larger: down zigzag (1 hour)");
+    for (const t of AMW_READING_TOGGLES) expect(html).toContain(`data-amw-layer="${t.key}"`);
+    expect(html).toContain('data-amw-layer="structure"');
+    expect(html).toMatch(/aria-pressed="false"[^>]*data-amw-layer="structure"/);
+    expect(html).toMatch(/aria-pressed="true"[^>]*data-amw-layer="waves"/);
+    expect(html).not.toContain("amw-chip");
+    const words = html.replace(/<[^>]+>/g, " ");
+    expect(words).not.toMatch(/\b(buy|sell|target|stop[\s-]?loss|SL|engine|flag|tenant)\b/i);
+    const amb = { ...REPLY, reading: AMBIGUOUS };
+    const ambHtml = renderToStaticMarkup(<AmwBar state={st({ reply: amb, strip: amwStrip(amb, CANDLES) })} show={DEFAULT_AMW_SHOW}
+      onShow={() => undefined} />);
+    expect(ambHtml).toContain("zigzag or flat");
+    expect(ambHtml).toContain("AMBIGUOUS · ");
+  });
+
+  it("a reading with labels is not 'Nothing drawn yet' even without drawables", () => {
+    expect(amwStatus(st({ reply: { ...REPLY, drawables: [] } }))).toBeNull();
+    expect(amwStatus(st({ reply: { ...REPLY, drawables: [], reading: null } }))).toBe("Nothing drawn yet");
+  });
+});

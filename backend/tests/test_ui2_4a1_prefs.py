@@ -17,7 +17,11 @@ BASE = "/api/me/prefs"
 CHART_DEFAULTS = {"theme": "app", "grid": False, "candle_colors": None, "indicators": {"volume": True, "rsi": True},
                   "reader_overlay": False, "sd_zones": False,                    # M97 PR-5: the Supply & Demand overlay
                   "sd_overlay": {"style": None, "timeframes": None, "presets": {}, "show_violated": False, "kind": "base", "swap": False},
-                  "timeframe_favourites": ["5min", "15min", "60min", "day"]}
+                  "timeframe_favourites": ["5min", "15min", "60min", "day"],
+                  # AMW P13 (TD2): the AMW A1 reading's layers - the four approved ones on, the rest off
+                  "amw_layers": {"waves": True, "keys": True, "live": True, "next": True, "structure": False, "history": False,
+                                 "sweeps": False, "alt": False, "fib": False, "channels": False, "triangle": False, "setups": False,
+                                 "trade": False}}
 
 
 def _run(coro):
@@ -241,6 +245,18 @@ def test_tf1_timeframe_favourites_round_trip_and_are_validated():
     assert _put(who, {"timeframe_favourites": []}).json()["value"]["timeframe_favourites"] == []
     for bad in (["2min"], ["5min", "5min"], "5min", ["1min", "3min", "5min", "15min", "30min", "60min", "day", "week", "month", "day"]):
         assert _put(who, {"timeframe_favourites": bad}).status_code == 422, bad
+
+
+def test_amw_layers_round_trip_per_user_and_are_validated():
+    """AMW P13 (TD2): the AMW A1 reading's layer toggles are stored per user; a missing key keeps its default."""
+    who, other = _who("amwl"), _who("amwl2")
+    saved = _put(who, {"amw_layers": {"structure": True, "waves": False}})
+    assert saved.status_code == 200, saved.text
+    layers = client.get(BASE, headers=who["headers"]).json()["prefs"]["chart"]["amw_layers"]
+    assert layers == {**CHART_DEFAULTS["amw_layers"], "structure": True, "waves": False}
+    assert client.get(BASE, headers=other["headers"]).json()["prefs"]["chart"]["amw_layers"] == CHART_DEFAULTS["amw_layers"]
+    for bad in ({"waves": "yes"}, {"labels": True}, ["waves"]):
+        assert _put(who, {"amw_layers": bad}, version=1).status_code == 422, bad
 
 
 def test_breakout_settings_round_trip_and_stale_version():

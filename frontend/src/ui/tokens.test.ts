@@ -103,7 +103,7 @@ describe("UI2-0 v2 tokens", () => {
  * each also in the colour-blind variant. Everything is measured against the chart's solid background. */
 // AMW-BOT B3: one token per AMW A1 concept; the red / green pairs move in the colour-blind mode.
 const AMW = ["wave", "wave-alt", "fib", "channel", "triangle", "setup", "zone-demand", "zone-supply", "structure", "trade-entry", "trade-stop",
-  "trade-target", "divergence"];
+  "trade-target", "divergence", "invalid", "next", "key"];   // AMW P13: the reading's invalidation / next / key colours
 const AMW_CVD = ["zone-demand", "zone-supply", "trade-target", "trade-stop"];
 
 describe("UI2-4b1 chart tokens", () => {

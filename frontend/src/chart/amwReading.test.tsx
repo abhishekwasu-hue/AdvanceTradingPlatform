@@ -81,6 +81,15 @@ describe("AMW P13: zones, strip and words", () => {
     expect(pickZones(DRAWABLES.filter((d) => !/fresh|tested/i.test(d.label ?? "")), LAST)).toEqual({ above: null, below: null });
   });
 
+  it("owner G0 round 2: a zone beyond the invalidation is not offered (the count would be void there)", () => {
+    const below = pickZones(DRAWABLES, LAST, LAST - 12);           // invalidation under the price, above "Demand fresh"'s middle
+    expect(below.below).toBeNull();                                 // both live demand zones lie beyond it
+    expect(below.above?.drawable.label).toBe("Supply fresh");
+    const above = pickZones(DRAWABLES, LAST, LAST + 9);            // invalidation over the price: no supply beyond it
+    expect(above.above).toBeNull();
+    expect(above.below?.drawable.label).toBe("Demand fresh");
+  });
+
   it("prices in Indian grouping, an index without decimals", () => {
     expect(levelText(23593.4, true)).toBe("23,593");
     expect(levelText(123456.75, true)).toBe("1,23,457");
@@ -115,13 +124,12 @@ describe("AMW P13: zones, strip and words", () => {
 });
 
 describe("AMW P13: what is drawn by default (TD1 / TD2)", () => {
-  it("the count, the invalidation, two Next lines, key prices, two zones, the last BOS / CHoCH - no HH / HL / LH / LL text", () => {
+  it("the count, the invalidation, two Next lines, key prices, two zones - no HH / HL / LH / LL / BOS / CHoCH / MSS text", () => {
     const p = plan();
     const words = p.labels.map((l) => l.text);
     expect(words).toEqual(expect.arrayContaining(["(0)", "A", "B", "C", "i", "ii", "iii", "iv"]));
     expect(words).not.toEqual(expect.arrayContaining(["HH"]));
-    for (const w of ["HH", "HL", "LH", "LL", "EQH", "sweep", "BOS", "alt C?"]) expect(words).not.toContain(w);
-    expect(words).toContain("CHoCH");                                                         // only the last break
+    for (const w of ["HH", "HL", "LH", "LL", "EQH", "sweep", "BOS", "CHoCH", "MSS", "alt C?"]) expect(words).not.toContain(w);   // owner G0 round 2
     expect(p.levels.map((l) => l.text)).toEqual(["Invalid 1,023", "Next 941", "Next 939"]);
     expect(p.levels[0].color).toBe(PALETTE.invalid);
     expect(p.levels[1].color).toBe(PALETTE.next);

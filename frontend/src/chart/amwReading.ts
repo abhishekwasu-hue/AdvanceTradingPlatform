@@ -127,7 +127,6 @@ const seconds = (iso: string) => Math.floor(Date.parse(iso) / 1000);
 // --- TD1.3: the zones ------------------------------------------------------------------------------------------------------
 
 const ENDED = /swap|dead|broken/i;
-const BREAK = /^(BOS|CHOCH|MSS)\b/i;
 const SWEEP = /sweep/i;
 
 export interface AmwZone { side: "S" | "D"; low: number; high: number; start: string; end: string; drawable: AmwDrawable }
@@ -143,11 +142,14 @@ function zoneOf(d: AmwDrawable): AmwZone {
            end: times[times.length - 1], drawable: d };
 }
 
-/** TD1.3: the nearest live zone above and the nearest below the last price (a zone holding the price goes by its middle). */
-export function pickZones(drawables: readonly AmwDrawable[], last: number | null): { above: AmwZone | null; below: AmwZone | null } {
+/** TD1.3: the nearest live zone above and the nearest below the last price (a zone holding the price goes by its middle).
+ * Owner G0 round 2 ("Default yes"): a zone beyond the count's invalidation (on its far side from the price) is not offered -
+ * by the time the price reached it, the count would already be void. */
+export function pickZones(drawables: readonly AmwDrawable[], last: number | null, invalidation: number | null = null): { above: AmwZone | null; below: AmwZone | null } {
   if (last == null || !Number.isFinite(last)) return { above: null, below: null };
-  const live = drawables.filter(isLiveZone).map(zoneOf);
   const mid = (z: AmwZone) => (z.low + z.high) / 2;
+  const beyond = (z: AmwZone) => invalidation != null && Number.isFinite(invalidation) && (mid(z) - invalidation) * (last - invalidation) < 0;
+  const live = drawables.filter(isLiveZone).map(zoneOf).filter((z) => !beyond(z));
   const above = live.filter((z) => mid(z) > last).sort((a, b) => Math.max(0, a.low - last) - Math.max(0, b.low - last) || a.low - b.low)[0] ?? null;
   const below = live.filter((z) => mid(z) <= last).sort((a, b) => Math.max(0, last - a.high) - Math.max(0, last - b.high) || b.high - a.high)[0] ?? null;
   return { above, below };
@@ -289,17 +291,7 @@ export function readingPlan(input: PlanInput): AmwPlan {
       }
     }
   }
-  const breaks = drawables.filter((d) => d.concept === "structure" && BREAK.test(d.label ?? "") && d.points.length);
-  const lastBreak = breaks.length ? breaks.reduce((a, b) => (at(b.points[0].at) >= at(a.points[0].at) ? b : a)) : null;
-  if (show.keys && lastBreak) {
-    const p0 = lastBreak.points[0], t0 = at(p0.at);
-    const t1 = lastBreak.points.length > 1 ? at(lastBreak.points[lastBreak.points.length - 1].at) : Math.min(lastTime, t0 + policy.breakBars * step);
-    if (Number.isFinite(t0) && Number.isFinite(t1)) {
-      plan.lines.push({ t1: t0, p1: p0.price, t2: Math.max(t1, t0), p2: p0.price, color: palette.structure, width: 1, dash: "solid" });
-      label({ text: (lastBreak.label ?? "").split(/\s+/)[0], tier: TIER.core, kind: "point", time: t0, price: p0.price, position: "above",
-              color: palette.structure, scale: policy.degree1Scale });
-    }
-  }
+  // Owner G0 round 2 ("Default yes"): no BOS / CHoCH / MSS text by default; breaks only with Structure labels (TD2).
   // the latest RSI divergence (it goes with the layer, as before)
   const divs = drawables.filter((d) => d.concept === "divergence" && d.points.length >= 2);
   const lastDiv = divs.length ? divs.reduce((a, b) => (at(b.points[b.points.length - 1].at) >= at(a.points[a.points.length - 1].at) ? b : a)) : null;
@@ -309,7 +301,7 @@ export function readingPlan(input: PlanInput): AmwPlan {
   }
 
   // TD1.3 zones: the nearest live one above / below the last price; the rest only with Zone history (faded)
-  const zones = input.zones ?? pickZones(drawables, candles[candles.length - 1].close);
+  const zones = input.zones ?? pickZones(drawables, candles[candles.length - 1].close, r.invalidation);
   const picked = new Set([zones.above?.drawable, zones.below?.drawable].filter(Boolean));
   if (show.live) {
     for (const z of [zones.above, zones.below]) {
@@ -333,7 +325,6 @@ export function readingPlan(input: PlanInput): AmwPlan {
   for (const d of drawables) {
     if (!d.points.length) continue;
     if (d.concept === "structure") {
-      if (d === lastBreak && show.keys) continue;
       const sweep = SWEEP.test(d.label ?? "");
       if (sweep ? !show.sweeps : !show.structure) continue;
       shapesOf(d, palette.structure, sweep ? TIER.sweep : TIER.structure);

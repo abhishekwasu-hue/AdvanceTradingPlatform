@@ -209,7 +209,7 @@ export function amwStrip(reply: AmwReply | null, candles: readonly Pick<ChartBar
   const reading = reply?.on && isAmwReading(reply.reading) ? reply.reading : null;
   if (!reply || !reading) return null;
   const last = candles.length ? candles[candles.length - 1].close : null;
-  return stripOf(reading, pickZones(reply.drawables, last), (p) => levelText(p, index));
+  return stripOf(reading, pickZones(reply.drawables, last, reading.invalidation), (p) => levelText(p, index));
 }
 
 /** B4: the RSI pane with the owner's own period and the engine's divergence lines on it, as study lines of one pane

@@ -9,8 +9,12 @@ GET /api/charts/layers/amw-a1?symbol=NIFTY&exchange=NSE&timeframe=5m
   * One engine read per (organisation, user, symbol, timeframe, last closed bar); a newer closed bar reads again.
   * The answer carries only the drawables of the chart's own timeframe (areas / bases / timeframes never merged), as
     plain JSON, and the owner's `rsi_period` from his AMW A1 settings (None when he has not set one - never assumed).
-  * Flag `amw_a1_bot` off, engine absent, a timeframe the engine does not read, incomplete data or a failing read: an
-    empty answer with a short plain reason (never an error page).
+  * Flag `amw_a1_bot` off, engine absent, no bars to read or a failing read: an empty answer with a short plain reason
+    (never an error page). A timeframe the engine does not read: the timeframes it counts on, in plain words (owner 5 Dec:
+    never a refusal). Missing bars never stop the count (owner 5 Dec): the engine reads what is there and the gaps come
+    as a short data `note` beside the drawing.
+
+GET /api/charts/layers/amw-a1/timeframes - the timeframes AMW A1 counts on with the organisation's settings (no read).
 Settings source: the organisation's AMW A1 runner settings (platform control `SETTINGS_KEY`, the signal engine runner's
 shape: user_id, symbols, windows, engine_settings). Labels pass the signals-not-advice word check (`language.is_clean`);
 a label that fails it is left out (the shape stays). Never in an answer: model ids, instance ids, evidence, the
@@ -50,9 +54,12 @@ MAX_DRAWABLES = 400
 # Short plain reasons (labels, never developer text).
 OFF = "AMW A1 is off"
 ABSENT = "AMW A1 is not available"
-NOT_READ = "AMW A1 does not read this timeframe"
+NOT_READ = "AMW A1 counts on"                        # + its timeframes in plain words (owner 5 Dec: not a refusal)
 NO_BARS = "Waiting for closed bars"
-GAPS = "Not drawn: some bars are missing"            # + the gaps in plain words (owner 4 Dec: say what is missing)
+GAPS = "Some bars are missing"                       # + the gaps in plain words (owner 4 Dec: say what is missing); a note only
+NEEDS = "Needs more bars"                            # + which: nothing to read at all (the count cannot start)
+TF_WORDS = {"1m": "1 min", "3m": "3 min", "5m": "5 min", "15m": "15 min", "30m": "30 min", "1h": "1 hour", "4h": "4 hours",
+            "1d": "Daily", "1w": "Weekly"}
 MAX_GAPS_SHOWN = 2
 NOT_NOW = "AMW A1 could not be read just now"
 
@@ -150,9 +157,17 @@ def drawables_of(result: Any, tf: str) -> list[dict[str, Any]]:
 
 
 def answer(*, on: bool, tf: str, reason: str | None = None, as_of: str | None = None, rsi: int | None = None,
-           timeframes: Sequence[str] = (), drawables: Sequence[Mapping[str, Any]] = ()) -> dict[str, Any]:
+           timeframes: Sequence[str] = (), drawables: Sequence[Mapping[str, Any]] = (), note: str | None = None) -> dict[str, Any]:
     return {"schema": SCHEMA, "on": on, "reason": reason, "timeframe": tf, "as_of": as_of, "rsi_period": rsi,
-            "timeframes": list(timeframes), "drawables": list(drawables)}
+            "timeframes": list(timeframes), "drawables": list(drawables), "note": note}
+
+
+def counts_on(timeframes: Sequence[str]) -> str:
+    """'AMW A1 counts on 5 min, 15 min and 1 hour' - the engine's timeframes in plain words."""
+    words = [TF_WORDS.get(t, t) for t in timeframes]
+    if not words:
+        return NOT_READ.replace(" counts on", " has no timeframe set")
+    return f"{NOT_READ} " + (words[0] if len(words) == 1 else ", ".join(words[:-1]) + " and " + words[-1])
 
 
 # --- the read -------------------------------------------------------------------------------------------------------------
@@ -181,11 +196,11 @@ async def build(session: AsyncSession, user: User, cfg: Any, watch: Any, timefra
     return built.request, tuple(built.gaps)
 
 
-def gaps_reason(gaps: Sequence[Any]) -> str:
-    """The blocking gaps in plain words: the first MAX_GAPS_SHOWN of them and how many more (labels, no ids)."""
+def gaps_reason(gaps: Sequence[Any], head: str = GAPS) -> str:
+    """The gaps in plain words: the first MAX_GAPS_SHOWN of them and how many more (labels, no ids)."""
     lines = [str(g.text).rstrip(".") for g in gaps[:MAX_GAPS_SHOWN]]
     more = len(gaps) - len(lines)
-    return f"{GAPS}: " + "; ".join(lines) + (f" (and {more} more)" if more > 0 else "") + "."
+    return f"{head}: " + "; ".join(lines) + (f" (and {more} more)" if more > 0 else "") + "."
 
 
 async def layer(session: AsyncSession, user: User, symbol: str, exchange: str, tf: str, now: datetime | None = None) -> dict[str, Any]:
@@ -205,18 +220,16 @@ async def layer(session: AsyncSession, user: User, symbol: str, exchange: str, t
     rsi = rsi_period(settings)
     timeframes = engine_timeframes(engine, settings)
     if tf not in timeframes or tf not in TIMEFRAMES:
-        return answer(on=True, tf=tf, reason=NOT_READ, rsi=rsi, timeframes=timeframes)
+        return answer(on=True, tf=tf, reason=counts_on(timeframes), rsi=rsi, timeframes=timeframes)
     name = " ".join(symbol.strip().upper().split())
     watch = R.Watch(key=lake_key(name), exchange=exchange.strip().upper() or "NSE", broker_symbol=name, name=name)
     try:
         request, gaps = await build(session, user, cfg, watch, timeframes, tf, now)
     except Exception:  # noqa: BLE001 - no reading now; the chart stays as it is
         return answer(on=True, tf=tf, reason=NOT_NOW, rsi=rsi, timeframes=timeframes)
-    if gaps:
-        return answer(on=True, tf=tf, reason=gaps_reason(gaps), as_of=_iso(request.as_of) if request is not None else None,
-                      rsi=rsi, timeframes=timeframes)
-    if request is None:
-        return answer(on=True, tf=tf, reason=NO_BARS, rsi=rsi, timeframes=timeframes)
+    if request is None:                                  # no closed bar to read at all: the count cannot start
+        return answer(on=True, tf=tf, reason=gaps_reason(gaps, NEEDS) if gaps else NO_BARS, rsi=rsi, timeframes=timeframes)
+    note = gaps_reason(gaps) if gaps else None           # owner 5 Dec: missing bars never stop the count - a note beside it
     as_of = _iso(request.as_of)
     key = (user.tenant_id, user.id, watch.key, tf, as_of, json.dumps(settings, sort_keys=True, default=str))
     hit = _CACHE.get(key)
@@ -229,15 +242,29 @@ async def layer(session: AsyncSession, user: User, symbol: str, exchange: str, t
         return answer(on=True, tf=tf, reason=NOT_NOW, as_of=as_of, rsi=rsi, timeframes=timeframes)
     if not isinstance(result, EngineResult) or result.interface != INTERFACE_VERSION:
         return answer(on=True, tf=tf, reason=NOT_NOW, as_of=as_of, rsi=rsi, timeframes=timeframes)
-    if result.data_problems:
+    if result.data_problems:                             # a timeframe the engine needs has no bars at all
         missing = ", ".join(" ".join(str(t).replace(":", " ").replace("_", " ").split()) for t in result.data_problems[:MAX_GAPS_SHOWN])
-        return answer(on=True, tf=tf, reason=f"{GAPS}: {missing}.", as_of=as_of, rsi=rsi, timeframes=timeframes)
-    out = answer(on=True, tf=tf, as_of=as_of, rsi=rsi, timeframes=timeframes, drawables=drawables_of(result, tf))
+        return answer(on=True, tf=tf, reason=f"{NEEDS}: {missing}.", as_of=as_of, rsi=rsi, timeframes=timeframes, note=note)
+    out = answer(on=True, tf=tf, as_of=as_of, rsi=rsi, timeframes=timeframes, drawables=drawables_of(result, tf), note=note)
     _CACHE[key] = (time.monotonic() + CACHE_SECONDS, out)
     _CACHE.move_to_end(key)
     while len(_CACHE) > CACHE_SIZE:
         _CACHE.popitem(last=False)
     return out
+
+
+@router.get("/amw-a1/timeframes", dependencies=[Depends(rate_limited)])
+async def amw_a1_timeframes(session: AsyncSession = Depends(get_session), user: User = Depends(get_current_user)) -> dict[str, Any]:
+    """The timeframes AMW A1 counts on with the organisation's settings, in plain words too (no engine read)."""
+    from app.amw_a1 import loader
+    if not await bot_on(session, user.tenant_id):
+        return {"on": False, "timeframes": [], "text": OFF}
+    engine = loader.load()
+    if engine is None:
+        return {"on": False, "timeframes": [], "text": ABSENT}
+    cfg = await runner_settings(session, user)
+    tfs = engine_timeframes(engine, dict(cfg.engine_settings))
+    return {"on": True, "timeframes": list(tfs), "text": counts_on(tfs)}
 
 
 @router.get("/amw-a1", dependencies=[Depends(rate_limited)])
@@ -251,4 +278,4 @@ async def amw_a1_layer(symbol: str = Query(..., min_length=1, max_length=60), ex
 
 
 __all__ = ["router", "FLAG", "SETTINGS_KEY", "SCHEMA", "bot_on", "stored_settings", "runner_settings", "rsi_period",
-           "engine_timeframes", "drawable_json", "drawables_of", "answer", "build", "layer", "cache_clear"]
+           "engine_timeframes", "drawable_json", "drawables_of", "answer", "counts_on", "build", "layer", "cache_clear"]

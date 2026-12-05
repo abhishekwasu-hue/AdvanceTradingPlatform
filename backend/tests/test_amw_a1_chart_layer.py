@@ -187,8 +187,10 @@ def test_a_timeframe_the_engine_does_not_read(org):
     fake, _, tenant_id, a, _ = org
     _run(_flag(AC.FLAG, False, [tenant_id]))
     out = _layer(a, tf="1d")
-    assert out["on"] is True and out["reason"] == AC.NOT_READ and out["drawables"] == [] and not fake.requests
+    assert out["on"] is True and out["drawables"] == [] and not fake.requests
     assert out["timeframes"] == ["1h", "15m", "5m"]
+    assert out["reason"] == "AMW A1 counts on 1 hour, 15 min and 5 min"              # owner 5 Dec: its timeframes, not a refusal
+    assert "not" not in out["reason"].lower() and "cannot" not in out["reason"].lower()
 
 
 def test_rsi_period_from_his_settings_never_assumed(org):
@@ -207,7 +209,7 @@ def test_data_problems_and_a_failing_read_are_empty(org, monkeypatch):
     fake, _, tenant_id, a, _ = org
     _run(_flag(AC.FLAG, False, [tenant_id]))
     monkeypatch.setattr(fake, "read", lambda r: c.EngineResult(interface=1, version="x", data_problems=("missing_bars:5m",)))
-    assert _layer(a)["reason"] == f"{AC.GAPS}: missing bars 5m."            # owner 4 Dec: what is missing, not "waiting"
+    assert _layer(a)["reason"] == f"{AC.NEEDS}: missing bars 5m."           # a needed frame with no bars at all: said in words
 
     def boom(r):
         raise RuntimeError("x")
@@ -230,8 +232,9 @@ def test_the_route_needs_a_user_and_a_known_timeframe(org):
 
 
 def test_reasons_are_plain_words():
-    for reason in (AC.OFF, AC.ABSENT, AC.NOT_READ, AC.NO_BARS, AC.NOT_NOW):
-        assert is_clean(reason) and "engine" not in reason.lower() and len(reason) < 40
+    for reason in (AC.OFF, AC.ABSENT, AC.NO_BARS, AC.NOT_NOW, AC.counts_on(("1h", "15m", "5m")), AC.counts_on(("1d",)), AC.counts_on(())):
+        assert is_clean(reason) and "engine" not in reason.lower() and len(reason) < 60
+    assert AC.counts_on(("1d",)) == "AMW A1 counts on Daily"
 
 
 def test_the_real_build_with_no_stored_bars_reads_nothing(org, monkeypatch):
@@ -246,14 +249,15 @@ def test_the_real_build_with_no_stored_bars_reads_nothing(org, monkeypatch):
         return tenant_id
     monkeypatch.setattr(phase0_lock, "owner_tenant_id", owner_is)               # still the owner's organisation
     out = _layer(a)
-    assert out["on"] is True and out["drawables"] == [] and (out["reason"].startswith(AC.GAPS) or out["reason"] == AC.NOT_NOW) and not fake.requests
+    assert out["on"] is True and out["drawables"] == [] and (out["reason"].startswith(AC.NEEDS) or out["reason"] in (AC.NO_BARS, AC.NOT_NOW)) and not fake.requests
 
 
 def test_the_missing_data_is_named_not_waiting(org, monkeypatch):
-    """Owner 4 Dec ("market is closed, bars close every 5 / 15 minutes, yet it says waiting for closed bars"): blocking
-    gaps are said in plain words - which timeframe and what is missing - never as "waiting"."""
+    """Owner 4 Dec ("market is closed, bars close every 5 / 15 minutes, yet it says waiting for closed bars"): gaps are
+    said in plain words - which timeframe and what is missing - never as "waiting". Owner 5 Dec ("not counting because
+    bars are missing is wrong"): the count is still read and drawn; the gaps are a note beside it, not a block."""
     from app.engine_provider import frames as F
-    _, _, tenant_id, a, _ = org
+    fake, _, tenant_id, a, _ = org
     _run(_flag(AC.FLAG, False, [tenant_id]))
     gaps = (F.DataGap("NIFTY", "5m", F.MISSING_FUTURES_VOLUME, 40), F.DataGap("NIFTY", "1h", F.MISSING_BARS, 3),
             F.DataGap("NIFTY", "1d", F.MISSING_SOURCE, 0))
@@ -262,13 +266,33 @@ def test_the_missing_data_is_named_not_waiting(org, monkeypatch):
         return Req(T2), gaps
     monkeypatch.setattr(AC, "build", gappy)
     out = _layer(a)
-    assert out["reason"] == ("Not drawn: some bars are missing: NIFTY 5m: futures volume missing on 40 bars; "
-                             "NIFTY 1h: 3 bars missing (and 1 more).")
-    assert out["drawables"] == [] and out["as_of"] is not None and AC.NO_BARS not in out["reason"]
-    assert is_clean(out["reason"]) and "engine" not in out["reason"].lower()
+    assert out["note"] == ("Some bars are missing: NIFTY 5m: futures volume missing on 40 bars; "
+                           "NIFTY 1h: 3 bars missing (and 1 more).")
+    assert out["reason"] is None and len(out["drawables"]) == 4 and fake.requests      # drawn with the bars that are there
+    assert out["as_of"] is not None and is_clean(out["note"]) and "engine" not in out["note"].lower()
+
+    async def nothing(session, user, cfg, watch, timeframes, tf, now):
+        return None, gaps
+    monkeypatch.setattr(AC, "build", nothing)
+    AC.cache_clear()
+    out = _layer(a)
+    assert out["reason"].startswith(f"{AC.NEEDS}: NIFTY 5m") and out["drawables"] == []      # no bar at all to read
 
     async def none_closed(session, user, cfg, watch, timeframes, tf, now):
         return None, ()
     monkeypatch.setattr(AC, "build", none_closed)
     AC.cache_clear()
     assert _layer(a)["reason"] == AC.NO_BARS                                      # only when no bar has closed at all
+
+
+def test_the_timeframes_route_names_them_without_a_read(org):
+    from tests.test_phase_l_ai import _owner
+    fake, seen, tenant_id, _, _ = org
+    assert client.get("/api/charts/layers/amw-a1/timeframes").status_code == 401
+    headers, me = _owner(f"amwtf-route-{datetime.now().timestamp()}@example.com")
+    seen["owner"]["id"] = me["tenant_id"]
+    _run(_flag(AC.FLAG, False, [me["tenant_id"]]))
+    r = client.get("/api/charts/layers/amw-a1/timeframes", headers=headers)
+    assert r.status_code == 200, r.text
+    assert r.json() == {"on": True, "timeframes": ["1h", "15m", "5m"], "text": "AMW A1 counts on 1 hour, 15 min and 5 min"}
+    assert not fake.requests

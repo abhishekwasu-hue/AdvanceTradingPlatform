@@ -36,7 +36,11 @@ export interface AmwDrawable {
 export interface AmwReply {
   schema?: string; on: boolean; reason: string | null; timeframe: string; as_of: string | null; rsi_period: number | null;
   timeframes: string[]; drawables: AmwDrawable[];
+  /** Missing bars said in plain words beside the drawing - never a block (owner 5 Dec). */
+  note?: string | null;
 }
+/** The timeframes AMW A1 counts on with the organisation's settings ("AMW A1 counts on 1 hour, 15 min and 5 min"). */
+export interface AmwCounts { on: boolean; timeframes: string[]; text: string }
 
 /** The sub-toggles, in the order the owner listed them. */
 export const AMW_TOGGLES = [
@@ -91,6 +95,7 @@ export function amwTimeframe(tf: TimeframeId): string | null {
 export const amwApi = {
   layer: (q: { symbol: string; exchange: string; timeframe: string }) =>
     request<AmwReply>(`/charts/layers/amw-a1?${new URLSearchParams({ symbol: q.symbol, exchange: q.exchange, timeframe: q.timeframe }).toString()}`),
+  timeframes: () => request<AmwCounts>("/charts/layers/amw-a1/timeframes"),
 };
 
 const TF_SECONDS: Record<string, number> = { "1m": 60, "3m": 180, "5m": 300, "15m": 900, "30m": 1800, "1h": 3600, "1d": 86_400 };
@@ -198,7 +203,9 @@ export function amwStudies(reply: AmwReply | null, candles: readonly Pick<ChartB
   return out;
 }
 
-export interface AmwState { reply: AmwReply | null; loading: boolean; failed: boolean; unsupported: boolean }
+export interface AmwState { reply: AmwReply | null; loading: boolean; failed: boolean; unsupported: boolean; counts?: AmwCounts | null }
+
+type AmwApi = Pick<typeof amwApi, "layer"> & Partial<Pick<typeof amwApi, "timeframes">>;
 
 function chartRoot(): Element | null {
   if (typeof document === "undefined") return null;
@@ -206,12 +213,22 @@ function chartRoot(): Element | null {
 }
 
 export function useAmwLayer(args: { engine: LightweightEngine | null; symbol: string; exchange: string; timeframe: TimeframeId;
-  candles: readonly ChartBar[]; on: boolean; show: AmwShow; theme?: string }, api: Pick<typeof amwApi, "layer"> = amwApi): AmwState {
+  candles: readonly ChartBar[]; on: boolean; show: AmwShow; theme?: string }, api: AmwApi = amwApi): AmwState {
   const { engine, symbol, exchange, timeframe, candles, on, show, theme } = args;
   const [reply, setReply] = useState<AmwReply | null>(null);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [counts, setCounts] = useState<AmwCounts | null>(null);
   const tf = amwTimeframe(timeframe);
+  useEffect(() => {                                  // which timeframes it counts on - read once while the layer is on
+    if (!on || !api.timeframes) return undefined;
+    let live = true;
+    api.timeframes().then(
+      (r) => { if (live) setCounts(r && Array.isArray(r.timeframes) && typeof r.text === "string" ? r : null); },
+      () => { if (live) setCounts(null); },
+    );
+    return () => { live = false; };
+  }, [api, on]);
   const closed = candles.filter((c) => !c.forming);
   const newest = closed.length ? closed[closed.length - 1].timestamp : "";
   useEffect(() => {
@@ -243,15 +260,15 @@ export function useAmwLayer(args: { engine: LightweightEngine | null; symbol: st
     for (const s of studies) engine.setStudy(s.id, s.line);
     return () => { for (const s of studies) engine.setStudy(s.id, null); };
   }, [engine, studies]);
-  return { reply, loading, failed, unsupported: on && !tf };
+  return { reply, loading, failed, unsupported: on && !tf, counts };
 }
 
 const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand";
 
 /** The short status label under the chart (labels only, PROSE-2), or null when the drawing is shown. */
 export function amwStatus(state: AmwState): string | null {
-  const { reply, loading, failed, unsupported } = state;
-  if (unsupported) return "Not on this timeframe";
+  const { reply, loading, failed, unsupported, counts } = state;
+  if (unsupported) return counts?.on && counts.timeframes.length ? countsOn(counts) : "Counts on its own timeframes";
   if (loading && !reply) return "Loading";
   if (failed) return "Not available now";
   if (reply && reply.reason) return reply.reason;
@@ -259,16 +276,26 @@ export function amwStatus(state: AmwState): string | null {
   return null;
 }
 
+/** "Counts on 1 hour, 15 min and 5 min" - the header already names AMW A1. */
+export function countsOn(counts: AmwCounts): string {
+  return counts.text.replace(/^AMW A1 counts on/, "Counts on");
+}
+
 export function AmwBar({ state, show, onShow }: { state: AmwState; show: AmwShow; onShow: (next: AmwShow) => void }) {
-  const status = amwStatus(state);
+  const raw = amwStatus(state);
+  const status = raw ? raw.replace(/^AMW A1 counts on/, "Counts on") : raw;
+  const counts = state.counts?.on && state.counts.timeframes.length ? countsOn(state.counts) : null;
+  const note = state.reply?.on && !state.reply.reason ? state.reply.note ?? null : null;
   const period = state.reply?.on ? state.reply.rsi_period : null;
   return (
     <section aria-label={AMW_LABEL} data-testid="amw-bar" className="border-t border-subtle px-space-3 py-space-2 text-t13">
       <div className="flex flex-wrap items-center gap-x-space-3 gap-y-space-1">
         <h3 className="text-t13 font-semibold text-fg">{AMW_LABEL}</h3>
         {period ? <span data-testid="amw-rsi" className="text-t12 text-fg-muted tabular-nums">RSI {period}</span> : null}
+        {counts && counts !== status ? <span data-testid="amw-counts" className="text-t12 text-fg-muted">{counts}</span> : null}
         {status && <span role="status" className="text-t12 text-fg-muted">{status}</span>}
       </div>
+      {note ? <p data-testid="amw-note" className="mt-space-1 text-t12 text-fg-muted">{note}</p> : null}
       <div className="mt-space-1 flex flex-wrap gap-space-1" role="group" aria-label="Show">
         {AMW_TOGGLES.map((t) => (
           <button key={t.key} type="button" aria-pressed={show[t.key]} data-amw-toggle={t.key} onClick={() => onShow({ ...show, [t.key]: !show[t.key] })}

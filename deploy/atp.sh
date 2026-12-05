@@ -3032,7 +3032,7 @@ cmd_import_trade_data() {
 }
 
 # Order 15 (AMW vision round 2 re-proof): N vision reads per instrument (default 3; NIFTY and SENSEX) on fresh closed bars,
-# a live option chain snapshot and the owner's own settings, in a one-off backend container (app/amw_a1/vision_proof.py).
+# a live option chain snapshot and the owner's own settings, in a one-off backend container (app/amw_vision/proof.py).
 # The private prompt files come from the read-only trade-data checkout (folder amw_vision, mounted read-only). Nothing is
 # sent to Telegram, nothing is stored in the track record, no order is placed; each read counts against the owner's own
 # AI key caps. Output: $ATP_DIR/state/vision-proof-<stamp> and a .tar.gz of it. Pushed to the private data repository
@@ -3055,10 +3055,10 @@ cmd_vision_proof() {
   fi
   [ -d "$dir/amw_vision/prompts" ] || die "the private data has no amw_vision/prompts folder at $(env_get ATP_TRADE_DATA_REF)" 10
   stamp="$(date -u +%Y%m%dT%H%MZ)"; out="$ATP_DIR/state/vision-proof-$stamp"
-  mkdir -p "$out" && chmod 777 "$out" || die "could not create $out" 1
+  { mkdir -p "$out" && chmod 777 "$out"; } || die "could not create $out" 1
   step "vision proof: $runs reads per instrument (several minutes each)"
   dc run --rm --no-deps -T -v "$dir/amw_vision:/amw_vision:ro" -e AMW_VISION_DIR=/amw_vision -v "$out:/out" backend \
-    python -m app.amw_a1.vision_proof --runs "$runs" --out /out || rc=$?
+    python -m app.amw_vision.proof --runs "$runs" --out /out || rc=$?
   case "$rc" in
     0) ;;
     2) exit 2 ;;            # it printed why (no owner / broker session / AI key / private package)

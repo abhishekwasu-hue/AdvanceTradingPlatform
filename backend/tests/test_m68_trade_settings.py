@@ -136,8 +136,10 @@ def test_the_namespace_is_read_by_one_order_path_reader():
     # read them. It places, blocks or changes no order on the server and reads no value to trade.
     # AMW-BOT B6: app/amw_bot/page.py reads only the Options section's choice LABELS (to offer the same words on the bot
     # page form) - no stored value, places / blocks / changes nothing.
+    # Order 15: app/amw_vision/proof.py reads his saved values (saved_values) only to write them, as stored, into the
+    # vision read's "owner settings" text ("not given" when unreadable) - read-only; places / blocks / changes nothing.
     assert sorted(out.split()) == ["app/ai/copilot_chat.py", "app/ai/tools/my_data.py", "app/ai/tools/options_kit.py", "app/ai/watch.py",
-                                   "app/amw_bot/page.py",
+                                   "app/amw_bot/page.py", "app/amw_vision/proof.py",
                                    "app/charts/workspace_watch.py", "app/execution/automation.py", "app/execution/exit_settings.py", "app/execution/order_defaults.py",
                                    "app/execution/position_size.py", "app/instruments/option_defaults.py", "app/main.py", "app/me/prefs.py",
                                    "app/me/trade_settings.py", "app/options_builder/routes.py", "app/paper/paper_settings.py",

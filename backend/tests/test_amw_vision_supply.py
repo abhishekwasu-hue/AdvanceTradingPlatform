@@ -4,8 +4,8 @@ from __future__ import annotations
 from datetime import date
 from types import SimpleNamespace
 
-from app.amw_a1 import vision_proof
-from app.amw_a1 import vision_r2 as D
+from app.amw_vision import proof as vision_proof
+from app.amw_vision import supply as D
 
 
 def test_parse_vision_defaults_when_nothing_stored():

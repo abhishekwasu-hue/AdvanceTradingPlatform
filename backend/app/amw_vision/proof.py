@@ -3,7 +3,7 @@ the data once (the runner's closed bars, a live option chain snapshot, the owner
 makes N vision reads on that same data and writes every answer, chart, message text and the inputs to --out. It sends
 nothing to Telegram (sends stay OFF until the owner's APPROVED), stores nothing in the track record and places no order.
 
-python -m app.amw_a1.vision_proof --out /out [--runs 3] [--instruments NIFTY SENSEX]
+python -m app.amw_vision.proof --out /out [--runs 3] [--instruments NIFTY SENSEX]
 Exit codes: 0 done, 2 not configured (no owner / broker session / AI key / private files), 1 failed.
 """
 from __future__ import annotations
@@ -72,8 +72,8 @@ async def run(out: Path, runs: int, instruments: list[str]) -> int:
     from atp_private.amw_vision.inputs import counts_line
 
     from app.ai import byok
-    from app.amw_a1 import vision_r2 as D
     from app.amw_a1.chart import stored_settings
+    from app.amw_vision import supply as D
     from app.db.session import _session_factory
     from app.me.trade_settings import saved_values
     from app.workers.amw_a1_bot import bot_values
@@ -163,7 +163,7 @@ def main(argv: list[str] | None = None) -> int:
     except ImportError:
         print("vision-proof: the private package (atp_private.amw_vision) is not installed on this host", file=sys.stderr)
         return 2
-    from app.amw_a1.vision_r2 import DEFAULT_INSTRUMENTS
+    from app.amw_vision.supply import DEFAULT_INSTRUMENTS
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     try:

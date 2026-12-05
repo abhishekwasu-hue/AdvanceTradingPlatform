@@ -74,7 +74,7 @@ def _join(parts: Sequence[str]) -> str | None:
 
 
 def owner_settings(trade: Mapping[str, Any], bot: Mapping[str, Any]) -> dict[str, Any]:
-    """The model's settings block from the saved Trade settings (`trade_settings.saved_values`) and the AMW bot settings.
+    """The model's settings block from the saved Trade settings (read by the caller) and the AMW bot settings.
     Only stored values; nothing is filled in. risk_reward: ATP has no such setting -> None ("not given")."""
     def g(k):
         v = trade.get(k)

@@ -96,6 +96,8 @@ README_HISTORY.md. INBOX.md (every instruction, verbatim) and DECISIONS.md are a
 | - | Terminal "Conclusion" panel: one view of chart, OI, positions, orders, his signals and events (20 Nov) | DECISIONS.md 20 Nov (TERM-CON), ../plans/terminal-conclusion-PLAN.md | TERM-CON | merged, flag OFF |
 | - | AMW A1 as a trading bot: PAPER by default, live-chart auto drawing (2 Dec) | ATP_ORDER_AMW_A1_BOT.md | AMW-BOT | plan |
 | - | Vision button on each bot: logic on the chart, AI-annotated chart + plan on Telegram (2 Dec) | ../plans/BOT-VISION-PLAN.md | BOT-VISION | building |
+| - | AMW P13: terminal chart declutter + visible wave count (5 Dec) | ATP_ORDER_AMW_P13.md | AMW-BOT | filed; waits for G0 APPROVED |
+| - | AMW G0: chart gate - Q1-Q6 review before prompts 12 / 13 chart code (5 Dec) | ATP_ORDER_AMW_G0.md | AMW-BOT | waiting for APPROVED |
 | - | OPT-FIT v2: option structures from the AMW A1 reading + Telegram approval (5 Dec; supersedes v1) | ATP_ORDER_OPT_FIT_V2.md | OPT-FIT | queued (after prompt 12; P0 plan) |
 | - | Other projects on the ATP host share its Caddy (5 Nov) | ../deploy/HOSTINGER_RUNBOOK.md 5a | OPS-SHARE | done |
 

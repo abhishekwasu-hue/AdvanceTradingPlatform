@@ -187,3 +187,10 @@ RUN-Q2, RUN-Q3, RUN-Q4 answered by the owner on 14 Nov: moved to docs/archive/OP
 | OF-Q1 | OPT-FIT: LIVE approval from Telegram - (a) web + authenticator only; (b) Telegram Approve for LIVE only after he arms "LIVE approvals from Telegram" once per trading day on the web with his authenticator code, plus a second "Confirm LIVE" tap; (c) Telegram Approve alone. PAPER: Approve alone | (b) | OPT-FIT P5 | default (order) |
 | OF-Q2 | OPT-FIT: IV high / low | ATM IV percentile >= 50 = high (a setting) | OPT-FIT P1 | default (order) |
 | OF-Q3 | OPT-FIT: credit sold-strike placement | First listed strike beyond AMW A1's invalidation; hedge width = his Options Builder setting | OPT-FIT P1 | default (order) |
+
+## AMW-P13: terminal chart declutter (5 Dec, ATP_ORDER_AMW_P13.md; waits for the G0 APPROVED)
+| ID | Question | Default | Where | Status |
+|---|---|---|---|---|
+| P13-Q1 | The count roles (larger / forming), AMBIGUOUS + deciding level, key highs / lows and zone states are not in the provider output today | Add one optional "chart_reading" block to the provider contract (interface stays 1) and fill it in atp-private from the engine's own top-down result; the terminal never computes swings | contract + atp-private | default |
+| P13-Q2 | Policy values (labels_per_100px, mobile value, max_label_chars, min_chart_height) | Desktop 1.5 labels per 100 px, phone 1 per 100 px, 18 characters, 320 px phone chart height; ATP platform settings | frontend chart layer | default |
+| P13-Q3 | TD1.1 says "the selected timeframe": the engine draws a count only on the timeframes it reads (INTRADAY 1h / 15m / 5m) | Other timeframes keep "Counts on ..." until D2 (1D) is decided | AMW layer | default |

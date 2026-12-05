@@ -57,6 +57,7 @@
 #                                                  private store, resumable; then the bars per index per timeframe.
 #                                                  --check: what is missing + the stored vs the broker's last close
 #   /opt/atp/deploy/atp.sh import-trade-data [--check]
+#   /opt/atp/deploy/atp.sh vision-proof [runs]     # order 15 AMW vision re-proof (no sends, no orders); run detached
 #                                                  M71 PL-7: fetches the owner's PRIVATE data repository (its own read-only
 #                                                  deploy key ~/.ssh/trade_data_ro, ATP_TRADE_DATA_REPO / ATP_TRADE_DATA_REF
 #                                                  in .env; only the market-data folders) into ATP_TRADE_DATA_DIR (default
@@ -3030,6 +3031,63 @@ cmd_import_trade_data() {
   esac
 }
 
+# Order 15 (AMW vision round 2 re-proof): N vision reads per instrument (default 3; NIFTY and SENSEX) on fresh closed bars,
+# a live option chain snapshot and the owner's own settings, in a one-off backend container (app/amw_vision/proof.py).
+# The private prompt files come from the read-only trade-data checkout (folder amw_vision, mounted read-only). Nothing is
+# sent to Telegram, nothing is stored in the track record, no order is placed; each read counts against the owner's own
+# AI key caps. Output: $ATP_DIR/state/vision-proof-<stamp> and a .tar.gz of it. Pushed to the private data repository
+# (research/amw_a1/vision_round2/runs/<stamp>/) only when a WRITE deploy key exists (ATP_TRADE_DATA_RW_KEY, default
+# ~/.ssh/trade_data_rw); otherwise the owner sends the .tar.gz. Long (several minutes per read): run it detached.
+cmd_vision_proof() {
+  [ "$(id -u)" != "0" ] || die "run as the deploy user (atp), not root" 2
+  local runs="${1:-3}" rc=0 dir out stamp key ssh_cmd repo tmp
+  case "$runs" in [1-5]) ;; *) die "usage: atp.sh vision-proof [runs 1-5]" 2 ;; esac
+  [ $# -le 1 ] || die "usage: atp.sh vision-proof [runs 1-5]" 2
+  if [ "$DRY_RUN" = "1" ]; then printf 'dry-run: would fetch the private data read-only and run %s vision proof reads per instrument\n' "$runs"; return 0; fi
+  check_tools
+  trade_data_fetch
+  dir="$(trade_data_dir)"
+  if [ -f "$dir/.git/info/sparse-checkout" ] && ! grep -qx '/amw_vision/' "$dir/.git/info/sparse-checkout"; then
+    printf '/amw_vision/\n' >> "$dir/.git/info/sparse-checkout"
+    ssh_cmd="ssh -i $(trade_data_key) -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new"
+    (umask 022 && GIT_SSH_COMMAND="$ssh_cmd" GIT_TERMINAL_PROMPT=0 git -C "$dir" sparse-checkout reapply >/dev/null 2>&1 \
+      && find "$dir/amw_vision" -exec chmod go+rX,go-w {} + 2>/dev/null) || die "could not check out the amw_vision folder" 1
+  fi
+  [ -d "$dir/amw_vision/prompts" ] || die "the private data has no amw_vision/prompts folder at $(env_get ATP_TRADE_DATA_REF)" 10
+  stamp="$(date -u +%Y%m%dT%H%MZ)"; out="$ATP_DIR/state/vision-proof-$stamp"
+  { mkdir -p "$out" && chmod 777 "$out"; } || die "could not create $out" 1
+  step "vision proof: $runs reads per instrument (several minutes each)"
+  dc run --rm --no-deps -T -v "$dir/amw_vision:/amw_vision:ro" -e AMW_VISION_DIR=/amw_vision -v "$out:/out" backend \
+    python -m app.amw_vision.proof --runs "$runs" --out /out || rc=$?
+  case "$rc" in
+    0) ;;
+    2) exit 2 ;;            # it printed why (no owner / broker session / AI key / private package)
+    *) die "the vision proof did not finish (lines above; partial output in $out)" 1 ;;
+  esac
+  tar -czf "$out.tar.gz" -C "$ATP_DIR/state" "vision-proof-$stamp" || die "could not pack $out" 1
+  ok "vision proof written: $out.tar.gz ($(du -h "$out.tar.gz" | cut -f1))"
+  key="${ATP_TRADE_DATA_RW_KEY:-$HOME/.ssh/trade_data_rw}"; repo="$(env_get ATP_TRADE_DATA_REPO)"
+  if [ ! -f "$key" ] || [ -z "$repo" ]; then
+    ok "not pushed (no write key $key): send $out.tar.gz to the owner's session"; return 0
+  fi
+  step "push to the private data repository (research/amw_a1/vision_round2/runs/$stamp)"
+  ssh_cmd="ssh -i $key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new"
+  tmp="$(mktemp -d)"
+  if GIT_SSH_COMMAND="$ssh_cmd" GIT_TERMINAL_PROMPT=0 git clone -q --depth 1 --filter=blob:none --no-checkout "$repo" "$tmp/td" >/dev/null 2>&1 \
+     && git -C "$tmp/td" sparse-checkout set --no-cone /research/amw_a1/vision_round2/ >/dev/null 2>&1 \
+     && GIT_SSH_COMMAND="$ssh_cmd" git -C "$tmp/td" checkout -q >/dev/null 2>&1 \
+     && mkdir -p "$tmp/td/research/amw_a1/vision_round2/runs" \
+     && cp -r "$out" "$tmp/td/research/amw_a1/vision_round2/runs/$stamp" \
+     && git -C "$tmp/td" add --sparse --ignore-removal "research/amw_a1/vision_round2/runs/$stamp" \
+     && git -C "$tmp/td" -c user.name="atp host" -c user.email="atp-host@localhost" commit -q -m "vision round 2 proof $stamp" \
+     && GIT_SSH_COMMAND="$ssh_cmd" GIT_TERMINAL_PROMPT=0 git -C "$tmp/td" push -q origin HEAD >/dev/null 2>&1; then
+    ok "pushed research/amw_a1/vision_round2/runs/$stamp"
+  else
+    ok "push failed (is the write key added to the private data repository?): send $out.tar.gz instead"
+  fi
+  rm -rf "$tmp"
+}
+
 # M62 JN-1 (owner, 30 Oct): the journal's real state (backend app/journal/ops.py), run in the backend container.
 # Read-only: whether discipline_engine is on and for which organisations, the journal rows and manual entries per
 # organisation, the closed trades without a journal row. Counts, organisation ids and names only; no secret is printed.
@@ -3164,6 +3222,7 @@ main() {
     probe-candles)  cmd_probe_candles "$@" ;;
     lake-backfill)  cmd_lake_backfill "$@" ;;
     import-trade-data) cmd_import_trade_data "$@" ;;
+    vision-proof) cmd_vision_proof "$@" ;;
     journal-status) cmd_journal_status "$@" ;;
     journal-backfill) cmd_journal_backfill "$@" ;;
     review-checks)  cmd_review_checks "$@" ;;

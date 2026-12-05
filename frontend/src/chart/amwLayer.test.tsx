@@ -4,7 +4,7 @@ import chartsSource from "./ChartsPageV2.tsx?raw";
 import tokensCss from "../styles/tokens.css?raw";
 import { MENU_ITEMS, isOn, offKey, onCount, toggle } from "./indicatorsModel";
 import { AMW_CONCEPTS, AMW_LAYER_ID, AMW_RSI_GROUP, AMW_TOGGLES, AMW_TOKEN, AmwBar, DEFAULT_AMW_SHOW, LIGHT_ALPHA, TOGGLE_OF, amwLayerData,
-         amwStatus, amwStudies, amwTimeframe, isAmwReply, readAmwPalette, type AmwDrawable, type AmwReply, type AmwState } from "./amwLayer";
+         amwStatus, drawnOn, amwStudies, amwTimeframe, isAmwReply, readAmwPalette, type AmwDrawable, type AmwReply, type AmwState } from "./amwLayer";
 
 /** AMW-BOT B3 / B4: the AMW A1 strategy layer - the server's drawables mapped to the chart's layer data. Made-up bars only. */
 const STEP = 300;                                                            // 5m
@@ -159,13 +159,16 @@ describe("AMW A1 layer: on by default, tokens, words", () => {
     expect(off.match(/Counts on 1 hour/g)?.length).toBe(1);                            // said once, as the status
     expect(off).not.toMatch(/cannot|not on this|does not read/i);
     // owner 5 Dec: missing bars never stop the count - drawn, with the gaps as a note
-    const note = "Some bars are missing: NIFTY 5m: futures volume missing on 40 bars.";
+    const note = "Some bars are missing: 5 min: futures volume missing on 40 bars.";
     const drawn = renderToStaticMarkup(<AmwBar state={st({ reply: { ...REPLY, note } })} show={DEFAULT_AMW_SHOW} onShow={() => undefined} />);
     expect(drawn).toContain(note);
     expect(amwStatus(st({ reply: { ...REPLY, note } }))).toBeNull();
     expect(drawn).not.toContain("Not drawn");
     expect(amwStatus(st({ reply: { ...REPLY, on: false, reason: "AMW A1 is off" } }))).toBe("AMW A1 is off");
     expect(amwStatus(st({ reply: { ...REPLY, drawables: [] } }))).toBe("Nothing drawn yet");
+    // owner 5 Dec screenshot: a 15 min chart with nothing of its own says where the drawing is
+    expect(amwStatus(st({ reply: { ...REPLY, drawables: [], drawn_on: ["1h", "5m"] } }))).toBe("Drawn on 1 hour and 5 min");
+    expect(drawnOn(["1d"])).toBe("Drawn on Daily");
     const words = html.replace(/<[^>]+>/g, " ");
     expect(words).not.toMatch(/\b(buy|sell|target|stop[\s-]?loss|SL|engine|flag|tenant)\b/i);
   });

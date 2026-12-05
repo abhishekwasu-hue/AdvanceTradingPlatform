@@ -156,10 +156,19 @@ def drawables_of(result: Any, tf: str) -> list[dict[str, Any]]:
     return out[:MAX_DRAWABLES]
 
 
+def drawn_on(result: Any, timeframes: Sequence[str]) -> list[str]:
+    """The timeframes the read drew anything on, in the engine's order (owner 5 Dec screenshot: a 15 min chart said
+    "Nothing drawn yet" while the drawing was on 1 hour and 5 min)."""
+    from app.engine_provider.contract import Drawable
+    seen = {d.timeframe for d in getattr(result, "drawables", ()) or () if isinstance(d, Drawable)}
+    return [t for t in timeframes if t in seen] + sorted(seen.difference(timeframes))
+
+
 def answer(*, on: bool, tf: str, reason: str | None = None, as_of: str | None = None, rsi: int | None = None,
-           timeframes: Sequence[str] = (), drawables: Sequence[Mapping[str, Any]] = (), note: str | None = None) -> dict[str, Any]:
+           timeframes: Sequence[str] = (), drawables: Sequence[Mapping[str, Any]] = (), note: str | None = None,
+           drawn: Sequence[str] = ()) -> dict[str, Any]:
     return {"schema": SCHEMA, "on": on, "reason": reason, "timeframe": tf, "as_of": as_of, "rsi_period": rsi,
-            "timeframes": list(timeframes), "drawables": list(drawables), "note": note}
+            "timeframes": list(timeframes), "drawables": list(drawables), "note": note, "drawn_on": list(drawn)}
 
 
 def counts_on(timeframes: Sequence[str]) -> str:
@@ -196,9 +205,23 @@ async def build(session: AsyncSession, user: User, cfg: Any, watch: Any, timefra
     return built.request, tuple(built.gaps)
 
 
+def gap_words(gap: Any) -> str:
+    """One gap without the stored series key (owner 5 Dec screenshot showed "NSE_INDEX:NIFTY50 15m"): the chart is of one
+    symbol already, so only its timeframe in words - "15 min: 1 bar built from incomplete 1-minute bars, at ..."."""
+    text = str(gap.text).rstrip(".")
+    head = f"{gap.symbol} {gap.timeframe}: "
+    return TF_WORDS.get(gap.timeframe, gap.timeframe) + ": " + text[len(head):] if text.startswith(head) else text
+
+
+def problem_words(token: Any) -> str:
+    """An engine data problem ("missing_bars:5m", "missing_15m") in words: "missing bars 5 min"."""
+    parts = " ".join(str(token).replace(":", " ").replace("_", " ").split()).split(" ")
+    return " ".join(TF_WORDS.get(p, p) for p in parts)
+
+
 def gaps_reason(gaps: Sequence[Any], head: str = GAPS) -> str:
     """The gaps in plain words: the first MAX_GAPS_SHOWN of them and how many more (labels, no ids)."""
-    lines = [str(g.text).rstrip(".") for g in gaps[:MAX_GAPS_SHOWN]]
+    lines = [gap_words(g) for g in gaps[:MAX_GAPS_SHOWN]]
     more = len(gaps) - len(lines)
     return f"{head}: " + "; ".join(lines) + (f" (and {more} more)" if more > 0 else "") + "."
 
@@ -243,9 +266,10 @@ async def layer(session: AsyncSession, user: User, symbol: str, exchange: str, t
     if not isinstance(result, EngineResult) or result.interface != INTERFACE_VERSION:
         return answer(on=True, tf=tf, reason=NOT_NOW, as_of=as_of, rsi=rsi, timeframes=timeframes)
     if result.data_problems:                             # a timeframe the engine needs has no bars at all
-        missing = ", ".join(" ".join(str(t).replace(":", " ").replace("_", " ").split()) for t in result.data_problems[:MAX_GAPS_SHOWN])
+        missing = ", ".join(problem_words(t) for t in result.data_problems[:MAX_GAPS_SHOWN])
         return answer(on=True, tf=tf, reason=f"{NEEDS}: {missing}.", as_of=as_of, rsi=rsi, timeframes=timeframes, note=note)
-    out = answer(on=True, tf=tf, as_of=as_of, rsi=rsi, timeframes=timeframes, drawables=drawables_of(result, tf), note=note)
+    out = answer(on=True, tf=tf, as_of=as_of, rsi=rsi, timeframes=timeframes, drawables=drawables_of(result, tf), note=note,
+                 drawn=drawn_on(result, timeframes))
     _CACHE[key] = (time.monotonic() + CACHE_SECONDS, out)
     _CACHE.move_to_end(key)
     while len(_CACHE) > CACHE_SIZE:
@@ -278,4 +302,4 @@ async def amw_a1_layer(symbol: str = Query(..., min_length=1, max_length=60), ex
 
 
 __all__ = ["router", "FLAG", "SETTINGS_KEY", "SCHEMA", "bot_on", "stored_settings", "runner_settings", "rsi_period",
-           "engine_timeframes", "drawable_json", "drawables_of", "answer", "counts_on", "build", "layer", "cache_clear"]
+           "engine_timeframes", "drawable_json", "drawables_of", "answer", "drawn_on", "gap_words", "problem_words", "counts_on", "build", "layer", "cache_clear"]

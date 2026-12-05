@@ -88,6 +88,8 @@ async function open(page: Page, width: number, theme: "dark" | "light", bot: boo
     asks.push(new URL(r.request().url()).searchParams);
     return r.fulfill({ json: fixture() });
   });
+  await page.route(api("/charts/layers/amw-a1/timeframes"), (r) =>          // registered last: wins over the layer route
+    r.fulfill({ json: { on: true, timeframes: ["1h", "15m", "5m"], text: "AMW A1 counts on 1 hour, 15 min and 5 min" } }));
   await page.goto("/charts?tf=5min");
   await page.addStyleTag({ content: "*, *::before, *::after { font-family: 'DejaVu Sans', sans-serif !important; caret-color: transparent !important; }" });
   await page.waitForLoadState("networkidle");
@@ -117,6 +119,7 @@ for (const [width, theme] of [[390, "dark"], [1440, "light"]] as const) {
     expect(asks.at(-1)?.get("timeframe")).toBe("5m");
     await expect(bar.getByRole("heading", { name: "AMW A1" })).toBeVisible();
     await expect(page.getByTestId("amw-rsi")).toHaveText("RSI 9");
+    await expect(page.getByTestId("amw-counts")).toHaveText("Counts on 1 hour, 15 min and 5 min");   // owner 5 Dec
     const toggles = bar.locator("[data-amw-toggle]");
     await expect(toggles).toHaveCount(9);
     for (const label of ["Elliott Wave", "Alternate count", "Fibonacci", "Channels", "Triangle thrust", "Setups", "Demand-Supply", "Market structure", "Trade"]) {
@@ -156,6 +159,8 @@ async function openTerminal(page: Page, width: number, theme: "dark" | "light", 
     const f = fixture();
     return r.fulfill({ json: { ...f, timeframe: tf, timeframes: [...new Set([...f.timeframes, tf])], drawables: f.drawables.map((d) => ({ ...d, timeframe: tf })) } });
   });
+  await page.route(api("/charts/layers/amw-a1/timeframes"), (r) =>          // registered last: wins over the layer route
+    r.fulfill({ json: { on: true, timeframes: ["1h", "15m", "5m"], text: "AMW A1 counts on 1 hour, 15 min and 5 min" } }));
   await page.goto("/terminal");
   await page.addStyleTag({ content: "*, *::before, *::after { font-family: 'DejaVu Sans', sans-serif !important; caret-color: transparent !important; }" });
   await page.waitForLoadState("networkidle");

@@ -149,7 +149,21 @@ describe("AMW A1 layer: on by default, tokens, words", () => {
     expect(html).toContain("RSI 9");
     for (const t of AMW_TOGGLES) expect(html).toContain(t.label);
     expect(amwStatus(st())).toBeNull();
-    expect(amwStatus(st({ unsupported: true }))).toBe("Not on this timeframe");
+    const counts = { on: true, timeframes: ["1h", "15m", "5m"], text: "AMW A1 counts on 1 hour, 15 min and 5 min" };
+    // owner 5 Dec: another timeframe names the ones it counts on - never "cannot read" / "not on this timeframe"
+    expect(amwStatus(st({ unsupported: true, counts }))).toBe("Counts on 1 hour, 15 min and 5 min");
+    expect(amwStatus(st({ unsupported: true }))).toBe("Counts on its own timeframes");
+    const withCounts = renderToStaticMarkup(<AmwBar state={st({ counts })} show={DEFAULT_AMW_SHOW} onShow={() => undefined} />);
+    expect(withCounts).toContain("Counts on 1 hour, 15 min and 5 min");
+    const off = renderToStaticMarkup(<AmwBar state={st({ unsupported: true, counts })} show={DEFAULT_AMW_SHOW} onShow={() => undefined} />);
+    expect(off.match(/Counts on 1 hour/g)?.length).toBe(1);                            // said once, as the status
+    expect(off).not.toMatch(/cannot|not on this|does not read/i);
+    // owner 5 Dec: missing bars never stop the count - drawn, with the gaps as a note
+    const note = "Some bars are missing: NIFTY 5m: futures volume missing on 40 bars.";
+    const drawn = renderToStaticMarkup(<AmwBar state={st({ reply: { ...REPLY, note } })} show={DEFAULT_AMW_SHOW} onShow={() => undefined} />);
+    expect(drawn).toContain(note);
+    expect(amwStatus(st({ reply: { ...REPLY, note } }))).toBeNull();
+    expect(drawn).not.toContain("Not drawn");
     expect(amwStatus(st({ reply: { ...REPLY, on: false, reason: "AMW A1 is off" } }))).toBe("AMW A1 is off");
     expect(amwStatus(st({ reply: { ...REPLY, drawables: [] } }))).toBe("Nothing drawn yet");
     const words = html.replace(/<[^>]+>/g, " ");

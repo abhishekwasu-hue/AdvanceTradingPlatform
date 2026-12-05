@@ -6,7 +6,7 @@
 import type { CanvasRenderingTarget2D } from "fancy-canvas";
 import type { IPrimitivePaneRenderer, IPrimitivePaneView, ISeriesPrimitive, SeriesAttachedParameter, Time } from "lightweight-charts";
 import type { DrawingV1 } from "./drawings";
-import { BAND_LABEL_FONT_PX, DEFAULT_COLOR, LABEL_FONT_PX, shapes, textRect, type BandRef, type Converters, type Rect, type Shape } from "./geometry";
+import { BAND_LABEL_FONT_PX, DEFAULT_COLOR, LABEL_FONT_PX, canvasFont, shapes, textRect, type BandRef, type Converters, type Rect, type Shape } from "./geometry";
 import { handles } from "./tools";
 
 /** The slice of CanvasRenderingContext2D the painter uses (structural, so tests can record calls). */
@@ -14,7 +14,7 @@ export type PaintContext = Pick<CanvasRenderingContext2D,
   "save" | "restore" | "beginPath" | "moveTo" | "lineTo" | "arcTo" | "closePath" | "stroke" | "fill" | "fillRect" | "strokeRect" | "fillText" | "setLineDash"
 > & { strokeStyle: unknown; fillStyle: unknown; lineWidth: number; font: string; textAlign: CanvasTextAlign; textBaseline: CanvasTextBaseline };
 
-const labelFont = (px: number = LABEL_FONT_PX) => `${px}px sans-serif`;
+const labelFont = (px: number = LABEL_FONT_PX, bold = false) => canvasFont(px, bold);
 /** The canvas dash pattern of each `style.line`. */
 export const DASH: Record<string, number[]> = { solid: [], dashed: [6, 4], dotted: [2, 3] };
 
@@ -61,7 +61,7 @@ export function paint(ctx: PaintContext, list: readonly Shape[]): void {
         ctx.fillStyle = s.fill;
         ctx.fill();
       } else if (s.text) {
-        ctx.font = labelFont(s.size);
+        ctx.font = labelFont(s.size, s.bold === true);
         ctx.fillStyle = s.color;
         ctx.textAlign = s.align;
         ctx.textBaseline = s.baseline;
@@ -130,9 +130,9 @@ export class LayerPrimitive implements ISeriesPrimitive<Time> {
           }
           // M75 W-1: labels are placed by their real width, in the font they are painted with
           const font = labelFont(c.labelStyle?.fontPx ?? BAND_LABEL_FONT_PX);
-          const measure = (text: string) => {
+          const measure = (text: string, own?: string) => {
             context.save();
-            context.font = font;
+            context.font = own ?? font;
             const w = context.measureText(text).width;
             context.restore();
             return w;

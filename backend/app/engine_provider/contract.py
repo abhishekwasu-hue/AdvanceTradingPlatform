@@ -315,6 +315,127 @@ class Drawable:
             raise ContractViolation("Drawable.light_from must index a segment")
 
 
+# AMW P13 (optional, interface 1 unchanged): the engine's reading of one timeframe's chart - the count it draws, the
+# levels that decide it and the important highs / lows. Plain values only; ATP draws them, it never computes its own.
+READING_STATUSES = ("PRIMARY", "AMBIGUOUS", "NONE")
+READING_TRENDS = ("up", "down")
+WAVE_STATES = ("forming", "complete", "complete_or_extending")
+READING_REASONS = ("margin", "inval_side", "trend_mismatch", "target_passed", "complete_or_extending", "no_invalidation",
+                   "inval_crossed")
+COUNT_DEGREES = (0, 1)                      # 0 = the larger structure, 1 = the forming leg
+MAX_LABEL_CHARS = 18
+MAX_NEXT_LEVELS = 2
+MAX_KEY_POINTS = 2
+
+
+def _price(value: Any, what: str) -> None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value != value or value in (float("inf"), float("-inf")):
+        raise ContractViolation(f"{what} must be a finite number")
+
+
+def _short(value: Any, what: str, size: int = MAX_LABEL_CHARS) -> None:
+    if not isinstance(value, str) or not value.strip() or len(value) > size:
+        raise ContractViolation(f"{what} must be a non-empty text of at most {size} characters")
+
+
+@dataclass(frozen=True)
+class CountLabel:
+    """One label of the count at a pivot: its bar time, price, text (e.g. "C", "(B)") and degree (COUNT_DEGREES)."""
+    at: datetime
+    price: float
+    label: str
+    degree: int
+
+    def __post_init__(self) -> None:
+        _aware(self.at, "CountLabel.at")
+        _price(self.price, "CountLabel.price")
+        _short(self.label, "CountLabel.label")
+        if isinstance(self.degree, bool) or self.degree not in COUNT_DEGREES:
+            raise ContractViolation(f"CountLabel.degree must be one of {COUNT_DEGREES}")
+
+
+@dataclass(frozen=True)
+class KeyPoint:
+    """One important high or low of the current structure: its bar time and price."""
+    at: datetime
+    price: float
+
+    def __post_init__(self) -> None:
+        _aware(self.at, "KeyPoint.at")
+        _price(self.price, "KeyPoint.price")
+
+
+@dataclass(frozen=True)
+class ChartReading:
+    """Optional (AMW P13): the engine's reading of one timeframe's chart.
+
+    status: one of READING_STATUSES ("AMBIGUOUS": two counts, `deciding_level` tells them apart; "NONE": no count).
+    trend: "up" / "down" or None. larger_*: the larger structure's pattern, direction and timeframe.
+    wave_*: the forming wave's label, state (WAVE_STATES), pattern and the B wave's retracement in percent.
+    labels: the primary count's labels (two degrees at most). invalidation: where the count no longer holds.
+    next_levels: at most two price levels the forming leg is read towards. alternate_*: the other count (AMBIGUOUS).
+    reasons: ids from READING_REASONS. key_highs / key_lows: at most two each. context_*: the higher timeframe's
+    reading this chart sits in. pending: what the reading waits for, in short plain words.
+    """
+    timeframe: str
+    status: str
+    trend: str | None = None
+    larger_pattern: str | None = None
+    larger_direction: str | None = None
+    larger_timeframe: str | None = None
+    wave_label: str | None = None
+    wave_state: str | None = None
+    wave_pattern: str | None = None
+    b_pct: float | None = None
+    labels: tuple[CountLabel, ...] = ()
+    invalidation: float | None = None
+    next_levels: tuple[float, ...] = ()
+    deciding_level: float | None = None
+    alternate_pattern: str | None = None
+    alternate_b_pct: float | None = None
+    reasons: tuple[str, ...] = ()
+    key_highs: tuple[KeyPoint, ...] = ()
+    key_lows: tuple[KeyPoint, ...] = ()
+    context_timeframe: str | None = None
+    context_pattern: str | None = None
+    context_leg: str | None = None
+    pending: str | None = None
+
+    def __post_init__(self) -> None:
+        _short(self.timeframe, "ChartReading.timeframe", 4)
+        if self.status not in READING_STATUSES:
+            raise ContractViolation(f"ChartReading.status must be one of {READING_STATUSES}")
+        if self.trend is not None and self.trend not in READING_TRENDS:
+            raise ContractViolation(f"ChartReading.trend must be one of {READING_TRENDS} or None")
+        if self.larger_direction is not None and self.larger_direction not in READING_TRENDS:
+            raise ContractViolation(f"ChartReading.larger_direction must be one of {READING_TRENDS} or None")
+        if self.wave_state is not None and self.wave_state not in WAVE_STATES:
+            raise ContractViolation(f"ChartReading.wave_state must be one of {WAVE_STATES} or None")
+        for name in ("larger_pattern", "larger_timeframe", "wave_label", "wave_pattern", "alternate_pattern",
+                     "context_timeframe", "context_pattern", "context_leg"):
+            value = getattr(self, name)
+            if value is not None:
+                _short(value, f"ChartReading.{name}", 40)
+        if self.pending is not None:
+            _short(self.pending, "ChartReading.pending", 80)
+        for name in ("b_pct", "invalidation", "deciding_level", "alternate_b_pct"):
+            if getattr(self, name) is not None:
+                _price(getattr(self, name), f"ChartReading.{name}")
+        if not all(isinstance(x, CountLabel) for x in self.labels):
+            raise ContractViolation("ChartReading.labels must be CountLabel values")
+        if len(self.next_levels) > MAX_NEXT_LEVELS:
+            raise ContractViolation(f"ChartReading.next_levels holds at most {MAX_NEXT_LEVELS}")
+        for v in self.next_levels:
+            _price(v, "ChartReading.next_levels")
+        for name in ("key_highs", "key_lows"):
+            points = getattr(self, name)
+            if len(points) > MAX_KEY_POINTS or not all(isinstance(x, KeyPoint) for x in points):
+                raise ContractViolation(f"ChartReading.{name} holds at most {MAX_KEY_POINTS} KeyPoint values")
+        bad = [r for r in self.reasons if r not in READING_REASONS]
+        if bad:
+            raise ContractViolation(f"ChartReading.reasons must be ids from {READING_REASONS}")
+
+
 @dataclass(frozen=True)
 class Evidence:
     """One item of a signal's evidence list: a token id and whether it is present. Listed, never weighted."""
@@ -368,6 +489,7 @@ class EngineResult:
     trends / events / divergences: optional (M75 W-3; a package that leaves them empty still follows interface 1) - the
         trend per timeframe, the BOS / CHoCH events and the RSI divergences the engine reads.
     drawables: optional (AMW-BOT A3) - the shapes the engine draws on its own chart (empty = nothing drawn).
+    chart_readings: optional (AMW P13) - the engine's reading per timeframe (empty = none).
     """
     interface: int
     version: str
@@ -380,6 +502,7 @@ class EngineResult:
     events: tuple[StructureEvent, ...] = ()
     divergences: tuple[Divergence, ...] = ()
     drawables: tuple[Drawable, ...] = ()
+    chart_readings: tuple[ChartReading, ...] = ()
 
 
 # --- the provider ----------------------------------------------------------------------------------------------------

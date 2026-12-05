@@ -150,7 +150,8 @@ async def seed(session: Any) -> list[int]:
 
 ENGINE = R.Engine(flag=FLAG, strategy_id=STRATEGY_ID, display_name=DISPLAY_NAME, settings_key=SETTINGS_KEY, state=STATE,
                   dedupe=DEDUPE, day_log=DAY_LOG, lock_prefix=LOCK_PREFIX, load=lambda: loader.load(), enabled=enabled,
-                  model_prefix=MODEL_PREFIX, keep_close=True, label="AMW A1 bot")
+                  model_prefix=MODEL_PREFIX, keep_close=True, label="AMW A1 bot",
+                  context_timeframes=("1d",))           # AMW P13 (owner D2): the Daily is context for the chart reading only
 
 
 # --- the bot side --------------------------------------------------------------------------------------------------------------

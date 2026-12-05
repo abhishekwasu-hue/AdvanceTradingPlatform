@@ -406,7 +406,7 @@ export class LightweightEngine implements ChartEngine {
       price: l.price, color: l.color ?? "#64748b", lineWidth: 1, lineStyle: LINE_STYLE[l.style ?? "dashed"], axisLabelVisible: false, title: l.title ?? "",
     }));
     let bands: LayerPrimitive | null = null;
-    if (data.bands?.length || data.segments?.length || data.labels?.length || data.marks?.length) {
+    if (data.bands?.length || data.segments?.length || data.labels?.length || data.marks?.length || data.paint) {
       const shapes = { bands: [...(data.bands ?? [])], segments: [...(data.segments ?? [])], labels: [...(data.labels ?? [])], marks: [...(data.marks ?? [])] };
       bands = new LayerPrimitive((c) => {
         const cc = { ...c, avoid: [...this.labelAvoid, ...(c.avoid ?? [])], labelStyle: this.labelStyle };
@@ -415,7 +415,8 @@ export class LightweightEngine implements ChartEngine {
         const names = [...this.layers].flatMap(([key, l]) => (key !== id && l.marks.length ? markLabelRects(l.marks, cc) : []));
         return layerShapes({ ...shapes, bands: shapes.bands.map(this.themedBand), segments: shapes.segments.map(this.themedSegment),
                              labels: shapes.labels.map(this.themedLabel),
-                             marks: shapes.marks.map(this.themedMark) }, names.length ? { ...cc, labelBlocks: names } : cc);
+                             marks: shapes.marks.map(this.themedMark) }, names.length ? { ...cc, labelBlocks: names } : cc)
+          .concat(data.paint ? data.paint(cc) : []);                              // AMW P13: the layer's own placement
       }, (w, h) => this.converters(w, h));
       this.candles.attachPrimitive(bands);
     }

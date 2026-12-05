@@ -68,7 +68,30 @@ export function fixture() {
   };
 }
 
-async function open(page: Page, width: number, theme: "dark" | "light", bot: boolean) {
+/** AMW P13: the same made-up answer with the engine's reading of the chart (a made-up count on the walk's turning points). */
+export function withReading(status: "PRIMARY" | "AMBIGUOUS" = "PRIMARY") {
+  const base = fixture();
+  const bars = madeUpBars("5min");
+  const last = bars[bars.length - 1];
+  const turns = base.drawables.filter((d) => d.concept === "wave" && d.kind === "label") as unknown as { points: P[]; label: string }[];
+  const pts = turns.map((t) => t.points[0]);
+  const highs = [...pts].sort((a, b) => b.price - a.price).slice(0, 2), lows = [...pts].sort((a, b) => a.price - b.price).slice(0, 2);
+  const span = Math.max(...pts.map((q) => q.price)) - Math.min(...pts.map((q) => q.price));
+  return {
+    ...base,
+    reading: {
+      status, trend: "down", larger: { pattern: "zigzag", direction: "down", timeframe: "1h" },
+      wave: { label: "C", state: "forming", pattern: "zigzag", b_pct: 84 },
+      labels: [...pts.map((q, n) => ({ ...q, label: ["(0)", "A", "B", "C", "D"][n] ?? "E", degree: n < 4 ? 0 : 1 }))],
+      invalidation: Math.max(...pts.map((q) => q.price)) + span * 0.1, next: [last.close - span * 0.3, last.close - span * 0.35],
+      deciding_level: status === "AMBIGUOUS" ? last.close + span * 0.1 : null,
+      alternate: status === "AMBIGUOUS" ? { pattern: "flat", b_pct: 96 } : null, reasons: ["margin"],
+      key_highs: highs, key_lows: lows, context: { timeframe: "1d", pattern: "zigzag", leg: "B" }, pending: "a close beyond the deciding level",
+    },
+  };
+}
+
+async function open(page: Page, width: number, theme: "dark" | "light", bot: boolean, answer: () => unknown = fixture) {
   await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
   await page.clock.install({ time: new Date("2026-10-19T11:00:00+05:30") });
   await page.addInitScript((t) => {
@@ -82,11 +105,11 @@ async function open(page: Page, width: number, theme: "dark" | "light", bot: boo
   }, theme);
   await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
   await mockApi(page, { features: { ui_v2: true, amw_a1_bot: bot }, brokers: CONNECTED });
-  await mockCharts(page, { market: "closed", prefs: { theme, indicators: { volume: false, rsi: false } } });
+  const calls = await mockCharts(page, { market: "closed", prefs: { theme, indicators: { volume: false, rsi: false } } });
   const asks: URLSearchParams[] = [];
   await page.route(api("/charts/layers/amw-a1"), (r) => {
     asks.push(new URL(r.request().url()).searchParams);
-    return r.fulfill({ json: fixture() });
+    return r.fulfill({ json: answer() });
   });
   await page.route(api("/charts/layers/amw-a1/timeframes"), (r) =>          // registered last: wins over the layer route
     r.fulfill({ json: { on: true, timeframes: ["1h", "15m", "5m"], text: "AMW A1 counts on 1 hour, 15 min and 5 min" } }));
@@ -94,7 +117,7 @@ async function open(page: Page, width: number, theme: "dark" | "light", bot: boo
   await page.addStyleTag({ content: "*, *::before, *::after { font-family: 'DejaVu Sans', sans-serif !important; caret-color: transparent !important; }" });
   await page.waitForLoadState("networkidle");
   await expect(page.locator("[data-page='charts-v2'] .tv-lightweight-charts canvas").first()).toBeVisible();
-  return asks;
+  return Object.assign(asks, { calls });
 }
 
 async function proof(page: Page, name: string) {
@@ -133,6 +156,38 @@ for (const [width, theme] of [[390, "dark"], [1440, "light"]] as const) {
     await proof(page, `amw-after-${width}-${theme}`);
     await bar.getByRole("button", { name: "Alternate count" }).click();
     await expect(bar.getByRole("button", { name: "Alternate count" })).toHaveAttribute("aria-pressed", "false");
+  });
+}
+
+/** AMW P13 (TD1-TD4): an answer with the engine's reading draws the approved layout - one strip line under the chart, the
+ * AMBIGUOUS chip, details and data notes collapsed, the TD2 toggles saved in the user's chart settings. */
+for (const [width, theme] of [[390, "dark"], [1440, "light"]] as const) {
+  test(`AMW A1 reading ${width} ${theme}: the strip, the TD2 toggles saved per user, nothing wider than the screen`, async ({ page }) => {
+    const asks = await open(page, width, theme, true, () => withReading());
+    const bar = page.getByTestId("amw-bar");
+    await expect(page.getByTestId("amw-strip")).toContainText("Trend down · Wave C forming (B 84%)");
+    await expect(page.getByTestId("amw-strip")).toContainText("Invalid ");
+    await expect(page.getByTestId("amw-chip")).toHaveCount(0);
+    await expect(bar.locator("[data-amw-toggle]")).toHaveCount(0);
+    await expect(bar.locator("[data-amw-layer]")).toHaveCount(13);
+    for (const [label, on] of [["Waves", "true"], ["Key highs / lows", "true"], ["Live zones", "true"], ["Next levels", "true"],
+      ["Structure labels", "false"], ["Zone history", "false"], ["Sweeps", "false"]] as const) {
+      await expect(bar.getByRole("button", { name: label, exact: true })).toHaveAttribute("aria-pressed", on);
+    }
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+    expect((await bar.innerText()).toLowerCase()).not.toMatch(/\b(buy|sell|target|stop|engine|flag)\b/);
+    await proof(page, `amw-reading-${width}-${theme}`);
+    await bar.getByRole("button", { name: "Structure labels", exact: true }).click();
+    await expect(bar.getByRole("button", { name: "Structure labels", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(() => asks.calls.prefsPuts.at(-1)?.body).toMatchObject({ amw_layers: { structure: true, waves: true } });
+  });
+
+  test(`AMW A1 reading ${width} ${theme}: AMBIGUOUS shows the chip and the deciding level`, async ({ page }) => {
+    await open(page, width, theme, true, () => withReading("AMBIGUOUS"));
+    await expect(page.getByTestId("amw-chip")).toHaveText("zigzag or flat");
+    await expect(page.getByTestId("amw-strip")).toContainText("AMBIGUOUS · Trend down");
+    await expect(page.getByTestId("amw-strip")).toContainText("Decides ");
   });
 }
 

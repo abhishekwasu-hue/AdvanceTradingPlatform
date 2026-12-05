@@ -327,3 +327,99 @@ def test_the_timeframes_route_names_them_without_a_read(org):
     assert r.status_code == 200, r.text
     assert r.json() == {"on": True, "timeframes": ["1h", "15m", "5m"], "text": "AMW A1 counts on 1 hour, 15 min and 5 min"}
     assert not fake.requests
+
+
+# --- AMW P13: the engine's chart reading -------------------------------------------------------------------------------
+
+READING_5M = c.ChartReading(
+    timeframe="5m", status="AMBIGUOUS", trend="down", larger_pattern="zigzag", larger_direction="down", larger_timeframe="1h",
+    wave_label="C", wave_state="forming", wave_pattern="zigzag", b_pct=84.0,
+    labels=(c.CountLabel(T0, 110.0, "B", 0), c.CountLabel(T1, 104.0, "(i)", 1), c.CountLabel(T2, 106.0, "Target", 1)),
+    invalidation=112.0, next_levels=(96.0, 95.5), deciding_level=108.0, alternate_pattern="flat", alternate_b_pct=96.0,
+    reasons=("margin",), key_highs=(c.KeyPoint(T0, 110.0),), key_lows=(c.KeyPoint(T1, 100.0),),
+    context_timeframe="1d", context_pattern="zigzag", context_leg="B", pending="sell below 104")
+READING_1H = c.ChartReading(timeframe="1h", status="PRIMARY", trend="up", labels=(c.CountLabel(T0, 90.0, "A", 0),))
+
+
+def _with_readings(fake, monkeypatch, readings, drawables=DRAWN, problems=()):
+    monkeypatch.setattr(fake, "read", lambda r: c.EngineResult(interface=1, version="x", drawables=drawables,
+                                                               chart_readings=readings, data_problems=problems))
+
+
+def test_the_reading_of_the_charts_own_timeframe_only_as_plain_json(org, monkeypatch):
+    fake, _, tenant_id, a, _ = org
+    _run(_flag(AC.FLAG, False, [tenant_id]))
+    _with_readings(fake, monkeypatch, (READING_1H, READING_5M))
+    out = _layer(a)
+    assert out["reading"] == {
+        "status": "AMBIGUOUS", "trend": "down", "larger": {"pattern": "zigzag", "direction": "down", "timeframe": "1h"},
+        "wave": {"label": "C", "state": "forming", "pattern": "zigzag", "b_pct": 84.0},
+        "labels": [{"at": "2026-11-02T04:00:00Z", "price": 110.0, "label": "B", "degree": 0},
+                   {"at": "2026-11-02T04:05:00Z", "price": 104.0, "label": "(i)", "degree": 1}],   # "Target" fails the check
+        "invalidation": 112.0, "next": [96.0, 95.5], "deciding_level": 108.0, "alternate": {"pattern": "flat", "b_pct": 96.0},
+        "reasons": ["margin"], "key_highs": [{"at": "2026-11-02T04:00:00Z", "price": 110.0}],
+        "key_lows": [{"at": "2026-11-02T04:05:00Z", "price": 100.0}],
+        "context": {"timeframe": "1d", "pattern": "zigzag", "leg": "B"},
+        "pending": None}                                                          # "sell below 104" fails the word check
+    AC.cache_clear()
+    assert _layer(a, tf="1h")["reading"]["labels"] == [{"at": "2026-11-02T04:00:00Z", "price": 90.0, "label": "A", "degree": 0}]
+    AC.cache_clear()
+    assert _layer(a, tf="15m")["reading"] is None                                # never another timeframe's reading
+
+
+def test_no_reading_is_null_and_old_answers_keep_their_shape(org):
+    _, _, tenant_id, a, _ = org
+    _run(_flag(AC.FLAG, False, [tenant_id]))
+    out = _layer(a)
+    assert out["reading"] is None and len(out["drawables"]) == 4
+    assert AC.answer(on=False, tf="5m", reason=AC.OFF)["reading"] is None
+
+
+def test_drawn_on_counts_a_reading_with_labels(org, monkeypatch):
+    fake, _, tenant_id, a, _ = org
+    _run(_flag(AC.FLAG, False, [tenant_id]))
+    empty_15m = c.ChartReading(timeframe="15m", status="NONE")
+    _with_readings(fake, monkeypatch, (READING_5M, empty_15m), drawables=(DRAWN[-1],))
+    out = _layer(a, tf="15m")
+    assert out["drawn_on"] == ["1h", "5m"] and out["reading"]["status"] == "NONE" and out["reading"]["labels"] == []
+
+
+class DailyEngine(FakeEngine):
+    """The INTRADAY profile with the Daily as the higher-timeframe context (owner decision D2)."""
+    timeframes = ("1h", "15m", "5m")
+
+    def timeframes_for(self, settings):
+        return ("1d", "1h", "15m", "5m")
+
+
+def test_daily_in_the_timeframes_never_blocks_the_intraday_drawing(org, monkeypatch):
+    fake, seen, tenant_id, a, _ = org
+    _run(_flag(AC.FLAG, False, [tenant_id]))
+    daily = DailyEngine()
+    loader.set_for_tests(daily)
+    out = _layer(a)
+    assert out["timeframes"] == ["1d", "1h", "15m", "5m"] and seen["users"][-1][2] == ("1d", "1h", "15m", "5m")
+    assert out["reason"] is None and len(out["drawables"]) == 4
+    # the engine says the Daily has no bars: this chart still draws, the missing Daily is a note beside it
+    AC.cache_clear()
+    monkeypatch.setattr(daily, "read", lambda r: c.EngineResult(interface=1, version="x", drawables=DRAWN,
+                                                                chart_readings=(READING_5M,), data_problems=("missing_bars:1d",)))
+    out = _layer(a)
+    assert out["reason"] is None and len(out["drawables"]) == 4 and out["reading"]["status"] == "AMBIGUOUS"
+    assert out["note"] == f"{AC.NEEDS}: missing bars Daily." and is_clean(out["note"])
+    AC.cache_clear()
+    assert _layer(a, tf="1d")["reason"] == f"{AC.NEEDS}: missing bars Daily."    # the Daily chart itself: nothing to draw
+
+
+def test_the_real_request_with_daily_and_no_daily_bars_still_reads():
+    """frames.build_request with "1d" listed and no Daily bars at all (an index, futures volume on 5m only): the request is
+    built from the signal timeframe's closed bars; the Daily's gap is listed, it never refuses the read."""
+    from app.engine_provider import frames as F
+    from tests.test_m66_en2_frames import D1, STARTS, at, cal, data, minute_rows
+    cc = cal()
+    contract = F.FuturesContract("TESTFUT", D1.replace(day=31), ())
+    built = F.build_request(data(minute_rows(D1, to=(11, 0)), cc, futures=[contract]), ["1d", "1h", "15m", "5m"], "5m",
+                            at(D1, 11, 0), STARTS, cc)
+    assert built.request is not None and set(built.request.frames) == {"1d", "1h", "15m", "5m"}
+    assert built.request.frames["1d"].bars == () and built.request.frames["5m"].bars
+    assert any(g.timeframe == "1d" for g in built.gaps)

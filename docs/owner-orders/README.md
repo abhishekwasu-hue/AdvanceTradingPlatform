@@ -96,7 +96,7 @@ README_HISTORY.md. INBOX.md (every instruction, verbatim) and DECISIONS.md are a
 | - | Terminal "Conclusion" panel: one view of chart, OI, positions, orders, his signals and events (20 Nov) | DECISIONS.md 20 Nov (TERM-CON), ../plans/terminal-conclusion-PLAN.md | TERM-CON | merged, flag OFF |
 | - | AMW A1 as a trading bot: PAPER by default, live-chart auto drawing (2 Dec) | ATP_ORDER_AMW_A1_BOT.md | AMW-BOT | plan |
 | - | Vision button on each bot: logic on the chart, AI-annotated chart + plan on Telegram (2 Dec) | ../plans/BOT-VISION-PLAN.md | BOT-VISION | building |
-| - | AMW order 14: AMW A1 vision analyst (5 Dec; order text private in trade-data handover/amw_ew/ATP_PROMPT14_amw_vision_analyst.md) | (private) | AMW-VISION | V0 audit + build; NIFTY only on Sonnet (owner 5 Dec); V6 proof waits for APPROVED |
+| - | AMW order 14: AMW A1 vision analyst (5 Dec; order text private in trade-data handover/amw_ew/ATP_PROMPT14_amw_vision_analyst.md) | (private) | AMW-VISION | V0 audit + build; NIFTY only on Opus (owner 5 Dec); V6 proof waits for APPROVED |
 | - | AMW P13: terminal chart declutter + visible wave count (5 Dec) | ATP_ORDER_AMW_P13.md | AMW-BOT | layout APPROVED (G0 round 1); count waits for round 2 |
 | - | AMW G0: chart gate - Q1-Q6 review before prompts 12 / 13 chart code (5 Dec) | ATP_ORDER_AMW_G0.md | AMW-BOT | round 1: layout APPROVED, count not; fixes 1-6 then round 2 proof |
 | - | OPT-FIT v2: option structures from the AMW A1 reading + Telegram approval (5 Dec; supersedes v1) | ATP_ORDER_OPT_FIT_V2.md | OPT-FIT | queued (after prompt 12; P0 plan) |

@@ -38,6 +38,8 @@ export interface AmwReply {
   timeframes: string[]; drawables: AmwDrawable[];
   /** Missing bars said in plain words beside the drawing - never a block (owner 5 Dec). */
   note?: string | null;
+  /** The timeframes the read drew on (owner 5 Dec: a 15 min chart said "Nothing drawn yet" while it drew on 1 hour and 5 min). */
+  drawn_on?: string[];
 }
 /** The timeframes AMW A1 counts on with the organisation's settings ("AMW A1 counts on 1 hour, 15 min and 5 min"). */
 export interface AmwCounts { on: boolean; timeframes: string[]; text: string }
@@ -272,8 +274,18 @@ export function amwStatus(state: AmwState): string | null {
   if (loading && !reply) return "Loading";
   if (failed) return "Not available now";
   if (reply && reply.reason) return reply.reason;
-  if (reply && reply.on && !reply.drawables.length) return "Nothing drawn yet";
+  if (reply && reply.on && !reply.drawables.length) return reply.drawn_on?.length ? drawnOn(reply.drawn_on) : "Nothing drawn yet";
   return null;
+}
+
+/** The server's timeframe keys in the words the chart uses ("1h" -> "1 hour"). */
+const TF_WORDS: Record<string, string> = { "1m": "1 min", "3m": "3 min", "5m": "5 min", "15m": "15 min", "30m": "30 min",
+  "1h": "1 hour", "4h": "4 hours", "1d": "Daily", "1w": "Weekly" };
+
+/** "Drawn on 1 hour and 5 min" - where to look when this timeframe has nothing of its own. */
+export function drawnOn(timeframes: string[]): string {
+  const w = timeframes.map((t) => TF_WORDS[t] ?? t);
+  return "Drawn on " + (w.length === 1 ? w[0] : `${w.slice(0, -1).join(", ")} and ${w[w.length - 1]}`);
 }
 
 /** "Counts on 1 hour, 15 min and 5 min" - the header already names AMW A1. */

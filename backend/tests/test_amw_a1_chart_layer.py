@@ -209,7 +209,7 @@ def test_data_problems_and_a_failing_read_are_empty(org, monkeypatch):
     fake, _, tenant_id, a, _ = org
     _run(_flag(AC.FLAG, False, [tenant_id]))
     monkeypatch.setattr(fake, "read", lambda r: c.EngineResult(interface=1, version="x", data_problems=("missing_bars:5m",)))
-    assert _layer(a)["reason"] == f"{AC.NEEDS}: missing bars 5m."           # a needed frame with no bars at all: said in words
+    assert _layer(a)["reason"] == f"{AC.NEEDS}: missing bars 5 min."           # a needed frame with no bars at all: said in words
 
     def boom(r):
         raise RuntimeError("x")
@@ -266,8 +266,8 @@ def test_the_missing_data_is_named_not_waiting(org, monkeypatch):
         return Req(T2), gaps
     monkeypatch.setattr(AC, "build", gappy)
     out = _layer(a)
-    assert out["note"] == ("Some bars are missing: NIFTY 5m: futures volume missing on 40 bars; "
-                           "NIFTY 1h: 3 bars missing (and 1 more).")
+    assert out["note"] == ("Some bars are missing: 5 min: futures volume missing on 40 bars; "
+                           "1 hour: 3 bars missing (and 1 more).")
     assert out["reason"] is None and len(out["drawables"]) == 4 and fake.requests      # drawn with the bars that are there
     assert out["as_of"] is not None and is_clean(out["note"]) and "engine" not in out["note"].lower()
 
@@ -276,13 +276,44 @@ def test_the_missing_data_is_named_not_waiting(org, monkeypatch):
     monkeypatch.setattr(AC, "build", nothing)
     AC.cache_clear()
     out = _layer(a)
-    assert out["reason"].startswith(f"{AC.NEEDS}: NIFTY 5m") and out["drawables"] == []      # no bar at all to read
+    assert out["reason"].startswith(f"{AC.NEEDS}: 5 min") and out["drawables"] == []      # no bar at all to read
 
     async def none_closed(session, user, cfg, watch, timeframes, tf, now):
         return None, ()
     monkeypatch.setattr(AC, "build", none_closed)
     AC.cache_clear()
     assert _layer(a)["reason"] == AC.NO_BARS                                      # only when no bar has closed at all
+
+
+def test_gaps_never_show_the_stored_series_key(org, monkeypatch):
+    """Owner 5 Dec screenshot: the note read "NSE_INDEX:NIFTY50 15m: ..." - a stored key, developer text. The chart is of
+    one symbol, so a gap names only its timeframe in words."""
+    from app.engine_provider import frames as F
+    fake, _, tenant_id, a, _ = org
+    _run(_flag(AC.FLAG, False, [tenant_id]))
+    gaps = (F.DataGap("NSE_INDEX:NIFTY50", "15m", F.INCOMPLETE_BARS, 1, T1, T1),
+            F.DataGap("NSE_INDEX:NIFTY50", "5m", F.MISSING_FUTURES_VOLUME, 600, T0, T2, "no futures bars were stored"))
+
+    async def gappy(session, user, cfg, watch, timeframes, tf, now):
+        return Req(T2), gaps
+    monkeypatch.setattr(AC, "build", gappy)
+    note = _layer(a, symbol="NSE_INDEX:NIFTY50")["note"]
+    assert "NSE_INDEX" not in note and "NIFTY50" not in note
+    assert note.startswith("Some bars are missing: 15 min: 1 bar built from incomplete 1-minute bars, at ")
+    assert "; 5 min: futures volume missing on 600 bars, from " in note and is_clean(note)
+    assert AC.problem_words("missing_15m") == "missing 15 min" and AC.problem_words("missing_bars:1h") == "missing bars 1 hour"
+
+
+def test_drawn_on_names_where_the_drawing_is(org):
+    """Owner 5 Dec screenshot: a 15 min chart said "Nothing drawn yet" while the read drew on 1 hour and 5 min. The answer
+    names the timeframes it drew on, in the engine's order, so the chart can say where to look."""
+    _, _, tenant_id, a, _ = org
+    _run(_flag(AC.FLAG, False, [tenant_id]))
+    out = _layer(a, tf="15m")
+    assert out["reason"] is None and out["drawables"] == [] and out["drawn_on"] == ["1h", "5m"]
+    AC.cache_clear()
+    assert _layer(a)["drawn_on"] == ["1h", "5m"] and len(_layer(a)["drawables"]) == 4
+    assert AC.answer(on=False, tf="5m", reason=AC.OFF)["drawn_on"] == []
 
 
 def test_the_timeframes_route_names_them_without_a_read(org):

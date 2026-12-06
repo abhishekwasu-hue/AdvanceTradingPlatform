@@ -1,0 +1,244 @@
+"""AMW vision round 2 (owner order 15): the DATA the vision read gets, gathered from ATP's own sources. Nothing here
+decides, ranks or changes the model's answer; nothing places, blocks or changes an order (ADR-0004 / ADR-0006). The
+margin call is a read-only broker quote.
+
+- Candles: the AMW A1 runner's own read (`engine_provider.sources.collect` + `frames.build_request`), so the vision sees
+  exactly the closed bars the engine sees; the Daily window is the runner's `daily_days` (>= 400 days -> >= 250 closed
+  daily bars).
+- Option chain: the owner's own broker session, the trading expiry of each instrument (per-instrument rule in the vision
+  settings, NEAREST by default), lot size from the instrument master (never assumed), sessions to expiry from ATP's
+  calendar.
+- Owner settings: his saved Trade settings and the AMW bot settings, read as stored; an unreadable / unset value is None
+  ("not given" for the model). There is no risk:reward setting in ATP, so it is always "not given".
+- Trade horizon: vision setting `horizon_sessions` (default 2) as bars of the trading timeframe.
+- Track record: JSON rows in `runtime_counters` (name `amw_vision_track`), graded mechanically by atp_private.
+"""
+from __future__ import annotations
+
+import json
+import logging
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime, timedelta
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+log = logging.getLogger(__name__)
+
+TIMEFRAMES = ("1d", "1h", "15m", "5m")
+TRADING_TF = "5m"
+SESSION_MINUTES = 375                    # 09:15-15:30, NSE and BSE index sessions
+VISION_KEY = "vision"                    # sub-dict of the AMW A1 runner settings (platform_controls amw_a1_runner)
+TRACK = "amw_vision_track"               # runtime_counters name
+DEFAULT_INSTRUMENTS = ("NIFTY", "SENSEX")
+DEFAULT_HORIZON_SESSIONS = 2
+EXPIRY_RULES = ("NEAREST", "NEXT", "MONTHLY")
+TF_MIN = {"5m": 5, "15m": 15, "1h": 60}
+
+
+@dataclass(frozen=True)
+class VisionSettings:
+    instruments: tuple[str, ...] = DEFAULT_INSTRUMENTS
+    expiry_rule: Mapping[str, str] = field(default_factory=dict)       # instrument -> NEAREST | NEXT | MONTHLY
+    horizon_sessions: int = DEFAULT_HORIZON_SESSIONS
+
+    def rule_for(self, instrument: str) -> str:
+        r = str(self.expiry_rule.get(instrument.upper(), "NEAREST")).upper()
+        return r if r in EXPIRY_RULES else "NEAREST"
+
+
+def parse_vision(raw: Any) -> VisionSettings:
+    v = raw.get(VISION_KEY) if isinstance(raw, Mapping) else None
+    v = v if isinstance(v, Mapping) else {}
+    inst = tuple(str(x).upper() for x in v.get("instruments") or DEFAULT_INSTRUMENTS)
+    rules = {str(k).upper(): str(x).upper() for k, x in (v.get("expiry_rule") or {}).items()} \
+        if isinstance(v.get("expiry_rule"), Mapping) else {}
+    try:
+        hs = int(v.get("horizon_sessions") or DEFAULT_HORIZON_SESSIONS)
+    except (TypeError, ValueError):
+        hs = DEFAULT_HORIZON_SESSIONS
+    return VisionSettings(inst, rules, max(1, hs))
+
+
+def horizon(vs: VisionSettings, tf: str = TRADING_TF) -> tuple[int, str]:
+    """(bars, timeframe): the owner's horizon in sessions as bars of the trading timeframe."""
+    return vs.horizon_sessions * SESSION_MINUTES // TF_MIN.get(tf, 5), tf
+
+
+# ------------------------------------------------------------------ owner settings (as stored; None = not given)
+def _join(parts: Sequence[str]) -> str | None:
+    parts = [p for p in parts if p]
+    return "; ".join(parts) if parts else None
+
+
+def owner_settings(trade: Mapping[str, Any], bot: Mapping[str, Any]) -> dict[str, Any]:
+    """The model's settings block from the saved Trade settings (read by the caller) and the AMW bot settings.
+    Only stored values; nothing is filled in. risk_reward: ATP has no such setting -> None ("not given")."""
+    def g(k):
+        v = trade.get(k)
+        return None if v in (None, "") else v
+
+    lots = bot.get("lots") if bot.get("lots") not in (None, "", 0) else g("position_size.lots")
+    stop = _join([f"{g('exits.stop_loss_kind')} {g('exits.stop_loss_value')}" if g("exits.stop_loss_kind") else "",
+                  f"premium stop {bot['premium_stop_pct']}%" if bot.get("premium_stop_pct") not in (None, "") else ""])
+    exits = _join([f"target {g('exits.target_kind')} {g('exits.target_value')}" if g("exits.target_kind") else "",
+                   f"trailing {g('exits.trailing_kind')} {g('exits.trailing_value')}" if g("exits.trailing_kind") else "",
+                   f"break-even at {g('exits.break_even_at_r')}R" if g("exits.break_even_at_r") else "",
+                   f"time exit after {g('exits.time_exit_minutes')} min" if g("exits.time_exit_minutes") else "",
+                   f"time exit at {g('exits.time_exit_at')}" if g("exits.time_exit_at") else "",
+                   f"square off {g('exits.square_off_time')}" if g("exits.square_off_time") else ""])
+    return {"lots": lots, "stop_loss_rule": stop, "risk_reward": None, "exit_rules": exits,
+            "spread_width": g("options.spread_width")}
+
+
+# ------------------------------------------------------------------ candles (the runner's own read)
+def bars_of(frame: Any) -> list[dict[str, Any]]:
+    return [{"t": b.start, "open": float(b.open), "high": float(b.high), "low": float(b.low), "close": float(b.close)}
+            for b in frame.bars]
+
+
+async def candles(session: AsyncSession, user: Any, broker: Any, instrument: str, now: datetime) -> tuple[dict, datetime | None, list[str]]:
+    """({tf: [bar dicts]}, as_of, notes) - the closed bars of 1d / 1h / 15m / 5m exactly as the AMW A1 runner reads them."""
+    from app.ai.tools.copilot import lake_key
+    from app.amw_a1.chart import runner_settings
+    from app.engine_provider import frames as F
+    from app.engine_provider import sources as S
+    from app.instruments.master import INDEX_EXCHANGE
+    from app.market_lake import own_bars
+    from app.workers import engine_runner as R
+
+    cfg = await runner_settings(session, user)
+    sym = instrument.upper()
+    watch = R.Watch(key=lake_key(sym), exchange=INDEX_EXCHANGE.get(sym, "NSE"), broker_symbol=sym, name=sym)
+    back = max([cfg.daily_days, cfg.intraday_days] + [cfg.window_days(t)[1] for t in (*F.MINUTES, F.DAILY)])
+    first = (now.astimezone(F.IST) - timedelta(days=back + 14)).date()
+    cal = await S.load_calendar(session, watch.exchange, first, R.calendar_last(now))
+    due = R.due_bar(cal, TRADING_TF, now, 0) or now
+    tfs = list(TIMEFRAMES)
+    required = R.window_starts(cal, tfs, due, cfg)
+    starts = R.history_starts(cal, tfs, due, cfg)
+    deep = {tf: required[tf] for tf in tfs if starts[tf] < required[tf]}
+    scope = await own_bars.scope_for(session, user, watch.key)
+    extra: dict[str, Any] = {"store": await R.store_read(session, user, watch)} if await R.store_on(session, user.tenant_id) else {}
+    if deep:
+        extra["required"] = deep
+    data, notes = await S.collect(session, key=watch.key, exchange=watch.exchange, timeframes=tfs, starts=starts, now=now,
+                                  cal=cal, scope=scope, broker=broker, broker_symbol=sym, **extra)
+    built = F.build_request(data, tfs, TRADING_TF, due, starts, cal, settings=cfg.engine_settings, required=deep or None)
+    notes = list(notes) + [g.text for g in built.gaps][:10]
+    if built.request is None:
+        return {}, None, notes + ["no closed bar of the trading timeframe"]
+    out = {tf: bars_of(fr) for tf, fr in built.request.frames.items() if tf in TIMEFRAMES}
+    return out, built.request.as_of, notes
+
+
+# ------------------------------------------------------------------ option chain (the owner's own broker session)
+def _side(row: Any, prefix: str) -> dict[str, Any]:
+    return {k: getattr(row, f"{prefix}_{k}", None) for k in ("bid", "ask", "ltp", "iv", "delta", "oi")}
+
+
+def chain_dict(chain: Any, *, lot_size: int | None, sessions_to_expiry: int | None, expiry: date | None) -> dict[str, Any]:
+    rows = []
+    for r in getattr(chain, "rows", None) or []:
+        rows.append({"strike": float(r.strike), "call": _side(r, "call"), "put": _side(r, "put")})
+    return {"underlying_ltp": getattr(chain, "underlying_ltp", None), "expiry": expiry.isoformat() if expiry else None,
+            "lot_size": lot_size, "sessions_to_expiry": sessions_to_expiry, "rows": rows}
+
+
+def as_date(v: Any) -> date | None:
+    """A date from a date or an ISO 'YYYY-MM-DD' text (the broker chain's expiry); None when it is neither."""
+    if isinstance(v, datetime):
+        return v.date()
+    if isinstance(v, date):
+        return v
+    try:
+        return date.fromisoformat(str(v)[:10]) if v else None
+    except ValueError:
+        return None
+
+
+async def chain(session: AsyncSession, adapter: Any, instrument: str, rule: str, today: date) -> tuple[dict | None, str | None]:
+    """(chain dict, problem). The trading expiry by the instrument's own rule; lot size from the master only."""
+    from app.instruments import master
+    from app.instruments.contracts import ExpiryRule, select_expiry
+    from app.instruments.master import INDEX_EXCHANGE
+    from app.market_data.calendar import family_holidays, trading_days_until
+    sym = instrument.upper()
+    exps = await master.expiries(session, sym, on_or_after=today)
+    expiry = select_expiry(exps, ExpiryRule(rule), today) if exps else None
+    try:
+        got = await adapter.get_option_chain(sym, expiry)
+    except Exception as exc:  # noqa: BLE001 - no chain = "not given" for the model, never a crash
+        return None, f"option chain not available ({exc.__class__.__name__})"
+    expiry = as_date(getattr(got, "expiry", None)) or expiry     # the broker's chain carries its expiry as text
+    lot = None
+    if expiry is not None and getattr(got, "rows", None):
+        rec = await master.find_option(session, sym, expiry, float(got.rows[0].strike), "CE")
+        lot = int(rec.lot_size) if rec is not None and rec.lot_size else None
+    dte = None
+    if expiry is not None:
+        hol = await family_holidays(session, INDEX_EXCHANGE.get(sym, "NSE"))
+        dte = trading_days_until(today, expiry, hol)
+    return chain_dict(got, lot_size=lot, sessions_to_expiry=dte, expiry=expiry), None
+
+
+async def margin(session: AsyncSession, adapter: Any, instrument: str, expiry: date | None, legs: Sequence[Mapping[str, Any]],
+                 lots: int, lot_size: int | None) -> str | None:
+    """The broker's basket margin for the model's legs (data only; nothing is placed). None when not available."""
+    from app.brokers.models import BrokerOrderRequest
+    from app.core.enums import OrderSide
+    from app.instruments import master
+    from app.instruments.master import INDEX_EXCHANGE
+    if expiry is None or not lot_size or not legs:
+        return None
+    sym = instrument.upper()
+    orders = []
+    for g in legs:
+        typ = "CE" if str(g.get("type", "")).upper() in ("CE", "CALL") else "PE"
+        rec = await master.find_option(session, sym, expiry, float(g["strike"]), typ)
+        if rec is None:
+            return None
+        orders.append(BrokerOrderRequest(symbol=rec.tradingsymbol, exchange="BFO" if INDEX_EXCHANGE.get(sym) == "BSE" else "NFO",
+                                         transaction_type=OrderSide.SELL if str(g.get("action")).upper() == "SELL" else OrderSide.BUY,
+                                         quantity=float(max(1, lots) * lot_size), product="NRML"))
+    try:
+        got = await adapter.get_basket_margin(orders)
+    except Exception as exc:  # noqa: BLE001 - margin is information only
+        log.info("vision margin not available (%s)", exc.__class__.__name__)
+        return None
+    if got is None:
+        return None
+    return f"{got.required:,.0f}" + (f" (without hedge {got.without_hedge:,.0f})" if got.without_hedge else "")
+
+
+# ------------------------------------------------------------------ track record (runtime_counters JSON, no migration)
+async def track_items(session: AsyncSession, instrument: str) -> list[dict[str, Any]]:
+    from app.db.models import RuntimeCounterRecord
+    rows = (await session.scalars(select(RuntimeCounterRecord).where(RuntimeCounterRecord.name == TRACK))).all()
+    out = []
+    for r in rows:
+        try:
+            v = json.loads(r.value or "{}")
+        except ValueError:
+            continue
+        if str(v.get("instrument", "")).upper() == instrument.upper():
+            out.append(v)
+    return sorted(out, key=lambda v: str(v.get("at", "")))
+
+
+async def save_item(session: AsyncSession, key: str, item: Mapping[str, Any]) -> None:
+    from app.db.models import RuntimeCounterRecord
+    row = await session.scalar(select(RuntimeCounterRecord).where(RuntimeCounterRecord.name == TRACK,
+                                                                     RuntimeCounterRecord.key == key[:80]))
+    value = json.dumps(dict(item), default=str)
+    if row is None:
+        session.add(RuntimeCounterRecord(name=TRACK, key=key[:80], value=value, updated_at=datetime.now(UTC)))
+    else:
+        row.value, row.updated_at = value, datetime.now(UTC)
+    await session.flush()
+
+
+__all__ = ["TIMEFRAMES", "TRADING_TF", "VISION_KEY", "TRACK", "VisionSettings", "parse_vision", "horizon", "owner_settings",
+           "bars_of", "candles", "chain_dict", "chain", "margin", "track_items", "save_item"]

@@ -193,4 +193,16 @@ RUN-Q2, RUN-Q3, RUN-Q4 answered by the owner on 14 Nov: moved to docs/archive/OP
 |---|---|---|---|---|
 | P13-Q1 | The count roles (larger / forming), AMBIGUOUS + deciding level, key highs / lows and zone states are not in the provider output today | Add one optional "chart_reading" block to the provider contract (interface stays 1) and fill it in atp-private from the engine's own top-down result; the terminal never computes swings | contract + atp-private | default |
 | P13-Q2 | Policy values (labels_per_100px, mobile value, max_label_chars, min_chart_height) | Desktop 1.5 labels per 100 px, phone 1 per 100 px, 18 characters, 320 px phone chart height; ATP platform settings | frontend chart layer | default |
-| P13-Q3 | TD1.1 says "the selected timeframe": the engine draws a count only on the timeframes it reads (INTRADAY 1h / 15m / 5m) | Other timeframes keep "Counts on ..." until D2 (1D) is decided | AMW layer | default |
+| P13-Q3 | TD1.1 says "the selected timeframe": the engine draws a count only on the timeframes it reads (INTRADAY 1h / 15m / 5m) | D2 provisional default (owner, G0 round 1): 1D count drawn and used as higher-TF context; other timeframes keep "Counts on ..." | AMW layer | default |
+
+## AMW-V15: vision round 2 (order 15; code ATP PR 1233 + atp-private PR 71; waits for the owner's APPROVED)
+
+| ID | Question | Default | Where | Status |
+|---|---|---|---|---|
+| V15-Q1 | Track grading when the projection and the invalidation are both touched inside one bar (order inside a bar is unknown) | LOSS | atp-private amw_vision/track.py | default |
+| V15-Q2 | When does a stored WAIT plan count as "became READY" | A later read gives TRADE_NOW for the same plan, or lists it with Q4_status READY (same type, setup ID, side) | track.py | default |
+| V15-Q3 | Where the horizon and the per-instrument expiry are kept (ATP has no such settings) | In the AMW A1 runner settings, "vision" block: horizon 2 sessions, expiry NEAREST; an edit screen later, only on the owner's word | app/amw_a1/vision_r2.py | default |
+| V15-Q4 | Do the re-proof reads enter the track record | No: only the live bot's reads are stored and graded | vision_proof.py | default |
+| V15-Q5 | Which zero-range (O=H=L=C) bars are flagged as "gap" | Every one in the table, not only the trailing ones | amw_vision/frames.py | default |
+| V15-Q6 | The host cannot push the proof to the private data repo (read-only key) | The owner adds a one-time WRITE deploy key (~/.ssh/trade_data_rw) to the private data repo; until then `atp.sh vision-proof` leaves a .tar.gz to send | deploy/atp.sh | default |
+| V15-Q7 | R:R: ATP has no R:R setting | Sent to the model as "not given"; nothing invented | vision_r2.owner_settings | default |

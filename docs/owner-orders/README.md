@@ -99,7 +99,7 @@ README_HISTORY.md. INBOX.md (every instruction, verbatim) and DECISIONS.md are a
 | - | AMW order 14: AMW A1 vision analyst (5 Dec; order text private in trade-data handover/amw_ew/ATP_PROMPT14_amw_vision_analyst.md) | (private) | AMW-VISION | V0 audit + build; Opus (owner 5 Dec); order 15 round 2 (private: trade-data handover/amw_ew/ATP_PROMPT15_vision_round2.md) in progress; Telegram OFF until APPROVED |
 | - | AMW P13: terminal chart declutter + visible wave count (5 Dec) | ATP_ORDER_AMW_P13.md | AMW-BOT | layout APPROVED (G0 round 1); count waits for round 2 |
 | - | AMW G0: chart gate - Q1-Q6 review before prompts 12 / 13 chart code (5 Dec) | ATP_ORDER_AMW_G0.md | AMW-BOT | round 1: layout APPROVED, count not; fixes 1-6 then round 2 proof |
-| - | OPT-FIT v2: option structures from the AMW A1 reading + Telegram approval (5 Dec; supersedes v1) | ATP_ORDER_OPT_FIT_V2.md | OPT-FIT | queued (after prompt 12; P0 plan) |
+| - | OPT-FIT v2: option structures from the AMW A1 reading + Telegram approval (5 Dec; supersedes v1) | ATP_ORDER_OPT_FIT_V2.md | OPT-FIT | P0 plan in review (owner "1 yes" 6 Dec; docs/plans/OPT-FIT-V2-PLAN.md), code after APPROVED |
 | - | Other projects on the ATP host share its Caddy (5 Nov) | ../deploy/HOSTINGER_RUNBOOK.md 5a | OPS-SHARE | done |
 
 Other closed rows (Upstox OAuth redirect, broker field map, `users.ai_language`): README_HISTORY.md.

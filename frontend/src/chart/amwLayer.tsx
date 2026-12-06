@@ -5,7 +5,7 @@ import type { BandRole, LayerBand, LayerData, LayerLabel, LayerMark, LayerSegmen
 import type { LightweightEngine } from "../charting/lightweight";
 import { cx } from "../components/primitives/cx";
 import { rsi } from "../utils/indicators";
-import { AMW_READING_TOGGLES, DEFAULT_AMW_LAYERS, defaultZoom, isAmwReading, levelText, pickZones, readingPlan, readingShapes,
+import { AMW_READING_TOGGLES, DEFAULT_AMW_LAYERS, defaultZoom, isAmwReading, levelText, readingPlan, readingZones, readingShapes,
          stripOf, type AmwLayers, type AmwReading, type AmwStrip } from "./amwReading";
 import { withAlpha } from "./chartTheme";
 import type { ChartBar, TimeframeId } from "./timeframes";
@@ -119,8 +119,15 @@ const seconds = (iso: string) => Math.floor(Date.parse(iso) / 1000);
  * the nearest candle; a projected time past the last candle stays where it is (the chart extrapolates). */
 export function snapper(candles: readonly Pick<ChartBar, "timestamp">[], tf: string): (iso: string) => number {
   const step = (TF_SECONDS[tf] ?? 0) * 1000;
+  const starts = candles.map((c) => Date.parse(c.timestamp)).filter(Number.isFinite).sort((a, b) => a - b);
   return (iso: string) => {
-    const start = new Date(Date.parse(iso) - step).toISOString();
+    const x = Date.parse(iso);
+    // the bar that closes at `iso`: the latest bar starting before it, at most one bar length earlier (a daily bar
+    // closes hours after its start, and the day before a Monday holds no bar - stepping back a whole bar missed it)
+    let lo = 0, hi = starts.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (starts[mid] < x) lo = mid + 1; else hi = mid; }
+    if (lo > 0 && x - starts[lo - 1] <= step) return Math.floor(starts[lo - 1] / 1000);
+    const start = new Date(x - step).toISOString();
     return seconds(onCandles([start], candles, tf)[0]);
   };
 }
@@ -209,7 +216,7 @@ export function amwStrip(reply: AmwReply | null, candles: readonly Pick<ChartBar
   const reading = reply?.on && isAmwReading(reply.reading) ? reply.reading : null;
   if (!reply || !reading) return null;
   const last = candles.length ? candles[candles.length - 1].close : null;
-  return stripOf(reading, pickZones(reply.drawables, last, reading.invalidation), (p) => levelText(p, index));
+  return stripOf(reading, readingZones(reading, last, reading.labels[0]?.at ?? ""), (p) => levelText(p, index));
 }
 
 /** B4: the RSI pane with the owner's own period and the engine's divergence lines on it, as study lines of one pane

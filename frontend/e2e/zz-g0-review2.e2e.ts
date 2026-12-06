@@ -17,7 +17,8 @@ const MODE = process.env.G0_MODE === "before" ? "before" : "after";
 const CONNECTED = [{ broker_name: "upstox", account_label: "primary", token_status: "VALID", token_expires_at: null, last_verified_at: null,
   needs_login: false, oauth_supported: true, oauth_callback_url: null, login_url_supported: false, code_param: null }];
 const TF: Record<string, string> = { "5min": "5m", "15min": "15m", "60min": "1h", day: "1d" };
-const CASES: [string, string][] = [["NIFTY", "5min"], ["NIFTY", "15min"], ["NIFTY", "60min"], ["NIFTY", "day"], ["BANKNIFTY", "15min"], ["SENSEX", "15min"]];
+const ALL_CASES: [string, string][] = [["NIFTY", "5min"], ["NIFTY", "15min"], ["NIFTY", "60min"], ["NIFTY", "day"], ["BANKNIFTY", "15min"], ["SENSEX", "15min"]];
+const CASES = process.env.G0_CASES ? ALL_CASES.filter(([n, t]) => process.env.G0_CASES!.split(",").includes(`${n}:${t}`)) : ALL_CASES;
 const SCREENS: [string, number, number][] = [["phone", 412, 915], ["desktop", 1366, 768]];
 const WORDS: Record<string, string> = { "5m": "5 min", "15m": "15 min", "1h": "1 hour", "1d": "Daily" };
 

@@ -199,7 +199,9 @@ def reading_json(r: Any) -> dict[str, Any]:
             "key_highs": [{"at": _iso(p.at), "price": float(p.price)} for p in r.key_highs],
             "key_lows": [{"at": _iso(p.at), "price": float(p.price)} for p in r.key_lows],
             "context": context, "pending": _text(r.pending),
-            "next_note": getattr(r, "next_note", None)}
+            "next_note": getattr(r, "next_note", None),
+            "area": ({"side": r.area_side, "low": float(r.area_low), "high": float(r.area_high)}
+                     if getattr(r, "area_side", None) else None)}
 
 
 def reading_of(result: Any, tf: str) -> dict[str, Any] | None:

@@ -1,4 +1,4 @@
-"""P1-b: the template gallery - 38 named structures in five families (Bullish, Bearish, Neutral, Volatility, and Stock
+"""P1-b: the template gallery - 40 named structures (OPT-FIT P1 added Call Spread vs Put, Put Spread vs Call) in five families (Bullish, Bearish, Neutral, Volatility, and Stock
 for structures with an underlying leg). The 13 Trade templates (`templates.build_ready_made_strategy`) stay as they
 are; this catalog is the builder's wider set and uses the same leg shape.
 
@@ -35,6 +35,7 @@ _t("Bull Put Spread", "Bullish", [("BUY", "PE", -1, 1, 0), ("SELL", "PE", 0, 1, 
 _t("Call Ratio Back Spread", "Bullish", [("BUY", "CE", 1, 2, 0), ("SELL", "CE", 0, 1, 0)], "Sell 1 ATM call, buy 2 OTM calls")
 _t("Long Synthetic Future", "Bullish", [("BUY", "CE", 0, 1, 0), ("SELL", "PE", 0, 1, 0)], "Long call + short put at the same strike")
 _t("Bullish Risk Reversal", "Bullish", [("BUY", "CE", 1, 1, 0), ("SELL", "PE", -1, 1, 0)], "Buy an OTM call, sell an OTM put")
+_t("Call Spread vs Put", "Bullish", [("BUY", "CE", 0, 1, 0), ("SELL", "CE", 1, 1, 0), ("SELL", "PE", -1, 1, 0)], "Bull call spread paid for by a short OTM put (OPT-FIT, IV high)")
 _t("Bull Call Ladder", "Bullish", [("BUY", "CE", 0, 1, 0), ("SELL", "CE", 1, 1, 0), ("SELL", "CE", 2, 1, 0)], "Bull call spread with one more call sold above (undefined risk above)")
 # Bearish
 _t("Buy Put", "Bearish", [("BUY", "PE", 0, 1, 0)], "Long put at the money")
@@ -44,6 +45,7 @@ _t("Bear Call Spread", "Bearish", [("BUY", "CE", 1, 1, 0), ("SELL", "CE", 0, 1, 
 _t("Put Ratio Back Spread", "Bearish", [("BUY", "PE", -1, 2, 0), ("SELL", "PE", 0, 1, 0)], "Sell 1 ATM put, buy 2 OTM puts")
 _t("Short Synthetic Future", "Bearish", [("BUY", "PE", 0, 1, 0), ("SELL", "CE", 0, 1, 0)], "Long put + short call at the same strike")
 _t("Bearish Risk Reversal", "Bearish", [("BUY", "PE", -1, 1, 0), ("SELL", "CE", 1, 1, 0)], "Buy an OTM put, sell an OTM call")
+_t("Put Spread vs Call", "Bearish", [("BUY", "PE", 0, 1, 0), ("SELL", "PE", -1, 1, 0), ("SELL", "CE", 1, 1, 0)], "Bear put spread paid for by a short OTM call (OPT-FIT, IV high)")
 _t("Bear Put Ladder", "Bearish", [("BUY", "PE", 0, 1, 0), ("SELL", "PE", -1, 1, 0), ("SELL", "PE", -2, 1, 0)], "Bear put spread with one more put sold below (large risk below)")
 # Neutral
 _t("Short Straddle", "Neutral", [("SELL", "CE", 0, 1, 0), ("SELL", "PE", 0, 1, 0)], "Sell call and put at the money (undefined risk)")

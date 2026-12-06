@@ -82,7 +82,7 @@ Spec: `docs/specs/ATP_PROFITABILITY_MANUAL_TRADING_OSB_SPEC.md` §3. Build order
   - `net_greeks` (delta, gamma, theta per day, vega per IV point, rho per rate point at the shifted IV; FUT delta and
     rho with carry), `expected_move` (spot x IV x sqrt(t)), and `summary` for the metrics card on the nearest expiry,
     labelled "an estimate, not a forecast".
-- **`catalog.py`: the gallery.** 38 templates in five families (Bullish, Bearish, Neutral, Volatility, Stock):
+- **`catalog.py`: the gallery.** 40 templates in five families (OPT-FIT P1 added Call Spread vs Put and Put Spread vs Call) (Bullish, Bearish, Neutral, Volatility, Stock):
   - verticals, straddles, strangles, butterflies, condors;
   - ratios and back spreads, ladders, jade lizards;
   - calendars and diagonals (two expiries);
@@ -129,7 +129,7 @@ deployment, kill-switch or broker-adapter module was loaded, even indirectly.
   and suggest share a limit of 300 calls a minute per user. The model work runs
   in the thread pool, not on the event loop. Prices, strikes and the spot must be finite, positive and below 10^7. A
   template whose width puts a strike at or below zero is a 422. A chain is read up to 1,000 strikes.
-- `GET /api/options-builder/catalog`: the 38 templates by family, with their legs as offsets and whether a template
+- `GET /api/options-builder/catalog`: the 40 templates by family, with their legs as offsets and whether a template
   needs two expiries.
 - `POST /api/options-builder/template`: the legs of a template at an ATM strike, width, expiries and lot count, all
   given by the caller (the instrument master on the page). A calendar without its next expiry is a 422.

@@ -141,6 +141,15 @@ def _lognormal_cdf(x: float, spot: float, sigma: float, t: float, r: float) -> f
     return _ncdf((math.log(x / spot) - (r - 0.5 * sigma * sigma) * t) / s)
 
 
+def prob_itm(right: str, strike: float, spot: float, sigma: float, t_years: float, *, r: float = RISK_FREE_RATE) -> float | None:
+    """The risk-neutral probability (0-1) that an option finishes in the money: N(d2) for a call, N(-d2) for a put
+    (OPT-FIT: delta is not this probability). None without a volatility or time left."""
+    if sigma is None or sigma <= 0 or t_years is None or t_years <= 0 or strike <= 0 or spot <= 0:
+        return None
+    below = _lognormal_cdf(float(strike), float(spot), float(sigma), float(t_years), r)
+    return below if right == "PE" else 1.0 - below
+
+
 def _payoff(legs: Sequence[Leg], price: float) -> float:
     return sum(compute_leg_payoff(price, **{k: leg[k] for k in ("direction", "option_type", "strike", "premium", "lots", "lot_size")}) for leg in legs)
 

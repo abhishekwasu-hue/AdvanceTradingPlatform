@@ -70,7 +70,7 @@ def test_needs_a_login_and_the_flag():
 def test_the_catalog_and_a_template_hedge_first():
     h = _headers("p1c-cat@example.com")
     cat = client.get("/api/options-builder/catalog", headers=h).json()
-    assert len(cat["templates"]) == 38 and set(cat["families"]) == {"Bullish", "Bearish", "Neutral", "Volatility", "Stock"}
+    assert len(cat["templates"]) == 40 and set(cat["families"]) == {"Bullish", "Bearish", "Neutral", "Volatility", "Stock"}
     assert cat["templates"]["Call Calendar"]["two_expiries"] is True and cat["templates"]["Iron Condor"]["two_expiries"] is False
     legs = _template(h, "Iron Condor").json()["legs"]
     assert [leg["direction"] for leg in legs] == ["BUY", "BUY", "SELL", "SELL"]

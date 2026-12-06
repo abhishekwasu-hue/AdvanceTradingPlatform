@@ -6,6 +6,7 @@
  */
 import { useEffect, useState } from "react";
 import { request } from "../api/client";
+import type { BuilderHandoff } from "../fno/basketModel";
 import { formatINR, formatTimeIST } from "../ui/format";
 
 export type Direction = "up" | "down" | "range" | "mixed" | "none";
@@ -31,7 +32,10 @@ export interface ConclusionSection {
   view?: ChartView;
   /** The chart is still being built: "being read", not "not available". */
   busy?: boolean;
+  /** OPT-FIT P2: the "Option structures" section's ranked rows; each carries the Options Builder hand-off. */
+  structures?: OptionStructureRow[];
 }
+export interface OptionStructureRow { structure: string; matches: number; views: number; why: string[]; builder: BuilderHandoff | null }
 export interface Reading { source: string; label: string; tf: string | null; direction: Direction; as_of: string | null; stale?: boolean }
 export interface NeedsYou { key: string; text: string; action: string | null }
 export interface Glance {

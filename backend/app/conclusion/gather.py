@@ -137,6 +137,12 @@ async def _broker(session: AsyncSession, user: User) -> dict[str, Any]:
     return (await reconciliation_status(user=user, session=session)).model_dump()
 
 
+async def _structures(session: AsyncSession, user: User, symbol: str, now: datetime) -> dict[str, Any] | None:
+    """OPT-FIT P2: the "Option structures" section (flag `option_fit`, the owner's organisation); None when off."""
+    from app.option_fit import panel
+    return await panel.section(session, user, symbol, now)
+
+
 async def _safe(session: AsyncSession, name: str, coro: Any) -> Any:
     try:
         return await coro
@@ -195,6 +201,11 @@ async def conclusion(session: AsyncSession, user: User, symbol: str, expiry: str
         out.append(S.oi_section(oi, expiry))
         if (r := S.oi_reading(oi)) is not None:
             readings.append(r)
+    structures = await _safe(session, "option structures", _structures(session, user, symbol, now))
+    if isinstance(structures, dict):
+        out.append(structures)
+    elif structures == "na":
+        out.append(S.na("option_structures", "Option structures", "Vision reading + option chain (your settings)"))
     if isinstance(positions, list):
         out.append(S.positions_section(positions, symbol, read_at))
         if (r := S.positions_reading(positions, symbol, read_at)) is not None:

@@ -1,6 +1,8 @@
 import { CandlestickChart, ChevronRight, Layers, ListChecks, RefreshCw, ShieldCheck, Sparkles, TriangleAlert, Wallet, Zap } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cx } from "../components/primitives/cx";
+import { writeHandoff } from "../fno/basketModel";
+import { useInPlaceOpen } from "../inplace/context";
 import { expiryLabel } from "../trading/model";
 import { ChartGlanceV2 } from "./ChartGlanceV2";
 import {
@@ -253,6 +255,39 @@ function SectionV2({ s }: { s: ConclusionSection }) {
         {s.note && <li className="text-t12 text-fg-muted">{s.note}</li>}
       </ul>
       )}
+      {s.structures && s.structures.length > 0 && <StructuresV2 rows={s.structures} />}
     </details>
+  );
+}
+
+/** OPT-FIT P2: each fitted structure opens in the Options Builder (its legs priced from the chain); "Why" folds the
+ * reasons. Information only: no order button here. */
+function StructuresV2({ rows }: { rows: NonNullable<ConclusionSection["structures"]> }) {
+  const openInPlace = useInPlaceOpen();
+  const [failed, setFailed] = useState(false);
+  function open(h: NonNullable<(typeof rows)[number]["builder"]>) {
+    if (!writeHandoff(h)) { setFailed(true); return; }
+    openInPlace("/option-chain/plan");
+  }
+  return (
+    <div className="mt-space-1 space-y-space-1 pl-space-4" data-structures>
+      {rows.map((r, i) => (
+        <div key={r.structure} data-structure={r.structure} className="flex flex-wrap items-center gap-space-2">
+          {r.builder ? (
+            <button type="button" onClick={() => open(r.builder!)} data-open-builder={r.structure}
+              className="inline-flex min-h-11 items-center gap-space-1 rounded-control border border-subtle px-space-2 text-t12 text-fg hover:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand md:min-h-8">
+              <Layers size={14} aria-hidden />{i + 1}. {r.structure} in Options Builder
+            </button>
+          ) : <span className="text-t12 text-fg-muted">{i + 1}. {r.structure}</span>}
+          {r.why.length > 0 && (
+            <details className="text-t12 text-fg-muted" data-why={r.structure}>
+              <summary className="inline-flex min-h-11 cursor-pointer list-none items-center rounded-control px-space-1 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand md:min-h-8 [&::-webkit-details-marker]:hidden">Why ({r.matches} of {r.views})</summary>
+              <ul className="mt-space-1 list-disc space-y-space-1 pl-space-4">{r.why.map((w, k) => <li key={k}>{w}</li>)}</ul>
+            </details>
+          )}
+        </div>
+      ))}
+      {failed && <p className="text-t12 text-warn">The Options Builder could not be opened in this browser.</p>}
+    </div>
   );
 }

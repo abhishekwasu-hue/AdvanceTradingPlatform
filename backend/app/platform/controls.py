@@ -256,6 +256,9 @@ FEATURE_FLAGS: Dict[str, str] = {
     "amw_a1_bot": "AMW A1 bot (the owner's organisation): signals on NIFTY / BANKNIFTY and PAPER entries from your own settings; needs the private package",
     # AMW-BOT Q1: the same bot for USER organisations - OFF until the owner turns it on (signals-not-advice / legal review first).
     "amw_a1_bot_users": "AMW A1 bot for user organisations (needs amw_a1_bot): PAPER only; off until the owner decides",
+    # OPT-FIT P2 (owner orders OPT-FIT v2 + 16; app/option_fit/panel.py): option structures fitted to the vision reading in
+    # the Conclusion panel - the owner's organisation only; read only (no order). OFF until the owner decides.
+    "option_fit": "Option structures in the Conclusion panel (the owner's organisation): fitted to the vision reading and your settings; places no orders",
     # Master Order 4 slice 3 (app/growth; needs `ui_v2`): the plan page with a usage meter (what the user's plan includes
     # and how much of it he used, from the existing limits and counters), the "my discipline this week" share card (his
     # own discipline facts only: no security names, no prices, no call words) and the admin Business view's activation

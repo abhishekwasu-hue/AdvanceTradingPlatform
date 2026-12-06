@@ -166,3 +166,28 @@ describe("owner screenshot 24 Nov: the Conclusion reads like a trader's page", (
     expect(panelSource).toMatch(/setTimeout\(\(\) => setTick/);
   });
 });
+
+describe("OPT-FIT P2: the Option structures section", () => {
+  const leg = { direction: "SELL" as const, option_type: "PE" as const, strike: 24000, premium: 40, lots: 1, lot_size: 75, expiry: "2026-11-26", iv: 0.14 };
+  const sec = {
+    key: "option_structures", title: "Option structures", status: "ok" as const, source: "Vision reading + option chain (your settings)", as_of: null, note: null,
+    lines: [{ text: "direction up · IV 70 percentile (high) · 3 session(s) to expiry · event before expiry: no.", tone: "up" as const, kind: "data" as const, source: "x", as_of: null }],
+    structures: [
+      { structure: "Bull Put Spread", matches: 3, views: 3, why: ["the plan's side"],
+        builder: { underlying: "NIFTY", spot: 24200, step: 50, lot_size: 75, near_expiry: "2026-11-26", next_expiry: null, legs: [leg] } },
+      { structure: "Short Put", matches: 2, views: 3, why: [], builder: null },
+    ],
+  };
+  it("lists each structure with its Options Builder button, the fit count and the folded reasons", () => {
+    const html = renderToStaticMarkup(<ConclusionViewV2 data={{ ...BODY, sections: [sec] }} state="ok" />);
+    expect(html).toContain('data-open-builder="Bull Put Spread"');
+    expect(html).toContain("1. Bull Put Spread in Options Builder");
+    expect(html).toContain("Why (3 of 3)");
+    expect(html).not.toContain('data-open-builder="Short Put"');       // no hand-off: plain text, no button
+    expect(html).toContain("2. Short Put");
+    expect(html).toContain("the plan&#x27;s side");
+  });
+  it("other sections show no structures block", () => {
+    expect(renderToStaticMarkup(<ConclusionViewV2 data={BODY} state="ok" />)).not.toContain("data-structures");
+  });
+});

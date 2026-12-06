@@ -187,7 +187,7 @@ RUN-Q2, RUN-Q3, RUN-Q4 answered by the owner on 14 Nov: moved to docs/archive/OP
 | OF-Q1 | OPT-FIT: LIVE approval from Telegram - (a) web + authenticator only; (b) Telegram Approve for LIVE only after he arms "LIVE approvals from Telegram" once per trading day on the web with his authenticator code, plus a second "Confirm LIVE" tap; (c) Telegram Approve alone. PAPER: Approve alone | (b) | OPT-FIT P5 | default (order) |
 | OF-Q2 | OPT-FIT: IV high / low | ATM IV percentile >= 50 = high (a setting) | OPT-FIT P1 | default (order) |
 | OF-Q3 | OPT-FIT: credit sold-strike placement | First listed strike beyond AMW A1's invalidation; hedge width = his Options Builder setting | OPT-FIT P1 | default (order) |
-| OF-Q4 | OPT-FIT: direction source - the coded AMW A1 provider (order text) or the order 15 vision decision | the coded AMW A1 provider; the vision option trade stays in the vision report; one input adapter | OPT-FIT P1 | default (plan) |
+| OF-Q4 | OPT-FIT: direction source - the coded AMW A1 provider (order text) or the order 15 vision decision | the coded AMW A1 provider; the vision option trade stays in the vision report; one input adapter | OPT-FIT P1 | default (plan)  SUPERSEDED by order 16 point 6: input = the vision decision |
 | OF-Q5 | OPT-FIT: LIVE entry legs - MARKET (today) or LIMIT at the re-quote +/- his slippage | LIMIT for entries; unwind and exits unchanged (never blocked) | OPT-FIT P5 | default (plan) |
 | OF-Q6 | OPT-FIT: when an AMW A1 signal counts as "target reached" (no engine state exists) | a closed bar reaches AMW A1's own first plan target | OPT-FIT P1a | default (plan) |
 
@@ -209,3 +209,13 @@ RUN-Q2, RUN-Q3, RUN-Q4 answered by the owner on 14 Nov: moved to docs/archive/OP
 | V15-Q5 | Which zero-range (O=H=L=C) bars are flagged as "gap" | Every one in the table, not only the trailing ones | amw_vision/frames.py | default |
 | V15-Q6 | The host cannot push the proof to the private data repo (read-only key) | The owner adds a one-time WRITE deploy key (~/.ssh/trade_data_rw) to the private data repo; until then `atp.sh vision-proof` leaves a .tar.gz to send | deploy/atp.sh | default |
 | V15-Q7 | R:R: ATP has no R:R setting | Sent to the model as "not given"; nothing invented | vision_r2.owner_settings | default |
+
+## AMW-V16: order 16 corrections (vision data; code ATP PR 1243 + atp-private PR 71)
+| ID | Question | Default | Where | Status |
+|---|---|---|---|---|
+| V16-Q1 | Output format of the SENSEX trade from the NIFTY read | `plan.options.SENSEX` with the same fields as `plan.option` | atp_private amw_vision inputs/output | default |
+| V16-Q2 | HV window | 20 closed daily bars, close-to-close, annualised (252) | amw_vision/supply.hv | default |
+| V16-Q3 | ATM IV percentile window | the recorder's own last capture per past session, up to 252 sessions; fewer = the count is shown | amw_vision/supply.atm_iv_history | default |
+| V16-Q4 | Events before expiry | "not given": ATP has no event calendar; a source only on the owner's word | amw_vision/supply.with_vol | default |
+| V16-Q5 | Track record: a closed trade with P&L exactly 0 | LOSS (WIN only when rupees > 0) | atp_private track.grade_option | default |
+| V16-Q6 | Track grading: trailing, break-even and time exits | not simulated yet (stop / target / invalidation / target switch only); shown as "not simulated" | atp_private track.grade_option | default |

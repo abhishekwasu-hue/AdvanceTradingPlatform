@@ -62,6 +62,7 @@ import { DEFAULT_VSA_OPTIONS, VSA_LAYER_ID, VsaBar, useVsaLayer, type VsaOptions
 import { WYCKOFF_LAYER_ID, WyckoffBar, useWyckoffLayer } from "./wyckoffLayer";
 import { DEFAULT_FIB_EW_SHOW, FIB_EW_LAYER_ID, FibEwBar, useFibEwLayer, type FibEwShow } from "./fibEwLayer";
 import { AMW_LAYER_ID, AmwBar, DEFAULT_AMW_SHOW, useAmwLayer, type AmwShow } from "./amwLayer";
+import { isIndex } from "../paperbot/model";
 import { OVERLAY_PARAM, OVERLAY_TF_PARAM, overlayFromSearch } from "../strategyTemplates/link";
 import { SCREEN_PARAM, screenParam, type ScreenFrom } from "./watchScreen";
 import type { WatchItem } from "./watchlistsV2";
@@ -242,7 +243,9 @@ export default function ChartsPageV2({ embed }: Partial<PageProps> & { embed?: C
   // its drawing as of the last closed bar and the RSI pane with the owner's own period; read again when a new bar closes
   const [amwShow, setAmwShow] = useState<AmwShow>(DEFAULT_AMW_SHOW);
   const amwOn = !view.layers.includes(offKey(AMW_LAYER_ID)) && features.on("amw_a1_bot") && tab === "chart" && !hubView;
-  const amw = useAmwLayer({ engine, symbol, exchange, timeframe, candles: data.candles, on: amwOn, show: amwShow });
+  // AMW P13 (TD2): the reading's layer toggles, saved per user in the chart settings (`amw_layers`)
+  const amw = useAmwLayer({ engine, symbol, exchange, timeframe, candles: data.candles, on: amwOn, show: amwShow,
+    layers: prefs.prefs.amw_layers, index: isIndex(symbol) });
   // M99 P6: the price pattern readings (flag pa_pack) - read again when a new bar closes; each mark with its "Why?" below
   const [paOptions, setPaOptions] = useState<PaOptions>(DEFAULT_PA_OPTIONS);
   const paOn = view.layers.includes(PA_LAYER_ID) && features.on("pa_pack") && tab === "chart" && !hubView;
@@ -479,7 +482,8 @@ export default function ChartsPageV2({ embed }: Partial<PageProps> & { embed?: C
             {sdOn && !fs.on && (
               <SdZonesBar chartTf={timeframe} shown={sd.shown} options={prefs.prefs.sd_overlay} onChange={(o) => prefs.update({ sd_overlay: o })} note={sd.note} />
             )}
-            {amwOn && !fs.on && <AmwBar state={amw} show={amwShow} onShow={setAmwShow} />}
+            {amwOn && !fs.on && <AmwBar state={amw} show={amwShow} onShow={setAmwShow} layers={prefs.prefs.amw_layers}
+              onLayers={(next) => prefs.update({ amw_layers: next })} />}
             {fibEwOn && !fs.on && <FibEwBar state={fibEw} show={fibEwShow} onShow={setFibEwShow} />}
             {paOn && !fs.on && <PaBar state={paLayer} options={paOptions} onChange={setPaOptions} />}
             {readOn && readTf && reading && !fs.on && <ReadChartPanel state={read} onHide={shellAsk ? () => setReading(false) : undefined} />}

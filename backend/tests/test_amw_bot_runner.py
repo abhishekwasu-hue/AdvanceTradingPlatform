@@ -286,6 +286,34 @@ def test_one_closed_bar_gives_one_signal_with_its_own_model_id_and_no_second_one
     assert report.runner.duplicates == 1 and len(_rows(SignalHistoryRecord, tenant_id=tenant_id)) == 1 and report.handled == []
 
 
+class DailyDouble(Double):
+    """AMW P13 (owner D2): the INTRADAY profile also lists the Daily, as context for the chart reading only (the made-up
+    minutes cover one day, so only 5m is read beside it here; 15m / 1h keep their own windows)."""
+    timeframes = ("5m", "1d")
+
+
+def test_a_daily_gap_never_blocks_the_intraday_read(monkeypatch):
+    """The made-up source has no Daily bars at all (a missing-source gap on 1d): the AMW A1 read still runs on the closed
+    5m bar and its signal is written; the Daily's gap is a note, not a data gap. The trade engine keeps every gap blocking."""
+    tenant_id, user_id, _ = _owner_org(monkeypatch)
+    _store(tenant_id, user_id)
+    engine = DailyDouble()
+    _due(engine, at(D1, 10, 0, 10))
+    assert {r.as_of for r in engine.calls} == {at(D1, 10, 0)}
+    assert all(r.frames["1d"].bars == () and r.frames["5m"].bars for r in engine.calls)     # the Daily is empty, still read
+    [row] = _rows(SignalHistoryRecord, tenant_id=tenant_id)
+    assert row.strategy_id == B.STRATEGY_ID
+
+    async def state():
+        async with _session_factory() as session:
+            rows = await session.scalars(select(RuntimeCounterRecord).where(RuntimeCounterRecord.name == B.STATE))
+            return [json.loads(r.value) for r in rows]
+    runs = [run for s in _run(state()) if s.get("symbol") == NIFTY for run in s.get("runs", [])]
+    assert runs and runs[-1]["status"] == R.SIGNAL and runs[-1]["problems"] == []
+    assert any(n.startswith("context timeframe (not blocking)") for n in runs[-1]["notes"])
+    assert B.ENGINE.context_timeframes == ("1d",) and R.TRADE_ENGINE.context_timeframes == ()
+
+
 def test_a_running_bar_is_never_read(monkeypatch):
     tenant_id, user_id, _ = _owner_org(monkeypatch)
     _store(tenant_id, user_id)

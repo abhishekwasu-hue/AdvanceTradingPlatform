@@ -1,0 +1,504 @@
+/**
+ * AMW P13 (TD1 / TD2 / TD3, owner-approved layout): the AMW A1 engine's READING of this chart (the answer's `reading`)
+ * drawn as a decluttered layer - the wave count as bold coloured text without boxes, one invalidation line, at most two
+ * "Next" lines, the deciding level when the count is AMBIGUOUS, the important highs / lows as small dots with their
+ * price, the nearest live zone above and below the last price, the last BOS / CHoCH and the latest RSI divergence. The
+ * rest (structure text, zone history, sweeps, the alternate count, channels, Fibonacci, setups, trade lines) only when
+ * the trader turns it on, and never beyond the label budget.
+ *
+ * The terminal never computes swings or counts of its own: everything drawn comes from the answer. All functions here
+ * are pure (data in, plan / shapes out) so the budget, the collisions and the clamping are unit-tested at any width.
+ * Words: structure words only - "Invalid", "Next", "Decides" (never buy / sell / target / stop-loss wording).
+ */
+import { BAND_LABEL_FONT_PX, canvasFont, overlaps, type Converters, type Rect, type Shape } from "../charting/geometry";
+import { formatNumber } from "../ui/format";
+import { withAlpha } from "./chartTheme";
+import type { AmwConcept, AmwDrawable, AmwPalette } from "./amwLayer";
+import type { ChartBar } from "./timeframes";
+
+// --- the answer's reading (backend app/amw_a1/chart.py `reading_json`) ------------------------------------------------
+
+export interface AmwCountLabel { at: string; price: number; label: string; degree: number }
+export interface AmwKeyPoint { at: string; price: number }
+export interface AmwReading {
+  status: "PRIMARY" | "AMBIGUOUS" | "NONE";
+  trend: "up" | "down" | null;
+  larger: { pattern: string | null; direction: string | null; timeframe: string | null } | null;
+  wave: { label: string | null; state: string | null; pattern: string | null; b_pct: number | null } | null;
+  labels: AmwCountLabel[];
+  invalidation: number | null;
+  next: number[];
+  deciding_level: number | null;
+  alternate: { pattern: string | null; b_pct: number | null } | null;
+  reasons: string[];
+  key_highs: AmwKeyPoint[];
+  key_lows: AmwKeyPoint[];
+  context: { timeframe: string | null; pattern: string | null; leg: string | null } | null;
+  pending: string | null;
+}
+
+export function isAmwReading(x: unknown): x is AmwReading {
+  const r = x as Partial<AmwReading> | null;
+  return !!r && typeof r.status === "string" && Array.isArray(r.labels) && Array.isArray(r.next)
+    && Array.isArray(r.key_highs) && Array.isArray(r.key_lows);
+}
+
+// --- the policy (TD3: one settings object; layout values, not a reading) ------------------------------------------------
+
+export const AMW_POLICY = {
+  /** TD3.1: the label budget - labels per 100 px of plot width; a phone (plot narrower than phoneWidth) the stricter value. */
+  labelsPer100px: 1.5,
+  phoneLabelsPer100px: 1,
+  phoneWidth: 480,
+  /** TD3.2: no label text longer than this. */
+  maxLabelChars: 18,
+  /** The count's font: degree 0 a little larger than the chart's label size, degree 1 a little smaller. */
+  degree0Scale: 1.15,
+  degree1Scale: 0.92,
+  /** Pixels between a pivot and its label, between labels, and from the pane edges. */
+  gap: 6,
+  margin: 2,
+  pad: 4,
+  /** How many label heights a label may move away from its pivot before it is dropped (a leader line then joins it). */
+  nudgeSteps: 6,
+  /** A right-edge label may also move left along its line by up to this many label widths before it is stacked. */
+  edgeShifts: 3,
+  dotRadius: 3,
+  /** Default zoom: bars shown before the first degree-0 label. */
+  zoomPadBars: 5,
+  /** The last BOS / CHoCH drawn as a short line of this many bars when the engine gives one point. */
+  breakBars: 8,
+  /** A live zone's fill; history layers are faded to this share of their colour. */
+  zoneAlpha: 0.14,
+  historyAlpha: 0.45,
+  degree1Alpha: 0.75,
+  leaderAlpha: 0.6,
+} as const;
+export type AmwPolicy = typeof AMW_POLICY;
+
+/** TD3.1 drop order: the lower tier goes first; degree-0 wave labels (and the chart's own last price) never. */
+export const TIER = { extra: 0, history: 0, sweep: 1, structure: 2, degree1: 3, core: 4, degree0: 5 } as const;
+export const DROP_ORDER: readonly number[] = [TIER.history, TIER.sweep, TIER.structure, TIER.degree1];
+
+// --- TD2: the layer toggles (persisted per user in the chart prefs, `amw_layers`) ---------------------------------------
+
+export const AMW_READING_TOGGLES = [
+  { key: "waves", label: "Waves" }, { key: "keys", label: "Key highs / lows" }, { key: "live", label: "Live zones" },
+  { key: "next", label: "Next levels" }, { key: "structure", label: "Structure labels" }, { key: "history", label: "Zone history" },
+  { key: "sweeps", label: "Sweeps" }, { key: "alt", label: "Alternate count" }, { key: "fib", label: "Fibonacci" },
+  { key: "channels", label: "Channels" }, { key: "triangle", label: "Triangle thrust" }, { key: "setups", label: "Setups" },
+  { key: "trade", label: "Trade lines" },
+] as const;
+export type AmwLayerKey = (typeof AMW_READING_TOGGLES)[number]["key"];
+export type AmwLayers = Record<AmwLayerKey, boolean>;
+export const DEFAULT_AMW_LAYERS: AmwLayers = {
+  waves: true, keys: true, live: true, next: true, structure: false, history: false, sweeps: false,
+  alt: false, fib: false, channels: false, triangle: false, setups: false, trade: false,
+};
+
+/** Any stored value as valid toggles: a key that is missing or not a boolean takes its default. */
+export function cleanAmwLayers(raw: unknown): AmwLayers {
+  const v = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const out = { ...DEFAULT_AMW_LAYERS };
+  for (const k of Object.keys(out) as AmwLayerKey[]) if (typeof v[k] === "boolean") out[k] = v[k] as boolean;
+  return out;
+}
+
+/** Which toggle the extra concepts belong to (drawn only when it is on). */
+const EXTRA_OF: Partial<Record<AmwConcept, AmwLayerKey>> = {
+  wave_alt: "alt", fib: "fib", channel: "channels", triangle: "triangle", setup: "setups",
+  trade_entry: "trade", trade_stop: "trade", trade_target: "trade",
+};
+
+// --- words and numbers -----------------------------------------------------------------------------------------------------
+
+/** A price in the app's Indian grouping: an index without decimals, anything else with up to two. */
+export function levelText(price: number, index: boolean): string {
+  return index ? formatNumber(price, 0) : formatNumber(price, 2, { trim: true });
+}
+export type PriceText = (price: number) => string;
+
+const TF_WORDS: Record<string, string> = { "1m": "1 min", "3m": "3 min", "5m": "5 min", "15m": "15 min", "30m": "30 min",
+  "1h": "1 hour", "4h": "4 hours", "1d": "1 day", "1w": "1 week" };
+const tfWords = (tf: string | null | undefined) => (tf ? TF_WORDS[tf] ?? tf : null);
+const short = (text: string, policy: AmwPolicy = AMW_POLICY) => text.slice(0, policy.maxLabelChars);
+const seconds = (iso: string) => Math.floor(Date.parse(iso) / 1000);
+
+// --- TD1.3: the zones ------------------------------------------------------------------------------------------------------
+
+const ENDED = /swap|dead|broken/i;
+const SWEEP = /sweep/i;
+
+export interface AmwZone { side: "S" | "D"; low: number; high: number; start: string; end: string; drawable: AmwDrawable }
+
+const isZone = (d: AmwDrawable) => (d.concept === "zone_demand" || d.concept === "zone_supply") && d.kind === "box" && d.points.length > 0;
+/** A live zone: fresh or tested - not faded, and its label names no swap / dead / broken state. */
+export const isLiveZone = (d: AmwDrawable) => isZone(d) && d.style !== "light" && !ENDED.test(d.label ?? "");
+
+function zoneOf(d: AmwDrawable): AmwZone {
+  const prices = d.points.map((p) => p.price);
+  const times = d.points.map((p) => p.at).sort((a, b) => Date.parse(a) - Date.parse(b));
+  return { side: d.concept === "zone_supply" ? "S" : "D", low: Math.min(...prices), high: Math.max(...prices), start: times[0],
+           end: times[times.length - 1], drawable: d };
+}
+
+/** TD1.3: the nearest live zone above and the nearest below the last price (a zone holding the price goes by its middle).
+ * Owner G0 round 2 ("Default yes"): a zone beyond the count's invalidation (on its far side from the price) is not offered -
+ * by the time the price reached it, the count would already be void. */
+export function pickZones(drawables: readonly AmwDrawable[], last: number | null, invalidation: number | null = null): { above: AmwZone | null; below: AmwZone | null } {
+  if (last == null || !Number.isFinite(last)) return { above: null, below: null };
+  const mid = (z: AmwZone) => (z.low + z.high) / 2;
+  const beyond = (z: AmwZone) => invalidation != null && Number.isFinite(invalidation) && (mid(z) - invalidation) * (last - invalidation) < 0;
+  const live = drawables.filter(isLiveZone).map(zoneOf).filter((z) => !beyond(z));
+  const above = live.filter((z) => mid(z) > last).sort((a, b) => Math.max(0, a.low - last) - Math.max(0, b.low - last) || a.low - b.low)[0] ?? null;
+  const below = live.filter((z) => mid(z) <= last).sort((a, b) => Math.max(0, last - a.high) - Math.max(0, last - b.high) || b.high - a.high)[0] ?? null;
+  return { above, below };
+}
+
+export const zoneText = (z: AmwZone, price: PriceText) => `${z.side} ${price(z.low)}-${price(z.high)}`;
+
+// --- TD4: the one-line summary strip ---------------------------------------------------------------------------------------
+
+export interface AmwStrip {
+  /** "Trend down · Wave C forming (B 84%) · Area S 23,165-23,245 / D 22,522-22,588 · WAIT: ... · Invalid 23,593 · Next 22,853-22,821" */
+  text: string;
+  /** AMBIGUOUS: "<primary pattern> or <alternate pattern>". */
+  chip: string | null;
+  /** Details (collapsed): "Larger: down zigzag (1 hour)", "Context: leg B of 1 day zigzag". */
+  details: string[];
+}
+
+export function waveText(w: AmwReading["wave"]): string | null {
+  if (!w?.label) return null;
+  const s = w.state === "forming" ? `${w.label} forming` : w.state === "complete" ? `after ${w.label}`
+    : w.state === "complete_or_extending" ? `${w.label} complete or extending` : w.label;
+  return `Wave ${s}` + (w.b_pct != null && Number.isFinite(w.b_pct) ? ` (B ${Math.round(w.b_pct)}%)` : "");
+}
+
+export function stripOf(r: AmwReading, zones: { above: AmwZone | null; below: AmwZone | null }, price: PriceText): AmwStrip {
+  const ambiguous = r.status === "AMBIGUOUS";
+  const parts: string[] = [];
+  if (ambiguous) parts.push("AMBIGUOUS");
+  parts.push(r.status === "NONE" || !r.trend ? "Trend unclear" : `Trend ${r.trend}`);
+  const wave = waveText(r.wave);
+  if (wave) parts.push(wave);
+  const area = [zones.above, zones.below].filter((z): z is AmwZone => !!z).map((z) => zoneText(z, price));
+  if (area.length) parts.push(`Area ${area.join(" / ")}`);
+  if (r.pending) parts.push(`WAIT: ${r.pending}`);
+  if (r.invalidation != null) parts.push(`Invalid ${price(r.invalidation)}`);
+  if (ambiguous && r.deciding_level != null) parts.push(`Decides ${price(r.deciding_level)}`);
+  if (r.next.length) parts.push(`Next ${r.next.slice(0, 2).map(price).join("-")}`);
+  const primary = r.wave?.pattern ?? r.larger?.pattern ?? null;
+  const chip = ambiguous ? [primary, r.alternate?.pattern ?? null].filter(Boolean).join(" or ") || null : null;
+  const details: string[] = [];
+  if (r.larger && (r.larger.pattern || r.larger.direction)) {
+    const tf = tfWords(r.larger.timeframe);
+    details.push(`Larger: ${[r.larger.direction, r.larger.pattern].filter(Boolean).join(" ")}${tf ? ` (${tf})` : ""}`);
+  }
+  if (r.context && (r.context.leg || r.context.pattern)) {
+    const of = [tfWords(r.context.timeframe), r.context.pattern].filter(Boolean).join(" ");
+    details.push(`Context: ${r.context.leg ? `leg ${r.context.leg}` : ""}${r.context.leg && of ? " of " : ""}${of}`);
+  }
+  return { text: parts.join(" · "), chip, details };
+}
+
+// --- the plan (data coordinates; built once per answer) ---------------------------------------------------------------------
+
+export type Edge = "edge";
+export interface PlanLine { t1: number; p1: number; t2: number | Edge; p2: number; color: string; width: number; dash: "solid" | "dashed" }
+/** A horizontal line across the pane with its label at the right edge. */
+export interface PlanLevel { price: number; color: string; text: string; tier: number }
+export interface PlanRect { t1: number; t2: number | Edge; low: number; high: number; color: string; alpha: number }
+export interface PlanDot { time: number; price: number; color: string }
+/** A text at a point (above / below it), or at the right edge at a price (`edge`). */
+export interface PlanLabel {
+  text: string; tier: number; kind: "point" | "edge"; time: number; price: number; position: "above" | "below"; color: string;
+  scale: number; bold: boolean;
+  /** The pivot candle the label belongs to (no label may sit on it). */
+  pivot?: { time: number; high: number; low: number };
+}
+export interface AmwPlan { lines: PlanLine[]; levels: PlanLevel[]; rects: PlanRect[]; dots: PlanDot[]; labels: PlanLabel[] }
+
+type Candle = Pick<ChartBar, "timestamp" | "high" | "low" | "close">;
+
+/** Default zoom (TD3): from the first degree-0 label (a few bars before it) to the last bar; null without a count. */
+export function defaultZoom(reading: AmwReading | null | undefined, candles: readonly Pick<ChartBar, "timestamp">[],
+  at: (iso: string) => number, policy: AmwPolicy = AMW_POLICY): { from: number; to: number } | null {
+  const first = Math.min(...(reading?.labels ?? []).filter((l) => l.degree === 0).map((l) => at(l.at)).filter(Number.isFinite));
+  if (!Number.isFinite(first) || !candles.length) return null;
+  const times = candles.map((c) => seconds(c.timestamp));
+  let i = times.findIndex((t) => t >= first);
+  if (i < 0) i = times.length - 1;
+  const from = times[Math.max(0, i - policy.zoomPadBars)], to = times[times.length - 1];
+  return from < to ? { from, to } : null;
+}
+
+export interface PlanInput {
+  reading: AmwReading; drawables: readonly AmwDrawable[]; candles: readonly Candle[]; at: (iso: string) => number;
+  palette: AmwPalette; show: AmwLayers; price: PriceText; policy?: AmwPolicy; zones?: { above: AmwZone | null; below: AmwZone | null };
+}
+
+/** The layer's plan: what is drawn, in data coordinates, with each label's drop tier (TD1 / TD2). Pure. */
+export function readingPlan(input: PlanInput): AmwPlan {
+  const { reading: r, drawables, candles, at, palette, show, price } = input;
+  const policy = input.policy ?? AMW_POLICY;
+  const plan: AmwPlan = { lines: [], levels: [], rects: [], dots: [], labels: [] };
+  if (!candles.length) return plan;
+  const times = candles.map((c) => seconds(c.timestamp));
+  const lastTime = times[times.length - 1];
+  const bar = new Map(times.map((t, i) => [t, candles[i]]));
+  const pivot = (time: number) => { const c = bar.get(time); return c ? { time, high: c.high, low: c.low } : undefined; };
+  const side = (time: number, p: number, fallback: "above" | "below"): "above" | "below" => {
+    const c = bar.get(time);
+    return c ? (p >= (c.high + c.low) / 2 ? "above" : "below") : fallback;
+  };
+  const faded = (c: string) => withAlpha(c, policy.historyAlpha);
+  const label = (l: Omit<PlanLabel, "text" | "scale" | "bold"> & { text: string; scale?: number; bold?: boolean }) =>
+    plan.labels.push({ scale: 1, bold: false, ...l, text: short(l.text, policy) });
+
+  // TD1.1 the count: degree 0 (larger, bold, the wave colour) joined by a thin line in time order; degree 1 smaller, lighter
+  if (show.waves) {
+    const pts = r.labels.map((l) => ({ ...l, t: at(l.at) })).filter((l) => Number.isFinite(l.t) && Number.isFinite(l.price))
+      .sort((a, b) => a.t - b.t);
+    const big = pts.filter((l) => l.degree === 0);
+    big.forEach((l, i) => { if (i > 0) plan.lines.push({ t1: big[i - 1].t, p1: big[i - 1].price, t2: l.t, p2: l.price, color: palette.wave, width: 1, dash: "solid" }); });
+    pts.forEach((l, i) => {
+      const prev = pts[i - 1]?.price, next = pts[i + 1]?.price;
+      const guess = (prev != null && l.price >= prev) || (next != null && l.price >= next) ? "above" : "below";
+      const deg0 = l.degree === 0;
+      label({ text: l.label, tier: deg0 ? TIER.degree0 : TIER.degree1, kind: "point", time: l.t, price: l.price,
+              position: side(l.t, l.price, guess), color: deg0 ? palette.wave : withAlpha(palette.wave, policy.degree1Alpha),
+              scale: deg0 ? policy.degree0Scale : policy.degree1Scale, bold: true, pivot: pivot(l.t) });
+    });
+    if (r.invalidation != null) plan.levels.push({ price: r.invalidation, color: palette.invalid, text: `Invalid ${price(r.invalidation)}`, tier: TIER.core });
+    // AMBIGUOUS: the deciding level only - never the second label set
+    if (r.status === "AMBIGUOUS" && r.deciding_level != null) {
+      plan.levels.push({ price: r.deciding_level, color: palette.key, text: `Decides ${price(r.deciding_level)}`, tier: TIER.core });
+    }
+  }
+  if (show.next) for (const v of r.next.slice(0, 2)) plan.levels.push({ price: v, color: palette.next, text: `Next ${price(v)}`, tier: TIER.core });
+
+  // TD1.2 the important highs / lows: a small dot with its price; the last BOS / CHoCH as one short line
+  if (show.keys) {
+    for (const [list, pos] of [[r.key_highs, "above"], [r.key_lows, "below"]] as const) {
+      for (const k of list.slice(0, 2)) {
+        const t = at(k.at);
+        if (!Number.isFinite(t)) continue;
+        plan.dots.push({ time: t, price: k.price, color: palette.key });
+        label({ text: price(k.price), tier: TIER.core, kind: "point", time: t, price: k.price, position: pos, color: palette.key,
+                scale: policy.degree1Scale, pivot: pivot(t) });
+      }
+    }
+  }
+  // Owner G0 round 2 ("Default yes"): no BOS / CHoCH / MSS text by default; breaks only with Structure labels (TD2).
+  // the latest RSI divergence (it goes with the layer, as before)
+  const divs = drawables.filter((d) => d.concept === "divergence" && d.points.length >= 2);
+  const lastDiv = divs.length ? divs.reduce((a, b) => (at(b.points[b.points.length - 1].at) >= at(a.points[a.points.length - 1].at) ? b : a)) : null;
+  if (lastDiv) {
+    const [a, b] = [lastDiv.points[0], lastDiv.points[lastDiv.points.length - 1]];
+    plan.lines.push({ t1: at(a.at), p1: a.price, t2: at(b.at), p2: b.price, color: palette.divergence, width: 1, dash: lastDiv.style === "dashed" ? "dashed" : "solid" });
+  }
+
+  // TD1.3 zones: the nearest live one above / below the last price; the rest only with Zone history (faded)
+  const zones = input.zones ?? pickZones(drawables, candles[candles.length - 1].close, r.invalidation);
+  const picked = new Set([zones.above?.drawable, zones.below?.drawable].filter(Boolean));
+  if (show.live) {
+    for (const z of [zones.above, zones.below]) {
+      if (!z) continue;
+      const colour = z.side === "S" ? palette.zone_supply : palette.zone_demand;
+      plan.rects.push({ t1: at(z.start), t2: "edge", low: z.low, high: z.high, color: colour, alpha: policy.zoneAlpha });
+      label({ text: zoneText(z, price), tier: TIER.core, kind: "edge", time: lastTime, price: (z.low + z.high) / 2,
+              position: z.side === "S" ? "above" : "below", color: colour });
+    }
+  }
+  if (show.history) {
+    for (const d of drawables.filter((x) => isZone(x) && !picked.has(x))) {
+      const z = zoneOf(d), colour = faded(z.side === "S" ? palette.zone_supply : palette.zone_demand);
+      const t1 = at(z.start), t2 = at(z.end);
+      plan.rects.push({ t1, t2: t2 >= lastTime ? "edge" : t2, low: z.low, high: z.high, color: colour, alpha: policy.zoneAlpha * policy.historyAlpha });
+      label({ text: zoneText(z, price), tier: TIER.history, kind: "point", time: t1, price: z.high, position: "above", color: colour });
+    }
+  }
+
+  // TD2 the extra layers (off by default): structure text, sweeps, the alternate count, channels, Fibonacci, ...
+  for (const d of drawables) {
+    if (!d.points.length) continue;
+    if (d.concept === "structure") {
+      const sweep = SWEEP.test(d.label ?? "");
+      if (sweep ? !show.sweeps : !show.structure) continue;
+      shapesOf(d, palette.structure, sweep ? TIER.sweep : TIER.structure);
+      continue;
+    }
+    const key = EXTRA_OF[d.concept];
+    if (key && show[key]) shapesOf(d, faded(palette[d.concept]), TIER.extra);
+  }
+  return plan;
+
+  function shapesOf(d: AmwDrawable, colour: string, tier: number) {
+    const pts = d.points.map((p) => ({ t: at(p.at), p: p.price })).filter((p) => Number.isFinite(p.t) && Number.isFinite(p.p));
+    if (!pts.length) return;
+    const dash = d.style === "dashed" ? "dashed" : "solid";
+    const text = d.label ?? "";
+    if (d.kind === "polyline" || d.kind === "line") {
+      pts.forEach((p, i) => { if (i > 0) plan.lines.push({ t1: pts[i - 1].t, p1: pts[i - 1].p, t2: p.t, p2: p.p, color: colour, width: 1, dash }); });
+      const end = pts[pts.length - 1];
+      if (text && pts.length > 1) label({ text, tier, kind: "point", time: end.t, price: end.p, position: end.p >= pts[pts.length - 2].p ? "above" : "below", color: colour });
+    } else if (d.kind === "level") {
+      const t2 = pts.length > 1 ? pts[pts.length - 1].t : lastTime;
+      plan.lines.push({ t1: pts[0].t, p1: pts[0].p, t2, p2: pts[0].p, color: colour, width: 1, dash });
+      if (text) label({ text, tier, kind: "point", time: Math.min(t2, lastTime), price: pts[0].p, position: "above", color: colour });
+    } else if (d.kind === "box") {
+      const lo = Math.min(...pts.map((p) => p.p)), hi = Math.max(...pts.map((p) => p.p));
+      const t1 = Math.min(...pts.map((p) => p.t)), t2 = Math.max(...pts.map((p) => p.t));
+      plan.rects.push({ t1, t2: t2 >= lastTime ? "edge" : t2, low: lo, high: hi, color: colour, alpha: policy.zoneAlpha * policy.historyAlpha });
+      if (text) label({ text, tier, kind: "point", time: t1, price: hi, position: "above", color: colour });
+    } else {
+      const p = pts[0];
+      if (d.kind === "marker" && !text) plan.dots.push({ time: p.t, price: p.p, color: colour });
+      else if (text) label({ text, tier, kind: "point", time: p.t, price: p.p, position: side(p.t, p.p, "above"), color: colour, pivot: pivot(p.t) });
+    }
+  }
+}
+
+// --- TD3: the declutter (pane pixels; run at every paint) --------------------------------------------------------------------
+
+export interface PlacedLabel { label: PlanLabel; rect: Rect; size: number; leader: { x1: number; y1: number; x2: number; y2: number } | null }
+
+/** TD3.1: how many labels fit the plot width. */
+export function labelBudget(width: number, policy: AmwPolicy = AMW_POLICY): number {
+  const rate = width < policy.phoneWidth ? policy.phoneLabelsPer100px : policy.labelsPer100px;
+  return Math.max(0, Math.floor((width / 100) * rate));
+}
+
+/** TD3.1: drop whole tiers in DROP_ORDER while over the budget (zoomed out: degree 0 only); the rest is never dropped here. */
+export function withinBudget<T extends { tier: number }>(items: readonly T[], budget: number): T[] {
+  let kept = [...items];
+  for (const tier of DROP_ORDER) {
+    if (kept.length <= budget) break;
+    kept = kept.filter((i) => i.tier !== tier);
+  }
+  return kept;
+}
+
+const fontPx = (c: Converters) => c.labelStyle?.fontPx ?? BAND_LABEL_FONT_PX;
+const sizeOf = (l: PlanLabel, c: Converters) => Math.round(fontPx(c) * l.scale);
+/** A text's width: the canvas's own measure in its font, else a generous estimate. */
+const widthOf = (text: string, size: number, bold: boolean, c: Converters) =>
+  Math.ceil(c.measure ? c.measure(text, canvasFont(size, bold)) : text.length * size * (bold ? 0.68 : 0.62));
+
+/** Keeps a box inside the plot (TD3: no label cut off at any width). */
+export function clampRect(r: Rect, c: Pick<Converters, "width" | "height">, pad: number): Rect {
+  const x = Math.min(Math.max(r.x, pad), Math.max(pad, c.width - pad - r.w));
+  const y = Math.min(Math.max(r.y, pad), Math.max(pad, c.height - pad - r.h));
+  return { ...r, x, y };
+}
+
+const grow = (r: Rect, m: number): Rect => ({ x: r.x - m, y: r.y - m, w: r.w + 2 * m, h: r.h + 2 * m });
+
+/** TD3.1 / TD3.2: the labels on screen within the budget, each placed clear of every other label and of every pivot
+ * candle (moved outward from its pivot - a thin leader line then joins them), right-edge labels stacked, every box inside
+ * the plot. A label with no free spot is dropped, except a degree-0 wave label (placed at its nearest spot). Pure. */
+export function placeLabels(labels: readonly PlanLabel[], c: Converters, policy: AmwPolicy = AMW_POLICY): PlacedLabel[] {
+  const inX = (x: number) => x >= 0 && x <= c.width, inY = (y: number) => y >= 0 && y <= c.height;
+  const onScreen = labels.flatMap((l) => {
+    const x = l.kind === "edge" ? c.width : c.x(l.time), y = c.y(l.price);
+    return x == null || y == null || !inX(x) || !inY(y) ? [] : [{ l, x, y }];
+  });
+  const kept = withinBudget(onScreen.map((o) => ({ ...o, tier: o.l.tier })), labelBudget(c.width, policy));
+  const pivots: Rect[] = kept.flatMap(({ l }) => {
+    if (!l.pivot) return [];
+    const span = c.span?.(l.pivot.time, l.pivot.time + 1);
+    const x = c.x(l.pivot.time), yh = c.y(l.pivot.high), yl = c.y(l.pivot.low);
+    if (x == null || yh == null || yl == null) return [];
+    const [x1, x2] = span ? [span.x1, span.x2] : [x - 3, x + 3];
+    return [{ x: x1, y: Math.min(yh, yl), w: Math.max(1, x2 - x1), h: Math.max(1, Math.abs(yl - yh)) }];
+  });
+  const taken: Rect[] = [...(c.avoid ?? [])];
+  const out: PlacedLabel[] = [];
+  const order = [...kept].sort((a, b) => b.tier - a.tier || (a.l.kind === "edge" ? 1 : 0) - (b.l.kind === "edge" ? 1 : 0) || a.l.time - b.l.time);
+  for (const { l, x, y } of order) {
+    const size = sizeOf(l, c);
+    const w = widthOf(l.text, size, l.bold, c), h = size + 2;
+    const step = h + policy.margin;
+    const cands: Rect[] = [];
+    if (l.kind === "edge") {
+      const base = { x: c.width - policy.pad - w, y: y - h / 2, w, h };
+      // on its line first (at the edge, else moved left - clear of the view controls), then stacked above / below it
+      const away = l.position === "below" ? 1 : -1;
+      for (let k = 0; k <= policy.nudgeSteps; k += 1) {
+        for (let j = 0; j <= policy.edgeShifts; j += 1) {
+          const x = base.x - j * (w + 4 * policy.margin);
+          cands.push({ ...base, x, y: base.y + away * k * step }, { ...base, x, y: base.y - away * k * step });
+        }
+      }
+    } else {
+      const above = l.position === "above";
+      const y0 = above ? y - policy.gap - h : y + policy.gap;
+      for (let k = 0; k <= policy.nudgeSteps; k += 1) {
+        const yk = above ? y0 - k * step : y0 + k * step;
+        cands.push({ x: x - w / 2, y: yk, w, h }, { x: x + policy.margin, y: yk, w, h }, { x: x - w - policy.margin, y: yk, w, h });
+      }
+    }
+    const clear = (r: Rect) => !taken.some((t) => overlaps(grow(r, policy.margin / 2), t)) && !pivots.some((p) => overlaps(r, p));
+    let rect: Rect | null = null;
+    for (const cand of cands) {
+      const r = clampRect(cand, c, policy.pad);
+      if (clear(r)) { rect = r; break; }
+    }
+    if (!rect) {
+      if (l.tier !== TIER.degree0) continue;                                  // dropped (the budget's order already ran)
+      rect = clampRect(cands[0], c, policy.pad);                              // a degree-0 label is never dropped
+    }
+    taken.push(rect);
+    let leader: PlacedLabel["leader"] = null;
+    if (l.kind === "point") {
+      const cx = rect.x + rect.w / 2;
+      const edgeY = rect.y + rect.h <= y ? rect.y + rect.h : rect.y >= y ? rect.y : null;
+      const natural = l.position === "above" ? y - policy.gap - h / 2 : y + policy.gap + h / 2;
+      const moved = Math.abs(rect.y + rect.h / 2 - natural) > 1 || Math.abs(cx - x) > rect.w / 2;
+      if (moved && edgeY != null) leader = { x1: x, y1: y, x2: Math.min(Math.max(x, rect.x), rect.x + rect.w), y2: edgeY };
+    }
+    out.push({ label: l, rect, size, leader });
+  }
+  return out;
+}
+
+const dot = (x: number, y: number, r: number): [number, number][] =>
+  Array.from({ length: 8 }, (_, i) => [x + r * Math.cos((i * Math.PI) / 4), y + r * Math.sin((i * Math.PI) / 4)] as [number, number]);
+
+/** The plan as pane shapes for one paint: zones and lines under the candles, the labels (bold, no box) above them. */
+export function readingShapes(plan: AmwPlan, c: Converters, policy: AmwPolicy = AMW_POLICY): Shape[] {
+  const out: Shape[] = [];
+  const xOf = (t: number | Edge) => (t === "edge" ? c.width : c.x(t));
+  for (const r of plan.rects) {
+    const x1 = c.x(r.t1), x2 = xOf(r.t2), yh = c.y(r.high), yl = c.y(r.low);
+    if (x2 == null || yh == null || yl == null) continue;
+    const left = x1 == null ? 0 : Math.max(0, x1);
+    if (left >= c.width || x2 <= left) continue;
+    out.push({ type: "rect", x: left, y: Math.min(yh, yl), w: Math.min(c.width, x2) - left, h: Math.max(1, Math.abs(yl - yh)), fill: withAlpha(r.color, r.alpha) });
+  }
+  for (const s of plan.lines) {
+    const x1 = c.x(s.t1), x2 = xOf(s.t2), y1 = c.y(s.p1), y2 = c.y(s.p2);
+    if (x1 == null || x2 == null || y1 == null || y2 == null) continue;
+    out.push({ type: "segment", x1, y1, x2, y2, color: s.color, width: s.width, dash: s.dash });
+  }
+  const levelLabels: PlanLabel[] = [];
+  for (const v of plan.levels) {
+    const y = c.y(v.price);
+    if (y == null || y < 0 || y > c.height) continue;
+    out.push({ type: "segment", x1: 0, y1: y, x2: c.width, y2: y, color: v.color, width: 1, dash: "dashed" });
+    levelLabels.push({ text: v.text.slice(0, policy.maxLabelChars), tier: v.tier, kind: "edge", time: 0, price: v.price, position: "above",
+                       color: v.color, scale: 1, bold: false });
+  }
+  for (const d of plan.dots) {
+    const x = c.x(d.time), y = c.y(d.price);
+    if (x == null || y == null) continue;
+    out.push({ type: "polygon", points: dot(x, y, policy.dotRadius), fill: d.color });
+  }
+  for (const p of placeLabels([...plan.labels, ...levelLabels], c, policy)) {
+    if (p.leader) out.push({ type: "segment", ...p.leader, color: withAlpha(p.label.color, policy.leaderAlpha), width: 1, dash: "solid" });
+    out.push({ type: "text", x: p.rect.x + p.rect.w / 2, y: p.rect.y + p.rect.h / 2, text: p.label.text, color: p.label.color,
+               align: "center", baseline: "middle", top: true, size: p.size, ...(p.label.bold ? { bold: true as const } : {}) });
+  }
+  return out;
+}

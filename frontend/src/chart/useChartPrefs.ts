@@ -14,6 +14,7 @@ import { ApiError, request } from "../api/client";
 import type { CandleColors, ChartThemeChoice } from "./chartTheme";
 import { DEFAULT_FAVOURITES, cleanFavourites, type TimeframeId } from "./timeframes";
 import { DEFAULT_SD_OVERLAY, cleanSdOverlay, type SdOverlayPrefs } from "./sdStyles";
+import { DEFAULT_AMW_LAYERS, cleanAmwLayers, type AmwLayers } from "./amwReading";
 
 /** `chart-prefs/1` (backend `app/me/prefs.py` ChartPrefs). */
 export interface ChartPrefs {
@@ -28,12 +29,14 @@ export interface ChartPrefs {
   sd_overlay: SdOverlayPrefs;
   /** TF-1: the starred timeframes, shown as one-click buttons beside the timeframe dropdown. */
   timeframe_favourites: TimeframeId[];
+  /** AMW P13 (TD2): the AMW A1 reading's layer toggles (Waves, Key highs / lows, Live zones, Next levels on; the rest off). */
+  amw_layers: AmwLayers;
 }
 
 /** The server's defaults: the app theme, no grid, the theme's candle colours, volume and RSI on (CHP-13). */
 export const DEFAULT_CHART_PREFS: ChartPrefs = {
   theme: "app", grid: false, candle_colors: null, indicators: { volume: true, rsi: true }, reader_overlay: false,
-  sd_zones: false, sd_overlay: DEFAULT_SD_OVERLAY, timeframe_favourites: [...DEFAULT_FAVOURITES],
+  sd_zones: false, sd_overlay: DEFAULT_SD_OVERLAY, timeframe_favourites: [...DEFAULT_FAVOURITES], amw_layers: { ...DEFAULT_AMW_LAYERS },
 };
 
 export type ChartPrefsPatch = Partial<Omit<ChartPrefs, "indicators">> & { indicators?: Partial<ChartPrefs["indicators"]> };
@@ -59,6 +62,7 @@ export function cleanPrefs(raw: unknown): ChartPrefs {
     sd_zones: bool(v.sd_zones, d.sd_zones),
     sd_overlay: cleanSdOverlay(v.sd_overlay),
     timeframe_favourites: cleanFavourites(v.timeframe_favourites),
+    amw_layers: cleanAmwLayers(v.amw_layers),
   };
 }
 

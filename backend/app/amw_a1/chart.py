@@ -7,7 +7,7 @@ GET /api/charts/layers/amw-a1?symbol=NIFTY&exchange=NSE&timeframe=5m
     (`own_bars.scope_for`) and his own session's newest bars (`engine_runner.store_read`), `frames.build_request` - nothing
     after that bar (no look-ahead).
   * One engine read per (organisation, user, symbol, timeframe, last closed bar); a newer closed bar reads again.
-  * The answer carries only the drawables of the chart's own timeframe (areas / bases / timeframes never merged), as
+  * The answer carries only the drawables (and, P13, the engine's `reading`) of the chart's own timeframe (areas / bases / timeframes never merged), as
     plain JSON, and the owner's `rsi_period` from his AMW A1 settings (None when he has not set one - never assumed).
   * Flag `amw_a1_bot` off, engine absent, no bars to read or a failing read: an empty answer with a short plain reason
     (never an error page). A timeframe the engine does not read: the timeframes it counts on, in plain words (owner 5 Dec:
@@ -156,19 +156,63 @@ def drawables_of(result: Any, tf: str) -> list[dict[str, Any]]:
     return out[:MAX_DRAWABLES]
 
 
+def _readings(result: Any) -> list[Any]:
+    from app.engine_provider.contract import ChartReading
+    return [r for r in getattr(result, "chart_readings", ()) or () if isinstance(r, ChartReading)]
+
+
 def drawn_on(result: Any, timeframes: Sequence[str]) -> list[str]:
     """The timeframes the read drew anything on, in the engine's order (owner 5 Dec screenshot: a 15 min chart said
-    "Nothing drawn yet" while the drawing was on 1 hour and 5 min)."""
+    "Nothing drawn yet" while the drawing was on 1 hour and 5 min). A reading with count labels counts as drawn (P13)."""
     from app.engine_provider.contract import Drawable
     seen = {d.timeframe for d in getattr(result, "drawables", ()) or () if isinstance(d, Drawable)}
+    seen |= {r.timeframe for r in _readings(result) if r.labels}
     return [t for t in timeframes if t in seen] + sorted(seen.difference(timeframes))
+
+
+def _text(value: Any) -> str | None:
+    """A short text of the reading, or None when it is empty or fails the signals-not-advice word check."""
+    from app.signals.language import is_clean
+    return value if isinstance(value, str) and value.strip() and is_clean(value) else None
+
+
+def _num(value: Any) -> float | None:
+    return None if value is None else float(value)
+
+
+def reading_json(r: Any) -> dict[str, Any]:
+    """One ChartReading as plain JSON (times ISO UTC "Z" like the drawables); a label or text that fails the word check is
+    left out."""
+    larger = ({"pattern": _text(r.larger_pattern), "direction": r.larger_direction, "timeframe": r.larger_timeframe}
+              if r.larger_pattern or r.larger_direction or r.larger_timeframe else None)
+    wave = ({"label": _text(r.wave_label), "state": r.wave_state, "pattern": _text(r.wave_pattern), "b_pct": _num(r.b_pct)}
+            if r.wave_label or r.wave_state or r.wave_pattern or r.b_pct is not None else None)
+    alternate = ({"pattern": _text(r.alternate_pattern), "b_pct": _num(r.alternate_b_pct)}
+                 if r.alternate_pattern or r.alternate_b_pct is not None else None)
+    context = ({"timeframe": r.context_timeframe, "pattern": _text(r.context_pattern), "leg": _text(r.context_leg)}
+               if r.context_timeframe or r.context_pattern or r.context_leg else None)
+    return {"status": r.status, "trend": r.trend, "larger": larger, "wave": wave,
+            "labels": [{"at": _iso(x.at), "price": float(x.price), "label": x.label, "degree": x.degree}
+                       for x in r.labels if _text(x.label)],
+            "invalidation": _num(r.invalidation), "next": [float(v) for v in r.next_levels],
+            "deciding_level": _num(r.deciding_level), "alternate": alternate, "reasons": list(r.reasons),
+            "key_highs": [{"at": _iso(p.at), "price": float(p.price)} for p in r.key_highs],
+            "key_lows": [{"at": _iso(p.at), "price": float(p.price)} for p in r.key_lows],
+            "context": context, "pending": _text(r.pending)}
+
+
+def reading_of(result: Any, tf: str) -> dict[str, Any] | None:
+    """The reading of the chart's own timeframe only (never another timeframe's), as plain JSON; None when there is none."""
+    own = next((r for r in _readings(result) if r.timeframe == tf), None)
+    return reading_json(own) if own is not None else None
 
 
 def answer(*, on: bool, tf: str, reason: str | None = None, as_of: str | None = None, rsi: int | None = None,
            timeframes: Sequence[str] = (), drawables: Sequence[Mapping[str, Any]] = (), note: str | None = None,
-           drawn: Sequence[str] = ()) -> dict[str, Any]:
+           drawn: Sequence[str] = (), reading: Mapping[str, Any] | None = None) -> dict[str, Any]:
     return {"schema": SCHEMA, "on": on, "reason": reason, "timeframe": tf, "as_of": as_of, "rsi_period": rsi,
-            "timeframes": list(timeframes), "drawables": list(drawables), "note": note, "drawn_on": list(drawn)}
+            "timeframes": list(timeframes), "drawables": list(drawables), "note": note, "drawn_on": list(drawn),
+            "reading": dict(reading) if reading is not None else None}
 
 
 def counts_on(timeframes: Sequence[str]) -> str:
@@ -265,11 +309,15 @@ async def layer(session: AsyncSession, user: User, symbol: str, exchange: str, t
         return answer(on=True, tf=tf, reason=NOT_NOW, as_of=as_of, rsi=rsi, timeframes=timeframes)
     if not isinstance(result, EngineResult) or result.interface != INTERFACE_VERSION:
         return answer(on=True, tf=tf, reason=NOT_NOW, as_of=as_of, rsi=rsi, timeframes=timeframes)
+    drawables, reading = drawables_of(result, tf), reading_of(result, tf)
     if result.data_problems:                             # a timeframe the engine needs has no bars at all
         missing = ", ".join(problem_words(t) for t in result.data_problems[:MAX_GAPS_SHOWN])
-        return answer(on=True, tf=tf, reason=f"{NEEDS}: {missing}.", as_of=as_of, rsi=rsi, timeframes=timeframes, note=note)
-    out = answer(on=True, tf=tf, as_of=as_of, rsi=rsi, timeframes=timeframes, drawables=drawables_of(result, tf), note=note,
-                 drawn=drawn_on(result, timeframes))
+        if not drawables and reading is None:            # nothing to draw on this chart: say what is missing
+            return answer(on=True, tf=tf, reason=f"{NEEDS}: {missing}.", as_of=as_of, rsi=rsi, timeframes=timeframes, note=note)
+        # P13 D2: a missing higher-timeframe context (e.g. Daily) never stops this chart's drawing - a note beside it
+        note = " ".join(x for x in (note, f"{NEEDS}: {missing}.") if x)
+    out = answer(on=True, tf=tf, as_of=as_of, rsi=rsi, timeframes=timeframes, drawables=drawables, note=note,
+                 drawn=drawn_on(result, timeframes), reading=reading)
     _CACHE[key] = (time.monotonic() + CACHE_SECONDS, out)
     _CACHE.move_to_end(key)
     while len(_CACHE) > CACHE_SIZE:
@@ -302,4 +350,4 @@ async def amw_a1_layer(symbol: str = Query(..., min_length=1, max_length=60), ex
 
 
 __all__ = ["router", "FLAG", "SETTINGS_KEY", "SCHEMA", "bot_on", "stored_settings", "runner_settings", "rsi_period",
-           "engine_timeframes", "drawable_json", "drawables_of", "answer", "drawn_on", "gap_words", "problem_words", "counts_on", "build", "layer", "cache_clear"]
+           "engine_timeframes", "drawable_json", "drawables_of", "reading_json", "reading_of", "answer", "drawn_on", "gap_words", "problem_words", "counts_on", "build", "layer", "cache_clear"]

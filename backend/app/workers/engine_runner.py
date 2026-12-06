@@ -127,6 +127,9 @@ class Engine:
     model_prefix: str = ""
     keep_close: bool = False
     label: str = "Signal engine"
+    # AMW P13 (owner D2): timeframes the engine reads as higher-timeframe context only (AMW A1: the Daily) - their gaps
+    # never block a read; they are listed in the notes. Empty (the Trade engine): every frame's gaps block, as before.
+    context_timeframes: tuple[str, ...] = ()
 
     def model_of(self, model_id: str) -> str:
         return f"{self.model_prefix}{model_id}"
@@ -646,14 +649,20 @@ async def _attempt(session: AsyncSession, cfg: RunnerSettings, watch: Watch, eng
     # `now` = the due bar's END: every frame holds only bars closed by then (no look-ahead), and a bar the source has not
     # delivered yet is a gap of the signal frame, not a quietly older read.
     built = F.build_request(data, timeframes, tf, due, starts, cal, settings=cfg.engine_settings, required=deep or None)
-    gaps = [g.text for g in built.gaps][:LINES_KEPT]
+    context = set(spec.context_timeframes) - {tf}
+    blocking = tuple(g for g in built.gaps if g.timeframe not in context)
+    aside = [g for g in built.gaps if g.timeframe in context]
+    problems = F.problem_tokens(blocking)
+    gaps = [g.text for g in blocking][:LINES_KEPT]
     if built.history_gaps:
         notes = [f"stored history (not blocking): {len(built.history_gaps)} gap(s), e.g. {built.history_gaps[0].text}", *notes]
+    if aside:
+        notes = [f"context timeframe (not blocking): {len(aside)} gap(s), e.g. {aside[0].text}", *notes]
     notes = list(notes)[:LINES_KEPT]
     if built.request is None:
-        return Outcome(DATA_GAP, "no closed bar of the signal timeframe to read", built.data_problems, gaps, notes)
-    if built.data_problems:
-        return Outcome(DATA_GAP, "data gaps: no signal is read on this bar", built.data_problems, gaps, notes)
+        return Outcome(DATA_GAP, "no closed bar of the signal timeframe to read", problems or built.data_problems, gaps, notes)
+    if problems:
+        return Outcome(DATA_GAP, "data gaps: no signal is read on this bar", problems, gaps, notes)
     request = built.request
     try:
         result = await asyncio.wait_for(asyncio.to_thread(engine.read, request), timeout=cfg.read_timeout_seconds)
@@ -664,7 +673,7 @@ async def _attempt(session: AsyncSession, cfg: RunnerSettings, watch: Watch, eng
         return Outcome(FAILED, f"the engine read failed ({exc.__class__.__name__})", (), gaps, notes)
     if not isinstance(result, EngineResult) or result.interface != INTERFACE_VERSION:
         return Outcome(FAILED, "the engine's answer does not follow ATP's engine interface", (), gaps, notes)
-    merged = F.merge_problems(result, built.gaps)
+    merged = F.merge_problems(result, blocking)
     if merged.data_problems:
         return Outcome(DATA_GAP, "the engine reported data problems: no signal on this bar", merged.data_problems, gaps, notes,
                        engine=result.version)

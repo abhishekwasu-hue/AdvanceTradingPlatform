@@ -1,0 +1,78 @@
+"""AMW P13: the optional ChartReading of the engine contract (interface 1 unchanged).
+
+* CountLabel / KeyPoint / ChartReading are frozen and refuse bad values (ContractViolation), like Drawable.
+* EngineResult.chart_readings is optional (empty by default) so an existing provider is unaffected.
+Made-up values only.
+"""
+import dataclasses
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from app.engine_provider import contract as c
+
+T0 = datetime(2030, 1, 7, 4, 0, tzinfo=UTC)
+
+
+def _label(**kw):
+    return c.CountLabel(**{"at": T0, "price": 100.0, "label": "C", "degree": 0, **kw})
+
+
+def _reading(**kw):
+    return c.ChartReading(**{"timeframe": "5m", "status": "PRIMARY", **kw})
+
+
+def test_a_full_reading_is_accepted_and_frozen():
+    r = _reading(trend="down", larger_pattern="zigzag", larger_direction="down", larger_timeframe="1h", wave_label="C",
+                 wave_state="forming", wave_pattern="zigzag", b_pct=84.0,
+                 labels=(_label(), _label(label="(iv)", degree=1, at=T0 + timedelta(minutes=5))), invalidation=110.0,
+                 next_levels=(95.0, 94.5), deciding_level=104.0, alternate_pattern="flat", alternate_b_pct=96.0,
+                 reasons=("margin", "inval_side"), key_highs=(c.KeyPoint(T0, 110.0),), key_lows=(c.KeyPoint(T0, 90.0),) * 2,
+                 context_timeframe="1d", context_pattern="zigzag", context_leg="B", pending="close below 95")
+    assert r.labels[1].degree == 1 and r.next_levels == (95.0, 94.5)
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        r.status = "NONE"  # type: ignore[misc]
+
+
+def test_the_result_field_is_optional():
+    assert c.EngineResult(interface=1, version="x").chart_readings == ()
+    assert c.INTERFACE_VERSION == 1
+    res = c.EngineResult(interface=1, version="x", chart_readings=(_reading(status="NONE"),))
+    assert res.chart_readings[0].status == "NONE"
+
+
+@pytest.mark.parametrize("kw", [
+    {"at": datetime(2030, 1, 7, 4, 0)},                         # naive time
+    {"degree": 2}, {"degree": True}, {"label": ""}, {"label": "x" * 19}, {"price": float("nan")}, {"price": "100"},
+])
+def test_a_bad_count_label_is_refused(kw):
+    with pytest.raises(c.ContractViolation):
+        _label(**kw)
+
+
+def test_a_label_of_18_characters_is_the_limit():
+    assert _label(label="x" * 18).label == "x" * 18
+
+
+def test_a_bad_key_point_is_refused():
+    with pytest.raises(c.ContractViolation):
+        c.KeyPoint(datetime(2030, 1, 7), 1.0)
+    with pytest.raises(c.ContractViolation):
+        c.KeyPoint(T0, float("inf"))
+
+
+@pytest.mark.parametrize("kw", [
+    {"status": "MAYBE"}, {"trend": "sideways"}, {"larger_direction": "flat"}, {"wave_state": "done"},
+    {"next_levels": (1.0, 2.0, 3.0)}, {"next_levels": (float("nan"),)}, {"reasons": ("margin", "gut_feeling")},
+    {"key_highs": (c.KeyPoint(T0, 1.0),) * 3}, {"key_lows": (1.0,)}, {"labels": ("C",)}, {"invalidation": "x"},
+    {"b_pct": float("nan")}, {"timeframe": ""}, {"pending": ""},
+])
+def test_a_bad_reading_is_refused(kw):
+    with pytest.raises(c.ContractViolation):
+        _reading(**kw)
+
+
+def test_every_reason_id_is_accepted():
+    assert _reading(reasons=c.READING_REASONS).reasons == c.READING_REASONS
+    assert set(c.READING_REASONS) == {"margin", "inval_side", "trend_mismatch", "target_passed", "complete_or_extending",
+                                      "no_invalidation", "inval_crossed"}

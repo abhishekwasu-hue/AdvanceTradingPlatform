@@ -1,9 +1,11 @@
-"""AMW vision round 2 re-proof (owner order 15), run on the host by `atp.sh vision-proof`. For each instrument it gathers
-the data once (the runner's closed bars, a live option chain snapshot, the owner's settings, horizon, track record), then
-makes N vision reads on that same data and writes every answer, chart, message text and the inputs to --out. It sends
-nothing to Telegram (sends stay OFF until the owner's APPROVED), stores nothing in the track record and places no order.
+"""AMW vision re-proof (owner orders 15 and 16), run on the host by `atp.sh vision-proof`. For each read instrument
+(order 16: NIFTY only) it gathers the data once - the runner's closed bars, a live option chain snapshot with its
+volatility facts, every trade instrument's last price and chain (order 16: SENSEX, traded from the NIFTY read), the
+owner's settings, horizon, track record - then makes N vision reads on that same data and writes every answer, chart,
+message text and the inputs to --out. It sends nothing to Telegram (sends stay OFF until the owner's APPROVED), stores
+nothing in the track record and places no order.
 
-python -m app.amw_vision.proof --out /out [--runs 3] [--instruments NIFTY SENSEX]
+python -m app.amw_vision.proof --out /out [--runs 3] [--instruments NIFTY] [--trades SENSEX]
 Exit codes: 0 done, 2 not configured (no owner / broker session / AI key / private files), 1 failed.
 """
 from __future__ import annotations
@@ -66,7 +68,7 @@ async def _meter(session: Any, user: Any, inst: str, k: int, res: dict) -> None:
     await session.commit()
 
 
-async def run(out: Path, runs: int, instruments: list[str]) -> int:
+async def run(out: Path, runs: int, instruments: list[str], trades: list[str] | None = None) -> int:
     from atp_private.amw_vision import run as V
     from atp_private.amw_vision import telegram as TG
     from atp_private.amw_vision.inputs import counts_line
@@ -86,8 +88,26 @@ async def run(out: Path, runs: int, instruments: list[str]) -> int:
             return 2
         raw = await stored_settings(session, user.tenant_id) or {}
         vs = D.parse_vision(raw)
-        settings = D.owner_settings(await saved_values(user, session), bot_values(raw))
+        settings = D.owner_settings(await saved_values(user, session), bot_values(raw), vs.method)
+        trade_insts = [t for t in (vs.trades if trades is None else trades) if t not in instruments]
+        vix = await D.india_vix(adapter)
+        today = now.astimezone(D_IST()).date()
         summary = []
+
+        async def trade_block(t: str) -> dict:
+            """A trade instrument's last price and chain (with its volatility facts); a missing part is None."""
+            cd, problem = await D.chain(session, adapter, t, vs.rule_for(t), today)
+            t_daily = []
+            if cd is not None:
+                try:                     # its daily bars only feed HV; without them HV is "not given"
+                    got, _, _ = await D.candles(session, user, adapter, t, now)
+                    t_daily = got.get("1d") or []
+                except Exception as exc:  # noqa: BLE001
+                    await session.rollback()
+                    problem = (problem or "") + f" daily bars not available ({exc.__class__.__name__})"
+            cd = await D.with_vol(session, adapter, user.tenant_id, t, cd, t_daily, now, vix)
+            return {"instrument": t, "last_price": (cd or {}).get("underlying_ltp"), "chain": cd, "chain_problem": problem,
+                    "expiry_rule": vs.rule_for(t)}
 
         async def one(inst: str) -> None:
             idir = out / inst
@@ -97,11 +117,23 @@ async def run(out: Path, runs: int, instruments: list[str]) -> int:
                 print(f"vision-proof {inst}: no bars ({'; '.join(notes[:3])})", file=sys.stderr)
                 summary.append({"instrument": inst, "problem": "no bars", "notes": notes})
                 return
-            chain, chain_problem = await D.chain(session, adapter, inst, vs.rule_for(inst), now.astimezone(D_IST()).date())
+            chain, chain_problem = await D.chain(session, adapter, inst, vs.rule_for(inst), today)
+            chain = await D.with_vol(session, adapter, user.tenant_id, inst, chain, candles.get("1d") or [], now, vix)
             track = await D.track_items(session, inst)
-            data = {"chain": chain, "settings": settings, "horizon": D.horizon(vs), "track": track}
+            tblocks = []
+            for t in trade_insts:
+                try:
+                    tblocks.append(await trade_block(t))
+                except Exception as exc:  # noqa: BLE001 - a missing trade instrument is "not given", the read goes on
+                    await session.rollback()
+                    tblocks.append({"instrument": t, "last_price": None, "chain": None,
+                                    "chain_problem": f"{exc.__class__.__name__}: {str(exc)[:120]}"})
+            data = {"chain": chain, "settings": settings, "horizon": D.horizon(vs), "track": track,
+                    "read_last": (chain or {}).get("underlying_ltp") or (candles.get(D.TRADING_TF) or [{}])[-1].get("close"),
+                    "trades": [{k: b[k] for k in ("instrument", "last_price", "chain")} for b in tblocks]}
             _dump(idir / "inputs.json", {**data, "as_of": as_of, "notes": notes, "chain_problem": chain_problem,
-                                         "expiry_rule": vs.rule_for(inst), "bars": {tf: len(b) for tf, b in candles.items()}})
+                                         "expiry_rule": vs.rule_for(inst), "bars": {tf: len(b) for tf, b in candles.items()},
+                                         "trade_problems": {b["instrument"]: b.get("chain_problem") for b in tblocks}})
             _dump(idir / "candles.json", {"as_of": as_of, "candles": candles})
             for k in range(1, runs + 1):
                 rdir = idir / f"run{k}"
@@ -114,14 +146,18 @@ async def run(out: Path, runs: int, instruments: list[str]) -> int:
                     break
                 res = await asyncio.to_thread(V.read, inst, candles, as_of, client=client, settings=V.Settings(), data=data)
                 margins = {}
-                if res["ok"] and chain:
-                    from datetime import date
-                    exp = date.fromisoformat(chain["expiry"]) if chain.get("expiry") else None
+                if res["ok"]:
+                    by_inst = {inst: chain, **{b["instrument"]: b["chain"] for b in tblocks}}
                     for i, p in enumerate((res["json"].get("q") or {}).get("plans") or []):
-                        o = p.get("option") or {}
-                        lots = o.get("lots") if isinstance(o.get("lots"), int) else (settings.get("lots") or 1)
-                        margins[i] = await D.margin(session, adapter, inst, exp, o.get("legs") or [], int(lots),
-                                                    chain.get("lot_size"))
+                        opts = [(inst, i, p.get("option") or {})]
+                        opts += [(t, f"{i}:{t}", ((p.get("options") or {}).get(t) or {})) for t in trade_insts]
+                        for ti, key, o in opts:
+                            cd = by_inst.get(ti)
+                            if not cd or not o.get("legs"):
+                                continue
+                            lots = o.get("lots") if isinstance(o.get("lots"), int) else (settings.get("lots") or 1)
+                            margins[key] = await D.margin(session, adapter, ti, D.as_date(cd.get("expiry")),
+                                                          o.get("legs") or [], int(lots), cd.get("lot_size"))
                 await _meter(session, user, inst, k, res)
                 for tf, png in res["charts"]:
                     (rdir / f"{tf}.png").write_bytes(png)
@@ -149,7 +185,8 @@ async def run(out: Path, runs: int, instruments: list[str]) -> int:
                 msg = f"{exc.__class__.__name__}: {str(exc)[:200]}"
                 print(f"vision-proof {inst} failed: {msg}", file=sys.stderr)
                 summary.append({"instrument": inst, "problem": msg})
-        _dump(out / "summary.json", {"at": now, "runs": runs, "instruments": instruments, "lines": summary})
+        _dump(out / "summary.json", {"at": now, "runs": runs, "instruments": instruments, "trades": trade_insts,
+                                     "lines": summary})
     return 0
 
 
@@ -162,7 +199,9 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", required=True)
     ap.add_argument("--runs", type=int, default=3)
-    ap.add_argument("--instruments", nargs="*", default=None)
+    ap.add_argument("--instruments", nargs="*", default=None, help="read instruments (default: NIFTY)")
+    ap.add_argument("--trades", nargs="*", default=None, help="trade instruments from the read (default: the vision "
+                                                              "settings, else SENSEX)")
     a = ap.parse_args(argv)
     if not 1 <= a.runs <= 5:
         print("vision-proof: --runs must be 1-5", file=sys.stderr)
@@ -176,7 +215,8 @@ def main(argv: list[str] | None = None) -> int:
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     try:
-        return asyncio.run(run(out, a.runs, [s.upper() for s in (a.instruments or DEFAULT_INSTRUMENTS)]))
+        return asyncio.run(run(out, a.runs, [s.upper() for s in (a.instruments or DEFAULT_INSTRUMENTS)],
+                               None if a.trades is None else [s.upper() for s in a.trades]))
     except Exception as exc:  # noqa: BLE001 - one line for the owner; details in the container log
         print(f"vision-proof failed: {exc.__class__.__name__}: {str(exc)[:200]}", file=sys.stderr)
         return 1

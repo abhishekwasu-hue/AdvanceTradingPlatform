@@ -12,6 +12,14 @@ margin call is a read-only broker quote.
   ("not given" for the model). There is no risk:reward setting in ATP, so it is always "not given".
 - Trade horizon: vision setting `horizon_sessions` (default 2) as bars of the trading timeframe.
 - Track record: JSON rows in `runtime_counters` (name `amw_vision_track`), graded mechanically by atp_private.
+- Order 16 (overseer corrections): the read is NIFTY only (owner: cost); SENSEX trades come from the NIFTY read - its last
+  price and chain go in as a trade instrument. Volatility facts per chain (data only, a missing value is None = "not
+  given"): ATM IV (the shared IV reader), ATM IV percentile against the day's last recorded ATM IV of up to
+  IV_HISTORY_SESSIONS past sessions (the chain recorder's own rows; quoted IVs on both sides), HV over HV_SESSIONS closed
+  daily bars (close-to-close, annualised), IV - HV, skew (mean OTM put IV - OTM call IV over the near-ATM strike pairs,
+  as the Option chain page measures it), India VIX (the broker's last price). Events before expiry: ATP has no event
+  calendar -> None. The owner's method settings (IV-high threshold, strike rule, allowed structures per DTE bucket) are
+  read from the vision settings as stored; unset = None.
 """
 from __future__ import annotations
 
@@ -32,7 +40,11 @@ TRADING_TF = "5m"
 SESSION_MINUTES = 375                    # 09:15-15:30, NSE and BSE index sessions
 VISION_KEY = "vision"                    # sub-dict of the AMW A1 runner settings (platform_controls amw_a1_runner)
 TRACK = "amw_vision_track"               # runtime_counters name
-DEFAULT_INSTRUMENTS = ("NIFTY", "SENSEX")
+DEFAULT_INSTRUMENTS = ("NIFTY",)          # order 16: read NIFTY only (owner: cost)
+DEFAULT_TRADES = ("SENSEX",)               # order 16: trade instruments from the NIFTY read
+HV_SESSIONS = 20                           # OPEN_QUESTIONS AMW-VISION-Q16 default
+IV_HISTORY_SESSIONS = 252                  # OPEN_QUESTIONS AMW-VISION-Q16 default (about one year of sessions)
+METHOD_SETTINGS = ("iv_high_threshold", "strike_rule", "allowed_structures")
 DEFAULT_HORIZON_SESSIONS = 2
 EXPIRY_RULES = ("NEAREST", "NEXT", "MONTHLY")
 TF_MIN = {"5m": 5, "15m": 15, "1h": 60}
@@ -43,6 +55,8 @@ class VisionSettings:
     instruments: tuple[str, ...] = DEFAULT_INSTRUMENTS
     expiry_rule: Mapping[str, str] = field(default_factory=dict)       # instrument -> NEAREST | NEXT | MONTHLY
     horizon_sessions: int = DEFAULT_HORIZON_SESSIONS
+    trades: tuple[str, ...] = DEFAULT_TRADES                           # order 16: trade instruments from the read
+    method: Mapping[str, Any] = field(default_factory=dict)            # order 16: the owner's method settings as stored
 
     def rule_for(self, instrument: str) -> str:
         r = str(self.expiry_rule.get(instrument.upper(), "NEAREST")).upper()
@@ -59,7 +73,10 @@ def parse_vision(raw: Any) -> VisionSettings:
         hs = int(v.get("horizon_sessions") or DEFAULT_HORIZON_SESSIONS)
     except (TypeError, ValueError):
         hs = DEFAULT_HORIZON_SESSIONS
-    return VisionSettings(inst, rules, max(1, hs))
+    trades = tuple(str(x).upper() for x in (v.get("trade_instruments") if v.get("trade_instruments") is not None
+                                            else DEFAULT_TRADES))
+    method = {k: v.get(k) for k in METHOD_SETTINGS if v.get(k) not in (None, "", [], {})}
+    return VisionSettings(inst, rules, max(1, hs), trades, method)
 
 
 def horizon(vs: VisionSettings, tf: str = TRADING_TF) -> tuple[int, str]:
@@ -73,7 +90,7 @@ def _join(parts: Sequence[str]) -> str | None:
     return "; ".join(parts) if parts else None
 
 
-def owner_settings(trade: Mapping[str, Any], bot: Mapping[str, Any]) -> dict[str, Any]:
+def owner_settings(trade: Mapping[str, Any], bot: Mapping[str, Any], method: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """The model's settings block from the saved Trade settings (read by the caller) and the AMW bot settings.
     Only stored values; nothing is filled in. risk_reward: ATP has no such setting -> None ("not given")."""
     def g(k):
@@ -89,8 +106,10 @@ def owner_settings(trade: Mapping[str, Any], bot: Mapping[str, Any]) -> dict[str
                    f"time exit after {g('exits.time_exit_minutes')} min" if g("exits.time_exit_minutes") else "",
                    f"time exit at {g('exits.time_exit_at')}" if g("exits.time_exit_at") else "",
                    f"square off {g('exits.square_off_time')}" if g("exits.square_off_time") else ""])
-    return {"lots": lots, "stop_loss_rule": stop, "risk_reward": None, "exit_rules": exits,
-            "spread_width": g("options.spread_width")}
+    out = {"lots": lots, "stop_loss_rule": stop, "risk_reward": None, "exit_rules": exits,
+           "spread_width": g("options.spread_width")}
+    out.update({k: (method or {}).get(k) for k in METHOD_SETTINGS})          # order 16: None = not given
+    return out
 
 
 # ------------------------------------------------------------------ candles (the runner's own read)
@@ -184,6 +203,131 @@ async def chain(session: AsyncSession, adapter: Any, instrument: str, rule: str,
     return chain_dict(got, lot_size=lot, sessions_to_expiry=dte, expiry=expiry), None
 
 
+# ------------------------------------------------------------------ order 16: volatility facts (data only)
+def _mean(xs: Sequence[float]) -> float | None:
+    return sum(xs) / len(xs) if xs else None
+
+
+def hv(daily: Sequence[Mapping[str, Any]], sessions: int = HV_SESSIONS) -> float | None:
+    """Close-to-close historical volatility of the last `sessions` closed daily bars, annualised (252), in percent."""
+    import math
+    closes = [float(b["close"]) for b in daily if b.get("close")][-(sessions + 1):]
+    if len(closes) < sessions + 1:
+        return None
+    r = [math.log(b / a) for a, b in zip(closes, closes[1:]) if a > 0 and b > 0]
+    if len(r) < 2:
+        return None
+    m = sum(r) / len(r)
+    return round(math.sqrt(sum((x - m) ** 2 for x in r) / (len(r) - 1)) * math.sqrt(252) * 100.0, 2)
+
+
+def quoted_pct(iv: Any) -> float | None:
+    """A quoted IV in percent (a quote below 3 is a fraction - the Option chain page's rule); None when missing."""
+    from app.option_chain.analyses import PERCENT_CUTOFF
+    if not isinstance(iv, (int, float)) or iv <= 0:
+        return None
+    return float(iv) * 100.0 if iv < PERCENT_CUTOFF else float(iv)
+
+
+def vol_facts(cd: Mapping[str, Any], now: datetime, *, daily: Sequence[Mapping[str, Any]], history: Sequence[float],
+              vix: float | None) -> dict[str, Any]:
+    """The chain's volatility facts (pure). `history`: past sessions' ATM IV in percent (quoted), oldest first."""
+    from app.option_chain.analyses import SKEW_PAIRS, _iv_pct
+    from app.option_chain.models import OptionType
+    from app.options_builder.model import years_left
+    rows = sorted(cd.get("rows") or [], key=lambda r: r["strike"])
+    spot = cd.get("underlying_ltp")
+    exp = as_date(cd.get("expiry"))
+    years = years_left(exp, now) if exp else None
+    out: dict[str, Any] = {"atm_iv": None, "atm_iv_percentile": None, "percentile_sessions": None, "hv": hv(daily),
+                           "hv_sessions": HV_SESSIONS, "iv_minus_hv": None, "skew": None, "india_vix": vix}
+    if not rows or not isinstance(spot, (int, float)):
+        return out
+
+    def iv(r: Mapping[str, Any], side: str) -> float | None:
+        q = r[side]
+        return _iv_pct(q.get("iv"), q.get("ltp"), spot, r["strike"], years,
+                       OptionType.CALL if side == "call" else OptionType.PUT)
+    c = min(range(len(rows)), key=lambda i: abs(rows[i]["strike"] - spot))
+    atm = _mean([x for x in (iv(rows[c], "call"), iv(rows[c], "put")) if x is not None])
+    out["atm_iv"] = None if atm is None else round(atm, 2)
+    diffs = []
+    for k in range(1, SKEW_PAIRS + 1):
+        if c - k >= 0 and c + k < len(rows):
+            p, q = iv(rows[c - k], "put"), iv(rows[c + k], "call")
+            if p is not None and q is not None:
+                diffs.append(p - q)
+    sk = _mean(diffs)
+    out["skew"] = None if sk is None else round(sk, 2)
+    if out["atm_iv"] is not None and out["hv"] is not None:
+        out["iv_minus_hv"] = round(out["atm_iv"] - out["hv"], 2)
+    quoted = _mean([x for x in (quoted_pct(rows[c]["call"].get("iv")), quoted_pct(rows[c]["put"].get("iv"))) if x is not None])
+    hist = [h for h in history if h is not None][-IV_HISTORY_SESSIONS:]
+    if quoted is not None and hist:
+        out["atm_iv_percentile"] = round(100.0 * sum(h <= quoted for h in hist) / len(hist), 1)
+        out["percentile_sessions"] = len(hist)
+    return out
+
+
+async def atm_iv_history(session: AsyncSession, tenant_id: int, underlying: str, today: date) -> list[float]:
+    """The ATM IV (quoted, percent) at each past session's last recorded capture (the chain recorder's own rows for this
+    organisation), oldest first. Empty when nothing was recorded."""
+
+    from app.backtest import chain_recorder as CR
+    from app.db.models import OptionChainSnapshotRecord as Row
+    from app.engine_provider.frames import IST
+    where = await CR.scope(session, tenant_id)
+    since = datetime.combine(today - timedelta(days=int(IV_HISTORY_SESSIONS * 1.5)), datetime.min.time(), tzinfo=UTC)
+    caps = (await session.execute(select(Row.captured_at).where(where, Row.underlying == underlying.upper(),
+                                                                Row.captured_at >= since, Row.iv.is_not(None))
+                                  .group_by(Row.captured_at))).scalars().all()
+    last: dict[date, datetime] = {}
+    for t in caps:
+        t = t if t.tzinfo else t.replace(tzinfo=UTC)
+        d = t.astimezone(IST).date()
+        if d < today and (d not in last or t > last[d]):
+            last[d] = t
+    if not last:
+        return []
+    rows = (await session.scalars(select(Row).where(where, Row.underlying == underlying.upper(),
+                                                    Row.captured_at.in_(list(last.values())), Row.iv.is_not(None)))).all()
+    by: dict[datetime, list[Any]] = {}
+    for r in rows:
+        by.setdefault(r.captured_at if r.captured_at.tzinfo else r.captured_at.replace(tzinfo=UTC), []).append(r)
+    out = []
+    for d in sorted(last):
+        rs = by.get(last[d]) or []
+        spot = next((r.underlying_ltp for r in rs if r.underlying_ltp), None)
+        if not rs or not spot:
+            continue
+        k = min({r.strike for r in rs}, key=lambda x: abs(x - spot))
+        v = _mean([x for x in (quoted_pct(r.iv) for r in rs if r.strike == k) if x is not None])
+        if v is not None:
+            out.append(round(v, 2))
+    return out
+
+
+async def india_vix(adapter: Any) -> float | None:
+    """India VIX last price from the broker (information only); None when it cannot be read."""
+    from app.risk_engine.vix_gate import VIX_EXCHANGE, VIX_SYMBOL
+    try:
+        v = await adapter.get_ltp_for_symbol(VIX_SYMBOL, VIX_EXCHANGE)
+    except Exception as exc:  # noqa: BLE001 - "not given" for the model
+        log.info("vision India VIX not available (%s)", exc.__class__.__name__)
+        return None
+    return float(v) if isinstance(v, (int, float)) and v > 0 else None
+
+
+async def with_vol(session: AsyncSession, adapter: Any, tenant_id: int, instrument: str, cd: dict[str, Any] | None,
+                   daily: Sequence[Mapping[str, Any]], now: datetime, vix: float | None) -> dict[str, Any] | None:
+    """The chain dict with its volatility facts (`vol`) and `events` (None = not given: ATP has no event calendar)."""
+    if cd is None:
+        return None
+    from app.engine_provider.frames import IST
+    hist = await atm_iv_history(session, tenant_id, instrument, now.astimezone(IST).date())
+    return {**cd, "vol": vol_facts(cd, now, daily=daily, history=hist, vix=vix), "events": None}
+
+
 async def margin(session: AsyncSession, adapter: Any, instrument: str, expiry: date | None, legs: Sequence[Mapping[str, Any]],
                  lots: int, lot_size: int | None) -> str | None:
     """The broker's basket margin for the model's legs (data only; nothing is placed). None when not available."""
@@ -241,4 +385,5 @@ async def save_item(session: AsyncSession, key: str, item: Mapping[str, Any]) ->
 
 
 __all__ = ["TIMEFRAMES", "TRADING_TF", "VISION_KEY", "TRACK", "VisionSettings", "parse_vision", "horizon", "owner_settings",
-           "bars_of", "candles", "chain_dict", "chain", "margin", "track_items", "save_item"]
+           "bars_of", "candles", "chain_dict", "chain", "margin", "track_items", "save_item", "hv", "vol_facts",
+           "atm_iv_history", "india_vix", "with_vol", "DEFAULT_TRADES"]

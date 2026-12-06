@@ -2,14 +2,13 @@
 capture of each past session, the strike nearest the spot, quoted IVs read as percent."""
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 from app.amw_vision import supply as D
 from app.db.models import OptionChainSnapshotRecord as Row
 from tests.test_auth_api import _session_factory, client  # noqa: F401 - fixtures
 from tests.test_trading_worker import _run, _tenant
 
-UTC = timezone.utc
 
 
 def _add(tenant_id, at, strike, right, iv, spot=20010.0, underlying="IVHIDX"):

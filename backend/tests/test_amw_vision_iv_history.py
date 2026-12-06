@@ -10,7 +10,6 @@ from tests.test_auth_api import _session_factory, client  # noqa: F401 - fixture
 from tests.test_trading_worker import _run, _tenant
 
 
-
 def _add(tenant_id, at, strike, right, iv, spot=20010.0, underlying="IVHIDX"):
     async def go():
         async with _session_factory() as session:

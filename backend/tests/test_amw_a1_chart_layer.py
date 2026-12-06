@@ -360,7 +360,7 @@ def test_the_reading_of_the_charts_own_timeframe_only_as_plain_json(org, monkeyp
         "reasons": ["margin"], "key_highs": [{"at": "2026-11-02T04:00:00Z", "price": 110.0}],
         "key_lows": [{"at": "2026-11-02T04:05:00Z", "price": 100.0}],
         "context": {"timeframe": "1d", "pattern": "zigzag", "leg": "B"},
-        "pending": None, "next_note": None}                                      # "sell below 104" fails the word check
+        "pending": None, "next_note": None, "area": None}                        # "sell below 104" fails the word check
     AC.cache_clear()
     assert _layer(a, tf="1h")["reading"]["labels"] == [{"at": "2026-11-02T04:00:00Z", "price": 90.0, "label": "A", "degree": 0}]
     AC.cache_clear()
@@ -423,3 +423,14 @@ def test_the_real_request_with_daily_and_no_daily_bars_still_reads():
     assert built.request is not None and set(built.request.frames) == {"1d", "1h", "15m", "5m"}
     assert built.request.frames["1d"].bars == () and built.request.frames["5m"].bars
     assert any(g.timeframe == "1d" for g in built.gaps)
+
+
+def test_the_reading_carries_its_trend_side_area_and_unverified_status():
+    """Owner G0 round 3: the action area goes to the chart as {side, low, high}; an UNVERIFIED reading keeps its reasons."""
+    r = c.ChartReading(timeframe="1d", status="UNVERIFIED", trend="down", reasons=("origin_not_visible", "leg_unchecked"),
+                       area_side="supply", area_low=101.0, area_high=103.5)
+    out = AC.reading_json(r)
+    assert out["status"] == "UNVERIFIED"
+    assert out["reasons"] == ["origin_not_visible", "leg_unchecked"]
+    assert out["area"] == {"side": "supply", "low": 101.0, "high": 103.5}
+    assert AC.reading_json(READING_1H)["area"] is None

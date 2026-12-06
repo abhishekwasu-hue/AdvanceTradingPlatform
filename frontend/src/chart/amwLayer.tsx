@@ -5,7 +5,7 @@ import type { BandRole, LayerBand, LayerData, LayerLabel, LayerMark, LayerSegmen
 import type { LightweightEngine } from "../charting/lightweight";
 import { cx } from "../components/primitives/cx";
 import { rsi } from "../utils/indicators";
-import { AMW_READING_TOGGLES, DEFAULT_AMW_LAYERS, defaultZoom, isAmwReading, levelText, pickZones, readingPlan, readingShapes,
+import { AMW_READING_TOGGLES, DEFAULT_AMW_LAYERS, defaultZoom, isAmwReading, levelText, readingPlan, readingZones, readingShapes,
          stripOf, type AmwLayers, type AmwReading, type AmwStrip } from "./amwReading";
 import { withAlpha } from "./chartTheme";
 import type { ChartBar, TimeframeId } from "./timeframes";
@@ -209,7 +209,7 @@ export function amwStrip(reply: AmwReply | null, candles: readonly Pick<ChartBar
   const reading = reply?.on && isAmwReading(reply.reading) ? reply.reading : null;
   if (!reply || !reading) return null;
   const last = candles.length ? candles[candles.length - 1].close : null;
-  return stripOf(reading, pickZones(reply.drawables, last, reading.invalidation), (p) => levelText(p, index));
+  return stripOf(reading, readingZones(reading, last, reading.labels[0]?.at ?? ""), (p) => levelText(p, index));
 }
 
 /** B4: the RSI pane with the owner's own period and the engine's divergence lines on it, as study lines of one pane

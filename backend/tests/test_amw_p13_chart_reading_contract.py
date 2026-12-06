@@ -66,6 +66,9 @@ def test_a_bad_key_point_is_refused():
     {"next_levels": (1.0, 2.0, 3.0)}, {"next_levels": (float("nan"),)}, {"reasons": ("margin", "gut_feeling")},
     {"key_highs": (c.KeyPoint(T0, 1.0),) * 3}, {"key_lows": (1.0,)}, {"labels": ("C",)}, {"invalidation": "x"},
     {"b_pct": float("nan")}, {"timeframe": ""}, {"pending": ""}, {"next_note": "gone"},
+    {"area_side": "middle", "area_low": 1.0, "area_high": 2.0}, {"area_side": "demand", "area_low": 2.0, "area_high": 1.0},
+    {"area_side": "supply", "area_low": 1.0}, {"area_low": 1.0, "area_high": 2.0},
+    {"area_side": "demand", "area_low": float("nan"), "area_high": 2.0},
 ])
 def test_a_bad_reading_is_refused(kw):
     with pytest.raises(c.ContractViolation):
@@ -75,7 +78,8 @@ def test_a_bad_reading_is_refused(kw):
 def test_every_reason_id_is_accepted():
     assert _reading(reasons=c.READING_REASONS).reasons == c.READING_REASONS
     assert set(c.READING_REASONS) == {"margin", "inval_side", "trend_mismatch", "target_passed", "complete_or_extending",
-                                      "no_invalidation", "inval_crossed", "y_not_beyond_w"}
+                                      "no_invalidation", "inval_crossed", "y_not_beyond_w",
+                                      "origin_not_visible", "leg_unchecked", "leg_subdivision"}
 
 
 def test_no_next_level_carries_its_reason():
@@ -83,3 +87,12 @@ def test_no_next_level_carries_its_reason():
     for note in c.NEXT_NOTES:
         assert _reading(next_note=note).next_note == note
     assert _reading().next_note is None
+
+
+def test_unverified_and_the_trend_side_area():
+    """Owner G0 round 3 fixes 2-4: a count whose origin / a leg could not be checked is UNVERIFIED; the action area is
+    one side (demand / supply) with low < high, all three values or none."""
+    assert _reading(status="UNVERIFIED", reasons=("origin_not_visible",)).status == "UNVERIFIED"
+    r = _reading(area_side="supply", area_low=100.0, area_high=101.5)
+    assert (r.area_side, r.area_low, r.area_high) == ("supply", 100.0, 101.5)
+    assert _reading().area_side is None

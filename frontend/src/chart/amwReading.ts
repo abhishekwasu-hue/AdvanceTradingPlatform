@@ -21,7 +21,7 @@ import type { ChartBar } from "./timeframes";
 export interface AmwCountLabel { at: string; price: number; label: string; degree: number }
 export interface AmwKeyPoint { at: string; price: number }
 export interface AmwReading {
-  status: "PRIMARY" | "AMBIGUOUS" | "NONE";
+  status: "PRIMARY" | "AMBIGUOUS" | "NONE" | "UNVERIFIED";
   trend: "up" | "down" | null;
   larger: { pattern: string | null; direction: string | null; timeframe: string | null } | null;
   wave: { label: string | null; state: string | null; pattern: string | null; b_pct: number | null } | null;
@@ -37,6 +37,8 @@ export interface AmwReading {
   pending: string | null;
   /** Why `next` is empty: every projection already passed, or the count gives none (owner G0 round 2b fix 5). */
   next_note?: "passed" | "none" | null;
+  /** The action area on the trend side, from at least two measurements (owner G0 round 3 fix 4); null: none qualifies. */
+  area?: { side: "demand" | "supply"; low: number; high: number } | null;
 }
 
 export function isAmwReading(x: unknown): x is AmwReading {
@@ -131,7 +133,7 @@ const seconds = (iso: string) => Math.floor(Date.parse(iso) / 1000);
 const ENDED = /swap|dead|broken/i;
 const SWEEP = /sweep/i;
 
-export interface AmwZone { side: "S" | "D"; low: number; high: number; start: string; end: string; drawable: AmwDrawable }
+export interface AmwZone { side: "S" | "D"; low: number; high: number; start: string; end: string; drawable?: AmwDrawable }
 
 const isZone = (d: AmwDrawable) => (d.concept === "zone_demand" || d.concept === "zone_supply") && d.kind === "box" && d.points.length > 0;
 /** A live zone: fresh or tested - not faded, and its label names no swap / dead / broken state. */
@@ -159,6 +161,21 @@ export function pickZones(drawables: readonly AmwDrawable[], last: number | null
 
 export const zoneText = (z: AmwZone, price: PriceText) => `${z.side} ${price(z.low)}-${price(z.high)}`;
 
+/** Owner G0 round 3 fix 4: with a reading, the area shown is the reading's own action area (trend side only) - never the
+ * nearest zones on both sides. It goes above or below by its middle against the last price. `start`: where it is drawn from. */
+export function readingZones(r: AmwReading, last: number | null, start: string): { above: AmwZone | null; below: AmwZone | null } {
+  const a = r.area;
+  if (!a || !(a.low < a.high)) return { above: null, below: null };
+  const z: AmwZone = { side: a.side === "supply" ? "S" : "D", low: a.low, high: a.high, start, end: start };
+  return last != null && Number.isFinite(last) && (a.low + a.high) / 2 > last ? { above: z, below: null } : { above: null, below: z };
+}
+
+/** Where the action area is drawn from: the latest larger-degree count label, else the first bar. */
+export const areaStart = (r: AmwReading, first: string) =>
+  r.labels.filter((l) => l.degree === 0).reduce<string | null>((t, l) => (t == null || Date.parse(l.at) > Date.parse(t) ? l.at : t), null) ?? first;
+
+const UNVERIFIED_WHY: Record<string, string> = { origin_not_visible: "origin not visible", leg_unchecked: "a leg not checked" };
+
 // --- TD4: the one-line summary strip ---------------------------------------------------------------------------------------
 
 export interface AmwStrip {
@@ -183,6 +200,10 @@ export function stripOf(r: AmwReading, zones: { above: AmwZone | null; below: Am
   const ambiguous = r.status === "AMBIGUOUS";
   const parts: string[] = [];
   if (ambiguous) parts.push("AMBIGUOUS");
+  if (r.status === "UNVERIFIED") {                                                 // owner G0 round 3 fixes 2-3
+    const why = r.reasons.map((x) => UNVERIFIED_WHY[x]).filter(Boolean);
+    parts.push(why.length ? `UNVERIFIED (${why.join(", ")})` : "UNVERIFIED");
+  }
   parts.push(r.status === "NONE" || !r.trend ? "Trend unclear" : `Trend ${r.trend}`);
   const wave = waveText(r.wave);
   if (wave) parts.push(wave);
@@ -309,7 +330,7 @@ export function readingPlan(input: PlanInput): AmwPlan {
   }
 
   // TD1.3 zones: the nearest live one above / below the last price; the rest only with Zone history (faded)
-  const zones = input.zones ?? pickZones(drawables, candles[candles.length - 1].close, r.invalidation);
+  const zones = input.zones ?? readingZones(r, candles[candles.length - 1].close, areaStart(r, candles[0].timestamp));
   const picked = new Set([zones.above?.drawable, zones.below?.drawable].filter(Boolean));
   if (show.live) {
     for (const z of [zones.above, zones.below]) {

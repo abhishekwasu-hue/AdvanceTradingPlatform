@@ -4,7 +4,7 @@ import { overlaps, type Converters, type Rect, type Shape } from "../charting/ge
 import { AmwBar, DEFAULT_AMW_SHOW, amwLayerData, amwReadingLayer, amwStatus, amwStrip, readAmwPalette, snapper, type AmwDrawable,
          type AmwReply, type AmwState } from "./amwLayer";
 import { AMW_POLICY, AMW_READING_TOGGLES, DEFAULT_AMW_LAYERS, DROP_ORDER, TIER, clampRect, cleanAmwLayers, defaultZoom, labelBudget,
-         levelText, pickZones, placeLabels, readingPlan, readingShapes, stripOf, waveText, withinBudget, type AmwReading,
+         levelText, pickZones, placeLabels, readingPlan, readingZones, readingShapes, stripOf, waveText, withinBudget, type AmwReading,
          type PlanLabel } from "./amwReading";
 
 /** AMW P13 (TD1-TD3): the AMW A1 reading drawn as the approved layout. Made-up bars and a hand-made reading only. */
@@ -51,6 +51,7 @@ const READING: AmwReading = {
   invalidation: 1023.4, next: [941.2, 938.7], deciding_level: null, alternate: null, reasons: ["margin"],
   key_highs: [{ at: E(20), price: px(20) }, { at: E(75), price: px(75) }], key_lows: [{ at: E(50), price: px(50) }, { at: E(100), price: px(100) }],
   context: { timeframe: "1d", pattern: "zigzag", leg: "B" }, pending: "close beyond the deciding level",
+  area: { side: "supply", low: LAST + 8, high: LAST + 12 },
 };
 const AMBIGUOUS: AmwReading = { ...READING, status: "AMBIGUOUS", deciding_level: 1004.6, alternate: { pattern: "flat", b_pct: 96 } };
 const REPLY: AmwReply = { on: true, reason: null, timeframe: "5m", as_of: E(N - 1), rsi_period: null, timeframes: ["1h", "15m", "5m"],
@@ -75,8 +76,8 @@ const textRects = (shapes: Shape[]) => shapes.flatMap((s) => (s.type === "text" 
 describe("AMW P13: zones, strip and words", () => {
   it("keeps only the nearest live zone above and below the last price (fresh / tested, never broken / dead / swap)", () => {
     const { above, below } = pickZones(DRAWABLES, LAST);
-    expect(above?.drawable.label).toBe("Supply fresh");
-    expect(below?.drawable.label).toBe("Demand fresh");
+    expect(above?.drawable!.label).toBe("Supply fresh");
+    expect(below?.drawable!.label).toBe("Demand fresh");
     expect(pickZones(DRAWABLES, null)).toEqual({ above: null, below: null });
     expect(pickZones(DRAWABLES.filter((d) => !/fresh|tested/i.test(d.label ?? "")), LAST)).toEqual({ above: null, below: null });
   });
@@ -84,10 +85,10 @@ describe("AMW P13: zones, strip and words", () => {
   it("owner G0 round 2: a zone beyond the invalidation is not offered (the count would be void there)", () => {
     const below = pickZones(DRAWABLES, LAST, LAST - 12);           // invalidation under the price, above "Demand fresh"'s middle
     expect(below.below).toBeNull();                                 // both live demand zones lie beyond it
-    expect(below.above?.drawable.label).toBe("Supply fresh");
+    expect(below.above?.drawable!.label).toBe("Supply fresh");
     const above = pickZones(DRAWABLES, LAST, LAST + 9);            // invalidation over the price: no supply beyond it
     expect(above.above).toBeNull();
-    expect(above.below?.drawable.label).toBe("Demand fresh");
+    expect(above.below?.drawable!.label).toBe("Demand fresh");
   });
 
   it("owner G0 round 2b: a key point older than the first loaded bar is not drawn at the left edge", () => {
@@ -103,10 +104,9 @@ describe("AMW P13: zones, strip and words", () => {
     expect(levelText(512.3, false)).toBe("512.3");
   });
 
-  it("one strip line: trend, wave (B %), areas, WAIT, invalid, next", () => {
-    const s = stripOf(READING, pickZones(DRAWABLES, LAST), price);
-    const z = pickZones(DRAWABLES, LAST);
-    expect(s.text).toBe(`Trend down · Wave C forming (B 84%) · Area S ${price(z.above!.low)}-${price(z.above!.high)} / D ${price(z.below!.low)}-${price(z.below!.high)}`
+  it("one strip line: trend, wave (B %), the action area, WAIT, invalid, next", () => {
+    const s = stripOf(READING, readingZones(READING, LAST, E(100)), price);
+    expect(s.text).toBe(`Trend down · Wave C forming (B 84%) · Area S ${price(LAST + 8)}-${price(LAST + 12)}`
       + " · WAIT: close beyond the deciding level · Invalid 1,023 · Next 941-939");
     expect(s.chip).toBeNull();
     expect(s.details).toEqual(["Larger: down zigzag (1 hour)", "Context: leg B of 1 day zigzag"]);
@@ -125,10 +125,27 @@ describe("AMW P13: zones, strip and words", () => {
   it("owner G0 round 2b: 'WAIT: zone visit' only with a zone shown; no next level says why", () => {
     const visit = { ...READING, pending: "zone visit" };
     expect(stripOf(visit, { above: null, below: null }, price).text).not.toContain("WAIT");
-    expect(stripOf(visit, pickZones(DRAWABLES, LAST), price).text).toContain("WAIT: zone visit");
+    expect(stripOf(visit, readingZones(visit, LAST, E(100)), price).text).toContain("WAIT: zone visit");
     expect(stripOf({ ...READING, next: [], next_note: "passed" }, { above: null, below: null }, price).text)
       .toContain("Next: every projection passed");
     expect(stripOf({ ...READING, next: [] }, { above: null, below: null }, price).text).toContain("Next: none from this count");
+  });
+
+  it("owner G0 round 3 fix 4: the area is the reading's own (trend side only), above or below by its middle; none without one", () => {
+    expect(readingZones(READING, LAST, E(100))).toEqual({ above: { side: "S", low: LAST + 8, high: LAST + 12, start: E(100), end: E(100) }, below: null });
+    const up = readingZones({ ...READING, trend: "up", area: { side: "demand", low: LAST - 15, high: LAST - 10 } }, LAST, E(100));
+    expect(up.above).toBeNull();
+    expect(up.below?.side).toBe("D");
+    expect(readingZones({ ...READING, area: null }, LAST, E(100))).toEqual({ above: null, below: null });
+    expect(readingZones({ ...READING, area: undefined }, LAST, E(100))).toEqual({ above: null, below: null });
+    expect(stripOf({ ...READING, area: null }, readingZones({ ...READING, area: null }, LAST, E(100)), price).text).not.toContain("Area");
+  });
+
+  it("owner G0 round 3 fixes 2-3: UNVERIFIED says why", () => {
+    const u = (reasons: string[]) => stripOf({ ...READING, status: "UNVERIFIED", reasons }, { above: null, below: null }, price).text;
+    expect(u(["origin_not_visible"]).startsWith("UNVERIFIED (origin not visible) · Trend down")).toBe(true);
+    expect(u(["origin_not_visible", "leg_unchecked"])).toContain("UNVERIFIED (origin not visible, a leg not checked)");
+    expect(u([]).startsWith("UNVERIFIED · Trend down")).toBe(true);
   });
 
   it("AMBIGUOUS: the prefix, the chip with both counts' names and the deciding level", () => {
@@ -140,7 +157,7 @@ describe("AMW P13: zones, strip and words", () => {
 });
 
 describe("AMW P13: what is drawn by default (TD1 / TD2)", () => {
-  it("the count, the invalidation, two Next lines, key prices, two zones - no HH / HL / LH / LL / BOS / CHoCH / MSS text", () => {
+  it("the count, the invalidation, two Next lines, key prices, the trend-side area - no HH / HL / LH / LL / BOS / CHoCH / MSS text", () => {
     const p = plan();
     const words = p.labels.map((l) => l.text);
     expect(words).toEqual(expect.arrayContaining(["(0)", "A", "B", "C", "i", "ii", "iii", "iv"]));
@@ -150,11 +167,10 @@ describe("AMW P13: what is drawn by default (TD1 / TD2)", () => {
     expect(p.levels[0].color).toBe(PALETTE.invalid);
     expect(p.levels[1].color).toBe(PALETTE.next);
     expect(p.dots).toHaveLength(4);
-    expect(p.rects).toHaveLength(2);                                                          // one zone above, one below
+    expect(p.rects).toHaveLength(1);                                         // owner G0 round 3 fix 4: the trend-side area only
     const edge = p.labels.filter((l) => l.kind === "edge").map((l) => l.text);
-    expect(edge).toHaveLength(2);
+    expect(edge).toHaveLength(1);
     expect(edge[0]).toMatch(/^S \d/);
-    expect(edge[1]).toMatch(/^D \d/);
     expect(p.labels.every((l) => l.text.length <= AMW_POLICY.maxLabelChars)).toBe(true);
     // degree 0 bold and larger; degree 1 smaller and lighter
     const big = p.labels.find((l) => l.text === "A")!, small = p.labels.find((l) => l.text === "ii")!;
@@ -179,7 +195,7 @@ describe("AMW P13: what is drawn by default (TD1 / TD2)", () => {
     expect(on("structure").labels.map((l) => l.text)).not.toContain("sweep");
     expect(on("sweeps").labels.filter((l) => l.text === "sweep")).toHaveLength(1);
     const hist = on("history");
-    expect(hist.rects.length).toBe(2 + 5);                                                   // every other zone, faded
+    expect(hist.rects.length).toBe(1 + 7);                                                   // the area + every zone, faded
     expect(hist.labels.filter((l) => l.tier === TIER.history).every((l) => l.color.includes(`${AMW_POLICY.historyAlpha})`))).toBe(true);
     expect(on("alt").labels.map((l) => l.text)).toContain("alt C?");
     const off = plan(READING, { ...DEFAULT_AMW_LAYERS, waves: false, next: false, keys: false, live: false });

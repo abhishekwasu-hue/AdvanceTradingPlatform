@@ -119,8 +119,15 @@ const seconds = (iso: string) => Math.floor(Date.parse(iso) / 1000);
  * the nearest candle; a projected time past the last candle stays where it is (the chart extrapolates). */
 export function snapper(candles: readonly Pick<ChartBar, "timestamp">[], tf: string): (iso: string) => number {
   const step = (TF_SECONDS[tf] ?? 0) * 1000;
+  const starts = candles.map((c) => Date.parse(c.timestamp)).filter(Number.isFinite).sort((a, b) => a - b);
   return (iso: string) => {
-    const start = new Date(Date.parse(iso) - step).toISOString();
+    const x = Date.parse(iso);
+    // the bar that closes at `iso`: the latest bar starting before it, at most one bar length earlier (a daily bar
+    // closes hours after its start, and the day before a Monday holds no bar - stepping back a whole bar missed it)
+    let lo = 0, hi = starts.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (starts[mid] < x) lo = mid + 1; else hi = mid; }
+    if (lo > 0 && x - starts[lo - 1] <= step) return Math.floor(starts[lo - 1] / 1000);
+    const start = new Date(x - step).toISOString();
     return seconds(onCandles([start], candles, tf)[0]);
   };
 }

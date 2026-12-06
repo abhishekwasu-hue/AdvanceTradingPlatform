@@ -74,6 +74,14 @@ const texts = (shapes: Shape[]) => shapes.flatMap((s) => (s.type === "text" ? [s
 const textRects = (shapes: Shape[]) => shapes.flatMap((s) => (s.type === "text" ? [s] : []));
 
 describe("AMW P13: zones, strip and words", () => {
+  it("owner G0 round 3: a daily bar's close time lands on that bar - Mondays too (no stray mark at the left edge)", () => {
+    const days = ["2026-07-30", "2026-07-31", "2026-08-03", "2026-08-04"].map((d) => ({ timestamp: `${d}T03:45:00Z` }));
+    const snap = snapper(days, "1d");
+    expect(snap("2026-08-03T10:00:00Z")).toBe(Date.parse("2026-08-03T03:45:00Z") / 1000);    // Monday
+    expect(snap("2026-07-31T10:00:00Z")).toBe(Date.parse("2026-07-31T03:45:00Z") / 1000);
+    expect(at(E(10))).toBe(S(10));                                                             // 5 min: its own bar
+  });
+
   it("keeps only the nearest live zone above and below the last price (fresh / tested, never broken / dead / swap)", () => {
     const { above, below } = pickZones(DRAWABLES, LAST);
     expect(above?.drawable!.label).toBe("Supply fresh");

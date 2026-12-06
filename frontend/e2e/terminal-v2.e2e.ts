@@ -2287,3 +2287,56 @@ test.describe("v2 terminal live payoff 390 (owner 4 Dec)", () => {
     });
   }
 });
+
+// --- OPT-FIT P2: the "Option structures" section (flag option_fit, the owner's organisation; made-up numbers only) ----
+// OPTFIT_SHOTS=<dir> writes the screenshots for the owner's comparison page.
+const OPTFIT_LEG = (direction: string, option_type: string, strike: number, premium: number) =>
+  ({ direction, option_type, strike, premium, lots: 1, lot_size: 75, expiry: "2026-11-03", iv: 0.14 });
+const OPTFIT_SECTION = {
+  key: "option_structures", title: "Option structures", status: "ok", source: "Vision reading + option chain (your settings)",
+  as_of: "2026-10-27T05:00:00Z",
+  note: "Vision reading of 27 Oct 10:10. Information only: built from the reading and your settings; the decision is yours.",
+  lines: [
+    { text: "direction up · IV 68 percentile (high) · 5 session(s) to expiry · event before expiry: no.", tone: "up", kind: "data", source: "x", as_of: "2026-10-27T05:00:00Z" },
+    { text: "1. Short Put · credit ₹3,000 per lot · max profit ₹3,000 · max loss open · breakeven 23,960 · sold strike in the money at expiry 21% · fits 3 of 3", tone: "neutral", kind: "data", source: "x", as_of: "2026-10-27T05:00:00Z" },
+    { text: "2. Bull Put Spread · credit ₹1,875 per lot · max profit ₹1,875 · max loss ₹1,875 · breakeven 23,975 · sold strike in the money at expiry 21% · fits 3 of 3", tone: "neutral", kind: "data", source: "x", as_of: "2026-10-27T05:00:00Z" },
+    { text: "Vision's structure Bull Put Spread: same structure, strikes and numbers as the method fit.", tone: "neutral", kind: "data", source: "x", as_of: "2026-10-27T05:00:00Z" },
+    { text: "Approve would take the vision's structure: Bull Put Spread.", tone: "neutral", kind: "data", source: "x", as_of: "2026-10-27T05:00:00Z" }],
+  structures: [
+    { structure: "Short Put", matches: 3, views: 3, why: ["direction from the plan's side (plan A)", "IV 68 percentile: high (your threshold 50)"],
+      builder: { underlying: "NIFTY", spot: 24200, step: 50, lot_size: 75, near_expiry: "2026-11-03", next_expiry: null, legs: [OPTFIT_LEG("SELL", "PE", 24000, 40)] } },
+    { structure: "Bull Put Spread", matches: 3, views: 3, why: ["direction from the plan's side (plan A)"],
+      builder: { underlying: "NIFTY", spot: 24200, step: 50, lot_size: 75, near_expiry: "2026-11-03", next_expiry: null,
+        legs: [OPTFIT_LEG("SELL", "PE", 24000, 40), OPTFIT_LEG("BUY", "PE", 23950, 15)] } },
+  ],
+};
+const OPTFIT_SHOTS = process.env.OPTFIT_SHOTS;
+
+test.describe("v2 terminal Conclusion: Option structures (OPT-FIT P2)", () => {
+  for (const [width, height] of [[1440, 1000], [390, 844]] as const) {
+    for (const theme of THEMES) {
+      test(`${width} ${theme}: the section lists the structures; a button opens the Options Builder with its legs`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        const sections = [CONCLUSION.sections[0], CONCLUSION.sections[1], OPTFIT_SECTION, ...CONCLUSION.sections.slice(2)];
+        await open(page, theme, { features: CON_ON, routes: async (p: Page) => {
+          await conclusionRoute([])(p);
+          await p.route(/\/api(?:\/v1)?\/terminal\/conclusion\?/, (r) => r.fulfill({ json: { ...CONCLUSION, sections } }));
+        } });
+        if (width < 600) await page.locator("[data-tab='conclusion']").click();
+        const sec = page.locator("[data-section='option_structures']");
+        await expect(sec).toBeVisible();
+        await sec.locator("summary").first().click();
+        await expect(sec).toContainText("1. Short Put · credit ₹3,000 per lot");
+        await expect(sec.locator("[data-open-builder]")).toHaveCount(2);
+        await expect(sec.locator("[data-open-builder='Bull Put Spread']")).toContainText("2. Bull Put Spread in Options Builder");
+        if (width < 600) await expectPhoneLayout(page);
+        await sec.scrollIntoViewIfNeeded();
+        if (OPTFIT_SHOTS) await sec.screenshot({ path: `${OPTFIT_SHOTS}/optfit-${width}-${theme}.png` });
+        await sec.locator("[data-open-builder='Bull Put Spread']").click();
+        const handoff = await page.evaluate(() => sessionStorage.getItem("atp_builder_handoff"));
+        await expect.poll(() => page.url()).toContain("/option-chain/plan");
+        if (handoff) expect(JSON.parse(handoff).legs).toHaveLength(2);    // the builder page reads it once and removes it
+      });
+    }
+  }
+});

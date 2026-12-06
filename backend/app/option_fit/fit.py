@@ -281,7 +281,7 @@ def fit(inp: FitInput) -> dict:
                 why.append(f"sold {name} is {abs(d['from_price']):g} points away; expected move +-{met['expected_move']:g} ({side})")
         if st.lots is None:
             why.append("lots not set in your settings: totals not shown")
-        ranked.append({"structure": s.name, "legs": [{k: g[k] for k in ("direction", "option_type", "strike", "premium", "lots", "expiry")}
+        ranked.append({"structure": s.name, "legs": [{k: g[k] for k in ("direction", "option_type", "strike", "premium", "lots", "lot_size", "expiry", "iv")}
                                                       for g in legs],
                        "why": why, "metrics": met, "matches": matches, "views": 3,
                        "short_premium": s.short_premium})

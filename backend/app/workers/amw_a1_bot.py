@@ -371,8 +371,12 @@ async def _propose_structure(session: Any, key: str, signal: Any, user: Any, bot
     single = not hasattr(resolved, "legs")
     payload = (approval.structure_payload(contract=resolved, max_lots=_lots(bot)) if single
                else approval.structure_payload(structure=resolved, max_lots=_lots(bot)))
-    payload["fit"] = {"structure": row["structure"], "approve": got.cross.get("approve"),
-                      "metrics": row.get("metrics"), "bot_instrument": STRUCTURE}
+    # P3b: the card's words come from the panel's own line builders (panel = Telegram = executor legs).
+    payload["fit"] = {"structure": row["structure"], "approve": got.cross.get("approve"), "metrics": row.get("metrics"),
+                      "bot_instrument": STRUCTURE, "head": P.head_line(got.result)[0],
+                      "line": P.structure_line(1, row).split(". ", 1)[1],
+                      "checks": [t for t, _ in P.check_lines(got.cross)], "why": list(row.get("why") or []),
+                      "left_out": [f"{x.get('structure')}: {x.get('reason')}" for x in got.result.get("left_out") or []]}
     try:
         proposal = await approval.propose_entry(session, tenant_id, signal=signal, strategy_id=STRATEGY_ID, source=SOURCE,
                                                 idempotency_key=f"{SOURCE}:{key}", requested_mode=mode, user_id=user.id,

@@ -274,7 +274,16 @@ async def propose_entry(session: AsyncSession, tenant_id: int, *, signal: Signal
     until = expires.astimezone(IST).strftime('%H:%M') + " IST" + ("" if own_minutes else " (platform time - set your own in Trade settings)")
     label = SOURCE_LABELS.get(source, source)
     lines = leg_lines(structure)
-    if lines:
+    fit = (structure or {}).get("fit") if isinstance(structure, dict) else None
+    if lines and isinstance(fit, dict):
+        # OPT-FIT P3b: the option structure card - the facts, the structure's numbers per lot, the vision cross-check and
+        # the legs; its own order, so order words for the legs only. The why-lines are behind the Details button.
+        parts = [f"{label}: {structure_title(structure)} on {signal.symbol}.", str(fit.get("head") or ""),
+                 str(fit.get("line") or "") + ".", " ".join(str(c) for c in fit.get("checks") or []),
+                 "Legs: " + "; ".join(lines) + "."]
+        reason = " ".join(p for p in parts if p.strip(" .")) + (
+            f" Approve to place these legs as a PAPER order at the prices then (re-quoted); it expires at {until}.")
+    elif lines:
         # M55 T2: his own order, so its legs in order words (card and Telegram); the levels stay the underlying's.
         reason = (f"{label}: {structure_title(structure)} on {signal.symbol} - {'; '.join(lines)}. Underlying at {_money(signal.entry)} "
                   f"(stop {_money(signal.stop_loss)}, target {_money(signal.target1)}) - {strategy_id}. Approve to place these legs "
@@ -352,6 +361,8 @@ def structure_title(structure: dict | None) -> str:
     """"Bull put spread", "Single option", "Future" - the trade's name in words."""
     if not isinstance(structure, dict):
         return "Entry"
+    if (structure.get("fit") or {}).get("structure"):        # OPT-FIT P3b: the method's own name (Put Ratio Spread, ...)
+        return str(structure["fit"]["structure"])
     if structure.get("kind") == CONTRACT_KIND:
         return "Future" if (structure.get("data") or {}).get("kind") == "FUTURE" else "Single option"
     return str(structure.get("strategy") or "Structure").replace("_", " ").capitalize()

@@ -240,3 +240,91 @@ def test_sensex_is_added_once_and_its_exchange_is_bse(monkeypatch):
     _run(seed())
     assert names()[0] == ["NIFTY"]                         # he removed it: it stays removed
     assert "SENSEX" in B.SYMBOLS and B.exchange_of("SENSEX") == "BSE" and B.exchange_of("NIFTY") == "NSE"
+
+
+# --- P3b: the card and its Details button ---------------------------------------------------------------------------------
+
+def _fit_row(**extra):
+    row = dict(BULL_PUT)
+    row["metrics"] = {"net_per_lot": 1125.0, "max_profit_per_lot": 1125.0, "max_loss_per_lot": 2625.0, "breakevens": [24385.0]}
+    row["why"] = ["sold strike beyond the invalidation", "IV high: premium is sold"]
+    return {**row, **extra}
+
+
+def _card_computed():
+    got = _computed([_fit_row()], "Bull Put Spread")
+    got.result.update({"iv_state": {"percentile": 70.0, "high": True}, "dte": {"sessions": 2}, "event_before_expiry": False,
+                       "left_out": [{"structure": "Long Call", "reason": "IV high"}]})
+    got.cross.update({"method_ok": True, "calc_ok": True, "vision": {"structure": "Bull Put Spread"}})
+    return got
+
+
+def test_the_card_says_the_structure_its_numbers_the_check_and_the_legs(monkeypatch):
+    from app.db.models import NotificationRecord
+    tenant_id, user_id, _ = _structure_bot(monkeypatch, _card_computed(), lots=1)
+    report, _ = _due(Double(), at(D1, 10, 0, 10), quote=_FnoBroker(premium=120.0))
+    [action] = _rows(AiActionRecord, id=report.handled[0]["proposal_id"])
+    text = action.reason
+    for words in ("AMW A1 bot: Bull Put Spread on NIFTY", "direction up · IV 70 percentile (high) · 2 session(s) to expiry",
+                  "credit ₹1,125 per lot", "max loss ₹2,625", "breakeven 24,385",
+                  "Vision's structure Bull Put Spread: same structure, strikes and numbers as the method fit.",
+                  "Approve would take the vision's structure: Bull Put Spread.", "Legs: Buy 1 lot NIFTY 24350 PE", "Sell 1 lot NIFTY 24400 PE",
+                  "Approve to place these legs as a PAPER order"):
+        assert words in text, (words, text)
+    assert "sold strike beyond the invalidation" not in text                    # the why-lines are behind Details
+    [note] = [n for n in _rows(NotificationRecord, tenant_id=tenant_id) if n.ai_action_id == action.id]
+    assert note.title == "Entry proposal: Bull Put Spread on NIFTY (PAPER)"
+
+
+def test_details_button_only_on_a_structure_card_and_its_text(monkeypatch):
+    from app.telegram_inbound import service as tg
+    tenant_id, user_id, _ = _structure_bot(monkeypatch, _card_computed(), lots=1)
+    report, _ = _due(Double(), at(D1, 10, 0, 10), quote=_FnoBroker(premium=120.0))
+    [action] = _rows(AiActionRecord, id=report.handled[0]["proposal_id"])
+
+    async def go():
+        async with _session_factory() as session:
+            row = await session.get(AiActionRecord, action.id)
+            keyboard = await tg.keyboard_for(session, row, "555", now=at(D1, 10, 0, 20))
+            plain = AiActionRecord(tenant_id=tenant_id, action="ENTRY", rule="ENTRY_SIGNAL", reason="x", status="PROPOSED",
+                                   evidence_json=json.dumps({"mode": "PAPER"}), expires_at=row.expires_at, idempotency_key="plain-x")
+            session.add(plain)
+            await session.flush()
+            other = await tg.keyboard_for(session, plain, "555", now=at(D1, 10, 0, 20))
+            await session.rollback()
+            return keyboard, other
+    keyboard, other = _run(go())
+    labels = [[b["text"] for b in r] for r in keyboard["inline_keyboard"]]
+    assert labels == [["✅ Approve", "❌ Reject"], ["⏰ Snooze 1h", "ℹ️ Details"]]
+    assert all("Details" not in b["text"] for r in other["inline_keyboard"] for b in r)
+    text = tg.details_text(action)
+    assert text.startswith("Bull Put Spread - details") and "- sold strike beyond the invalidation" in text
+    assert "Left out:\n- Long Call: IV high" in text and "Approve would take the vision's structure" in text
+
+
+def test_a_details_press_answers_in_a_new_message_and_leaves_the_card(monkeypatch):
+    from app.telegram_inbound import service as tg
+    from tests.test_phase_be_telegram_inbound import _post, _setup, _Telegram
+    telegram = _Telegram()
+    t = _setup("optfit-details@example.com", monkeypatch, telegram)
+
+    async def make():
+        async with _session_factory() as session:
+            ev = {"mode": "PAPER", "structure": {"kind": "STRUCTURE", "fit": {"structure": "Iron Condor", "why": ["range read"],
+                                                                                 "checks": [], "head": "no direction (range)."}}}
+            row = AiActionRecord(tenant_id=t["tenant_id"], action="ENTRY", rule="ENTRY_SIGNAL", reason="card", status="PROPOSED",
+                                 evidence_json=json.dumps(ev), expires_at=at(D1, 23, 0), idempotency_key="optfit-details")
+            session.add(row)
+            await session.commit()
+            return row.id, tg.details_button(row)["callback_data"]
+    action_id, data = _run(make())
+
+    def press(payload):
+        return {"update_id": 11, "callback_query": {"id": "cb9", "data": payload, "from": {"id": 987654},
+                                                    "message": {"message_id": 7, "chat": {"id": 987654}, "text": "card"}}}
+    got = _post(t, press(data)).json()
+    assert got["handled"] == "details" and "- range read" in got["reply"]
+    methods = [c["method"] for c in telegram.calls]
+    assert "editMessageText" not in methods and "sendMessage" in methods               # the card and its buttons stay
+    forged = _post(t, press(f"pd:{action_id}:0000000000000000")).json()
+    assert forged["handled"] == "details" and forged["reply"] is None

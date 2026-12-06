@@ -67,6 +67,7 @@ AUDIT_STRANGERS_PER_HOUR = 5     # a stranger's messages are audited this often 
 METRIC = "telegram_inbound"
 TELEGRAM_ACTIONS = ("PAUSE_DEPLOYMENT", "REDUCE_RISK", "REVIEW_STRATEGY")      # EXIT_POSITION and anything LIVE: web + authenticator only
 CALLBACK_PREFIX = "p:"
+DETAILS_PREFIX = "pd:"               # OPT-FIT P3b: an option structure card's Details - read-only, not one-time, never a decision
 SNOOZE_MINUTES = 60                 # PW5: the Telegram Snooze button (the app offers more choices)
 SNOOZE_LABEL = "1h"
 COMMANDS = ("/help", "/start", "/brief", "/positions", "/risk", "/news", "/levels", "/thesis", "/why", "/exit",
@@ -300,7 +301,57 @@ async def keyboard_for(session: AsyncSession, action: AiActionRecord, chat_id: s
     await session.flush()
     # PW5: Snooze sits on its own row under Approve / Reject - the same one-time nonce mechanism; pressing any of the
     # three uses up the other two, and the wake-up reminder arrives with fresh buttons.
-    return {"inline_keyboard": [[buttons["approve"], buttons["reject"]], [buttons["snooze"]]]}
+    rows = [[buttons["approve"], buttons["reject"]], [buttons["snooze"]]]
+    details = details_button(action)
+    if details is not None:                            # OPT-FIT P3b: Snooze and Details side by side
+        rows[1].append(details)
+    return {"inline_keyboard": rows}
+
+
+def _details_sig(action: AiActionRecord) -> str:
+    return _signature(action.tenant_id, action.id, "details", "details")[:16]
+
+
+def _fit_of(action: AiActionRecord) -> Optional[dict]:
+    try:
+        structure = json.loads(action.evidence_json or "{}").get("structure") or {}
+    except ValueError:
+        return None
+    fit = structure.get("fit") if isinstance(structure, dict) else None
+    return fit if isinstance(fit, dict) else None
+
+
+def details_button(action: AiActionRecord) -> Optional[dict]:
+    """OPT-FIT P3b: the Details button of an option structure proposal (None for any other proposal)."""
+    if _fit_of(action) is None:
+        return None
+    return {"text": "ℹ️ Details", "callback_data": f"{DETAILS_PREFIX}{action.id}:{_details_sig(action)}"}
+
+
+def details_text(action: AiActionRecord) -> str:
+    """The why-lines behind a structure card: why it fits, what was left out, the vision cross-check. Words only."""
+    fit = _fit_of(action) or {}
+    out = [f"{fit.get('structure') or 'Structure'} - details", str(fit.get("head") or "")]
+    why = [str(w) for w in fit.get("why") or []]
+    if why:
+        out += ["Why it fits:"] + [f"- {w}" for w in why]
+    left = [str(x) for x in fit.get("left_out") or []]
+    if left:
+        out += ["Left out:"] + [f"- {x}" for x in left]
+    out += [str(c) for c in fit.get("checks") or []]
+    return "\n".join(line for line in out if line.strip())
+
+
+async def details_from_callback(session: AsyncSession, tenant: Tenant, data: str) -> Optional[str]:
+    """The Details text for a signed `pd:` button of this organisation's proposal, else None (a forged or foreign one)."""
+    try:
+        action_id, sig = data[len(DETAILS_PREFIX):].split(":", 1)
+        action = await session.get(AiActionRecord, int(action_id))
+    except (ValueError, TypeError):
+        return None
+    if action is None or action.tenant_id != tenant.id or not hmac.compare_digest(sig, _details_sig(action)):
+        return None
+    return details_text(action)
 
 
 async def decide_from_callback(session: AsyncSession, tenant: Tenant, cfg: TelegramConfig, data: str, chat_id: str, *, now: Optional[datetime] = None,
@@ -740,6 +791,17 @@ async def handle_update(session: AsyncSession, tenant: Tenant, cfg: TelegramConf
         from app.srv2bot import inbox as srv2_inbox
         if srv2_inbox.is_bot_callback(data) and await srv2_inbox.forward(session, tenant.id, update):
             return {"handled": "srv2"}          # owner 26 Nov: the 15M SRv2 bot's own button - its Telegram service answers it
+        if data.startswith(DETAILS_PREFIX):          # OPT-FIT P3b: read-only - a new message, the card and its buttons stay
+            actor = await actor_for_sender(session, tenant.id, cfg, from_id, chat_id)
+            details = await details_from_callback(session, tenant, data) if actor is not None else None
+            if details is None:
+                await write_audit_log(session, tenant.id, None, "telegram_callback_rejected", f"details button from chat {chat_id}")
+            await session.commit()
+            await _call(cfg, "answerCallbackQuery", {"callback_query_id": callback.get("id"),
+                                                     "text": "Details below" if details else "This button is not valid here."}, client)
+            if details:
+                await reply(cfg, chat_id, details, client, parse_mode=None)
+            return {"handled": "details", "reply": details}
         if data.startswith("oi:"):                   # OI Banner O4b: snooze / mute - an authorised sender only, never an order
             from app.option_chain import oi_alerts
             actor = await actor_for_sender(session, tenant.id, cfg, from_id, chat_id)

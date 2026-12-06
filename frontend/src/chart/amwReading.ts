@@ -282,6 +282,9 @@ export function readingPlan(input: PlanInput): AmwPlan {
   if (show.keys) {
     for (const [list, pos] of [[r.key_highs, "above"], [r.key_lows, "below"]] as const) {
       for (const k of list.slice(0, 2)) {
+        // Owner G0 round 2b fix 5: a key point older than the first loaded bar would snap onto the left edge as a stray
+        // price tag - it is not on this chart, so it is not drawn.
+        if (Date.parse(k.at) / 1000 < times[0]) continue;
         const t = at(k.at);
         if (!Number.isFinite(t)) continue;
         plan.dots.push({ time: t, price: k.price, color: palette.key });

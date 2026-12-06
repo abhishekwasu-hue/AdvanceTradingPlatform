@@ -321,7 +321,8 @@ READING_STATUSES = ("PRIMARY", "AMBIGUOUS", "NONE")
 READING_TRENDS = ("up", "down")
 WAVE_STATES = ("forming", "complete", "complete_or_extending")
 READING_REASONS = ("margin", "inval_side", "trend_mismatch", "target_passed", "complete_or_extending", "no_invalidation",
-                   "inval_crossed")
+                   "inval_crossed", "y_not_beyond_w")          # G0 round 2b: a W-X-Y whose Y has not passed W
+NEXT_NOTES = ("passed", "none")             # G0 round 2b fix 5: why there is no next level (every projection passed / none)
 COUNT_DEGREES = (0, 1)                      # 0 = the larger structure, 1 = the forming leg
 MAX_LABEL_CHARS = 18
 MAX_NEXT_LEVELS = 2
@@ -375,7 +376,8 @@ class ChartReading:
     labels: the primary count's labels (two degrees at most). invalidation: where the count no longer holds.
     next_levels: at most two price levels the forming leg is read towards. alternate_*: the other count (AMBIGUOUS).
     reasons: ids from READING_REASONS. key_highs / key_lows: at most two each. context_*: the higher timeframe's
-    reading this chart sits in. pending: what the reading waits for, in short plain words.
+    reading this chart sits in. pending: what the reading waits for, in short plain words. next_note: why
+    next_levels is empty (NEXT_NOTES).
     """
     timeframe: str
     status: str
@@ -400,9 +402,12 @@ class ChartReading:
     context_pattern: str | None = None
     context_leg: str | None = None
     pending: str | None = None
+    next_note: str | None = None
 
     def __post_init__(self) -> None:
         _short(self.timeframe, "ChartReading.timeframe", 4)
+        if self.next_note is not None and self.next_note not in NEXT_NOTES:
+            raise ContractViolation(f"ChartReading.next_note must be one of {NEXT_NOTES} or None")
         if self.status not in READING_STATUSES:
             raise ContractViolation(f"ChartReading.status must be one of {READING_STATUSES}")
         if self.trend is not None and self.trend not in READING_TRENDS:

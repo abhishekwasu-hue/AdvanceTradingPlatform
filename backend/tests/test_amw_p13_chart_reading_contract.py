@@ -65,7 +65,7 @@ def test_a_bad_key_point_is_refused():
     {"status": "MAYBE"}, {"trend": "sideways"}, {"larger_direction": "flat"}, {"wave_state": "done"},
     {"next_levels": (1.0, 2.0, 3.0)}, {"next_levels": (float("nan"),)}, {"reasons": ("margin", "gut_feeling")},
     {"key_highs": (c.KeyPoint(T0, 1.0),) * 3}, {"key_lows": (1.0,)}, {"labels": ("C",)}, {"invalidation": "x"},
-    {"b_pct": float("nan")}, {"timeframe": ""}, {"pending": ""},
+    {"b_pct": float("nan")}, {"timeframe": ""}, {"pending": ""}, {"next_note": "gone"},
 ])
 def test_a_bad_reading_is_refused(kw):
     with pytest.raises(c.ContractViolation):
@@ -75,4 +75,11 @@ def test_a_bad_reading_is_refused(kw):
 def test_every_reason_id_is_accepted():
     assert _reading(reasons=c.READING_REASONS).reasons == c.READING_REASONS
     assert set(c.READING_REASONS) == {"margin", "inval_side", "trend_mismatch", "target_passed", "complete_or_extending",
-                                      "no_invalidation", "inval_crossed"}
+                                      "no_invalidation", "inval_crossed", "y_not_beyond_w"}
+
+
+def test_no_next_level_carries_its_reason():
+    """Owner G0 round 2b fix 5: an empty next_levels says why (every projection passed / none from this count)."""
+    for note in c.NEXT_NOTES:
+        assert _reading(next_note=note).next_note == note
+    assert _reading().next_note is None

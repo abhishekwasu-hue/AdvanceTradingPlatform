@@ -198,7 +198,8 @@ def reading_json(r: Any) -> dict[str, Any]:
             "deciding_level": _num(r.deciding_level), "alternate": alternate, "reasons": list(r.reasons),
             "key_highs": [{"at": _iso(p.at), "price": float(p.price)} for p in r.key_highs],
             "key_lows": [{"at": _iso(p.at), "price": float(p.price)} for p in r.key_lows],
-            "context": context, "pending": _text(r.pending)}
+            "context": context, "pending": _text(r.pending),
+            "next_note": getattr(r, "next_note", None)}
 
 
 def reading_of(result: Any, tf: str) -> dict[str, Any] | None:

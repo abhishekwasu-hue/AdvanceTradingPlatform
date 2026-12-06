@@ -35,6 +35,8 @@ export interface AmwReading {
   key_lows: AmwKeyPoint[];
   context: { timeframe: string | null; pattern: string | null; leg: string | null } | null;
   pending: string | null;
+  /** Why `next` is empty: every projection already passed, or the count gives none (owner G0 round 2b fix 5). */
+  next_note?: "passed" | "none" | null;
 }
 
 export function isAmwReading(x: unknown): x is AmwReading {
@@ -175,6 +177,8 @@ export function waveText(w: AmwReading["wave"]): string | null {
   return `Wave ${s}` + (w.b_pct != null && Number.isFinite(w.b_pct) ? ` (B ${Math.round(w.b_pct)}%)` : "");
 }
 
+const NEXT_NOTE = { passed: "Next: every projection passed", none: "Next: none from this count" } as const;
+
 export function stripOf(r: AmwReading, zones: { above: AmwZone | null; below: AmwZone | null }, price: PriceText): AmwStrip {
   const ambiguous = r.status === "AMBIGUOUS";
   const parts: string[] = [];
@@ -184,10 +188,12 @@ export function stripOf(r: AmwReading, zones: { above: AmwZone | null; below: Am
   if (wave) parts.push(wave);
   const area = [zones.above, zones.below].filter((z): z is AmwZone => !!z).map((z) => zoneText(z, price));
   if (area.length) parts.push(`Area ${area.join(" / ")}`);
-  if (r.pending) parts.push(`WAIT: ${r.pending}`);
+  // owner G0 round 2b fix 4: "WAIT: zone visit" only when a zone is shown
+  if (r.pending && (area.length || !/zone/i.test(r.pending))) parts.push(`WAIT: ${r.pending}`);
   if (r.invalidation != null) parts.push(`Invalid ${price(r.invalidation)}`);
   if (ambiguous && r.deciding_level != null) parts.push(`Decides ${price(r.deciding_level)}`);
   if (r.next.length) parts.push(`Next ${r.next.slice(0, 2).map(price).join("-")}`);
+  else if (r.status !== "NONE" && r.trend) parts.push(NEXT_NOTE[r.next_note ?? "none"]);     // owner G0 round 2b fix 5
   const primary = r.wave?.pattern ?? r.larger?.pattern ?? null;
   const chip = ambiguous ? [primary, r.alternate?.pattern ?? null].filter(Boolean).join(" or ") || null : null;
   const details: string[] = [];

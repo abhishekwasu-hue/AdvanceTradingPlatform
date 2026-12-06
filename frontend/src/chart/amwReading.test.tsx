@@ -122,6 +122,15 @@ describe("AMW P13: zones, strip and words", () => {
     expect(stripOf({ ...READING, trend: null }, { above: null, below: null }, price).text.startsWith("Trend unclear")).toBe(true);
   });
 
+  it("owner G0 round 2b: 'WAIT: zone visit' only with a zone shown; no next level says why", () => {
+    const visit = { ...READING, pending: "zone visit" };
+    expect(stripOf(visit, { above: null, below: null }, price).text).not.toContain("WAIT");
+    expect(stripOf(visit, pickZones(DRAWABLES, LAST), price).text).toContain("WAIT: zone visit");
+    expect(stripOf({ ...READING, next: [], next_note: "passed" }, { above: null, below: null }, price).text)
+      .toContain("Next: every projection passed");
+    expect(stripOf({ ...READING, next: [] }, { above: null, below: null }, price).text).toContain("Next: none from this count");
+  });
+
   it("AMBIGUOUS: the prefix, the chip with both counts' names and the deciding level", () => {
     const s = stripOf(AMBIGUOUS, { above: null, below: null }, price);
     expect(s.text.startsWith("AMBIGUOUS · Trend down")).toBe(true);

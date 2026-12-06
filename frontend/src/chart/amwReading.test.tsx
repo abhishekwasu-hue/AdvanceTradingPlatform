@@ -90,6 +90,13 @@ describe("AMW P13: zones, strip and words", () => {
     expect(above.below?.drawable.label).toBe("Demand fresh");
   });
 
+  it("owner G0 round 2b: a key point older than the first loaded bar is not drawn at the left edge", () => {
+    const old = { ...READING, key_highs: [{ at: T(-40), price: 1234 }, ...READING.key_highs.slice(1)] };
+    const p = plan(old);
+    expect(p.dots).toHaveLength(3);
+    expect(p.labels.map((l) => l.text)).not.toContain(price(1234));
+  });
+
   it("prices in Indian grouping, an index without decimals", () => {
     expect(levelText(23593.4, true)).toBe("23,593");
     expect(levelText(123456.75, true)).toBe("1,23,457");

@@ -138,11 +138,13 @@ def test_the_namespace_is_read_by_one_order_path_reader():
     # page form) - no stored value, places / blocks / changes nothing.
     # Order 15: app/amw_vision/proof.py reads his saved values (saved_values) only to write them, as stored, into the
     # vision read's "owner settings" text ("not given" when unreadable) - read-only; places / blocks / changes nothing.
+    # OPT-FIT P2: app/option_fit/panel.py reads his saved values (saved_values) the same way, to show the option structures
+    # with his own lots and spread width - read-only; places / blocks / changes nothing (an order sizes in the order path).
     assert sorted(out.split()) == ["app/ai/copilot_chat.py", "app/ai/tools/my_data.py", "app/ai/tools/options_kit.py", "app/ai/watch.py",
                                    "app/amw_bot/page.py", "app/amw_vision/proof.py",
                                    "app/charts/workspace_watch.py", "app/execution/automation.py", "app/execution/exit_settings.py", "app/execution/order_defaults.py",
                                    "app/execution/position_size.py", "app/instruments/option_defaults.py", "app/main.py", "app/me/prefs.py",
-                                   "app/me/trade_settings.py", "app/options_builder/routes.py", "app/paper/paper_settings.py",
+                                   "app/me/trade_settings.py", "app/option_fit/panel.py", "app/options_builder/routes.py", "app/paper/paper_settings.py",
                                    "app/paper/pretrade_warnings.py", "app/risk_engine/own_risk.py", "app/runner_link/service.py"]
     # PR-2 / PR-3 / PR-4 / PR-5 / PR-6 / PR-7: one reader each; M76: app/paper/pretrade_warnings.py (the warnings reader)
 

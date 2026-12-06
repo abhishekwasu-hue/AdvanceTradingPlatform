@@ -190,6 +190,11 @@ RUN-Q2, RUN-Q3, RUN-Q4 answered by the owner on 14 Nov: moved to docs/archive/OP
 | OF-Q4 | OPT-FIT: direction source - the coded AMW A1 provider (order text) or the order 15 vision decision | the coded AMW A1 provider; the vision option trade stays in the vision report; one input adapter | OPT-FIT P1 | default (plan)  SUPERSEDED by order 16 point 6: input = the vision decision |
 | OF-Q5 | OPT-FIT: LIVE entry legs - MARKET (today) or LIMIT at the re-quote +/- his slippage | LIMIT for entries; unwind and exits unchanged (never blocked) | OPT-FIT P5 | default (plan) |
 | OF-Q6 | OPT-FIT: when an AMW A1 signal counts as "target reached" (no engine state exists) | a closed bar reaches AMW A1's own first plan target | OPT-FIT P1a | default (plan) |
+| OF-Q7 | OPT-FIT: "bought strike near the area" (long call / put, debit spreads, risk reversals, spread vs option) | the listed strike nearest the area edge closer to the price | app/option_fit/method.py near_area | default (P1) |
+| OF-Q8 | OPT-FIT: range edges for no-direction structures (the vision answer has no range field) | the reading's area below the price (its low) and above the price (its high) | app/option_fit/vision.py | default (P1) |
+| OF-Q9 | OPT-FIT cross-check: when a vision number counts as different | more than 1 % (at least 1 rupee) from option_fit's number for the same structure | app/option_fit/check.py | default (P1) |
+| OF-Q10 | OPT-FIT: ratio spread / ladder strikes (the order names the structures, not their strikes) | sold strike(s) per the strike rule; the bought strike one spread width nearer the price; the ladder's second sold strike one width further | app/option_fit/method.py | default (P1) |
+| OF-Q11 | OPT-FIT: a level exactly between two listed strikes | the strike further from the price for a sold strike (lower for puts, higher for calls); the lower one otherwise | app/option_fit/method.py nearest | default (P1) |
 
 ## AMW-P13: terminal chart declutter (5 Dec, ATP_ORDER_AMW_P13.md; waits for the G0 APPROVED)
 | ID | Question | Default | Where | Status |

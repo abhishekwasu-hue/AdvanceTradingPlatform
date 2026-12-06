@@ -118,7 +118,35 @@ def _rows(uid):
     return _run(go())
 
 
+def test_shadow_queues_nothing_for_telegram(owner, monkeypatch):
+    """Owner G0 round 2b: the coded engine stays in shadow - stored, not sent."""
+    assert V.SHADOW is True
+
+    async def on(session, tenant_id):
+        return True
+
+    async def runner(session, tenant_id):
+        return owner.id
+
+    async def wants(session, user):
+        return True
+
+    monkeypatch.setattr(chart, "bot_on", on)
+    monkeypatch.setattr(V, "_runner_user", runner)
+    monkeypatch.setattr(V, "wants", wants)
+    now = datetime.now(UTC)
+    key = f"{uuid.uuid4().hex[:8]}:shadow"
+    _signal(owner.tenant_id, now - timedelta(minutes=1), key)
+
+    async def enqueue():
+        async with _session_factory() as s:
+            return await V.enqueue_signals(s, now)
+    assert _run(enqueue()) == 0
+    assert V.subject_key(key) not in {r.subject_key for r in _rows(owner.id)}
+
+
 def test_each_new_signal_queues_one_row_for_the_bot_user(owner, monkeypatch):
+    monkeypatch.setattr(V, "SHADOW", False)          # the queueing itself, for the day the owner switches sends on
     async def on(session, tenant_id):
         return tenant_id == owner.tenant_id
 

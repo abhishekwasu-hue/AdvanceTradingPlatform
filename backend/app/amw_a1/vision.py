@@ -46,6 +46,10 @@ VERDICTS = {"agree": "✅", "unsure": "⚠️", "disagree": "❌"}
 COLOURS = {"wave": "#2563eb", "wave_alt": "#94a3b8", "fib": "#a855f7", "channel": "#0891b2", "triangle": "#d97706",
            "setup": "#7c3aed", "structure": "#64748b", "divergence": "#db2777"}
 LEFT_OUT = ("trade_entry", "trade_stop", "trade_target")     # the bot's own levels are not part of the chart reading
+# Owner G0 round 2b (6 Dec, DECISIONS): the coded AMW A1 engine stays in SHADOW - its signals are stored (the runner's
+# dedupe rows), never sent; the vision analyst (app/amw_vision) is the live AMW A1 path. While SHADOW is True nothing is
+# queued here, so no coded-engine chart reaches Telegram. Set it to False only on the owner's words.
+SHADOW = True
 
 SYSTEM = (
     "You read one price chart image. The chart shows candles and the marks of a rule-based strategy: an Elliott Wave "
@@ -79,7 +83,9 @@ async def wants(session: AsyncSession, user: Any) -> bool:
 
 
 async def enqueue_signals(session: AsyncSession, now: datetime | None = None) -> int:
-    """Rows only, no network (see the module text). Returns how many rows it added; commits."""
+    """Rows only, no network (see the module text). Returns how many rows it added; commits. Nothing while SHADOW."""
+    if SHADOW:
+        return 0
     from app.ai import vision_audit as VA
     from app.amw_a1 import chart
     from app.db.models import RuntimeCounterRecord, VisionReportRecord

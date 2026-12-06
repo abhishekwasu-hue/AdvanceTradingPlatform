@@ -88,14 +88,15 @@ async def run(out: Path, runs: int, instruments: list[str]) -> int:
         vs = D.parse_vision(raw)
         settings = D.owner_settings(await saved_values(user, session), bot_values(raw))
         summary = []
-        for inst in instruments:
+
+        async def one(inst: str) -> None:
             idir = out / inst
             idir.mkdir(parents=True, exist_ok=True)
             candles, as_of, notes = await D.candles(session, user, adapter, inst, now)
             if not candles:
                 print(f"vision-proof {inst}: no bars ({'; '.join(notes[:3])})", file=sys.stderr)
                 summary.append({"instrument": inst, "problem": "no bars", "notes": notes})
-                continue
+                return
             chain, chain_problem = await D.chain(session, adapter, inst, vs.rule_for(inst), now.astimezone(D_IST()).date())
             track = await D.track_items(session, inst)
             data = {"chain": chain, "settings": settings, "horizon": D.horizon(vs), "track": track}
@@ -140,6 +141,14 @@ async def run(out: Path, runs: int, instruments: list[str]) -> int:
                         "note": res["note"]}
                 summary.append(line)
                 print(json.dumps(line), flush=True)
+        for inst in instruments:
+            try:
+                await one(inst)
+            except Exception as exc:  # noqa: BLE001 - one instrument failing must not stop the others
+                await session.rollback()
+                msg = f"{exc.__class__.__name__}: {str(exc)[:200]}"
+                print(f"vision-proof {inst} failed: {msg}", file=sys.stderr)
+                summary.append({"instrument": inst, "problem": msg})
         _dump(out / "summary.json", {"at": now, "runs": runs, "instruments": instruments, "lines": summary})
     return 0
 

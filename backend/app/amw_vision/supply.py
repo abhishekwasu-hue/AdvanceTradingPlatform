@@ -147,6 +147,18 @@ def chain_dict(chain: Any, *, lot_size: int | None, sessions_to_expiry: int | No
             "lot_size": lot_size, "sessions_to_expiry": sessions_to_expiry, "rows": rows}
 
 
+def as_date(v: Any) -> date | None:
+    """A date from a date or an ISO 'YYYY-MM-DD' text (the broker chain's expiry); None when it is neither."""
+    if isinstance(v, datetime):
+        return v.date()
+    if isinstance(v, date):
+        return v
+    try:
+        return date.fromisoformat(str(v)[:10]) if v else None
+    except ValueError:
+        return None
+
+
 async def chain(session: AsyncSession, adapter: Any, instrument: str, rule: str, today: date) -> tuple[dict | None, str | None]:
     """(chain dict, problem). The trading expiry by the instrument's own rule; lot size from the master only."""
     from app.instruments import master
@@ -160,7 +172,7 @@ async def chain(session: AsyncSession, adapter: Any, instrument: str, rule: str,
         got = await adapter.get_option_chain(sym, expiry)
     except Exception as exc:  # noqa: BLE001 - no chain = "not given" for the model, never a crash
         return None, f"option chain not available ({exc.__class__.__name__})"
-    expiry = getattr(got, "expiry", None) or expiry
+    expiry = as_date(getattr(got, "expiry", None)) or expiry     # the broker's chain carries its expiry as text
     lot = None
     if expiry is not None and getattr(got, "rows", None):
         rec = await master.find_option(session, sym, expiry, float(got.rows[0].strike), "CE")

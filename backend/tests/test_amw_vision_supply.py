@@ -60,3 +60,43 @@ def test_chain_dict_reads_flat_broker_rows():
 def test_proof_rejects_bad_run_count(capsys):
     assert vision_proof.main(["--out", "/tmp/x", "--runs", "9"]) == 2
     assert "--runs" in capsys.readouterr().err
+
+
+def test_as_date_reads_the_broker_chain_expiry_text():
+    from datetime import datetime
+    assert D.as_date("2030-01-03") == date(2030, 1, 3)
+    assert D.as_date(date(2030, 1, 3)) == date(2030, 1, 3)
+    assert D.as_date(datetime(2030, 1, 3, 10, 0)) == date(2030, 1, 3)
+    assert D.as_date(None) is None and D.as_date("") is None and D.as_date("soon") is None
+
+
+def test_chain_queries_the_master_with_a_date_not_text(monkeypatch):
+    """Host bug (order 15 proof): the chain's expiry is text; the master is queried with a date."""
+    import asyncio
+
+    from app.instruments import master
+    from app.market_data import calendar
+    seen = {}
+
+    async def expiries(session, sym, on_or_after=None):
+        return [date(2030, 1, 3)]
+
+    async def find_option(session, sym, expiry, strike, right):
+        seen["expiry"] = expiry
+        return SimpleNamespace(lot_size=75)
+
+    async def holidays(session, exchange):
+        return set()
+
+    monkeypatch.setattr(master, "expiries", expiries)
+    monkeypatch.setattr(master, "find_option", find_option)
+    monkeypatch.setattr(calendar, "family_holidays", holidays)
+    row = SimpleNamespace(strike=24000)
+
+    class Adapter:
+        async def get_option_chain(self, sym, expiry):
+            return SimpleNamespace(expiry="2030-01-03", underlying_ltp=24010.0, rows=[row])
+
+    got, problem = asyncio.run(D.chain(None, Adapter(), "NIFTY", "NEAREST", date(2030, 1, 1)))
+    assert problem is None and isinstance(seen["expiry"], date) and seen["expiry"] == date(2030, 1, 3)
+    assert got["lot_size"] == 75 and got["expiry"] == "2030-01-03" and got["sessions_to_expiry"] is not None

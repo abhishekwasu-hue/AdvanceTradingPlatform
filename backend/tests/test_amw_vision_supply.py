@@ -10,7 +10,9 @@ from app.amw_vision import supply as D
 
 def test_parse_vision_defaults_when_nothing_stored():
     vs = D.parse_vision({})
-    assert vs.instruments == ("NIFTY", "SENSEX")
+    assert vs.instruments == ("NIFTY",)            # order 16: read NIFTY only
+    assert vs.trades == ("SENSEX",)                # order 16: SENSEX traded from the NIFTY read
+    assert vs.method == {}
     assert vs.horizon_sessions == 2
     assert vs.rule_for("NIFTY") == "NEAREST"
 
@@ -23,7 +25,7 @@ def test_parse_vision_reads_stored_values_and_rejects_unknown_rule():
     assert vs.rule_for("nifty") == "NEXT"
     assert vs.rule_for("SENSEX") == "NEAREST"
     assert D.parse_vision({"vision": {"horizon_sessions": "x"}}).horizon_sessions == 2
-    assert D.parse_vision({"vision": "bad"}).instruments == ("NIFTY", "SENSEX")
+    assert D.parse_vision({"vision": "bad"}).instruments == ("NIFTY",)
 
 
 def test_horizon_is_sessions_as_trading_bars():
@@ -33,7 +35,8 @@ def test_horizon_is_sessions_as_trading_bars():
 
 def test_owner_settings_only_stored_values():
     out = D.owner_settings({}, {})
-    assert out == {"lots": None, "stop_loss_rule": None, "risk_reward": None, "exit_rules": None, "spread_width": None}
+    assert out == {"lots": None, "stop_loss_rule": None, "risk_reward": None, "exit_rules": None, "spread_width": None,
+                   "iv_high_threshold": None, "strike_rule": None, "allowed_structures": None}
     out = D.owner_settings({"position_size.lots": 2, "exits.stop_loss_kind": "points", "exits.stop_loss_value": 40,
                             "exits.target_kind": "points", "exits.target_value": 80, "options.spread_width": 100},
                            {"premium_stop_pct": 30})
@@ -100,3 +103,87 @@ def test_chain_queries_the_master_with_a_date_not_text(monkeypatch):
     got, problem = asyncio.run(D.chain(None, Adapter(), "NIFTY", "NEAREST", date(2030, 1, 1)))
     assert problem is None and isinstance(seen["expiry"], date) and seen["expiry"] == date(2030, 1, 3)
     assert got["lot_size"] == 75 and got["expiry"] == "2030-01-03" and got["sessions_to_expiry"] is not None
+
+
+# ------------------------------------------------------------------ order 16
+def test_parse_vision_reads_trade_instruments_and_method_settings():
+    vs = D.parse_vision({"vision": {"trade_instruments": ["sensex", "banknifty"], "iv_high_threshold": 70,
+                                    "strike_rule": "", "allowed_structures": {"0-1": ["credit_spread"]}}})
+    assert vs.trades == ("SENSEX", "BANKNIFTY")
+    assert vs.method == {"iv_high_threshold": 70, "allowed_structures": {"0-1": ["credit_spread"]}}
+    assert D.parse_vision({"vision": {"trade_instruments": []}}).trades == ()
+    out = D.owner_settings({}, {}, vs.method)
+    assert out["iv_high_threshold"] == 70 and out["strike_rule"] is None
+    assert out["allowed_structures"] == {"0-1": ["credit_spread"]}
+
+
+def _daily(closes):
+    return [{"close": c} for c in closes]
+
+
+def test_hv_close_to_close_annualised():
+    import math
+    closes = [100 * (1.01 if i % 2 else 0.99) ** 0 for i in range(21)]
+    assert D.hv(_daily(closes)) == 0.0
+    closes = [100.0]
+    for i in range(20):
+        closes.append(closes[-1] * (1.01 if i % 2 == 0 else 1 / 1.01))
+    r = [math.log(b / a) for a, b in zip(closes, closes[1:])]
+    m = sum(r) / len(r)
+    want = math.sqrt(sum((x - m) ** 2 for x in r) / (len(r) - 1)) * math.sqrt(252) * 100
+    assert D.hv(_daily(closes)) == round(want, 2)
+    assert D.hv(_daily(closes[:20])) is None            # fewer than 20 returns -> not given
+
+
+def test_quoted_pct_fraction_or_percent():
+    assert D.quoted_pct(0.15) == 15.0
+    assert D.quoted_pct(15.0) == 15.0
+    assert D.quoted_pct(None) is None and D.quoted_pct(0) is None
+
+
+def _chain(spot=24000.0, step=50, n=6):
+    rows = []
+    for k in range(-n, n + 1):
+        k_strike = spot + k * step
+        # put IV rises below ATM, call IV falls above ATM: a positive skew
+        rows.append({"strike": k_strike, "call": {"ltp": None, "iv": 14.0 - max(k, 0) * 0.5},
+                     "put": {"ltp": None, "iv": 14.0 + max(-k, 0) * 0.5}})
+    return {"underlying_ltp": spot + 10, "expiry": None, "rows": rows}
+
+
+def test_vol_facts_atm_skew_percentile_vix():
+    from datetime import UTC, datetime
+    now = datetime(2030, 1, 1, 6, 0, tzinfo=UTC)
+    daily = _daily([100.0 + i for i in range(21)])
+    v = D.vol_facts(_chain(), now, daily=daily, history=[10.0, 12.0, 14.0, 16.0], vix=13.5)
+    assert v["atm_iv"] == 14.0                      # no expiry -> quoted IV read as percent
+    assert v["skew"] == 3.0                          # mean of 5 pairs: (0.5k) - (-0.5k) = k for k=1..5 -> 3
+    assert v["atm_iv_percentile"] == 75.0 and v["percentile_sessions"] == 4
+    assert v["hv"] == D.hv(daily) and v["hv_sessions"] == 20
+    assert v["iv_minus_hv"] == round(14.0 - v["hv"], 2)
+    assert v["india_vix"] == 13.5
+    empty = D.vol_facts({"rows": [], "underlying_ltp": None}, now, daily=[], history=[], vix=None)
+    assert empty["atm_iv"] is None and empty["skew"] is None and empty["atm_iv_percentile"] is None
+    assert D.vol_facts(_chain(), now, daily=[], history=[], vix=None)["percentile_sessions"] is None
+
+
+def test_india_vix_never_raises():
+    import asyncio
+
+    class Bad:
+        async def get_ltp_for_symbol(self, s, e):
+            raise RuntimeError("x")
+
+    class Good:
+        async def get_ltp_for_symbol(self, s, e):
+            assert (s, e) == ("INDIA VIX", "NSE")
+            return 12.3
+    assert asyncio.run(D.india_vix(Bad())) is None
+    assert asyncio.run(D.india_vix(Good())) == 12.3
+
+
+def test_proof_help_names_trades(capsys):
+    import pytest
+    with pytest.raises(SystemExit):
+        vision_proof.main(["--help"])
+    assert "--trades" in capsys.readouterr().out

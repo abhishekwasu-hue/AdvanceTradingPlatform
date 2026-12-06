@@ -57,7 +57,7 @@
 #                                                  private store, resumable; then the bars per index per timeframe.
 #                                                  --check: what is missing + the stored vs the broker's last close
 #   /opt/atp/deploy/atp.sh import-trade-data [--check]
-#   /opt/atp/deploy/atp.sh vision-proof [runs]     # order 15 AMW vision re-proof (no sends, no orders); run detached
+#   /opt/atp/deploy/atp.sh vision-proof [runs]     # orders 15-16 AMW vision re-proof: NIFTY read, SENSEX trade (no sends, no orders); detached
 #                                                  M71 PL-7: fetches the owner's PRIVATE data repository (its own read-only
 #                                                  deploy key ~/.ssh/trade_data_ro, ATP_TRADE_DATA_REPO / ATP_TRADE_DATA_REF
 #                                                  in .env; only the market-data folders) into ATP_TRADE_DATA_DIR (default

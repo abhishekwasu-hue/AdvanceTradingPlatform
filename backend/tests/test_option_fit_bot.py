@@ -1,0 +1,242 @@
+"""OPT-FIT P3a: the AMW A1 bot's "STRUCTURE" instrument and its Approve.
+
+- an approved AMW A1 bot proposal (the bot has no deployment row) is placed on PAPER - before, every Approve ended
+  FAILED "The trading bot of this proposal is gone" (regression);
+- STRUCTURE: the structure the cross-check names, on exactly the method fit's legs (panel = proposal = executor legs),
+  always as a proposal; Approve places those legs through execute_structure (several legs) or the single-option path
+  (one leg); the lots are his own; LIVE, the flag off, a direction the read does not share and nothing fitting propose
+  nothing and say why;
+- the instrument setting changed after the proposal: nothing is placed;
+- SENSEX: in a new row, added once to an older row (a symbol he removes afterwards stays removed); BSE as its exchange.
+"""
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from app.core.enums import OptionStrategy, SignalDirection
+from app.db.models import AiActionRecord, OrderRecord, TradeRecord, User
+from app.execution import approval
+from app.option_fit import order as O
+from app.option_fit import panel as P
+from app.workers import amw_a1_bot as B
+from app.workers import engine_runner as R
+from tests.test_amw2_watchlists import _set_flag
+from tests.test_amw_bot_runner import D1, Double, _bot_settings, _due, _fresh, _own_settings, _rows, _run, _seed, at  # noqa: F401
+from tests.test_auth_api import _session_factory
+from tests.test_contract_execution import _FnoBroker
+
+pytestmark = [pytest.mark.real_option_defaults, pytest.mark.real_automation, pytest.mark.real_order_defaults,
+              pytest.mark.real_position_size]
+
+EXPIRY = "2026-10-01"
+
+
+@pytest.fixture(autouse=True)
+def _only_this_tests_signals(_fresh):  # noqa: F811 - runs after the runner tests' own fixture
+    """The bot acts on every unhandled signal row; rows other tests left behind are cleared first."""
+    from sqlalchemy import delete
+
+    from app.db.models import RuntimeCounterRecord
+
+    async def go():
+        async with _session_factory() as session:
+            await session.execute(delete(RuntimeCounterRecord).where(RuntimeCounterRecord.name == B.DEDUPE))
+            await session.commit()
+    _run(go())
+
+
+def _leg(direction, right, strike, premium, lots=1):
+    return {"direction": direction, "option_type": right, "strike": float(strike), "premium": premium, "lots": lots,
+            "lot_size": 75, "expiry": EXPIRY, "iv": 0.14}
+
+
+BULL_PUT = {"structure": "Bull Put Spread", "legs": [_leg("SELL", "PE", 24400, 40.0), _leg("BUY", "PE", 24350, 25.0)],
+            "metrics": {"net_per_lot": 1125.0}}
+SHORT_PUT = {"structure": "Short Put", "legs": [_leg("SELL", "PE", 24400, 40.0)], "metrics": {"net_per_lot": 3000.0}}
+PUT_RATIO = {"structure": "Put Ratio Spread",
+             "legs": [_leg("BUY", "PE", 24450, 60.0), _leg("SELL", "PE", 24350, 25.0, lots=2)], "metrics": {}}
+
+
+def _computed(rows, approve, direction="up"):
+    res = {"view": {"direction": direction}, "structures": rows, "left_out": []}
+    cross = {"approve": "vision" if approve else None, "approve_structure": approve}
+    return P.Computed(symbol="NIFTY", result=res, cross=cross, chain={}, stored_at=None)
+
+
+def _stub_fit(monkeypatch, got):
+    async def compute(session, tenant_id, symbol, now):
+        assert symbol == "NIFTY"                           # the chain's name, not the signal's "NIFTY 50"
+        return got
+    monkeypatch.setattr(P, "compute", compute)
+
+
+def _structure_bot(monkeypatch, got, **bot):
+    tenant_id, user_id, token = _seed(monkeypatch, instrument=B.STRUCTURE, **bot)
+    _own_settings(token)                                   # his "Place for me" - a structure is still only proposed
+    _set_flag(P.FLAG, tenant_id)
+    _stub_fit(monkeypatch, got)
+    return tenant_id, user_id, token
+
+
+def _approve(proposal_id, user_id, premiums=None):
+    async def go():
+        async with _session_factory() as session:
+            action = await session.get(AiActionRecord, proposal_id)
+            action.status = "APPROVED"
+            await session.commit()
+            user = await session.get(User, user_id)
+            evidence = json.loads(action.evidence_json)
+            legs = (evidence["structure"].get("data") or {}).get("legs") or evidence["structure"].get("legs") or []
+            prices = {g["tradingsymbol"]: (premiums or {}).get(float(g.get("strike") or 0), 120.0) for g in legs}
+
+            async def lookup(symbol, exchange):
+                return prices.get(symbol, float(evidence["proposal_price"]))
+            action = await approval.execute_entry(session, action, user, price_lookup=lookup, now=at(D1, 10, 1, 0))
+            return action.status, action.result, evidence
+    return _run(go())
+
+
+# --- the regression: an approved AMW A1 bot proposal is placed ------------------------------------------------------------
+
+def test_an_approved_amw_proposal_is_placed_on_paper(monkeypatch):
+    tenant_id, user_id, token = _seed(monkeypatch, instrument="FUTURE", expiry_rule="MONTHLY", lots=1)
+    _own_settings(token, **{"automation.approval_mode": "APPROVAL"})
+    report, _ = _due(Double(), at(D1, 10, 0, 10), quote=_FnoBroker(premium=120.0))
+    [handled] = report.handled
+    status, result, _ = _approve(handled["proposal_id"], user_id)
+    assert status == "EXECUTED" and result.startswith("PAPER order #"), result
+    [trade] = _rows(TradeRecord, tenant_id=tenant_id)
+    assert trade.mode == "PAPER" and trade.instrument_kind == "FUTURE" and trade.broker_order_id is None
+
+
+def test_instrument_changed_after_the_proposal_places_nothing(monkeypatch):
+    tenant_id, user_id, token = _seed(monkeypatch, instrument="FUTURE", expiry_rule="MONTHLY", lots=1)
+    _own_settings(token, **{"automation.approval_mode": "APPROVAL"})
+    report, _ = _due(Double(), at(D1, 10, 0, 10), quote=_FnoBroker(premium=120.0))
+    _bot_settings(tenant_id, instrument="OPTION")
+    status, result, _ = _approve(report.handled[0]["proposal_id"], user_id)
+    assert status == "FAILED" and "instrument setting changed" in result
+    assert _rows(TradeRecord, tenant_id=tenant_id) == []
+
+
+# --- STRUCTURE -------------------------------------------------------------------------------------------------------------
+
+def test_structure_is_proposed_on_the_fit_legs_and_approve_places_exactly_them(monkeypatch):
+    tenant_id, user_id, _ = _structure_bot(monkeypatch, _computed([SHORT_PUT, BULL_PUT], "Bull Put Spread"), lots=2)
+    report, _ = _due(Double(), at(D1, 10, 0, 10), quote=_FnoBroker(premium=120.0))
+    [handled] = report.handled
+    assert handled["status"] == B.PROPOSED and handled["structure"] == "Bull Put Spread", handled
+    assert _rows(OrderRecord, tenant_id=tenant_id) == []                       # nothing before his Approve
+    status, result, evidence = _approve(handled["proposal_id"], user_id, premiums={24400.0: 40.0, 24350.0: 25.0})
+    payload = evidence["structure"]
+    assert payload["kind"] == approval.STRUCTURE_KIND and payload["strategy"] == "BULL_PUT_SPREAD"
+    assert payload["fit"]["structure"] == "Bull Put Spread" and payload["fit"]["approve"] == "vision"
+    shown = [(g["direction"], g["option_type"], g["strike"]) for g in BULL_PUT["legs"]]
+    proposed = [(g["side"], g["right"], g["strike"]) for g in payload["data"]["legs"]]
+    assert proposed == shown                                                   # parity: the panel's legs
+    assert status == "EXECUTED" and "bull put spread placed (2 legs)" in result, result
+    trades = _rows(TradeRecord, tenant_id=tenant_id)
+    assert sorted((t.symbol, t.leg_role) for t in trades) == [("NIFTY 24350 PE 01 OCT 26", "LONG"), ("NIFTY 24400 PE 01 OCT 26", "SHORT")]
+    assert len({t.leg_group_id for t in trades}) == 1
+    assert {t.quantity for t in trades} == {150} and {t.mode for t in trades} == {"PAPER"}      # 2 lots x 75: his lots
+
+
+def test_a_ratio_structure_is_a_custom_leg_set_with_its_ratios(monkeypatch):
+    tenant_id, user_id, _ = _structure_bot(monkeypatch, _computed([PUT_RATIO], "Put Ratio Spread"), lots=1)
+    report, _ = _due(Double(), at(D1, 10, 0, 10), quote=_FnoBroker(premium=120.0))
+    payload = json.loads(_rows(AiActionRecord, id=report.handled[0]["proposal_id"])[0].evidence_json)["structure"]
+    assert payload["strategy"] == OptionStrategy.CUSTOM.value
+    assert [(g["side"], g["strike"], g["ratio"]) for g in payload["data"]["legs"]] == [("BUY", 24450.0, 1), ("SELL", 24350.0, 2)]
+
+
+def test_a_one_leg_structure_goes_the_single_option_path(monkeypatch):
+    tenant_id, user_id, _ = _structure_bot(monkeypatch, _computed([SHORT_PUT], "Short Put"), lots=1)
+    report, _ = _due(Double(), at(D1, 10, 0, 10), quote=_FnoBroker(premium=120.0))
+    status, result, evidence = _approve(report.handled[0]["proposal_id"], user_id, premiums={24400.0: 40.0})
+    data = evidence["structure"]["data"]
+    assert evidence["structure"]["kind"] == approval.CONTRACT_KIND and data["position"] == "WRITE" and data["right"] == "PE"
+    assert data["trade_direction"] == "LONG" and data["strike"] == 24400.0          # a sold put on an up read
+    assert status == "EXECUTED", result
+    [trade] = _rows(TradeRecord, tenant_id=tenant_id)
+    assert trade.symbol == "NIFTY 24400 PE 01 OCT 26" and trade.instrument_kind == "OPTION" and trade.quantity == 75
+
+
+@pytest.mark.parametrize("case", ["flag_off", "live", "direction", "nothing_fits", "missing"])
+def test_structure_proposes_nothing_and_says_why(monkeypatch, case):
+    got = {"direction": _computed([BULL_PUT], "Bull Put Spread", direction="down"),
+           "nothing_fits": P.Computed(symbol="NIFTY", result={"view": {"direction": "up"}, "structures": [],
+                                                              "left_out": [{"structure": "all", "reason": "no direction decided"}]},
+                                      cross={"approve_structure": None}, chain={}, stored_at=None),
+           "missing": "answer"}.get(case, _computed([BULL_PUT], "Bull Put Spread"))
+    tenant_id, user_id, token = _seed(monkeypatch, instrument=B.STRUCTURE, lots=1, mode="LIVE" if case == "live" else "PAPER")
+    _own_settings(token)
+    if case != "flag_off":
+        _set_flag(P.FLAG, tenant_id)
+    _stub_fit(monkeypatch, got)
+    report, _ = _due(Double(), at(D1, 10, 0, 10), quote=_FnoBroker(premium=120.0))
+    [handled] = report.handled
+    assert handled["status"] == B.NO_ENTRY, handled
+    words = {"flag_off": "not switched on", "live": "Paper only", "direction": "differs from this signal",
+             "nothing_fits": "No structure fits now: no direction decided", "missing": P.NOTES["answer"]}[case]
+    assert words in handled["reason"]
+    assert _rows(AiActionRecord, tenant_id=tenant_id) == [] and _rows(OrderRecord, tenant_id=tenant_id) == []
+
+
+# --- the pure parts --------------------------------------------------------------------------------------------------------
+
+def test_executor_strategy_and_chosen():
+    assert O.executor_strategy("Short Put", SHORT_PUT["legs"]) is None
+    assert O.executor_strategy("Bull Put Spread", BULL_PUT["legs"]) == OptionStrategy.BULL_PUT_SPREAD
+    assert O.executor_strategy("Call Ratio Spread", PUT_RATIO["legs"]) == OptionStrategy.CUSTOM       # not the enum's shape
+    got = _computed([SHORT_PUT, BULL_PUT], "Bull Put Spread")
+    assert O.chosen(got.result, got.cross)["structure"] == "Bull Put Spread"
+    assert O.chosen(got.result, {"approve_structure": None}) is None
+
+
+def test_resolve_refuses_a_strike_not_in_the_master():
+    async def go():
+        async with _session_factory() as session:
+            row = {"structure": "Bull Put Spread", "legs": [_leg("SELL", "PE", 24425, 40.0), _leg("BUY", "PE", 24350, 25.0)]}
+            await O.resolve(session, "NIFTY", row, direction=SignalDirection.LONG, today=D1)
+    from app.instruments.contracts import ContractResolutionError
+    with pytest.raises(ContractResolutionError, match="not in the instrument master"):
+        _run(go())
+
+
+# --- SENSEX ----------------------------------------------------------------------------------------------------------------
+
+def test_sensex_is_added_once_and_its_exchange_is_bse(monkeypatch):
+    from app.workers.runner_settings import symbols_of
+    tenant_id, user_id, _ = _seed(monkeypatch)
+
+    def names():
+        async def go():
+            async with _session_factory() as session:
+                return (await R._stored_settings(session, B.SETTINGS_KEY))[str(tenant_id)]
+        row = _run(go())
+        return [s["name"] for s in row["symbols"]], row
+
+    async def older_row(symbols):
+        async with _session_factory() as session:
+            values = {"user_id": user_id, "symbols": symbols_of(symbols), "bot": {"on": True, "mode": "PAPER"}}
+            await R.save_settings(session, tenant_id, values, None, key=B.SETTINGS_KEY)
+
+    async def seed():
+        async with _session_factory() as session:
+            await B.seed(session)
+    _run(older_row("NIFTY,BANKNIFTY"))                     # a row seeded before SENSEX
+    _run(seed())
+    got, row = names()
+    assert got == ["NIFTY", "BANKNIFTY", "SENSEX"] and row[B.SYMBOLS_ADDED] == ["SENSEX"]
+    assert row["symbols"][-1]["exchange"] == "BSE"
+
+    async def remove():
+        async with _session_factory() as session:
+            values = {**row, "symbols": symbols_of("NIFTY")}
+            await R.save_settings(session, tenant_id, values, None, key=B.SETTINGS_KEY)
+    _run(remove())
+    _run(seed())
+    assert names()[0] == ["NIFTY"]                         # he removed it: it stays removed
+    assert "SENSEX" in B.SYMBOLS and B.exchange_of("SENSEX") == "BSE" and B.exchange_of("NIFTY") == "NSE"

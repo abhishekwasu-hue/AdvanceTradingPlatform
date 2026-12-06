@@ -66,7 +66,7 @@ def choices() -> dict[str, list[list[str]]]:
     expiry.setdefault(ExpiryRule.ROLL.value, "Nearest; the next one on its expiry day")
     return {
         "mode": [["PAPER", "Paper"], ["LIVE", "Live"]],
-        "instrument": [["FUTURE", "Future"], ["OPTION", "Option"]],
+        "instrument": [["FUTURE", "Future"], ["OPTION", "Option"], [B.STRUCTURE, "Option structure (you approve each one)"]],
         "expiry_rule": [[e.value, expiry.get(e.value, e.value.title())] for e in ExpiryRule],
         "option_position": [c for c in own("option_position") if c[0] in O.POSITIONS],
         "strike_rule": [c for c in own("strike_rule") if c[0] in O.STRIKE_RULES],

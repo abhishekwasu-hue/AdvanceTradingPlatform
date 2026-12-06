@@ -58,11 +58,14 @@ DEDUPE = "amw_a1_signal"
 DAY_LOG = "amw_a1_run_day"
 LOCK_PREFIX = "atp:amw_a1:symbol:"
 MODEL_PREFIX = "amw_a1/"                     # the bot's own dedupe model id: never equal to a trade engine model id
-SYMBOLS = "NIFTY,BANKNIFTY"                  # OPEN_QUESTIONS AMW-BOT-Q2
+SYMBOLS = "NIFTY,BANKNIFTY,SENSEX"           # OPEN_QUESTIONS AMW-BOT-Q2; SENSEX: OPT-FIT order (NIFTY read, SENSEX traded)
+ADDED_SYMBOLS = ("SENSEX",)                  # OPT-FIT P3: added once to a row seeded before (marker SYMBOLS_ADDED)
+SYMBOLS_ADDED = "symbols_added"
 SOURCE = "amw_a1"                            # the proposal's source (approval.SOURCE_LABELS)
-EXCHANGE = "NSE"
+EXCHANGE = "NSE"                             # the underlying's exchange: `exchange_of` (SENSEX is BSE)
 MODES = ("PAPER", "LIVE")
-INSTRUMENTS = ("FUTURE", "OPTION")
+STRUCTURE = "STRUCTURE"                      # OPT-FIT P3: the option structure the method fit names, on his Approve
+INSTRUMENTS = ("FUTURE", "OPTION", STRUCTURE)
 ACT_SLACK_SECONDS = 60                       # a signal not acted on within its grace window + this is not entered late
 LOOKBACK = timedelta(days=2)                 # how far back the bot looks for a signal it has not handled
 
@@ -77,7 +80,13 @@ def _needs(words: str) -> str:
     return f"{NEEDS_PREFIX}{words}"
 
 
-NEEDS_INSTRUMENT = _needs("Instrument - its future or an option (AMW A1 bot settings)")
+NEEDS_INSTRUMENT = _needs("Instrument - its future, an option or an option structure (AMW A1 bot settings)")
+
+
+def exchange_of(symbol: str) -> str:
+    """The underlying's exchange (SENSEX / BANKEX: BSE, else NSE)."""
+    from app.instruments.master import INDEX_EXCHANGE, underlying_of
+    return INDEX_EXCHANGE.get(underlying_of(symbol), EXCHANGE)
 
 
 # --- who runs it ------------------------------------------------------------------------------------------------------------
@@ -131,16 +140,38 @@ async def _eligible(session: Any) -> list[tuple[int, int]]:
     return out
 
 
+async def _add_symbols(session: Any, tenant_id: int, raw: Any) -> None:
+    """OPT-FIT P3 (order: "add SENSEX to the AMW A1 bot symbols"): a row seeded before gets ADDED_SYMBOLS once. The marker
+    keeps a symbol he removes afterwards removed; nothing else in the row changes."""
+    from app.workers.runner_settings import symbols_of
+    if not isinstance(raw, dict) or raw.get(SYMBOLS_ADDED):
+        return
+    names = {str((s or {}).get("name") or "").upper() for s in raw.get("symbols") or [] if isinstance(s, Mapping)}
+    values = {**raw, "symbols": list(raw.get("symbols") or []) + [s for s in symbols_of(",".join(ADDED_SYMBOLS))
+                                                                   if s["name"] not in names],
+              SYMBOLS_ADDED: list(ADDED_SYMBOLS)}
+    try:
+        await R.save_settings(session, tenant_id, values, None, key=SETTINGS_KEY)
+    except R.SettingsProblem:            # a row that cannot be read stays as it is (the runner reports it)
+        await session.rollback()
+        return
+    raw.clear()
+    raw.update(values)
+    logger.info("AMW A1 bot: %s added to organisation %s's symbols (once)", ",".join(ADDED_SYMBOLS), tenant_id)
+
+
 async def seed(session: Any) -> list[int]:
-    """Create the runner settings row of each eligible organisation that has none (idempotent; never changes a stored
-    row; never LIVE). Returns the organisations seeded."""
+    """Create the runner settings row of each eligible organisation that has none (idempotent; never LIVE); a stored row
+    only gets ADDED_SYMBOLS once (`_add_symbols`). Returns the organisations seeded."""
     from app.workers.runner_settings import symbols_of
     stored = await R._stored_settings(session, SETTINGS_KEY)
     done: list[int] = []
     for tenant_id, user_id in await _eligible(session):
         if str(tenant_id) in stored:
+            await _add_symbols(session, tenant_id, stored[str(tenant_id)])
             continue
-        values = {"user_id": user_id, "symbols": symbols_of(SYMBOLS), "bot": {"on": True, "mode": "PAPER"}}
+        values = {"user_id": user_id, "symbols": symbols_of(SYMBOLS), "bot": {"on": True, "mode": "PAPER"},
+                  SYMBOLS_ADDED: list(ADDED_SYMBOLS)}
         await R.save_settings(session, tenant_id, values, None, key=SETTINGS_KEY)
         stored[str(tenant_id)] = values
         done.append(tenant_id)
@@ -250,6 +281,9 @@ async def decide(session: Any, key: str, internal: Mapping[str, Any], raw: Any, 
     history = await session.get(SignalHistoryRecord, internal.get("history_id")) if internal.get("history_id") else None
     text = (json.loads(history.reasons_json or "[]") or [None])[0] if history is not None else None
     signal = order_signal(internal, text)
+    exchange = exchange_of(signal.symbol)
+    if str(bot.get("instrument") or "").upper() == STRUCTURE:
+        return await _propose_structure(session, key, signal, user, bot, mode, exchange, now)
     rules, missing = await contract_rules(session, user, bot)
     if rules is None:
         return _outcome(NO_ENTRY, missing, now)
@@ -263,7 +297,7 @@ async def decide(session: Any, key: str, internal: Mapping[str, Any], raw: Any, 
         try:
             row = await approval.propose_entry(session, tenant_id, signal=signal, strategy_id=STRATEGY_ID, source=SOURCE,
                                                idempotency_key=idempotency_key, requested_mode=mode, user_id=user.id, now=now,
-                                               exchange=EXCHANGE, structure=approval.structure_payload(contract=contract,
+                                               exchange=exchange, structure=approval.structure_payload(contract=contract,
                                                                                                         max_lots=rules.max_lots))
         except approval.EntriesPaused as exc:
             return _outcome(NO_ENTRY, f"Not proposed: {exc}", now)
@@ -282,10 +316,97 @@ async def decide(session: Any, key: str, internal: Mapping[str, Any], raw: Any, 
     # broker=None: no broker order can come from this bot; a LIVE row is refused by the pipeline's own checks.
     result, order = await execute_signal_for_user(session, user, mode=mode, strategy_id=STRATEGY_ID, signal=signal,
                                                   idempotency_key=idempotency_key, contract=contract, rules=rules,
-                                                  quote_broker=quote, exchange=EXCHANGE)
+                                                  quote_broker=quote, exchange=exchange)
     if result.executed:
         return _outcome(ENTERED, None, now, order_id=order.id, trade_id=order.trade_id, mode=mode)
     return _outcome(NOT_ENTERED, "; ".join(result.reasons) or str(order.status), now, order_id=order.id, mode=mode)
+
+
+def _lots(bot: Mapping[str, Any]) -> int | None:
+    lots = bot.get("lots")
+    return int(lots) if isinstance(lots, int) and not isinstance(lots, bool) and lots >= 1 else None
+
+
+def _premium_stop(bot: Mapping[str, Any]) -> float | None:
+    pct = bot.get("premium_stop_pct")
+    return float(pct) if isinstance(pct, (int, float)) and not isinstance(pct, bool) and 0 < pct < 100 else None
+
+
+VISION_SIDE = {"up": "LONG", "down": "SHORT"}
+
+
+async def _propose_structure(session: Any, key: str, signal: Any, user: Any, bot: Mapping[str, Any], mode: str,
+                             exchange: str, now: datetime) -> dict[str, Any]:
+    """OPT-FIT P3 (order 16): the bot's instrument "STRUCTURE" - the option structure the cross-check names (the vision's
+    when it passes, else the method fit's first) on exactly its legs, as an ENTRY proposal: his Approve places it (the
+    entry trigger stays in his hand, whatever his approval mode). PAPER only until the LIVE approval (OF-Q1, P5)."""
+    from app.execution import approval
+    from app.instruments.contracts import ContractResolutionError
+    from app.instruments.master import underlying_of
+    from app.option_fit import order as O
+    from app.option_fit import panel as P
+    from app.platform.controls import flag_enabled
+    tenant_id = int(user.tenant_id)
+    if not await flag_enabled(session, P.FLAG, tenant_id):
+        return _outcome(NO_ENTRY, "Option structures are not switched on for your organisation", now)
+    if mode != "PAPER":
+        return _outcome(NO_ENTRY, "An option structure is approved on Paper only for now (Live approval is not built yet)", now)
+    name = underlying_of(signal.symbol)                              # "NIFTY 50" -> "NIFTY": the chain / master name
+    got = await P.compute(session, tenant_id, name, now)
+    if isinstance(got, str):
+        return _outcome(NO_ENTRY, P.note_for(got, name), now)
+    direction = ((got.result.get("view") or {}).get("direction"))
+    side = VISION_SIDE.get(str(direction))
+    if side is not None and side != signal.direction.value:          # OF-Q12: the read and this signal disagree
+        return _outcome(NO_ENTRY, f"The vision reading's direction ({direction}) differs from this signal's; no structure", now)
+    row = O.chosen(got.result, got.cross)
+    if row is None:
+        why = "; ".join(str(x.get("reason")) for x in got.result.get("left_out") or [] if x.get("structure") == "all")
+        return _outcome(NO_ENTRY, "No structure fits now" + (f": {why}" if why else ""), now)
+    try:
+        resolved = await O.resolve(session, name, row, direction=signal.direction,
+                                   today=now.astimezone(R.F.IST).date())
+    except ContractResolutionError as exc:
+        return _outcome(NO_ENTRY, f"Contract not resolved: {exc}", now)
+    single = not hasattr(resolved, "legs")
+    payload = (approval.structure_payload(contract=resolved, max_lots=_lots(bot)) if single
+               else approval.structure_payload(structure=resolved, max_lots=_lots(bot)))
+    payload["fit"] = {"structure": row["structure"], "approve": got.cross.get("approve"),
+                      "metrics": row.get("metrics"), "bot_instrument": STRUCTURE}
+    try:
+        proposal = await approval.propose_entry(session, tenant_id, signal=signal, strategy_id=STRATEGY_ID, source=SOURCE,
+                                                idempotency_key=f"{SOURCE}:{key}", requested_mode=mode, user_id=user.id,
+                                                now=now, exchange=exchange, structure=payload)
+    except approval.EntriesPaused as exc:
+        return _outcome(NO_ENTRY, f"Not proposed: {exc}", now)
+    if proposal is None:
+        return _outcome(PROPOSED, "Already proposed", now)
+    return _outcome(PROPOSED, f"Waiting for approval: {row['structure']}, entry proposal #{proposal.id}", now,
+                    proposal_id=proposal.id, structure=row["structure"])
+
+
+async def approved_rules(session: Any, owner: Any, payload: Mapping[str, Any]) -> Any:
+    """The ContractRules an APPROVED proposal of this bot is placed with (it has no deployment): the bot's CURRENT
+    settings, as a deployment's proposal reads its current row. Raises ValueError (nothing placed) when its instrument
+    setting changed since the proposal or a needed setting says nothing now."""
+    from app.execution import approval
+    from app.option_fit import order as O
+    raw = (await R._stored_settings(session, SETTINGS_KEY)).get(str(owner.tenant_id))
+    bot = bot_values(raw)
+    now_instrument = str(bot.get("instrument") or "").upper()
+    was = STRUCTURE if (payload.get("fit") or {}).get("bot_instrument") == STRUCTURE else (
+        "FUTURE" if (payload.get("data") or {}).get("kind") == "FUTURE" else "OPTION")
+    if now_instrument != was:
+        raise ValueError("The AMW A1 bot's instrument setting changed since this proposal - nothing was placed")
+    if was == STRUCTURE:
+        if payload.get("kind") == approval.STRUCTURE_KIND:
+            return O.structure_rules(max_lots=_lots(bot))
+        contract = approval._contract_from(payload["data"], None)
+        return O.single_rules(contract, max_lots=_lots(bot), premium_stop_pct=_premium_stop(bot))
+    rules, missing = await contract_rules(session, owner, bot)
+    if rules is None:
+        raise ValueError(f"{missing} - nothing was placed")
+    return rules
 
 
 async def act(session_factory: Any, now: datetime, *, quote_broker_for: QuoteBrokerFor | None = None) -> list[dict[str, Any]]:
@@ -340,5 +461,5 @@ async def run_due(session_factory: Any, now: datetime | None = None, *, broker_f
 
 
 __all__ = ["FLAG", "USERS_FLAG", "STRATEGY_ID", "DISPLAY_NAME", "SETTINGS_KEY", "STATE", "DEDUPE", "DAY_LOG", "LOCK_PREFIX",
-           "MODEL_PREFIX", "SYMBOLS", "ENGINE", "NEEDS_INSTRUMENT", "ENTERED", "NOT_ENTERED", "PROPOSED", "NO_ENTRY", "LATE", "OFF",
-           "BotReport", "enabled", "seed", "contract_rules", "order_signal", "decide", "act", "run_due"]
+           "MODEL_PREFIX", "SYMBOLS", "ADDED_SYMBOLS", "STRUCTURE", "ENGINE", "NEEDS_INSTRUMENT", "ENTERED", "NOT_ENTERED", "PROPOSED", "NO_ENTRY", "LATE", "OFF",
+           "BotReport", "enabled", "seed", "contract_rules", "order_signal", "decide", "approved_rules", "exchange_of", "act", "run_due"]

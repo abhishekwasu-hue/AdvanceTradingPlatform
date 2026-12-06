@@ -68,6 +68,7 @@ ORIGIN_APPROVAL = "approval"       # the execution of an APPROVED entry proposal
 ORIGIN_MANUAL = "manual"
 TARGET_RULES = ("TARGET_1_REACHED", "TARGET_2_REACHED")
 
+SOURCE_AMW_A1 = "amw_a1"            # the AMW A1 bot (app/workers/amw_a1_bot.py SOURCE): no deployment row
 SOURCE_LABELS = {"plan": "Your trigger plan", "deployment": "Deployment signal", "tradingview": "TradingView alert", "public_api": "API signal",
                  "manual": "Manual setup", "ticket": "PAPER ticket", "requote": "Re-quoted entry", "console": "Console signal",
                  "scan": "Scan setup", "amw_a1": "AMW A1 bot"}
@@ -430,6 +431,12 @@ async def _execute_legs(session: AsyncSession, action: AiActionRecord, owner: Us
     from app.execution.signal_execution import execute_signal_for_user
     from app.instruments.contracts import ContractRules
     payload = evidence["structure"]
+    if deployment is None and evidence.get("source") == SOURCE_AMW_A1:
+        # OPT-FIT P3: the AMW A1 bot has no deployment row - its proposal is placed with the bot's current settings
+        # (app/workers/amw_a1_bot.py::approved_rules), its exits by his own exit settings (none chosen here).
+        from app.workers.amw_a1_bot import approved_rules
+        return await _execute_bot_legs(session, action, owner, evidence, payload, await approved_rules(session, owner, payload),
+                                       signal, price, price_lookup, now)
     if deployment is None:
         raise ValueError("The trading bot of this proposal is gone - nothing was placed")
     rules = ContractRules.from_deployment(deployment)
@@ -459,6 +466,42 @@ async def _execute_legs(session: AsyncSession, action: AiActionRecord, owner: Us
         # M68 PR-1: the bot's own order type and band (None: his Trade settings, else not placed - says which setting).
         order_style=deployment.order_style, market_protection_pct=deployment.market_protection_pct,
         journal_source="PROPOSAL", exchange=deployment.exchange)
+    if not result.executed:
+        raise ValueError("PAPER order not placed: " + ("; ".join(result.reasons) or order.status))
+    return {"status": "EXECUTED", "executed_at": now, "trade_id": order.trade_id,
+            "result": f"PAPER order #{order.id} placed on {contract.tradingsymbol}, underlying re-quoted at {price:g}"
+                      + (f"; position #{order.trade_id}" if order.trade_id else "")}
+
+
+async def _execute_bot_legs(session: AsyncSession, action: AiActionRecord, owner: User, evidence: dict, payload: dict, rules: Any,
+                            signal: Signal, price: float, price_lookup: PriceLookup, now: datetime) -> dict:
+    """OPT-FIT P3: a bot without a deployment row (the AMW A1 bot): the approved legs through the same order paths as
+    `_execute_legs`, PAPER only, with `rules` from the bot's current settings. No target / stop on the credit and no
+    underlying exit are chosen here (his exit settings, P4); the order type and holding are his Trade settings."""
+    from app.execution.multileg import execute_structure
+    from app.execution.signal_execution import execute_signal_for_user
+    today = _utc(now).astimezone(IST).date()
+    quotes = _LookupQuotes(price_lookup)
+    strategy_id = str(evidence.get("strategy_id") or signal.strategy_id)
+    if payload.get("kind") == STRUCTURE_KIND:
+        result = await execute_structure(
+            session, owner, mode="PAPER", strategy_id=strategy_id, signal=signal, structure=_structure_from(payload["data"], today),
+            rules=rules, target_credit_pct=None, stop_credit_pct=None, underlying_exit=False,
+            idempotency_key=f"approval:{action.id}", broker=None, quote_broker=quotes, origin=ORIGIN_APPROVAL,
+            approval_action_id=action.id, holding=evidence.get("holding") or None)
+        if not result.executed:
+            raise ValueError("PAPER order not placed: " + ("; ".join(result.reasons) or "the structure was refused"))
+        trade_id = result.trades[0].id if result.trades else None
+        name = (payload.get("fit") or {}).get("structure") or structure_title(payload)
+        return {"status": "EXECUTED", "executed_at": now, "trade_id": trade_id,
+                "result": f"PAPER {str(name).lower()} placed ({len(result.orders)} legs), underlying re-quoted at {price:g}"
+                          + (f"; position #{trade_id}" if trade_id else "")}
+    contract = _contract_from(payload["data"], today)
+    result, order = await execute_signal_for_user(
+        session, owner, mode="PAPER", strategy_id=strategy_id, signal=signal, idempotency_key=f"approval:{action.id}",
+        contract=contract, rules=rules, quote_broker=quotes, exit_rules=evidence.get("exit_rules"),
+        holding=evidence.get("holding") or None, origin=ORIGIN_APPROVAL, approval_action_id=action.id,
+        journal_source="PROPOSAL", exchange=str(evidence.get("exchange") or "NSE"))
     if not result.executed:
         raise ValueError("PAPER order not placed: " + ("; ".join(result.reasons) or order.status))
     return {"status": "EXECUTED", "executed_at": now, "trade_id": order.trade_id,

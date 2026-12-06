@@ -195,6 +195,9 @@ RUN-Q2, RUN-Q3, RUN-Q4 answered by the owner on 14 Nov: moved to docs/archive/OP
 | OF-Q9 | OPT-FIT cross-check: when a vision number counts as different | more than 1 % (at least 1 rupee) from option_fit's number for the same structure | app/option_fit/check.py | default (P1) |
 | OF-Q10 | OPT-FIT: ratio spread / ladder strikes (the order names the structures, not their strikes) | sold strike(s) per the strike rule; the bought strike one spread width nearer the price; the ladder's second sold strike one width further | app/option_fit/method.py | default (P1) |
 | OF-Q11 | OPT-FIT: a level exactly between two listed strikes | the strike further from the price for a sold strike (lower for puts, higher for calls); the lower one otherwise | app/option_fit/method.py nearest | default (P1) |
+| OF-Q12 | OPT-FIT P3: the vision reading's direction (up / down) differs from the AMW A1 signal's side that triggers the bot | no structure is proposed; the bot's reason says so (a no-direction read is still proposed) | app/workers/amw_a1_bot.py _propose_structure | default (P3) |
+| OF-Q13 | OPT-FIT P3: which order shape a method structure is placed as | the executor's own strategy when the shape is the same (bull put / bear call spread, iron condor / butterfly, short / long straddle / strangle: its holding and exit rules apply); other several-leg structures as a custom leg set (payoff-priced; held intraday as the executor does today); one-leg structures through the single-option path | app/option_fit/order.py | default (P3) |
+| OF-Q14 | OPT-FIT P3: the bot's instrument "Option structure" with his approval mode "Place for me" | always a proposal: the entry trigger stays in his hand (order: "the owner's Approve tap places") | app/workers/amw_a1_bot.py | default (order) |
 
 ## AMW-P13: terminal chart declutter (5 Dec, ATP_ORDER_AMW_P13.md; waits for the G0 APPROVED)
 | ID | Question | Default | Where | Status |

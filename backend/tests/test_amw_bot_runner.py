@@ -242,7 +242,7 @@ def test_the_owner_org_is_seeded_once_in_paper_and_a_user_org_needs_its_flag(mon
             return await R._stored_settings(session, B.SETTINGS_KEY)
     row = _run(stored())[str(tenant_id)]
     assert row["user_id"] == user_id and row["bot"] == {"on": True, "mode": "PAPER"}
-    assert [s["key"] for s in row["symbols"]] == [NIFTY, "NSE_INDEX:NIFTYBANK"]
+    assert [s["key"] for s in row["symbols"]] == [NIFTY, "NSE_INDEX:NIFTYBANK", "BSE_INDEX:SENSEX"]   # OPT-FIT P3: SENSEX
     assert str(other_tenant) not in _run(stored())
     report, _ = _due(Double(signal=False), at(D1, 10, 5, 10))
     assert report.seeded == []                                              # idempotent

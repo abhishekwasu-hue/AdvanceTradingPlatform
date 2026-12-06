@@ -187,6 +187,9 @@ RUN-Q2, RUN-Q3, RUN-Q4 answered by the owner on 14 Nov: moved to docs/archive/OP
 | OF-Q1 | OPT-FIT: LIVE approval from Telegram - (a) web + authenticator only; (b) Telegram Approve for LIVE only after he arms "LIVE approvals from Telegram" once per trading day on the web with his authenticator code, plus a second "Confirm LIVE" tap; (c) Telegram Approve alone. PAPER: Approve alone | (b) | OPT-FIT P5 | default (order) |
 | OF-Q2 | OPT-FIT: IV high / low | ATM IV percentile >= 50 = high (a setting) | OPT-FIT P1 | default (order) |
 | OF-Q3 | OPT-FIT: credit sold-strike placement | First listed strike beyond AMW A1's invalidation; hedge width = his Options Builder setting | OPT-FIT P1 | default (order) |
+| OF-Q4 | OPT-FIT: direction source - the coded AMW A1 provider (order text) or the order 15 vision decision | the coded AMW A1 provider; the vision option trade stays in the vision report; one input adapter | OPT-FIT P1 | default (plan) |
+| OF-Q5 | OPT-FIT: LIVE entry legs - MARKET (today) or LIMIT at the re-quote +/- his slippage | LIMIT for entries; unwind and exits unchanged (never blocked) | OPT-FIT P5 | default (plan) |
+| OF-Q6 | OPT-FIT: when an AMW A1 signal counts as "target reached" (no engine state exists) | a closed bar reaches AMW A1's own first plan target | OPT-FIT P1a | default (plan) |
 
 ## AMW-P13: terminal chart declutter (5 Dec, ATP_ORDER_AMW_P13.md; waits for the G0 APPROVED)
 | ID | Question | Default | Where | Status |

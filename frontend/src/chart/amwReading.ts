@@ -246,7 +246,6 @@ export function readingPlan(input: PlanInput): AmwPlan {
   if (!candles.length) return plan;
   const times = candles.map((c) => seconds(c.timestamp));
   const lastTime = times[times.length - 1];
-  const step = times.length > 1 ? times[times.length - 1] - times[times.length - 2] : 60;
   const bar = new Map(times.map((t, i) => [t, candles[i]]));
   const pivot = (time: number) => { const c = bar.get(time); return c ? { time, high: c.high, low: c.low } : undefined; };
   const side = (time: number, p: number, fallback: "above" | "below"): "above" | "below" => {

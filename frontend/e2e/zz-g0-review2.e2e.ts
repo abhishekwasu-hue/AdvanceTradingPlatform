@@ -89,7 +89,7 @@ test.describe("G0 review round 2 (owner proof, not CI)", () => {
         const details = page.getByText("Details", { exact: true }).first();
         if (await details.isVisible()) {
           await details.click();
-          await page.getByText(/^New (up|down) move \(/).first().scrollIntoViewIfNeeded().catch(() => undefined);
+          await page.getByText(/^New (up|down) move \(/).first().scrollIntoViewIfNeeded({ timeout: 2000 }).catch(() => undefined);
           await page.waitForTimeout(300);
           await page.screenshot({ path: `${OUT}/${MODE}_${name}_${TF[tf]}_details.png` });
         }

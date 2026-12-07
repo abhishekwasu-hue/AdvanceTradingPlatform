@@ -106,6 +106,7 @@ README_HISTORY.md. INBOX.md (every instruction, verbatim) and DECISIONS.md are a
 | - | G0 round 3 NOT approved; round 4 fixes 1-5 (7 Dec) | INBOX 2026-12-07 | AMW-BOT | done (kept; round 4 NOT approved) |
 | - | G0 round 4 NOT approved; round 5 fixes 1-4, Q103 accepted (7 Dec) | INBOX 2026-12-07 | AMW-BOT | done (fixes 1, 3, 4 kept; round 5 NOT approved) |
 | - | G0 round 5 NOT approved; round 6 fixes 1-5 + blind random NIFTY holdout (7 Dec) | trade-data handover/amw_ew/ATP_G0_round6_order.md | AMW-BOT | in progress |
+| - | PRIORITY: vision analyst live on Telegram first (steps 0-9; G0 round 6 + OPT-FIT P1+ frozen) | trade-data handover/amw_ew/ATP_PRIORITY_vision_live_first.md | AMW-VISION | in progress |
 | - | Holdout = 2022-01 -> 2024-12 only; lock removed from all other data (7 Dec) | Trade claude/holdout-2022-2024 + atp-private claude/holdout-2022-2024 | AMW-BOT | in progress |
 
 Other closed rows (Upstox OAuth redirect, broker field map, `users.ai_language`): README_HISTORY.md.

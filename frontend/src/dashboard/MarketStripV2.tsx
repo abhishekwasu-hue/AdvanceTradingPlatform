@@ -116,9 +116,10 @@ export default function MarketStripV2({ strip, oi, marketText, broker, pnl, nowM
   const pnlFirst = colour ? " max-md:order-first" : "";
   // UI-H CA2: the Today hero card - the strip - wears the blue -> violet gradient outline (src/ui/accents.ts).
   return (
-    <section aria-label="Market" data-block="strip" data-tour="dashboard-strip" className={`${colour ? HERO_CARD : CARD} grid gap-space-4 p-space-4 md:p-space-5 ${L("xl:grid-cols-[repeat(4,minmax(0,1fr))_auto_auto] xl:gap-0 xl:p-0")}`}>
+    <section aria-label="Market" data-block="strip" data-tour="dashboard-strip" className={`${colour ? HERO_CARD : CARD} grid gap-space-4 p-space-4 md:p-space-5 ${L("xl:grid-cols-[repeat(4,minmax(0,1fr))_auto] xl:gap-0 xl:p-0")}`}>
       {/* TODAY-GIFT (owner 7 Dec, "Gift nifty joda, vix vhya right side la"): four prices - on a phone two rows of two
-          (NIFTY 50 / BANK NIFTY, then GIFT NIFTY / INDIA VIX: VIX on the right), from md up one row of four. */}
+          (NIFTY 50 / BANK NIFTY, then GIFT NIFTY / INDIA VIX: VIX on the right), from md up one row of four; on a desktop
+          the four take the width beside the P&L and the market / broker chips move to a row below. */}
       <div className={`grid grid-cols-2 gap-space-3 ${big ? "lg:grid-cols-4" : "md:grid-cols-4 xl:contents"}`}>
         {data ? data.indices.map((i) => (
           <div key={i.key} className={`${L("xl:border-r xl:border-subtle xl:p-space-5")}`}>
@@ -133,8 +134,8 @@ export default function MarketStripV2({ strip, oi, marketText, broker, pnl, nowM
           </div>
         ))}
       </div>
-      {strip.status === "error" && <p className={`text-t13 text-fg-muted ${L("xl:order-last xl:col-span-6 xl:border-t xl:border-subtle xl:px-space-5 xl:py-space-3")}`}>We could not load the market prices. We will try again in a moment.</p>}
-      <div className={`flex flex-wrap items-center gap-space-2 border-t border-subtle pt-space-4 ${L("xl:flex-col xl:items-stretch xl:justify-center xl:border-r xl:border-t-0 xl:p-space-5")}`}>
+      {strip.status === "error" && <p className={`text-t13 text-fg-muted ${L("xl:order-last xl:col-span-5 xl:border-t xl:border-subtle xl:px-space-5 xl:py-space-3")}`}>We could not load the market prices. We will try again in a moment.</p>}
+      <div className={`flex flex-wrap items-center gap-space-2 border-t border-subtle pt-space-4 ${L("xl:order-last xl:col-span-5 xl:px-space-5 xl:py-space-3")}`}>
         {live && stale && <Freshness at={stripAsOf(data)} stale />}
         {marketText && <StatusChip tone="neutral"><span aria-hidden className="h-1.5 w-1.5 rounded-pill bg-fg" />{live && !stale && fresh ? `${marketText} · ${fresh}` : marketText}</StatusChip>}
         {connect && <ConnectLiveButton />}

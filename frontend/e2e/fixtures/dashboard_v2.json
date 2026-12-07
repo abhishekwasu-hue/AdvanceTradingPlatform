@@ -77,6 +77,20 @@
     "missing": false
    },
    {
+    "key": "GIFT NIFTY",
+    "label": "GIFT NIFTY",
+    "symbol": "GIFT NIFTY",
+    "exchange": "GLOBAL",
+    "ltp": 24880.5,
+    "prev_close": 24790.0,
+    "change": 90.5,
+    "change_pct": 0.3651,
+    "as_of": "2026-10-19T05:28:40Z",
+    "stale": false,
+    "source": "live",
+    "missing": false
+   },
+   {
     "key": "INDIA VIX",
     "label": "INDIA VIX",
     "symbol": "INDIA VIX",
@@ -138,6 +152,20 @@
     "stale": true,
     "source": "memory",
     "missing": false
+   },
+   {
+    "key": "GIFT NIFTY",
+    "label": "GIFT NIFTY",
+    "symbol": "GIFT NIFTY",
+    "exchange": "GLOBAL",
+    "ltp": null,
+    "prev_close": null,
+    "change": null,
+    "change_pct": null,
+    "as_of": null,
+    "stale": null,
+    "source": null,
+    "missing": true
    },
    {
     "key": "INDIA VIX",

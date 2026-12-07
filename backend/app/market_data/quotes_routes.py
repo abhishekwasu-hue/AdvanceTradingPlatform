@@ -76,6 +76,7 @@ quotes_rate_limit = user_rate_limit("market_data_quotes", limit=30, window_secon
 Pair = Tuple[str, str]          # (exchange, symbol)
 _SYMBOL = re.compile(SYMBOL_RE)
 _EXCHANGE = re.compile(EXCHANGE_RE)
+GLOBAL_EXCHANGE = "GLOBAL"        # TODAY-GIFT: a quote only (not a chart / order exchange)
 BUDGET_REASON = "budget used - the broker's rate budget for this session is in use; the price loads on the next refresh"
 SLOWED_REASON = "slowed by broker limit - the price loads on the next refresh"
 NO_PRICE_REASON = "no price from the broker for this symbol - check it is the broker's trading symbol on this exchange"
@@ -89,8 +90,8 @@ class QuoteItem(BaseModel):
     @classmethod
     def _exchange(cls, v: str) -> str:
         v = v.strip().upper()
-        if not _EXCHANGE.match(v):
-            raise ValueError("exchange must be one of NSE, BSE, NFO, BFO, MCX, CDS, CRYPTO, NYSE, NASDAQ")
+        if not (_EXCHANGE.match(v) or v == GLOBAL_EXCHANGE):    # TODAY-GIFT: GIFT NIFTY (Upstox's global instruments)
+            raise ValueError("exchange must be one of NSE, BSE, NFO, BFO, MCX, CDS, CRYPTO, NYSE, NASDAQ, GLOBAL")
         return v
 
     @field_validator("symbol")

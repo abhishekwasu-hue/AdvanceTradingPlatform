@@ -48,6 +48,11 @@ INDICES: Tuple[Tuple[str, str, str], ...] = (
 )
 # CP-UX CU2: the Copilot's numbers strip asks for SENSEX too (`?sensex=true`); the dashboard's three stay as they are.
 SENSEX: tuple[str, str, str] = ("SENSEX", "SENSEX", "BSE")
+# TODAY-GIFT (owner 7 Dec, "Gift nifty joda, vix vhya right side la"): the Today card asks for GIFT NIFTY too
+# (`?gift=true`), placed before INDIA VIX so VIX sits on the right. Its price comes from the organisation's broker as any
+# quote (Upstox's global instrument; refreshed by Upstox about every 2 minutes) in a call of its own, so a broker that
+# does not know it never costs the other prices; with none it stays missing - no memory or NSE file holds it.
+GIFT: tuple[str, str, str] = ("GIFT NIFTY", "GIFT NIFTY", quotes_routes.GLOBAL_EXCHANGE)
 # Market-memory rows that carry an index's level: the Copilot's daily cue and intraday read, the VIX gate's reading.
 MEMORY_KINDS = ("CUE", "SYMBOL", "VIX")
 MEMORY_MAX_AGE = timedelta(days=5)          # a long weekend plus a holiday; older is not "the last close"
@@ -210,12 +215,18 @@ async def _live(session: AsyncSession, user: User,
 
 @router.get("/strip", dependencies=[Depends(strip_rate_limit)])
 async def strip(user: User = Depends(get_current_user), session: AsyncSession = Depends(get_session),
-                sensex: bool = Query(False, description="CU2: add SENSEX (BSE) after BANK NIFTY, for the Copilot's numbers strip")) -> Dict[str, Any]:
+                sensex: bool = Query(False, description="CU2: add SENSEX (BSE) after BANK NIFTY, for the Copilot's numbers strip"),
+                gift: bool = Query(False, description="TODAY-GIFT: add GIFT NIFTY before INDIA VIX, for the Today card")) -> Dict[str, Any]:
     now = datetime.now(timezone.utc)
     holidays = await _holidays(session, now)
     market = market_state(now, holidays)
     wanted = (*INDICES[:2], SENSEX, *INDICES[2:]) if sensex else INDICES
     live_rows, source_broker = await _live(session, user, wanted)
+    if gift:
+        wanted = (*wanted[:-1], GIFT, wanted[-1])
+        gift_rows, gift_broker = await _live(session, user, (GIFT,))
+        live_rows = {**live_rows, **gift_rows}
+        source_broker = source_broker or gift_broker
     indices: List[Dict[str, Any]] = []
     for label, symbol, exchange in wanted:
         base = _empty(label, symbol, exchange)
@@ -232,10 +243,10 @@ async def strip(user: User = Depends(get_current_user), session: AsyncSession = 
     if unpriced:
         # M86 D2: still no price - the last close from the NSE daily files (shared, never a broker row), with its date.
         for n, item in enumerate(indices):
-            if item["missing"]:
+            if item["missing"] and item["exchange"] != GIFT[2]:
                 indices[n] = await _from_eod(session, item)
     for n, item in enumerate(indices):
-        if not item["missing"] and item["change"] is None and item["source"] in ("live", "memory"):
+        if not item["missing"] and item["change"] is None and item["source"] in ("live", "memory") and item["exchange"] != GIFT[2]:
             # Owner 13 Nov ("BANK NIFTY – (–)"): a tick-fed price carries no previous close until a quote of the day
             # has given one; the previous session's close then comes from the NSE daily files.
             indices[n] = await _with_eod_prev(session, item, holidays)

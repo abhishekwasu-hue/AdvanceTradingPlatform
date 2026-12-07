@@ -279,3 +279,50 @@ def test_rate_limited_per_user():
     headers, _ = _owner(_email("limit"))
     codes = [client.get(URL, headers=headers).status_code for _ in range(21)]
     assert codes[:20] == [200] * 20 and codes[20] == 429
+
+
+# --- TODAY-GIFT (owner 7 Dec): GIFT NIFTY on the Today card, INDIA VIX on the right ------------------------------------
+
+class _GiftBroker(_IndexBroker):
+    PRICES = {**_IndexBroker.PRICES, "GIFT NIFTY": (25810.50, 25760.00)}
+
+
+class _NoGiftBroker(_IndexBroker):
+    async def get_quotes_batch(self, items):
+        if any(ex == "GLOBAL" for ex, _ in items):
+            raise RuntimeError("this broker has no global instruments")
+        return await super().get_quotes_batch(items)
+
+
+def test_gift_nifty_comes_before_vix_in_a_call_of_its_own(monkeypatch):
+    headers, me = _owner(_email("gift"))
+    _store_credentials(me)
+    broker = _GiftBroker()
+    monkeypatch.setattr(quotes_routes, "build_adapter", lambda record: broker)
+    _grant_tokens(monkeypatch)
+    body = client.get(URL + "?gift=true", headers=headers).json()
+    assert [i["label"] for i in body["indices"]] == ["NIFTY 50", "BANK NIFTY", "GIFT NIFTY", "INDIA VIX"]
+    gift = _by_key(body)["GIFT NIFTY"]
+    assert gift["exchange"] == "GLOBAL" and gift["source"] == "live" and gift["ltp"] == pytest.approx(25810.50)
+    assert all(not any(ex == "GLOBAL" for ex, _ in call) or len(call) == 1 for call in broker.batch_calls)
+    plain = client.get(URL, headers=headers).json()                      # without ?gift the strip is as before
+    assert [i["label"] for i in plain["indices"]] == ["NIFTY 50", "BANK NIFTY", "INDIA VIX"]
+
+
+def test_a_broker_without_gift_nifty_shows_it_missing_and_keeps_the_others(monkeypatch):
+    headers, me = _owner(_email("nogift"))
+    _store_credentials(me)
+    monkeypatch.setattr(quotes_routes, "build_adapter", lambda record: _NoGiftBroker())
+    _grant_tokens(monkeypatch)
+    body = client.get(URL + "?gift=true", headers=headers).json()
+    rows = _by_key(body)
+    assert rows["GIFT NIFTY"]["missing"] is True and rows["GIFT NIFTY"]["ltp"] is None        # never a made-up price
+    assert all(rows[k]["source"] == "live" for k in ("NIFTY 50", "NIFTY BANK", "INDIA VIX"))
+
+
+def test_upstox_reads_the_lower_case_global_file_and_quotes_accept_global():
+    from app.brokers import upstox
+    assert upstox._MASTER_FILES["GLOBAL"] == "global"
+    assert quotes_routes.QuoteItem(symbol="GIFT NIFTY", exchange="global").exchange == "GLOBAL"
+    with pytest.raises(ValueError):
+        quotes_routes.QuoteItem(symbol="GLOBAL_INDEX|SGX NIFTY", exchange="GLOBAL")         # raw keys stay refused

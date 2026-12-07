@@ -13,7 +13,7 @@ export const SENSEX_ROW = { key: "SENSEX", label: "SENSEX", symbol: "SENSEX", ex
   change_pct: 0.2971, as_of: "2026-10-19T05:29:58Z", stale: false, source: "live", missing: false };
 
 export function copilotStrip(): Record<string, unknown> {
-  return { ...D.strip, indices: [...D.strip.indices.slice(0, 2), SENSEX_ROW, D.strip.indices[2]] };
+  return { ...D.strip, indices: [...D.strip.indices.slice(0, 2), SENSEX_ROW, D.strip.indices[D.strip.indices.length - 1]] };
 }
 
 const LEVEL: Record<string, number> = { SENSEX: 3.38 };

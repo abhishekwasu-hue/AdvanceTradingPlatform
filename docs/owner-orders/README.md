@@ -103,6 +103,7 @@ README_HISTORY.md. INBOX.md (every instruction, verbatim) and DECISIONS.md are a
 | - | Other projects on the ATP host share its Caddy (5 Nov) | ../deploy/HOSTINGER_RUNBOOK.md 5a | OPS-SHARE | done |
 | - | Today: add GIFT NIFTY, INDIA VIX on the right (7 Dec) | INBOX 2026-12-07 | TODAY-GIFT | merged (#1249), deploy pending |
 | - | G0 round 3: "Merge 69" (7 Dec) | INBOX 2026-12-07 | AMW-BOT | merged (atp-private #69) |
-| - | G0 round 3 NOT approved; round 4 fixes 1-5 (7 Dec) | INBOX 2026-12-07 | AMW-BOT | in progress |
+| - | G0 round 3 NOT approved; round 4 fixes 1-5 (7 Dec) | INBOX 2026-12-07 | AMW-BOT | done (kept; round 4 NOT approved) |
+| - | G0 round 4 NOT approved; round 5 fixes 1-4, Q103 accepted (7 Dec) | INBOX 2026-12-07 | AMW-BOT | in progress |
 
 Other closed rows (Upstox OAuth redirect, broker field map, `users.ai_language`): README_HISTORY.md.

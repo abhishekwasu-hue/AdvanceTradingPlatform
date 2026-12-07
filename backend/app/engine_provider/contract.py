@@ -318,17 +318,21 @@ class Drawable:
 # AMW P13 (optional, interface 1 unchanged): the engine's reading of one timeframe's chart - the count it draws, the
 # levels that decide it and the important highs / lows. Plain values only; ATP draws them, it never computes its own.
 READING_STATUSES = ("PRIMARY", "AMBIGUOUS", "NONE", "UNVERIFIED")   # G0 round 3: a count drawn but not checked
-READING_TRENDS = ("up", "down")
+READING_TRENDS = ("up", "down", "range")   # G0 round 4 fix 1: "range" when the larger structures are corrective
+LARGER_DIRECTIONS = ("up", "down")
 WAVE_STATES = ("forming", "complete", "complete_or_extending")
 READING_REASONS = ("margin", "inval_side", "trend_mismatch", "target_passed", "complete_or_extending", "no_invalidation",
                    "inval_crossed", "y_not_beyond_w",          # G0 round 2b: a W-X-Y whose Y has not passed W
-                   "origin_not_visible", "leg_unchecked", "leg_subdivision")   # G0 round 3 fixes 2 and 3
+                   "origin_not_visible", "leg_unchecked", "leg_subdivision",   # G0 round 3 fixes 2 and 3
+                   "largest_unresolved")                       # G0 round 4 fix 2: the largest structure has a leg unread
 READING_AREA_SIDES = ("demand", "supply")   # G0 round 3 fix 4: the action area on the trend side only
 NEXT_NOTES = ("passed", "none")             # G0 round 2b fix 5: why there is no next level (every projection passed / none)
 COUNT_DEGREES = (0, 1)                      # 0 = the larger structure, 1 = the forming leg
 MAX_LABEL_CHARS = 18
 MAX_NEXT_LEVELS = 2
 MAX_KEY_POINTS = 2
+MAX_UNRESOLVED_LEGS = 5                     # G0 round 4 fix 2: the unresolved legs named in Details
+MAX_LEG_NOTE_CHARS = 60
 
 
 def _price(value: Any, what: str) -> None:
@@ -379,7 +383,9 @@ class ChartReading:
     next_levels: at most two price levels the forming leg is read towards. alternate_*: the other count (AMBIGUOUS).
     reasons: ids from READING_REASONS. key_highs / key_lows: at most two each. context_*: the higher timeframe's
     reading this chart sits in. pending: what the reading waits for, in short plain words. next_note: why
-    next_levels is empty (NEXT_NOTES). area_side / area_low / area_high: the action area on the trend side (READING_AREA_SIDES),
+    next_levels is empty (NEXT_NOTES). unresolved_*: G0 round 4 fix 2 - the largest structure whose legs could not all be
+    read (its form, direction and one plain note per leg, e.g. "Leg B: 5 waves, needs 3"); it is not drawn.
+    area_side / area_low / area_high: the action area on the trend side (READING_AREA_SIDES),
     all three or none. status "UNVERIFIED": a count is drawn but its origin or a leg could not be checked (reasons say which).
     """
     timeframe: str
@@ -409,9 +415,20 @@ class ChartReading:
     area_side: str | None = None
     area_low: float | None = None
     area_high: float | None = None
+    unresolved_pattern: str | None = None
+    unresolved_direction: str | None = None
+    unresolved_legs: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         _short(self.timeframe, "ChartReading.timeframe", 4)
+        if self.unresolved_pattern is not None:
+            _short(self.unresolved_pattern, "ChartReading.unresolved_pattern", 40)
+        if self.unresolved_direction is not None and self.unresolved_direction not in LARGER_DIRECTIONS:
+            raise ContractViolation(f"ChartReading.unresolved_direction must be one of {LARGER_DIRECTIONS} or None")
+        if len(self.unresolved_legs) > MAX_UNRESOLVED_LEGS:
+            raise ContractViolation(f"ChartReading.unresolved_legs holds at most {MAX_UNRESOLVED_LEGS} notes")
+        for note in self.unresolved_legs:
+            _short(note, "ChartReading.unresolved_legs", MAX_LEG_NOTE_CHARS)
         if (self.area_side, self.area_low, self.area_high) != (None, None, None):
             if self.area_side not in READING_AREA_SIDES or self.area_low is None or self.area_high is None:
                 raise ContractViolation(f"ChartReading.area_side must be one of {READING_AREA_SIDES} with area_low and area_high")
@@ -425,8 +442,8 @@ class ChartReading:
             raise ContractViolation(f"ChartReading.status must be one of {READING_STATUSES}")
         if self.trend is not None and self.trend not in READING_TRENDS:
             raise ContractViolation(f"ChartReading.trend must be one of {READING_TRENDS} or None")
-        if self.larger_direction is not None and self.larger_direction not in READING_TRENDS:
-            raise ContractViolation(f"ChartReading.larger_direction must be one of {READING_TRENDS} or None")
+        if self.larger_direction is not None and self.larger_direction not in LARGER_DIRECTIONS:
+            raise ContractViolation(f"ChartReading.larger_direction must be one of {LARGER_DIRECTIONS} or None")
         if self.wave_state is not None and self.wave_state not in WAVE_STATES:
             raise ContractViolation(f"ChartReading.wave_state must be one of {WAVE_STATES} or None")
         for name in ("larger_pattern", "larger_timeframe", "wave_label", "wave_pattern", "alternate_pattern",

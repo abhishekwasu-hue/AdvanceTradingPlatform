@@ -360,7 +360,7 @@ def test_the_reading_of_the_charts_own_timeframe_only_as_plain_json(org, monkeyp
         "reasons": ["margin"], "key_highs": [{"at": "2026-11-02T04:00:00Z", "price": 110.0}],
         "key_lows": [{"at": "2026-11-02T04:05:00Z", "price": 100.0}],
         "context": {"timeframe": "1d", "pattern": "zigzag", "leg": "B"},
-        "pending": None, "next_note": None, "area": None}                        # "sell below 104" fails the word check
+        "pending": None, "next_note": None, "area": None, "unresolved": None}                        # "sell below 104" fails the word check
     AC.cache_clear()
     assert _layer(a, tf="1h")["reading"]["labels"] == [{"at": "2026-11-02T04:00:00Z", "price": 90.0, "label": "A", "degree": 0}]
     AC.cache_clear()

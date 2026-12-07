@@ -79,7 +79,7 @@ def test_every_reason_id_is_accepted():
     assert _reading(reasons=c.READING_REASONS).reasons == c.READING_REASONS
     assert set(c.READING_REASONS) == {"margin", "inval_side", "trend_mismatch", "target_passed", "complete_or_extending",
                                       "no_invalidation", "inval_crossed", "y_not_beyond_w",
-                                      "origin_not_visible", "leg_unchecked", "leg_subdivision"}
+                                      "origin_not_visible", "leg_unchecked", "leg_subdivision", "largest_unresolved"}
 
 
 def test_no_next_level_carries_its_reason():
@@ -96,3 +96,18 @@ def test_unverified_and_the_trend_side_area():
     r = _reading(area_side="supply", area_low=100.0, area_high=101.5)
     assert (r.area_side, r.area_low, r.area_high) == ("supply", 100.0, 101.5)
     assert _reading().area_side is None
+
+
+def test_range_and_the_unresolved_largest_structure():
+    """Owner G0 round 4 fixes 1-2: "range" is a trend word (never a larger structure's direction); the unresolved largest
+    structure carries its form, direction and one short note per leg."""
+    assert _reading(trend="range").trend == "range"
+    with pytest.raises(c.ContractViolation):
+        _reading(larger_direction="range")
+    r = _reading(reasons=("largest_unresolved",), unresolved_pattern="flat", unresolved_direction="up",
+                 unresolved_legs=("Leg B: 5 waves, needs 3", "Leg C: inner waves not readable as 3 or 5"))
+    assert (r.unresolved_pattern, r.unresolved_legs[0]) == ("flat", "Leg B: 5 waves, needs 3")
+    for bad in ({"unresolved_direction": "range"}, {"unresolved_legs": ("x" * 61,)},
+                {"unresolved_legs": ("Leg A: x",) * 6}, {"unresolved_pattern": ""}):
+        with pytest.raises(c.ContractViolation):
+            _reading(**bad)

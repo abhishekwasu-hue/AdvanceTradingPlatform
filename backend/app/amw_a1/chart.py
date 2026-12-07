@@ -201,7 +201,10 @@ def reading_json(r: Any) -> dict[str, Any]:
             "context": context, "pending": _text(r.pending),
             "next_note": getattr(r, "next_note", None),
             "area": ({"side": r.area_side, "low": float(r.area_low), "high": float(r.area_high)}
-                     if getattr(r, "area_side", None) else None)}
+                     if getattr(r, "area_side", None) else None),
+            "unresolved": ({"pattern": _text(r.unresolved_pattern), "direction": r.unresolved_direction,
+                            "legs": [x for x in (_text(n) for n in r.unresolved_legs) if x]}
+                           if getattr(r, "unresolved_pattern", None) else None)}
 
 
 def reading_of(result: Any, tf: str) -> dict[str, Any] | None:

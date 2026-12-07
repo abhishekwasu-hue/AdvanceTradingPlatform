@@ -22,7 +22,8 @@ export interface AmwCountLabel { at: string; price: number; label: string; degre
 export interface AmwKeyPoint { at: string; price: number }
 export interface AmwReading {
   status: "PRIMARY" | "AMBIGUOUS" | "NONE" | "UNVERIFIED";
-  trend: "up" | "down" | null;
+  /** Q1 from the larger structure (owner G0 round 4 fix 1): "range" when the larger structures are corrective. */
+  trend: "up" | "down" | "range" | null;
   larger: { pattern: string | null; direction: string | null; timeframe: string | null } | null;
   wave: { label: string | null; state: string | null; pattern: string | null; b_pct: number | null } | null;
   labels: AmwCountLabel[];
@@ -39,6 +40,8 @@ export interface AmwReading {
   next_note?: "passed" | "none" | null;
   /** The action area on the trend side, from at least two measurements (owner G0 round 3 fix 4); null: none qualifies. */
   area?: { side: "demand" | "supply"; low: number; high: number } | null;
+  /** The largest structure whose legs could not all be read - named in Details, not drawn (owner G0 round 4 fix 2). */
+  unresolved?: { pattern: string | null; direction: string | null; legs: string[] } | null;
 }
 
 export function isAmwReading(x: unknown): x is AmwReading {
@@ -204,7 +207,7 @@ export function stripOf(r: AmwReading, zones: { above: AmwZone | null; below: Am
     const why = r.reasons.map((x) => UNVERIFIED_WHY[x]).filter(Boolean);
     parts.push(why.length ? `UNVERIFIED (${why.join(", ")})` : "UNVERIFIED");
   }
-  parts.push(r.status === "NONE" || !r.trend ? "Trend unclear" : `Trend ${r.trend}`);
+  parts.push(r.status === "NONE" || !r.trend ? "Trend unclear" : r.trend === "range" ? "Range" : `Trend ${r.trend}`);
   const wave = waveText(r.wave);
   if (wave) parts.push(wave);
   const area = [zones.above, zones.below].filter((z): z is AmwZone => !!z).map((z) => zoneText(z, price));
@@ -221,6 +224,10 @@ export function stripOf(r: AmwReading, zones: { above: AmwZone | null; below: Am
   if (r.larger && (r.larger.pattern || r.larger.direction)) {
     const tf = tfWords(r.larger.timeframe);
     details.push(`Larger: ${[r.larger.direction, r.larger.pattern].filter(Boolean).join(" ")}${tf ? ` (${tf})` : ""}`);
+  }
+  if (r.unresolved && r.unresolved.legs?.length) {                                 // owner G0 round 4 fix 2
+    const what = [r.unresolved.direction, r.unresolved.pattern].filter(Boolean).join(" ");
+    details.push(`Largest not resolved${what ? ` (${what})` : ""}: ${r.unresolved.legs.join("; ")}`);
   }
   if (r.context && (r.context.leg || r.context.pattern)) {
     const of = [tfWords(r.context.timeframe), r.context.pattern].filter(Boolean).join(" ");
@@ -285,8 +292,11 @@ export function readingPlan(input: PlanInput): AmwPlan {
 
   // TD1.1 the count: degree 0 (larger, bold, the wave colour) joined by a thin line in time order; degree 1 smaller, lighter
   if (show.waves) {
-    const pts = r.labels.map((l) => ({ ...l, t: at(l.at) })).filter((l) => Number.isFinite(l.t) && Number.isFinite(l.price))
-      .sort((a, b) => a.t - b.t);
+    const all = r.labels.map((l) => ({ ...l, t: at(l.at) })).filter((l) => Number.isFinite(l.t) && Number.isFinite(l.price));
+    // owner G0 round 4 fix 3: a degree-1 pattern is drawn whole or not at all - none of it when a leg lies before the
+    // chart's first loaded bar (that leg's label could not be shown)
+    const cut = r.labels.some((l) => l.degree === 1 && Date.parse(l.at) / 1000 < times[0]);
+    const pts = all.filter((l) => !(cut && l.degree === 1)).sort((a, b) => a.t - b.t);
     const big = pts.filter((l) => l.degree === 0);
     big.forEach((l, i) => { if (i > 0) plan.lines.push({ t1: big[i - 1].t, p1: big[i - 1].price, t2: l.t, p2: l.price, color: palette.wave, width: 1, dash: "solid" }); });
     pts.forEach((l, i) => {
@@ -443,8 +453,18 @@ export function placeLabels(labels: readonly PlanLabel[], c: Converters, policy:
     const [x1, x2] = span ? [span.x1, span.x2] : [x - 3, x + 3];
     return [{ x: x1, y: Math.min(yh, yl), w: Math.max(1, x2 - x1), h: Math.max(1, Math.abs(yl - yh)) }];
   });
-  const taken: Rect[] = [...(c.avoid ?? [])];
+  const controls: readonly Rect[] = c.avoid ?? [];
+  const taken: Rect[] = [...controls];
   const out: PlacedLabel[] = [];
+  /** Spots beyond the usual nudges: up / down on both sides of the pivot, then left of it. */
+  const farOut = (x: number, y: number, w: number, h: number, step: number): Rect[] => {
+    const spots: Rect[] = [];
+    for (let k = policy.nudgeSteps + 1; k <= 4 * policy.nudgeSteps; k += 1) {
+      for (const dy of [-(policy.gap + h + k * step), policy.gap + k * step]) spots.push({ x: x - w / 2, y: y + dy, w, h });
+    }
+    for (let j = 1; j <= 4 * policy.edgeShifts; j += 1) spots.push({ x: x - w / 2 - j * (w + policy.margin), y: y - h / 2, w, h });
+    return spots.map((r) => clampRect(r, c, policy.pad));
+  };
   const order = [...kept].sort((a, b) => b.tier - a.tier || (a.l.kind === "edge" ? 1 : 0) - (b.l.kind === "edge" ? 1 : 0) || a.l.time - b.l.time);
   for (const { l, x, y } of order) {
     const size = sizeOf(l, c);
@@ -476,8 +496,13 @@ export function placeLabels(labels: readonly PlanLabel[], c: Converters, policy:
       if (clear(r)) { rect = r; break; }
     }
     if (!rect) {
-      if (l.tier !== TIER.degree0) continue;                                  // dropped (the budget's order already ran)
-      rect = clampRect(cands[0], c, policy.pad);                              // a degree-0 label is never dropped
+      // dropped (the budget's order already ran) - except a wave label: owner G0 round 4 fix 3, a pattern is drawn with
+      // every leg label, so a degree-0 / degree-1 label takes its nearest spot that is clear of the chart's controls
+      // (fix 4: never under Auto / Reset or any other control), farther out when the near ones are all under one
+      if (l.tier !== TIER.degree0 && l.tier !== TIER.degree1) continue;
+      const free = (r: Rect) => !controls.some((t) => overlaps(r, t));
+      rect = cands.map((cand) => clampRect(cand, c, policy.pad)).find(free) ?? farOut(x, y, w, h, step).find(free)
+        ?? clampRect(cands[0], c, policy.pad);
     }
     taken.push(rect);
     let leader: PlacedLabel["leader"] = null;

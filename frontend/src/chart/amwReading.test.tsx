@@ -99,6 +99,15 @@ describe("AMW P13: zones, strip and words", () => {
     expect(above.below?.drawable!.label).toBe("Demand fresh");
   });
 
+  it("owner G0 round 4 fix 3: a degree-1 pattern with a leg before the first loaded bar is not drawn at all", () => {
+    const labels = READING.labels.map((l) => (l.label === "i" ? { ...l, at: T(-40) } : l));
+    const shown = plan({ ...READING, labels }).labels.map((l) => l.text);
+    expect(shown).not.toEqual(expect.arrayContaining(["ii"]));
+    expect(shown.filter((t) => ["i", "ii", "iii", "iv"].includes(t))).toEqual([]);
+    expect(shown).toEqual(expect.arrayContaining(["A", "B", "C"]));
+    expect(plan().labels.map((l) => l.text)).toEqual(expect.arrayContaining(["i", "ii", "iii", "iv"]));
+  });
+
   it("owner G0 round 2b: a key point older than the first loaded bar is not drawn at the left edge", () => {
     const old = { ...READING, key_highs: [{ at: T(-40), price: 1234 }, ...READING.key_highs.slice(1)] };
     const p = plan(old);
@@ -154,6 +163,28 @@ describe("AMW P13: zones, strip and words", () => {
     expect(u(["origin_not_visible"]).startsWith("UNVERIFIED (origin not visible) · Trend down")).toBe(true);
     expect(u(["origin_not_visible", "leg_unchecked"])).toContain("UNVERIFIED (origin not visible, a leg not checked)");
     expect(u([]).startsWith("UNVERIFIED · Trend down")).toBe(true);
+  });
+
+  it("owner G0 round 4 fixes 1-2: 'Range' as the trend word; the unresolved largest structure named in Details", () => {
+    const s = stripOf({ ...READING, trend: "range", unresolved: { pattern: "flat", direction: "up",
+      legs: ["Leg B: 5 waves, needs 3", "Leg C: inner waves not readable as 3 or 5"] } }, { above: null, below: null }, price);
+    expect(s.text.startsWith("Range ·")).toBe(true);
+    expect(s.details).toContain("Largest not resolved (up flat): Leg B: 5 waves, needs 3; Leg C: inner waves not readable as 3 or 5");
+  });
+
+  it("owner G0 round 4 fixes 3-4: a wave label is never dropped and never placed under a chart control", () => {
+    const c = pane(400, 200);
+    const x = c.x(S(60))!, y = c.y(1000)!;
+    // the control covers the label's whole near neighbourhood; three other labels crowd the same pivot
+    const control = { x: x - 60, y: y - 40, w: 120, h: 80 };
+    const wave = (text: string, tier: number): PlanLabel => ({ text, tier, kind: "point", time: S(60), price: 1000, position: "below",
+      color: "#000", scale: 1, bold: true });
+    const placed = placeLabels([wave("Y?", TIER.degree0), wave("(c)", TIER.degree1), wave("(b)", TIER.degree1)], { ...c, avoid: [control] });
+    expect(placed.map((p) => p.label.text).sort()).toEqual(["(b)", "(c)", "Y?"]);
+    for (const p of placed) {
+      const r = p.rect;
+      expect(r.x + r.w <= control.x || r.x >= control.x + control.w || r.y + r.h <= control.y || r.y >= control.y + control.h).toBe(true);
+    }
   });
 
   it("AMBIGUOUS: the prefix, the chip with both counts' names and the deciding level", () => {

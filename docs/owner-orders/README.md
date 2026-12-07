@@ -101,6 +101,12 @@ README_HISTORY.md. INBOX.md (every instruction, verbatim) and DECISIONS.md are a
 | - | AMW G0: chart gate - Q1-Q6 review before prompts 12 / 13 chart code (5 Dec) | ATP_ORDER_AMW_G0.md | AMW-BOT | round 2b (6 Dec): layout APPROVED, count NOT approved; coded engine shadow only; round 3 fixes 1-6 at a slow pace (order 16: fix 4 minimum width dropped) |
 | - | OPT-FIT v2: option structures from the AMW A1 reading + Telegram approval (5 Dec; supersedes v1) | ATP_ORDER_OPT_FIT_V2.md | OPT-FIT | order 16 (6 Dec): input = the vision decision, cross-check, P1-P4 built continuously (draft PR + tests each); owner APPROVED only before PAPER on and before LIVE |
 | - | Other projects on the ATP host share its Caddy (5 Nov) | ../deploy/HOSTINGER_RUNBOOK.md 5a | OPS-SHARE | done |
-| - | Today: add GIFT NIFTY, INDIA VIX on the right (7 Dec) | INBOX 2026-12-07 | TODAY-GIFT | in progress |
+| - | Today: add GIFT NIFTY, INDIA VIX on the right (7 Dec) | INBOX 2026-12-07 | TODAY-GIFT | merged (#1249), deploy pending |
+| - | G0 round 3: "Merge 69" (7 Dec) | INBOX 2026-12-07 | AMW-BOT | merged (atp-private #69) |
+| - | G0 round 3 NOT approved; round 4 fixes 1-5 (7 Dec) | INBOX 2026-12-07 | AMW-BOT | done (kept; round 4 NOT approved) |
+| - | G0 round 4 NOT approved; round 5 fixes 1-4, Q103 accepted (7 Dec) | INBOX 2026-12-07 | AMW-BOT | done (fixes 1, 3, 4 kept; round 5 NOT approved) |
+| - | G0 round 5 NOT approved; round 6 fixes 1-5 + blind random NIFTY holdout (7 Dec) | trade-data handover/amw_ew/ATP_G0_round6_order.md | AMW-BOT | in progress |
+| - | PRIORITY: vision analyst live on Telegram first (steps 0-9; G0 round 6 + OPT-FIT P1+ frozen) | trade-data handover/amw_ew/ATP_PRIORITY_vision_live_first.md | AMW-VISION | in progress |
+| - | Holdout = 2022-01 -> 2024-12 only; lock removed from all other data (7 Dec) | Trade claude/holdout-2022-2024 + atp-private claude/holdout-2022-2024 | AMW-BOT | in progress |
 
 Other closed rows (Upstox OAuth redirect, broker field map, `users.ai_language`): README_HISTORY.md.

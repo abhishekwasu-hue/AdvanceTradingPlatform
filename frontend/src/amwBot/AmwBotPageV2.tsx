@@ -200,7 +200,7 @@ export function SettingsForm({ page, onSaved }: { page: BotPage; onSaved: (p: Bo
         {allErrors.mode && <p className="mt-space-1 text-t12 text-warn">{allErrors.mode}</p>}
       </div>
       <div className="mt-space-3 grid gap-space-3 sm:grid-cols-2">
-        <Field id="instrument" label="Instrument" hint="Future, option, or an option structure you approve." error={allErrors.instrument}>
+        <Field id="instrument" label="Instrument" hint="Future, option or an option structure." error={allErrors.instrument}>
           <Pick id="instrument" label="Instrument" value={form.instrument} choices={page.choices.instrument} disabled={locked || busy}
             onChange={(v) => set("instrument", v)} empty="Choose" error={allErrors.instrument} />
         </Field>

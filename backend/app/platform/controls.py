@@ -256,6 +256,10 @@ FEATURE_FLAGS: Dict[str, str] = {
     "amw_a1_bot": "AMW A1 bot (the owner's organisation): signals on NIFTY / BANKNIFTY and PAPER entries from your own settings; needs the private package",
     # AMW-BOT Q1: the same bot for USER organisations - OFF until the owner turns it on (signals-not-advice / legal review first).
     "amw_a1_bot_users": "AMW A1 bot for user organisations (needs amw_a1_bot): PAPER only; off until the owner decides",
+    # VISION LIVE (owner order "vision live first"; app/amw_vision/live.py): the AMW A1 vision analyst on the owner's own
+    # Telegram chat - a FULL read after the close, a code-only watcher on NIFTY and CHECK reads on its events. The owner's
+    # organisation only (allow-list it; OFF for everyone else); information only, places / blocks / changes no order.
+    "amw_vision": "AMW vision analyst on the owner's Telegram (owner only): plan after the close, watcher events, CHECK reads; information only, places no orders",
     # OPT-FIT P2 (owner orders OPT-FIT v2 + 16; app/option_fit/panel.py): option structures fitted to the vision reading in
     # the Conclusion panel - the owner's organisation only; read only (no order). OFF until the owner decides.
     "option_fit": "Option structures in the Conclusion panel (the owner's organisation): fitted to the vision reading and your settings; places no orders",

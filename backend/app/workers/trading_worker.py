@@ -349,6 +349,7 @@ class TradingWorker:
         self._preopen_task: Optional[asyncio.Task[None]] = None
         # SRV2 (owner 18 Nov, flag srv2_bot, owner only): the owner's 15M SRv2 bot - its own loop (2 s steps), PAPER, own store.
         self._srv2_task: asyncio.Task[None] | None = None
+        self._amw_vision_task: asyncio.Task[None] | None = None
         # IST date of the last instrument-master sync (Phase F1): once a day, pre-market.
         self._last_master_sync_day = None
         self._last_universe_sync_day = None   # U1-a
@@ -459,6 +460,8 @@ class TradingWorker:
             self._srv2_task.cancel()                 # SRV2: the bot's own store keeps its state; the next worker carries on
             from app.srv2bot import job as srv2_job
             srv2_job.stop_services()                 # SRV2 P3: the Vision / Telegram threads stop with the worker
+        if self._amw_vision_task is not None and not self._amw_vision_task.done():
+            self._amw_vision_task.cancel()           # VISION LIVE: a read left running is marked interrupted by the next loop
         if self._breakout_fitness_task is not None and not self._breakout_fitness_task.done():
             self._breakout_fitness_task.cancel()     # U6 BK5: resumable - stored templates are skipped next time
         if self._journal_sync_task is not None and not self._journal_sync_task.done():
@@ -717,6 +720,8 @@ class TradingWorker:
                 self._spawn_preopen_charts(now)
                 # SRV2 (owner 18 Nov, flag srv2_bot, owner only): the owner's 15M SRv2 bot runs in its own loop task.
                 self._spawn_srv2_bot()
+                # VISION LIVE (owner order, flag amw_vision, owner only): watcher + queued vision reads in their own loop task.
+                self._spawn_amw_vision()
                 # PW5: snoozed proposals whose time is up are announced once more (in-app, push, Telegram) before the
                 # outbox drain, market open or not - a snooze "until 09:00" must ring at 09:00.
                 try:
@@ -2303,6 +2308,17 @@ class TradingWorker:
             self._srv2_task = asyncio.get_running_loop().create_task(srv2_job.loop_forever(self.session_factory, usable))
         except RuntimeError:
             self._srv2_task = None
+
+    def _spawn_amw_vision(self) -> None:
+        """VISION LIVE: start the vision analyst's loop task once (app/amw_vision/live.py); it checks the flag and the owner
+        itself on every step, so OFF means each step returns at once. Information only: no order, position or exit."""
+        if self._amw_vision_task is not None and not self._amw_vision_task.done():
+            return
+        from app.amw_vision import live as vision_live
+        try:
+            self._amw_vision_task = asyncio.get_running_loop().create_task(vision_live.loop_forever(self.session_factory))
+        except RuntimeError:
+            self._amw_vision_task = None
 
     def _spawn_vision_drain(self) -> None:
         """BYOK-V2: audits queued Vision reports (the users' own keys, comment only) in a background task with its own

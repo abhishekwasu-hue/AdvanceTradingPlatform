@@ -1,0 +1,457 @@
+"""VISION LIVE (owner order "vision live first"): the AMW A1 vision analyst on the owner's own Telegram chat, NIFTY only.
+Flag `amw_vision` (the owner's organisation only). It sends information only: no order is placed, blocked or changed
+(ADR-0004 / ADR-0006); PAPER untouched.
+
+The worker runs `loop_forever` (one task): every TICK_SECONDS
+- in market hours (ATP's NSE calendar): the watcher (app/amw_vision/watcher.py, code only) on the current plan:
+  a / c -> a CHECK read is queued; b / d -> the plan is BROKEN and a note with [Re-read now] goes out;
+- once after the close of a trading day: one FULL read is queued (+ the day's cost total line after it). No automatic
+  intraday FULL read;
+- a reader task runs the queued reads one at a time (minutes each): FULL / REVISE / CHECK through
+  atp_private.amw_vision.run.read with the data of app/amw_vision/supply.py, the daily caps checked before every read.
+The webhook (app/amw_vision/inbound.py) only queues reads.
+"""
+from __future__ import annotations
+
+import asyncio
+import dataclasses
+import logging
+from collections.abc import Callable
+from datetime import UTC, datetime
+from types import SimpleNamespace
+from typing import Any
+
+from app.amw_vision import live_store as S
+from app.amw_vision import watcher as W
+
+logger = logging.getLogger(__name__)
+
+FLAG = "amw_vision"
+INSTRUMENT = "NIFTY"
+SPOT = ("NIFTY 50", "NSE")
+TICK_SECONDS = 60.0
+FEATURE = {"FULL": "amw_vision", "REVISE": "amw_vision", "CHECK": "amw_vision_check"}
+PROVIDER = "anthropic"
+EST_READ_USD = 1.5
+LABEL_TEST, LABEL = "VISION LIVE TEST", "VISION LIVE"
+TEST_SESSIONS = 3                 # order step 8: the first 3 sessions are labelled "VISION LIVE TEST"
+BUTTONS = {"approve": "✅ Approve plan", "correct": "✏️ Correct", "reread": "🔄 Re-read now", "vision": "👁 Vision"}
+
+
+def private() -> SimpleNamespace | None:
+    """The private package's vision modules (Track A API), or None when it is not installed here."""
+    try:
+        from atp_private.amw_vision import live as plive
+        from atp_private.amw_vision import run as prun
+        from atp_private.amw_vision import telegram as ptg
+    except ImportError:
+        return None
+    return SimpleNamespace(run=prun, live=plive, tg=ptg)
+
+
+# ------------------------------------------------------------------ who / where
+async def owner(session: Any) -> tuple[int, Any] | None:
+    """(owner tenant id, owner user) while the flag is ON for the owner's organisation; else None."""
+    from app.db.models import User
+    from app.platform import live_owner, phase0_lock
+    from app.platform.controls import flag_enabled
+    tid = await phase0_lock.owner_tenant_id(session)
+    if tid is None:
+        return None
+    user = await session.get(User, live_owner.owner_user_id())
+    if not live_owner.is_owner(user) or not await flag_enabled(session, FLAG, tid):
+        return None
+    return tid, user
+
+
+async def telegram_target(session: Any, tenant_id: int) -> tuple[str, str] | None:
+    """(bot token, the owner's own chat id) of the organisation's Telegram bot; never another chat."""
+    from app.alerts.channels import decrypt_config
+    from app.telegram_inbound.service import telegram_channel
+    rec = await telegram_channel(session, tenant_id)
+    if rec is None or not rec.enabled:
+        return None
+    cfg = decrypt_config(rec)
+    token, chat = getattr(cfg, "bot_token", None), getattr(cfg, "chat_id", None)
+    return (str(token), str(chat)) if token and chat else None
+
+
+async def owner_adapter(session: Any, tenant_id: int, now: datetime) -> Any:
+    from app.brokers.token_lifecycle import build_adapter
+    from app.market_lake.intraday_history import owner_session
+    got = await owner_session(session, tenant_id, now)
+    return build_adapter(got[1]) if got is not None else None
+
+
+def _http_send(fn: Callable, *args: Any, **kw: Any) -> Any:
+    import httpx
+    with httpx.Client(timeout=120) as http:
+        return fn(http, *args, **kw)
+
+
+async def send(fn: Callable, *args: Any, **kw: Any) -> Any:
+    """A Track A telegram function (synchronous, `http` first) in a thread; a failed send is logged, never raised."""
+    try:
+        return await asyncio.to_thread(_http_send, fn, *args, **kw)
+    except Exception:  # noqa: BLE001 - a Telegram problem never stops the loop
+        logger.exception("vision live: Telegram send failed")
+        return {"ok": False}
+
+
+async def keyboard(session: Any, tenant_id: int, plan_id: str | None, chat_id: str, kinds: tuple[str, ...], now: datetime) -> dict:
+    """reply_markup with one one-time button per kind (one row)."""
+    row = [{"text": BUTTONS[k], "callback_data": await S.mint_button(session, tenant_id, k, plan_id, chat_id, now)} for k in kinds]
+    return {"inline_keyboard": [row]}
+
+
+async def label(session: Any, now: datetime) -> str:
+    """VISION LIVE TEST during the first TEST_SESSIONS IST days with a message, VISION LIVE after."""
+    got = await S.get(session, "live_days")
+    days = [str(d) for d in got] if isinstance(got, list) else []
+    today = W.ist(now).date().isoformat()
+    if today not in days:
+        days.append(today)
+        await S.put(session, "live_days", days[-10:])
+    return LABEL_TEST if days.index(today) < TEST_SESSIONS else LABEL
+
+
+# ------------------------------------------------------------------ the watcher tick
+async def tick(session_factory: Callable, now: datetime | None = None) -> str | None:
+    """One watcher step. Returns what it did (None when the flag is off / no owner)."""
+    from app.market_data.calendar import MARKET_CLOSE, family_holidays, is_trading_day, session_status
+    now = now or datetime.now(UTC)
+    async with session_factory() as s:
+        who = await owner(s)
+        if who is None:
+            return None
+        tid, _ = who
+        hol = await family_holidays(s, "NSE")
+        today = W.ist(now).date()
+        w = await S.get(s, "watch") or {}
+        if session_status(now, hol, "NSE").is_open:
+            done = await _watch(s, tid, now, w)
+            await s.commit()
+            return done
+        if is_trading_day(today, hol) and W.ist(now).time() >= MARKET_CLOSE and w.get("close_day") != today.isoformat():
+            plan = await S.current_plan(s)
+            await S.enqueue(s, "FULL", trigger="after the close", event=None, plan_id=(plan or {}).get("id"), now=now,
+                            then_total=True)
+            await S.put(s, "watch", {**w, "close_day": today.isoformat()})
+            await s.commit()
+            return "close FULL queued"
+    return "idle"
+
+
+async def _watch(s: Any, tid: int, now: datetime, w: dict) -> str:
+    plan = await S.current_plan(s)
+    if plan is None or plan.get("status") == S.BROKEN or not plan.get("levels"):
+        return "no plan to watch"
+    adapter = await owner_adapter(s, tid, now)
+    if adapter is None:
+        return "no broker session"
+    try:
+        raw = await adapter.get_intraday_candles(SPOT[0], SPOT[1], "1min")
+        bars = [W.bar_dict(b) for b in raw or []]
+    except Exception as exc:  # noqa: BLE001 - no bars this minute; the next tick tries again
+        logger.info("vision live: NIFTY 1-minute bars not available (%s)", exc.__class__.__name__)
+        bars = []
+    today = W.ist(now).date()
+    bars = [b for b in bars if b["t"].date() == today]
+    try:
+        ltp = float(await adapter.get_ltp_for_symbol(*SPOT))
+    except Exception:  # noqa: BLE001
+        ltp = bars[-1]["close"] if bars else None
+    first_tick = w.get("gap_day") != today.isoformat() and bool(bars)
+    prev = w.get("last_price") if w.get("last_day") and w.get("last_day") != today.isoformat() else None
+    prev = prev if prev is not None else plan.get("ref_close")
+    evs = W.events(plan, bars_1m=bars, ltp=ltp, now=now, prev_close=prev, first_tick=first_tick)
+    w = {**(await S.get(s, "watch") or {}), "last_price": ltp if ltp is not None else w.get("last_price"),
+         "last_day": today.isoformat()}
+    if first_tick:
+        w["gap_day"] = today.isoformat()
+    await S.put(s, "watch", w)
+    for ev in evs:
+        if ev["event"] in ("b", "d"):
+            if await S.mark_broken(s, plan["id"], ev["event"], ev["kind"], ev["level"], now):
+                await s.commit()
+                await _broken_note(s, tid, plan, ev, now)
+        elif await S.mark_fired(s, plan["id"], ev["event"]):
+            await S.enqueue(s, "CHECK", trigger=ev["text"], event=ev["event"], plan_id=plan["id"], now=now)
+    return ",".join(e["event"] for e in evs) or "watching"
+
+
+async def _broken_note(s: Any, tid: int, plan: dict, ev: dict, now: datetime) -> None:
+    P, target = private(), await telegram_target(s, tid)
+    if P is None or target is None:
+        return
+    token, chat = target
+    lab = await label(s, now)
+    text = P.tg.broken_text(ev["kind"], ev["level"], ev["close"], label=lab)
+    kb = await keyboard(s, tid, plan["id"], chat, ("reread", "vision"), now)
+    await s.commit()
+    await send(P.tg.send_note, token, chat, text, keyboard=kb)
+
+
+# ------------------------------------------------------------------ the reads
+def read_settings(P: SimpleNamespace, ls: S.LiveSettings) -> Any:
+    """run.Settings with the owner's CHECK effort when he set one (the package's default otherwise)."""
+    base = P.run.Settings()
+    if ls.effort_check:
+        try:
+            return dataclasses.replace(base, effort_check=ls.effort_check)
+        except (TypeError, ValueError):
+            logger.info("vision live: this private package has no effort_check setting - its default is used")
+    return base
+
+
+async def _meter(s: Any, user: Any, mode: str, trigger: str, res: dict) -> None:
+    """The read against the owner's own key caps (llm_calls, billed_to_user_key). FULL / REVISE rows are `amw_vision`
+    (the Conclusion panel's vision reading), CHECK rows `amw_vision_check`."""
+    import json
+
+    from app.ai.metering import log_call
+    from app.ai.providers import Completion
+    if not res.get("calls"):
+        return
+    u = res.get("usage") or {}
+    result = Completion(text="", input_tokens=u.get("input_tokens", 0), output_tokens=u.get("output_tokens", 0),
+                        cache_read_tokens=u.get("cache_read", 0), cache_write_tokens=u.get("cache_write", 0),
+                        model=res.get("model") or "", provider=PROVIDER)
+    await log_call(s, tenant_id=user.tenant_id, user_id=user.id, feature=FEATURE[mode], provider=PROVIDER,
+                   model=res.get("model") or "", prompt_version=res.get("prompt_version"),
+                   system=f"amw vision prompt {res.get('prompt_version')}", user=f"{INSTRUMENT} {mode} {trigger}"[:200],
+                   response=json.dumps(res.get("json"), ensure_ascii=False) if res.get("json") is not None else None,
+                   status="ok" if res.get("ok") else f"error: {res.get('note') or res.get('status')}"[:300],
+                   result=result, cost_usd=float(res.get("cost_usd") or 0.0), billed_to_user_key=True)
+
+
+async def _trade_block(s: Any, user: Any, adapter: Any, vs: Any, t: str, now: datetime, vix: float | None) -> dict:
+    """A trade instrument's last price and chain with its volatility facts (as the proof run); a missing part is None."""
+    from app.amw_vision import supply as D
+    today = W.ist(now).date()
+    cd, _ = await D.chain(s, adapter, t, vs.rule_for(t), today)
+    daily: list = []
+    if cd is not None:
+        try:
+            got, _, _ = await D.candles(s, user, adapter, t, now)
+            daily = got.get("1d") or []
+        except Exception:  # noqa: BLE001 - its daily bars only feed HV ("not given" without them)
+            await s.rollback()
+    cd = await D.with_vol(s, adapter, user.tenant_id, t, cd, daily, now, vix)
+    return {"instrument": t, "last_price": (cd or {}).get("underlying_ltp"), "chain": cd}
+
+
+async def build_data(s: Any, user: Any, adapter: Any, vs: Any, candles: dict, mode: str, plan: dict | None,
+                     now: datetime) -> tuple[dict, dict]:
+    """(data for run.read, {instrument: chain}) - FULL / REVISE: no chain; CHECK: NIFTY + trade chains, vol facts."""
+    from app.amw_a1.chart import stored_settings
+    from app.amw_vision import supply as D
+    from app.me.trade_settings import saved_values
+    from app.workers.amw_a1_bot import bot_values
+    raw = await stored_settings(s, user.tenant_id) or {}
+    settings = D.owner_settings(await saved_values(user, s), bot_values(raw), vs.method)
+    last = (candles.get(D.TRADING_TF) or [{}])[-1].get("close")
+    data: dict = {"chain": None, "settings": settings, "horizon": D.horizon(vs), "track": await D.track_items(s, INSTRUMENT),
+                  "read_last": last, "trades": []}
+    chains: dict = {}
+    if mode == "CHECK":
+        vix = await D.india_vix(adapter)
+        cd, _ = await D.chain(s, adapter, INSTRUMENT, vs.rule_for(INSTRUMENT), W.ist(now).date())
+        cd = await D.with_vol(s, adapter, user.tenant_id, INSTRUMENT, cd, candles.get("1d") or [], now, vix)
+        chains[INSTRUMENT] = cd
+        for t in [x for x in vs.trades if x != INSTRUMENT]:
+            try:
+                b = await _trade_block(s, user, adapter, vs, t, now, vix)
+            except Exception as exc:  # noqa: BLE001 - a missing trade instrument is "not given"; the read goes on
+                await s.rollback()
+                logger.info("vision live: trade instrument %s not available (%s)", t, exc.__class__.__name__)
+                b = {"instrument": t, "last_price": None, "chain": None}
+            data["trades"].append(b)
+            chains[t] = b["chain"]
+        data["chain"] = cd
+        data["read_last"] = (cd or {}).get("underlying_ltp") or last
+    return data, chains
+
+
+CHECK_DROP = ("draw", "report_mr")      # Track A: the plan handed to CHECK without its drawing and report (cost)
+
+
+def trim_plan(obj: Any) -> Any:
+    return {k: v for k, v in obj.items() if k not in CHECK_DROP} if isinstance(obj, dict) else obj
+
+
+async def margins_for(s: Any, adapter: Any, res: dict, chains: dict, settings_lots: Any) -> dict:
+    """The broker's basket margin of each option block of the answer (data only; nothing is placed), as the proof run."""
+    from app.amw_vision import supply as D
+    out: dict = {}
+    for i, p in enumerate(((res.get("json") or {}).get("q") or {}).get("plans") or []):
+        opts = [(INSTRUMENT, i, p.get("option") or {})]
+        opts += [(t, f"{i}:{t}", ((p.get("options") or {}).get(t) or {})) for t in chains if t != INSTRUMENT]
+        for ti, key, o in opts:
+            cd = chains.get(ti)
+            if not cd or not isinstance(o, dict) or not o.get("legs"):
+                continue
+            lots = o.get("lots") if isinstance(o.get("lots"), int) else (settings_lots or 1)
+            out[key] = await D.margin(s, adapter, ti, D.as_date(cd.get("expiry")), o.get("legs") or [], int(lots), cd.get("lot_size"))
+    return out
+
+
+async def run_job(session_factory: Callable, key: str, job: dict, now: datetime | None = None) -> str:
+    """Runs one queued read end to end. Returns its final status (done | capped | skipped | failed)."""
+    from app.ai import byok
+    from app.amw_a1.chart import stored_settings
+    from app.amw_vision import supply as D
+    from app.amw_vision.proof import _context
+    now = now or datetime.now(UTC)
+    mode = str(job.get("mode") or "").upper()
+    trigger = str(job.get("trigger") or "")
+    P = private()
+    async with session_factory() as s:
+        who = await owner(s)
+        target = await telegram_target(s, who[0]) if who else None
+        if who is None or target is None or P is None or mode not in S.MODES:
+            why = "flag off / no owner" if who is None else ("no Telegram chat" if target is None else
+                                                              ("private package not installed" if P is None else "unknown mode"))
+            await S.finish(s, key, "skipped", why)
+            await s.commit()
+            return "skipped"
+        tid, _ = who
+        token, chat = target
+        raw = await stored_settings(s, tid) or {}
+        vs, ls = D.parse_vision(raw), S.parse_live(raw)
+        today = W.ist(now).date()
+        day = await S.day(s, today)
+
+        async def note(text: str, status: str, kinds: tuple[str, ...] = ()) -> str:
+            kb = await keyboard(s, tid, (plan or {}).get("id"), chat, kinds, now) if kinds else None
+            await S.finish(s, key, status, text)
+            await s.commit()
+            await send(P.tg.send_note, token, chat, text, keyboard=kb)
+            if job.get("then_total"):
+                await total_line(s, P, token, chat, today, ls)
+            return status
+
+        plan = await S.current_plan(s)
+        if S.over_cap(day["used"], ls.caps, mode):
+            return await note(f"Daily cap reached: {mode} {day['used'][mode]}/{ls.caps.get(mode, 0)} - this {mode} read did not "
+                              f"run ({trigger}).", "capped")
+        if mode in ("REVISE", "CHECK") and plan is None:
+            return await note(f"No plan yet - the {mode} read did not run; a FULL read runs after the close.", "skipped")
+        user, adapter, client, problem = await _context(s, now)
+        if problem:
+            return await note(f"Vision {mode} read did not run: {problem}.", "skipped")
+        allowed, why = await byok.byok_allowed(s, user.id, PROVIDER, now=now, estimate_usd=EST_READ_USD)
+        if not allowed:
+            return await note(f"Vision {mode} read did not run: {why}.", "skipped")
+        candles, as_of, notes = await D.candles(s, user, adapter, INSTRUMENT, now)
+        if not candles:
+            return await note(f"Vision {mode} read did not run: no closed NIFTY bars ({'; '.join(notes[:2])}).", "skipped")
+        data, chains = await build_data(s, user, adapter, vs, candles, mode, plan, now)
+        corr = await S.correction(s, job.get("correction")) if mode == "REVISE" else None
+        hist = await S.history(s)
+        kw: dict = {"client": client, "settings": read_settings(P, ls), "data": data, "mode": mode,
+                    "history": hist, "typical_move": ls.typical_move}
+        if mode in ("REVISE", "CHECK"):
+            kw["plan"] = trim_plan(plan.get("json")) if mode == "CHECK" else plan.get("json")
+        if mode == "CHECK":
+            kw["plan_status"] = S.check_status(plan)
+        if mode == "REVISE":
+            kw["correction"] = corr
+        await s.commit()                                    # no transaction held open through a read of several minutes
+        res = await asyncio.to_thread(P.run.read, INSTRUMENT, candles, as_of, **kw)
+        await _meter(s, user, mode, trigger, res)
+        day = await S.count_read(s, today, mode, float(res.get("cost_usd") or 0.0)) if res.get("calls") else day
+        cost_line = P.tg.cost_text(float(res.get("cost_usd") or 0.0), day["cost"], dict(day["used"]), dict(ls.caps))
+        lab = await label(s, now)
+        if not res.get("ok"):                        # Track A sends a failed read as its one-line note + cost line + keyboard
+            kb = await keyboard(s, tid, (plan or {}).get("id"), chat, ("vision",) if mode == "CHECK" else ("reread",), now)
+            await S.finish(s, key, "failed", str(res.get("note") or res.get("status") or "")[:200])
+            await s.commit()
+            if mode == "CHECK":
+                await send(P.tg.send_check, token, chat, res, plan_status=S.check_status(plan), trigger=trigger,
+                           cost_line=cost_line, label=lab, keyboard=kb, margins=None)
+            else:
+                await send(P.tg.send_read, token, chat, res, mode=mode, plan_status=S.NOT_REVIEWED, cost_line=cost_line,
+                           label=lab, keyboard=kb, margins=None)
+            if job.get("then_total"):
+                await total_line(s, P, token, chat, today, ls)
+            return "failed"
+        if mode in ("FULL", "REVISE"):
+            last = data.get("read_last")
+            plan = await S.save_plan(s, obj=res["json"], mode=mode, levels=P.live.plan_levels(res["json"]),
+                                     ref_close=float(last) if last is not None else None, now=now)
+            kb = await keyboard(s, tid, plan["id"], chat, ("approve", "correct"), now)
+            await S.finish(s, key, "done")
+            await s.commit()
+            await send(P.tg.send_read, token, chat, res, mode=mode, plan_status=S.NOT_REVIEWED, cost_line=cost_line,
+                       label=lab, keyboard=kb)
+        else:
+            margins = await margins_for(s, adapter, res, chains, data["settings"].get("lots"))
+            kb = await keyboard(s, tid, plan["id"], chat, ("approve", "correct", "vision"), now)
+            await S.finish(s, key, "done")
+            await s.commit()
+            await send(P.tg.send_check, token, chat, res, plan_status=S.check_status(plan), trigger=trigger,
+                       cost_line=cost_line, label=lab, keyboard=kb, margins=margins)
+        if job.get("then_total"):
+            await total_line(s, P, token, chat, today, ls)
+        return "done"
+
+
+async def total_line(s: Any, P: SimpleNamespace, token: str, chat: str, today: Any, ls: S.LiveSettings) -> None:
+    """The one daily cost total line, after the close."""
+    d = await S.day(s, today)
+    await send(P.tg.send_note, token, chat, f"Vision today: {d['reads']} reads, total ${d['cost']:.2f} · "
+                                            f"{S.caps_line(d['used'], ls.caps)}")
+
+
+async def drain(session_factory: Callable) -> int:
+    """Runs the queued reads one at a time until none is left. Returns how many ran."""
+    n = 0
+    while True:
+        async with session_factory() as s:
+            got = await S.claim_next(s)
+            await s.commit()
+        if got is None:
+            return n
+        key, job = got
+        try:
+            await run_job(session_factory, key, job)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - one failed read never stops the queue
+            logger.exception("vision live: %s read failed", job.get("mode"))
+            async with session_factory() as s:
+                await S.finish(s, key, "failed", f"{exc.__class__.__name__}"[:200])
+                await s.commit()
+        n += 1
+
+
+async def loop_forever(session_factory: Callable) -> None:
+    """The worker's background task: the watcher every TICK_SECONDS and a reader task that drains the queue."""
+    reader: asyncio.Task | None = None
+    recovered = False
+    while True:
+        if private() is None:               # the private package is not installed here: no database access at all
+            await asyncio.sleep(TICK_SECONDS)
+            continue
+        try:
+            if not recovered:
+                async with session_factory() as s:
+                    if await owner(s) is not None:
+                        await S.recover_and_prune(s, datetime.now(UTC))
+                        await s.commit()
+                        recovered = True
+            if recovered:
+                await tick(session_factory)
+                if reader is None or reader.done():
+                    reader = asyncio.get_running_loop().create_task(drain(session_factory))
+        except asyncio.CancelledError:
+            if reader is not None and not reader.done():
+                reader.cancel()
+            raise
+        except Exception:  # noqa: BLE001 - the vision never stops the worker
+            logger.exception("vision live step failed")
+        await asyncio.sleep(TICK_SECONDS)
+
+
+__all__ = ["FLAG", "private", "owner", "telegram_target", "tick", "run_job", "drain", "loop_forever", "keyboard", "label"]

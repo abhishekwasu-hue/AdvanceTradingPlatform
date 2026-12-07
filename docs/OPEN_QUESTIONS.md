@@ -198,6 +198,7 @@ RUN-Q2, RUN-Q3, RUN-Q4 answered by the owner on 14 Nov: moved to docs/archive/OP
 | OF-Q12 | OPT-FIT P3: the vision reading's direction (up / down) differs from the AMW A1 signal's side that triggers the bot | no structure is proposed; the bot's reason says so (a no-direction read is still proposed) | app/workers/amw_a1_bot.py _propose_structure | default (P3) |
 | OF-Q13 | OPT-FIT P3: which order shape a method structure is placed as | the executor's own strategy when the shape is the same (bull put / bear call spread, iron condor / butterfly, short / long straddle / strangle: its holding and exit rules apply); other several-leg structures as a custom leg set (payoff-priced; held intraday as the executor does today); one-leg structures through the single-option path | app/option_fit/order.py | default (P3) |
 | OF-Q14 | OPT-FIT P3: the bot's instrument "Option structure" with his approval mode "Place for me" | always a proposal: the entry trigger stays in his hand (order: "the owner's Approve tap places") | app/workers/amw_a1_bot.py | default (order) |
+| OF-Q15 | OPT-FIT P3: the bot set to Live with the instrument "Option structure" | still a proposal; his Approve places the legs on Paper, as every approval does today, and the card says "as a PAPER order" (LIVE-1 forbids a per-feature Live refusal; Live approval is P5) | app/workers/amw_a1_bot.py | default |
 
 ## AMW-P13: terminal chart declutter (5 Dec, ATP_ORDER_AMW_P13.md; waits for the G0 APPROVED)
 | ID | Question | Default | Where | Status |

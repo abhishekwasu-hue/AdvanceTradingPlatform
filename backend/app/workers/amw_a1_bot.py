@@ -339,7 +339,8 @@ async def _propose_structure(session: Any, key: str, signal: Any, user: Any, bot
                              exchange: str, now: datetime) -> dict[str, Any]:
     """OPT-FIT P3 (order 16): the bot's instrument "STRUCTURE" - the option structure the cross-check names (the vision's
     when it passes, else the method fit's first) on exactly its legs, as an ENTRY proposal: his Approve places it (the
-    entry trigger stays in his hand, whatever his approval mode). PAPER only until the LIVE approval (OF-Q1, P5)."""
+    entry trigger stays in his hand, whatever his approval mode). No per-feature mode gate (LIVE-1: the one switch
+    decides); an approval places its legs on Paper, as every approval does today, and the card says so (OF-Q15, P5)."""
     from app.execution import approval
     from app.instruments.contracts import ContractResolutionError
     from app.instruments.master import underlying_of
@@ -349,8 +350,6 @@ async def _propose_structure(session: Any, key: str, signal: Any, user: Any, bot
     tenant_id = int(user.tenant_id)
     if not await flag_enabled(session, P.FLAG, tenant_id):
         return _outcome(NO_ENTRY, "Option structures are not switched on for your organisation", now)
-    if mode != "PAPER":
-        return _outcome(NO_ENTRY, "An option structure is approved on Paper only for now (Live approval is not built yet)", now)
     name = underlying_of(signal.symbol)                              # "NIFTY 50" -> "NIFTY": the chain / master name
     got = await P.compute(session, tenant_id, name, now)
     if isinstance(got, str):

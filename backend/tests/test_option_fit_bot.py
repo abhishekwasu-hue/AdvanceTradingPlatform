@@ -163,14 +163,14 @@ def test_a_one_leg_structure_goes_the_single_option_path(monkeypatch):
     assert trade.symbol == "NIFTY 24400 PE 01 OCT 26" and trade.instrument_kind == "OPTION" and trade.quantity == 75
 
 
-@pytest.mark.parametrize("case", ["flag_off", "live", "direction", "nothing_fits", "missing"])
+@pytest.mark.parametrize("case", ["flag_off", "direction", "nothing_fits", "missing"])
 def test_structure_proposes_nothing_and_says_why(monkeypatch, case):
     got = {"direction": _computed([BULL_PUT], "Bull Put Spread", direction="down"),
            "nothing_fits": P.Computed(symbol="NIFTY", result={"view": {"direction": "up"}, "structures": [],
                                                               "left_out": [{"structure": "all", "reason": "no direction decided"}]},
                                       cross={"approve_structure": None}, chain={}, stored_at=None),
            "missing": "answer"}.get(case, _computed([BULL_PUT], "Bull Put Spread"))
-    tenant_id, user_id, token = _seed(monkeypatch, instrument=B.STRUCTURE, lots=1, mode="LIVE" if case == "live" else "PAPER")
+    tenant_id, user_id, token = _seed(monkeypatch, instrument=B.STRUCTURE, lots=1, mode="PAPER")
     _own_settings(token)
     if case != "flag_off":
         _set_flag(P.FLAG, tenant_id)
@@ -178,10 +178,23 @@ def test_structure_proposes_nothing_and_says_why(monkeypatch, case):
     report, _ = _due(Double(), at(D1, 10, 0, 10), quote=_FnoBroker(premium=120.0))
     [handled] = report.handled
     assert handled["status"] == B.NO_ENTRY, handled
-    words = {"flag_off": "not switched on", "live": "Paper only", "direction": "differs from this signal",
+    words = {"flag_off": "not switched on", "direction": "differs from this signal",
              "nothing_fits": "No structure fits now: no direction decided", "missing": P.NOTES["answer"]}[case]
     assert words in handled["reason"]
     assert _rows(AiActionRecord, tenant_id=tenant_id) == [] and _rows(OrderRecord, tenant_id=tenant_id) == []
+
+
+def test_structure_on_a_live_bot_is_still_a_proposal_its_card_says_paper(monkeypatch):
+    """LIVE-1: no per-feature mode refusal; the proposal is made and its card says the legs are placed on Paper."""
+    tenant_id, user_id, token = _seed(monkeypatch, instrument=B.STRUCTURE, lots=1, mode="LIVE")
+    _own_settings(token)
+    _set_flag(P.FLAG, tenant_id)
+    _stub_fit(monkeypatch, _computed([BULL_PUT], "Bull Put Spread"))
+    report, _ = _due(Double(), at(D1, 10, 0, 10), quote=_FnoBroker(premium=120.0))
+    [handled] = report.handled
+    assert handled["status"] == B.PROPOSED, handled
+    [action] = _rows(AiActionRecord, tenant_id=tenant_id)
+    assert "as a PAPER order" in action.reason and _rows(OrderRecord, tenant_id=tenant_id) == []
 
 
 # --- the pure parts --------------------------------------------------------------------------------------------------------

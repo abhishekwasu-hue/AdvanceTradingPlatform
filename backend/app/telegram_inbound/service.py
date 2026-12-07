@@ -312,7 +312,7 @@ def _details_sig(action: AiActionRecord) -> str:
     return _signature(action.tenant_id, action.id, "details", "details")[:16]
 
 
-def _fit_of(action: AiActionRecord) -> Optional[dict]:
+def _fit_of(action: AiActionRecord) -> dict | None:
     try:
         structure = json.loads(action.evidence_json or "{}").get("structure") or {}
     except ValueError:
@@ -321,7 +321,7 @@ def _fit_of(action: AiActionRecord) -> Optional[dict]:
     return fit if isinstance(fit, dict) else None
 
 
-def details_button(action: AiActionRecord) -> Optional[dict]:
+def details_button(action: AiActionRecord) -> dict | None:
     """OPT-FIT P3b: the Details button of an option structure proposal (None for any other proposal)."""
     if _fit_of(action) is None:
         return None
@@ -342,7 +342,7 @@ def details_text(action: AiActionRecord) -> str:
     return "\n".join(line for line in out if line.strip())
 
 
-async def details_from_callback(session: AsyncSession, tenant: Tenant, data: str) -> Optional[str]:
+async def details_from_callback(session: AsyncSession, tenant: Tenant, data: str) -> str | None:
     """The Details text for a signed `pd:` button of this organisation's proposal, else None (a forged or foreign one)."""
     try:
         action_id, sig = data[len(DETAILS_PREFIX):].split(":", 1)

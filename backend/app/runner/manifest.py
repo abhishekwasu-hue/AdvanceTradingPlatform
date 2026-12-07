@@ -105,6 +105,9 @@ KNOWN_EDGES: dict[tuple[str, str, str], str] = {
     ("app.execution.approval", "app.ai.monitor", "lazy"): "approval-only mode: settles an overdue proposal (approval.py:472).",
     ("app.execution.approval", "app.ai.worker_bridge", "lazy"):
         "approval-only mode: re-quote / exit-now price lookup (approval.py:512, 779, 854); not on the automatic path.",
+    ("app.execution.approval", "app.workers.amw_a1_bot", "lazy"):
+        "approval-only mode: an approved AMW A1 bot proposal reads the bot's current settings (approval.py:448); the bot "
+        "runs on the server only, so a runner never holds such a proposal.",
     ("app.platform.controls", "app.engine_provider", "lazy"):
         "engine_missing_flags (controls.py:789): the admin flag list and /api/system/features only, never the entry path "
         "(the S1 spike shows it is not loaded). S6: the runner image leaves the package out; that function then needs "

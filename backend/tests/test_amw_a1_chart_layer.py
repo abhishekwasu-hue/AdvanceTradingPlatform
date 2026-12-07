@@ -8,6 +8,7 @@
 * The request is built for the asking user (his own bars): the build sees his user.
 A synthetic provider double only - public CI never needs atp-private. Nothing here places, blocks or changes an order.
 """
+import dataclasses
 import json
 from datetime import UTC, datetime, timedelta
 
@@ -361,7 +362,7 @@ def test_the_reading_of_the_charts_own_timeframe_only_as_plain_json(org, monkeyp
         "key_lows": [{"at": "2026-11-02T04:05:00Z", "price": 100.0}],
         "context": {"timeframe": "1d", "pattern": "zigzag", "leg": "B"},
         "pending": None, "next_note": None, "area": None, "unresolved": None,
-        "count_invalidation": None, "move": None}                        # "sell below 104" fails the word check
+        "count_invalidation": None, "move": None, "move_points": []}                      # "sell below 104" fails the word check
     AC.cache_clear()
     assert _layer(a, tf="1h")["reading"]["labels"] == [{"at": "2026-11-02T04:00:00Z", "price": 90.0, "label": "A", "degree": 0}]
     AC.cache_clear()
@@ -435,3 +436,14 @@ def test_the_reading_carries_its_trend_side_area_and_unverified_status():
     assert out["reasons"] == ["origin_not_visible", "leg_unchecked"]
     assert out["area"] == {"side": "supply", "low": 101.0, "high": 103.5}
     assert AC.reading_json(READING_1H)["area"] is None
+
+
+def test_the_new_move_points_go_to_the_chart_whole_or_not_at_all():
+    """Owner G0 round 6 fix 2: the new move's pivots reach the chart as plain labels; one failing the word check drops them all."""
+    t = datetime(2026, 11, 2, 4, 0, tzinfo=UTC)
+    pts = (c.CountLabel(at=t, price=101.0, label="1", degree=1), c.CountLabel(at=t, price=99.5, label="2", degree=1))
+    r = c.ChartReading(timeframe="1h", status="PRIMARY", trend="up", move_direction="up", move_wave="3", move_points=pts)
+    assert AC.reading_json(r)["move_points"] == [{"at": "2026-11-02T04:00:00Z", "price": 101.0, "label": "1"},
+                                                 {"at": "2026-11-02T04:00:00Z", "price": 99.5, "label": "2"}]
+    bad = dataclasses.replace(r, move_points=(pts[0], c.CountLabel(at=t, price=99.5, label="sell", degree=1)))
+    assert AC.reading_json(bad)["move_points"] == []

@@ -208,7 +208,10 @@ def reading_json(r: Any) -> dict[str, Any]:
             "count_invalidation": _num(getattr(r, "count_invalidation", None)),
             "move": ({"direction": r.move_direction, "wave": _text(r.move_wave), "pattern": _text(r.move_pattern),
                       "timeframe": r.move_timeframe, "legs": [x for x in (_text(n) for n in r.move_legs) if x]}
-                     if getattr(r, "move_wave", None) else None)}
+                     if getattr(r, "move_wave", None) else None),
+            # G0 round 6 fix 2: the new move's pivots - whole or none (a label that fails the word check drops them all)
+            "move_points": ([{"at": _iso(x.at), "price": float(x.price), "label": x.label} for x in r.move_points]
+                            if all(_text(x.label) for x in getattr(r, "move_points", ())) else [])}
 
 
 def reading_of(result: Any, tf: str) -> dict[str, Any] | None:

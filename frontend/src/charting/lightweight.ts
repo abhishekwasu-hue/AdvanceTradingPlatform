@@ -145,6 +145,7 @@ export class LightweightEngine implements ChartEngine {
         return { x1: x1 - h, x2: x2 + h };
       },
       bodies: () => this.bodies(width, half()),
+      ranges: () => this.ranges(width, half()),
     };
   }
 
@@ -160,6 +161,25 @@ export class LightweightEngine implements ChartEngine {
       const o = d?.open ?? d?.value, c = d?.close ?? d?.value;
       if (o == null || c == null) continue;
       const x = scale.logicalToCoordinate(i), y1 = this.candles.priceToCoordinate(Math.max(o, c)), y2 = this.candles.priceToCoordinate(Math.min(o, c));
+      if (x == null || y1 == null || y2 == null) continue;
+      const w = Math.max(1, half * 1.6);
+      out.push({ x: x - w / 2, y: Math.min(y1, y2), w, h: Math.max(1, Math.abs(y2 - y1)) });
+    }
+    return out;
+  }
+
+  /** G0 round 6 fix 5: the candles' high-low rectangles on the pane (pixels, wicks included) - 80 % of the bar spacing wide. */
+  private ranges(width: number, half: number): Rect[] {
+    const scale = this.chart.timeScale();
+    const data = this.candles.data() as readonly { high?: number; low?: number; value?: number }[];
+    const from = Math.max(0, Math.floor(scale.coordinateToLogical(0) ?? 0));
+    const to = Math.min(data.length - 1, Math.ceil(scale.coordinateToLogical(width) ?? data.length - 1));
+    const out: Rect[] = [];
+    for (let i = from; i <= to; i += 1) {
+      const d = data[i];
+      const hi = d?.high ?? d?.value, lo = d?.low ?? d?.value;
+      if (hi == null || lo == null) continue;
+      const x = scale.logicalToCoordinate(i), y1 = this.candles.priceToCoordinate(hi), y2 = this.candles.priceToCoordinate(lo);
       if (x == null || y1 == null || y2 == null) continue;
       const w = Math.max(1, half * 1.6);
       out.push({ x: x - w / 2, y: Math.min(y1, y2), w, h: Math.max(1, Math.abs(y2 - y1)) });

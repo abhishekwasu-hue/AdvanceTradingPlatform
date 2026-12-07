@@ -46,6 +46,8 @@ export interface AmwReading {
   count_invalidation?: number | null;
   /** Owner G0 round 5 fix 2: the move counted from the correction's end - its forming wave (Q2) and each leg (PR / TR). */
   move?: { direction: string | null; wave: string | null; pattern: string | null; timeframe: string | null; legs: string[] } | null;
+  /** Owner G0 round 6 fix 2: the new move's pivots on this chart (current degree), drawn whole or not at all. */
+  move_points?: { at: string; price: number; label: string }[];
 }
 
 export function isAmwReading(x: unknown): x is AmwReading {
@@ -63,6 +65,8 @@ export const AMW_POLICY = {
   phoneWidth: 480,
   /** TD3.2: no label text longer than this. */
   maxLabelChars: 18,
+  /** Owner G0 round 6 fix 4: a level's text keeps its price ("Invalid / Decides 22,180"). */
+  maxLevelChars: 26,
   /** The count's font: degree 0 a little larger than the chart's label size, degree 1 a little smaller. */
   degree0Scale: 1.15,
   degree1Scale: 0.92,
@@ -89,7 +93,9 @@ export type AmwPolicy = typeof AMW_POLICY;
 
 /** TD3.1 drop order: the lower tier goes first; degree-0 wave labels (and the chart's own last price) never. */
 export const TIER = { extra: 0, history: 0, sweep: 1, structure: 2, degree1: 3, key: 3.5, core: 4, degree0: 5 } as const;
-export const DROP_ORDER: readonly number[] = [TIER.history, TIER.sweep, TIER.structure, TIER.degree1];
+/** Owner G0 round 6 fix 2: the key high / low tags go before the degree-1 tier on every screen - the new move's labels
+ * (degree 1) are part of the count and stay on the chart while it fits. */
+export const DROP_ORDER: readonly number[] = [TIER.history, TIER.sweep, TIER.structure, TIER.key, TIER.degree1];
 /** Owner G0 round 5 fix 4 (Q104): a phone keeps the degree-1 tier - the key high / low tags and the other secondary
  * text go first; a pattern stays whole or out (R9). */
 export const PHONE_DROP_ORDER: readonly number[] = [TIER.history, TIER.sweep, TIER.structure, TIER.key];
@@ -214,16 +220,22 @@ export function stripOf(r: AmwReading, zones: { above: AmwZone | null; below: Am
     const why = r.reasons.map((x) => UNVERIFIED_WHY[x]).filter(Boolean);
     parts.push(why.length ? `UNVERIFIED (${why.join(", ")})` : "UNVERIFIED");
   }
-  parts.push(r.status === "NONE" || !r.trend ? "Trend unclear" : r.trend === "range" ? "Range" : `Trend ${r.trend}`);
+  // owner G0 round 6 fix 3: a corrective new move after the completed correction - both directions stay open
+  const corrective = r.reasons.includes("new_move_corrective") && (r.trend === "up" || r.trend === "down");
+  parts.push(r.status === "NONE" || !r.trend ? "Trend unclear" : r.trend === "range" ? "Range"
+    : corrective ? `Trend ${r.trend} or ${r.trend === "up" ? "down" : "up"} (new move corrective)` : `Trend ${r.trend}`);
   const wave = waveText(r.wave);
   if (wave) parts.push(wave);
-  if (r.move?.wave && r.move.direction) parts.push(`New ${r.move.direction} move: wave ${r.move.wave}`);   // round 5 fix 2
+  if (r.move?.direction && r.reasons.includes("new_move_unreadable")) parts.push(`New ${r.move.direction} move not yet readable`);
+  else if (r.move?.wave && r.move.direction) parts.push(`New ${r.move.direction} move: wave ${r.move.wave}`);   // round 5 fix 2
   const area = [zones.above, zones.below].filter((z): z is AmwZone => !!z).map((z) => zoneText(z, price));
   if (area.length) parts.push(`Area ${area.join(" / ")}`);
   // owner G0 round 2b fix 4: "WAIT: zone visit" only when a zone is shown
   if (r.pending && (area.length || !/zone/i.test(r.pending))) parts.push(`WAIT: ${r.pending}`);
-  if (r.invalidation != null) parts.push(`Invalid ${price(r.invalidation)}`);
-  if (ambiguous && r.deciding_level != null) parts.push(`Decides ${price(r.deciding_level)}`);
+  // owner G0 round 6 fix 4: one "Invalid / Decides" when the plan invalidation is the deciding level
+  const same = ambiguous && r.invalidation != null && r.deciding_level != null && price(r.invalidation) === price(r.deciding_level);
+  if (r.invalidation != null) parts.push(`${same ? "Invalid / Decides" : "Invalid"} ${price(r.invalidation)}`);
+  if (ambiguous && r.deciding_level != null && !same) parts.push(`Decides ${price(r.deciding_level)}`);
   if (r.next.length) parts.push(`Next ${r.next.slice(0, 2).map(price).join("-")}`);
   else if (r.status !== "NONE" && r.trend) parts.push(NEXT_NOTE[r.next_note ?? "none"]);     // owner G0 round 2b fix 5
   const primary = r.wave?.pattern ?? r.larger?.pattern ?? null;
@@ -324,9 +336,23 @@ export function readingPlan(input: PlanInput): AmwPlan {
               position: side(l.t, l.price, guess), color: deg0 ? palette.wave : withAlpha(palette.wave, policy.degree1Alpha),
               scale: deg0 ? policy.degree0Scale : policy.degree1Scale, bold: true, pivot: pivot(l.t) });
     });
-    if (r.invalidation != null) plan.levels.push({ price: r.invalidation, color: palette.invalid, text: `Invalid ${price(r.invalidation)}`, tier: TIER.core });
+    // owner G0 round 6 fix 2: the new move's pivots (current degree, plain labels), the whole pattern or none of it
+    const mv = (r.move_points ?? []).map((m) => ({ ...m, t: at(m.at) }));
+    if (mv.length && mv.every((m) => Number.isFinite(m.t) && Date.parse(m.at) / 1000 >= times[0])) {
+      const start = all.filter((l) => l.t <= mv[0].t).sort((a, b) => b.t - a.t)[0]?.price;
+      mv.forEach((m, i) => {
+        const before = i > 0 ? mv[i - 1].price : start;
+        const pos = before != null ? (m.price >= before ? "above" : "below") : side(m.t, m.price, "above");
+        label({ text: m.label, tier: TIER.degree1, kind: "point", time: m.t, price: m.price, position: pos,
+                color: withAlpha(palette.wave, policy.degree1Alpha), scale: policy.degree1Scale, bold: true, pivot: pivot(m.t) });
+      });
+    }
+    // owner G0 round 6 fix 4: the plan invalidation that is also the deciding level is one line, "Invalid / Decides"
+    const same = r.status === "AMBIGUOUS" && r.invalidation != null && r.deciding_level != null
+      && price(r.invalidation) === price(r.deciding_level);
+    if (r.invalidation != null) plan.levels.push({ price: r.invalidation, color: palette.invalid, text: `${same ? "Invalid / Decides" : "Invalid"} ${price(r.invalidation)}`, tier: TIER.core });
     // AMBIGUOUS: the deciding level only - never the second label set
-    if (r.status === "AMBIGUOUS" && r.deciding_level != null) {
+    if (r.status === "AMBIGUOUS" && r.deciding_level != null && !same) {
       plan.levels.push({ price: r.deciding_level, color: palette.key, text: `Decides ${price(r.deciding_level)}`, tier: TIER.core });
     }
   }
@@ -473,6 +499,8 @@ export function placeLabels(labels: readonly PlanLabel[], c: Converters, policy:
     return [{ x: x1, y: Math.min(yh, yl), w: Math.max(1, x2 - x1), h: Math.max(1, Math.abs(yl - yh)) }];
   });
   const controls: readonly Rect[] = c.avoid ?? [];
+  // owner G0 round 6 fix 5: a right-edge level text (Next, area, Invalid) never sits over a candle (wicks included)
+  const candles: readonly Rect[] = c.ranges?.() ?? c.bodies?.() ?? [];
   const taken: Rect[] = [...controls];
   const out: PlacedLabel[] = [];
   /** Spots beyond the usual nudges: up / down on both sides of the pivot, then left of it. */
@@ -481,8 +509,12 @@ export function placeLabels(labels: readonly PlanLabel[], c: Converters, policy:
     for (let k = policy.nudgeSteps + 1; k <= 4 * policy.nudgeSteps; k += 1) {
       for (const dy of [-(policy.gap + h + k * step), policy.gap + k * step]) spots.push({ x: x - w / 2, y: y + dy, w, h });
     }
-    for (let j = 1; j <= 4 * policy.edgeShifts; j += 1) spots.push({ x: x - w / 2 - j * (w + policy.margin), y: y - h / 2, w, h });
-    return spots.map((r) => clampRect(r, c, policy.pad));
+    for (let j = 1; j <= 4 * policy.edgeShifts; j += 1) {
+      spots.push({ x: x - w / 2 - j * (w + policy.margin), y: y - h / 2, w, h }, { x: x - w / 2 + j * (w + policy.margin), y: y - h / 2, w, h });
+    }
+    // the nearest spot to the pivot first (owner G0 round 6: a label pushed off by a control stays close to its pivot)
+    const d = (r: Rect) => Math.hypot(r.x + r.w / 2 - x, r.y + r.h / 2 - y);
+    return spots.map((r) => clampRect(r, c, policy.pad)).sort((a, b) => d(a) - d(b));
   };
   const order = [...kept].sort((a, b) => b.tier - a.tier || (a.l.kind === "edge" ? 1 : 0) - (b.l.kind === "edge" ? 1 : 0) || a.l.time - b.l.time);
   for (const { l, x, y } of order) {
@@ -508,12 +540,16 @@ export function placeLabels(labels: readonly PlanLabel[], c: Converters, policy:
         cands.push({ x: x - w / 2, y: yk, w, h }, { x: x + policy.margin, y: yk, w, h }, { x: x - w - policy.margin, y: yk, w, h });
       }
     }
-    const clear = (r: Rect) => !taken.some((t) => overlaps(grow(r, policy.margin / 2), t)) && !pivots.some((p) => overlaps(r, p));
+    const clear = (r: Rect) => !taken.some((t) => overlaps(grow(r, policy.margin / 2), t)) && !pivots.some((p) => overlaps(r, p))
+      && (l.kind !== "edge" || !candles.some((p) => overlaps(r, p)));
     let rect: Rect | null = null;
     for (const cand of cands) {
       const r = clampRect(cand, c, policy.pad);
       if (clear(r)) { rect = r; break; }
     }
+    // fix 5: a right-edge text with no spot near its line clear of the candles is left out (its line and the strip
+    // still carry the level) - never drawn over candles
+    if (!rect && l.kind === "edge") continue;
     if (!rect) {
       // dropped (the budget's order already ran) - except a wave label: owner G0 round 4 fix 3, a pattern is drawn with
       // every leg label, so a degree-0 / degree-1 label takes its nearest spot that is clear of the chart's controls
@@ -566,7 +602,7 @@ export function readingShapes(plan: AmwPlan, c: Converters, policy: AmwPolicy = 
     const near = v.text.startsWith("Next ") ? levelLabels.find((l) => l.text.startsWith("Next ") && !l.text.includes("-")
       && Math.abs((c.y(l.price) ?? Infinity) - y) < fontPx(c) + 4) : undefined;
     if (near) { near.text = `${near.text}-${v.text.slice(5)}`; continue; }
-    levelLabels.push({ text: v.text.slice(0, policy.maxLabelChars), tier: v.tier, kind: "edge", time: 0, price: v.price, position: "above",
+    levelLabels.push({ text: v.text.slice(0, policy.maxLevelChars), tier: v.tier, kind: "edge", time: 0, price: v.price, position: "above",
                        color: v.color, scale: 1, bold: false });
   }
   for (const d of plan.dots) {

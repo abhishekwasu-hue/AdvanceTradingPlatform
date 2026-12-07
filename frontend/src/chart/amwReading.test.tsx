@@ -186,6 +186,50 @@ describe("AMW P13: zones, strip and words", () => {
       `New up move (impulse, 1 hour): 1 at ${price(950.5)}; 2 at ${price(920)} (PR 0.60 of 1, TR 0.50)`);
   });
 
+  it("owner G0 round 6 fixes 3-4: a corrective new move keeps both directions; one Invalid / Decides; a short move unreadable", () => {
+    const base: AmwReading = { ...READING, status: "AMBIGUOUS", trend: "up", invalidation: 900, deciding_level: 900,
+      wave: { label: "Y", state: "complete_or_extending", pattern: "double_three", b_pct: null },
+      move: { direction: "up", wave: "Y", pattern: "double_three", timeframe: "1h", legs: ["W at 950.00"] } };
+    const s = stripOf({ ...base, reasons: ["new_move_corrective"] }, { above: null, below: null }, price);
+    expect(s.text).toContain("Trend up or down (new move corrective)");
+    expect(s.text).toContain(`Invalid / Decides ${price(900)}`);
+    expect(s.text).not.toContain("· Decides");
+    const levels = plan({ ...base, reasons: ["new_move_corrective"] }).levels.map((l) => l.text);
+    expect(levels.filter((t) => t.includes(price(900)))).toEqual([`Invalid / Decides ${price(900)}`]);
+    // apart: two lines, as before
+    expect(plan({ ...base, deciding_level: 950 }).levels.map((l) => l.text)).toEqual(
+      expect.arrayContaining([`Invalid ${price(900)}`, `Decides ${price(950)}`]));
+    const short = stripOf({ ...base, status: "PRIMARY", reasons: ["new_move_unreadable"],
+      move: { direction: "up", wave: "2 (or B)", pattern: null, timeframe: "1h", legs: ["1 at 950.00"] } }, { above: null, below: null }, price);
+    expect(short.text).toContain("Trend up · Wave Y complete or extending · New up move not yet readable");
+  });
+
+  it("owner G0 round 6 fix 2: the new move's pivots are drawn (current degree), the whole pattern or none", () => {
+    const mv = [{ at: E(104), price: px(104) + 20, label: "1" }, { at: E(108), price: px(108) + 5, label: "2" },
+                { at: E(114), price: px(114) + 30, label: "3" }];
+    const r: AmwReading = { ...READING, move: { direction: "up", wave: "4", pattern: "impulse", timeframe: "1h", legs: [] }, move_points: mv };
+    const got = plan(r).labels.filter((l) => ["1", "2", "3"].includes(l.text));
+    expect(got.map((l) => [l.text, l.position, l.tier])).toEqual([["1", "above", TIER.degree1], ["2", "below", TIER.degree1],
+                                                                ["3", "above", TIER.degree1]]);
+    // a pivot before the chart's first bar: none of the pattern
+    const cut = plan({ ...r, move_points: [{ at: new Date((START - 3600) * 1000).toISOString(), price: 990, label: "1" }, ...mv.slice(1)] });
+    expect(cut.labels.some((l) => ["1", "2", "3"].includes(l.text))).toBe(false);
+  });
+
+  it("owner G0 round 6 fix 5: a right-edge level text never sits over a candle (wicks included)", () => {
+    const c = pane(300);
+    const y = c.y(941.2)!;
+    // a candle range across the right part of the pane at the Next line and its near neighbourhood
+    const wall = { x: c.width - 140, y: y - 30, w: 140, h: 60 };
+    const level: PlanLabel = { text: "Next 941", tier: TIER.core, kind: "edge", time: 0, price: 941.2, position: "above",
+      color: "#000", scale: 1, bold: false };
+    const placed = placeLabels([level], { ...c, ranges: () => [wall] });
+    expect(placed).toHaveLength(1);
+    expect(overlaps(placed[0].rect, wall)).toBe(false);
+    // no clear spot near its line: the text is left out rather than drawn over the candles
+    expect(placeLabels([level], { ...c, ranges: () => [{ x: 0, y: 0, w: c.width, h: c.height }] })).toEqual([]);
+  });
+
   it("two Next levels closer than one label height share one label; apart, each has its own", () => {
     const close = texts(readingShapes(plan({ ...READING, next: [941.2, 941.0] }), pane(1300)));
     expect(close).toContain(`Next ${price(941.2)}-${price(941.0)}`);
@@ -199,7 +243,9 @@ describe("AMW P13: zones, strip and words", () => {
       .map((tier) => ({ tier }));
     expect(PHONE_DROP_ORDER).toEqual([TIER.history, TIER.sweep, TIER.structure, TIER.key]);
     expect(withinBudget(items, 2, PHONE_DROP_ORDER).map((i) => i.tier)).toEqual([TIER.degree1, TIER.degree1, TIER.core, TIER.degree0]);
-    expect(withinBudget(items, 2).map((i) => i.tier)).toEqual([TIER.key, TIER.core, TIER.degree0]);   // desktop unchanged
+    // desktop (round 6 fix 2): the key tags go before degree 1 too; over budget degree 1 follows
+    expect(withinBudget(items, 4).map((i) => i.tier)).toEqual([TIER.degree1, TIER.degree1, TIER.core, TIER.degree0]);
+    expect(withinBudget(items, 2).map((i) => i.tier)).toEqual([TIER.core, TIER.degree0]);
     const phone = placeLabels(plan().labels, pane(300));
     expect(phone.map((p) => p.label.text)).toEqual(expect.arrayContaining(["i", "ii", "iii", "iv"]));
     expect(phone.some((p) => p.label.tier === TIER.key)).toBe(false);
@@ -299,9 +345,9 @@ describe("AMW P13: the declutter (TD3)", () => {
     expect(labelBudget(350)).toBe(3);
   });
 
-  it("drops whole tiers in order: zone history, sweeps, structure, degree-1; degree 0 and the core never", () => {
+  it("drops whole tiers in order: zone history, sweeps, structure, key tags, degree-1; degree 0 and the core never", () => {
     const items = [TIER.history, TIER.sweep, TIER.structure, TIER.degree1, TIER.core, TIER.degree0].map((tier) => ({ tier }));
-    expect(DROP_ORDER).toEqual([TIER.history, TIER.sweep, TIER.structure, TIER.degree1]);
+    expect(DROP_ORDER).toEqual([TIER.history, TIER.sweep, TIER.structure, TIER.key, TIER.degree1]);
     expect(withinBudget(items, 6).map((i) => i.tier)).toEqual(items.map((i) => i.tier));
     expect(withinBudget(items, 5).map((i) => i.tier)).toEqual([TIER.sweep, TIER.structure, TIER.degree1, TIER.core, TIER.degree0]);
     expect(withinBudget(items, 3).map((i) => i.tier)).toEqual([TIER.degree1, TIER.core, TIER.degree0]);

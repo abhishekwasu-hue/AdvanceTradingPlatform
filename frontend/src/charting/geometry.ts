@@ -28,6 +28,9 @@ export interface Converters {
   span?: (t: number, end: number) => { x1: number; x2: number } | null;
   /** M98 F3: the visible candles' body rectangles in pane pixels - a time-anchored band's label keeps clear of them. */
   bodies?: () => readonly Rect[];
+  /** G0 round 6 fix 5: the visible candles' whole high-low rectangles (wicks included) in pane pixels - a right-edge
+   * level label (Next, area, Invalid) keeps clear of them. Left out: `bodies`. */
+  ranges?: () => readonly Rect[];
   /** M98-P1 Q3: labels other layers paint on this pane (the candle-box names of a tap's highlight, `markLabelRects`):
    * a band label keeps clear of them, so the box names and the zone labels never overlap. */
   labelBlocks?: readonly Rect[];

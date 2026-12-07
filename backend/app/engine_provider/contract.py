@@ -324,7 +324,8 @@ WAVE_STATES = ("forming", "complete", "complete_or_extending")
 READING_REASONS = ("margin", "inval_side", "trend_mismatch", "target_passed", "complete_or_extending", "no_invalidation",
                    "inval_crossed", "y_not_beyond_w",          # G0 round 2b: a W-X-Y whose Y has not passed W
                    "origin_not_visible", "leg_unchecked", "leg_subdivision",   # G0 round 3 fixes 2 and 3
-                   "largest_unresolved")                       # G0 round 4 fix 2: the largest structure has a leg unread
+                   "largest_unresolved",                       # G0 round 4 fix 2: the largest structure has a leg unread
+                   "new_move_corrective", "new_move_unreadable")   # G0 round 6 fix 3: the new move's form (Q1 check)
 READING_AREA_SIDES = ("demand", "supply")   # G0 round 3 fix 4: the action area on the trend side only
 NEXT_NOTES = ("passed", "none")             # G0 round 2b fix 5: why there is no next level (every projection passed / none)
 COUNT_DEGREES = (0, 1)                      # 0 = the larger structure, 1 = the forming leg
@@ -334,6 +335,7 @@ MAX_KEY_POINTS = 2
 MAX_UNRESOLVED_LEGS = 5                     # G0 round 4 fix 2: the unresolved legs named in Details
 MAX_LEG_NOTE_CHARS = 60
 MAX_MOVE_LEGS = 5                          # G0 round 5 fix 2: the new move's legs named in Details
+MAX_MOVE_POINTS = 6                        # G0 round 6 fix 2: the new move's pivots drawn on the chart
 
 
 def _price(value: Any, what: str) -> None:
@@ -388,6 +390,7 @@ class ChartReading:
     read (its form, direction and one plain note per leg, e.g. "Leg B: 5 waves, needs 3"); it is not drawn.
     area_side / area_low / area_high: the action area on the trend side (READING_AREA_SIDES),
     all three or none. status "UNVERIFIED": a count is drawn but its origin or a leg could not be checked (reasons say which).
+    move_points: G0 round 6 fix 2 - the new move's pivots on this chart (current degree), drawn whole or not at all.
     count_invalidation: G0 round 5 fix 1 - when the panel shows the trade-side plan (Q1 opposite to a corrective wave),
     `invalidation` is the plan's (the correction's end) and this is the corrective count's own (Details only).
     move_*: G0 round 5 fix 2 - the move counted from that correction's end: its direction, forming wave ("4",
@@ -429,6 +432,7 @@ class ChartReading:
     move_pattern: str | None = None
     move_timeframe: str | None = None
     move_legs: tuple[str, ...] = ()
+    move_points: tuple[CountLabel, ...] = ()
 
     def __post_init__(self) -> None:
         _short(self.timeframe, "ChartReading.timeframe", 4)
@@ -443,6 +447,10 @@ class ChartReading:
             raise ContractViolation(f"ChartReading.move_legs holds at most {MAX_MOVE_LEGS} notes")
         for note in self.move_legs:
             _short(note, "ChartReading.move_legs", MAX_LEG_NOTE_CHARS)
+        if len(self.move_points) > MAX_MOVE_POINTS or any(not isinstance(p, CountLabel) for p in self.move_points):
+            raise ContractViolation(f"ChartReading.move_points holds at most {MAX_MOVE_POINTS} CountLabel")
+        if self.move_points and self.move_wave is None:
+            raise ContractViolation("ChartReading.move_points need the move (move_wave)")
         if self.unresolved_pattern is not None:
             _short(self.unresolved_pattern, "ChartReading.unresolved_pattern", 40)
         if self.unresolved_direction is not None and self.unresolved_direction not in LARGER_DIRECTIONS:

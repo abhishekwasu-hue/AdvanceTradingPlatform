@@ -24,7 +24,7 @@ const PAGE = {
   settings: { on: true, mode: "PAPER", instrument: null, lots: null, expiry_rule: null, option_position: null, strike_rule: null,
     strike_offset: null, premium_stop_pct: null, chart_exit: false },
   choices: {
-    mode: [["PAPER", "Paper"], ["LIVE", "Live"]], instrument: [["FUTURE", "Future"], ["OPTION", "Option"]],
+    mode: [["PAPER", "Paper"], ["LIVE", "Live"]], instrument: [["FUTURE", "Future"], ["OPTION", "Option"], ["STRUCTURE", "Option structure (you approve each one)"]],
     expiry_rule: [["NEAREST", "Nearest"], ["NEXT", "Next"], ["MONTHLY", "Monthly"]],
     option_position: [["BUY", "Bought"], ["WRITE", "Written (sold)"]],
     strike_rule: [["ATM", "At the money (ATM)"], ["ITM", "In the money"], ["OTM", "Out of the money"]],
@@ -150,5 +150,29 @@ test.describe("AMW A1 bot page 1440 desktop: actions", () => {
     await page.goto("/deployments");
     await page.waitForLoadState("networkidle");
     await expect(page.locator("[data-amw-bot-link]")).toHaveCount(0);
+  });
+});
+
+// OPT-FIT P4: "Exit at the reading's levels" shows only for an option structure, fits a phone and saves on / off.
+test.describe("AMW A1 bot page: exit at the reading's levels (390)", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+  test("only for an option structure; off by default; saved when switched on", async ({ page }) => {
+    const saved = await open(page, { theme: "dark", answer: { ...PAGE, settings: { ...PAGE.settings, instrument: "STRUCTURE" } } });
+    const row = page.locator("[data-field='chart_exit']");
+    await expect(row).toBeVisible();
+    await expect(row).toContainText("Exit at the reading's levels");
+    await expect(row.getByRole("switch")).toHaveAttribute("aria-checked", "false");
+    await row.getByRole("switch").click();
+    await noSideways(page);
+    await row.scrollIntoViewIfNeeded();
+    await proof(page, "chart-exit-390-dark");
+    await page.getByRole("button", { name: /^Save/ }).click();
+    await expect.poll(() => saved.length).toBe(1);
+    expect((saved[0] as { values: Record<string, unknown> }).values).toEqual({ chart_exit: true });
+  });
+
+  test("hidden for a future", async ({ page }) => {
+    await open(page, { answer: { ...PAGE, settings: { ...PAGE.settings, instrument: "FUTURE" } } });
+    await expect(page.locator("[data-field='chart_exit']")).toHaveCount(0);
   });
 });

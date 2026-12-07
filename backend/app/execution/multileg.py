@@ -25,7 +25,7 @@ import time
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -103,6 +103,7 @@ async def execute_structure(
     deployment_id: Optional[int] = None, risk_config: Optional[RiskConfig] = None, account_id: Optional[int] = None,
     underlying_exit: bool = False, holding: str | None = None,
     origin: str = approval_gate.ORIGIN_AUTOMATIC, approval_action_id: int | None = None,
+    chart_exits: dict[str, dict[str, Any]] | None = None,
 ) -> StructureResult:
     """M55 T2: `origin` / `approval_action_id` as on `execute_signal_for_user` - "approval" with the id of an APPROVED
     entry proposal (app/execution/approval.py::execute_entry) is the only way a structure passes approval-only mode;
@@ -326,6 +327,9 @@ async def execute_structure(
     group_meta.update({"lots": lots, "quantity": quantity, "underlying_symbol": structure.underlying_symbol, "ratios": ratios})
     if hold_margin is not None:
         group_meta["hold_margin"] = hold_margin     # M68 PR-5: what this held structure blocks (`_held_margin_blocked`)
+    if chart_exits:
+        # OPT-FIT P4: the reading's underlying levels the group also closes at, his switch (position_monitor reads them).
+        group_meta["chart_exits"] = chart_exits
     fills: Dict[str, Tuple[float, Optional[str]]] = {}
 
     from app.execution import smart_execution

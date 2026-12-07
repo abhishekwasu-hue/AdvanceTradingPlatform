@@ -221,6 +221,7 @@ class Computed:
     chain: Mapping[str, Any]
     stored_at: datetime | None
     scaled: str | None = None
+    levels: Any = None                  # P4: the reading's levels as used (invalidation, first projection; scaled)
 
 
 async def compute(session: AsyncSession, tenant_id: int, symbol: str, now: datetime) -> Computed | str:
@@ -268,7 +269,7 @@ async def compute(session: AsyncSession, tenant_id: int, symbol: str, now: datet
     plans = [p for p in ((answer.get("q") or {}).get("plans") or []) if isinstance(p, Mapping)]
     plan = plans[idx] if idx is not None and idx < len(plans) else None
     cross = C.cross_check(vision_option(plan, sym), res)
-    return Computed(symbol=sym, result=res, cross=cross, chain=cd or {}, stored_at=stored_at, scaled=scaled)
+    return Computed(symbol=sym, result=res, cross=cross, chain=cd or {}, stored_at=stored_at, scaled=scaled, levels=inp.levels)
 
 
 def note_for(key: str, symbol: str) -> str:

@@ -1,0 +1,46 @@
+# VISION LIVE - the AMW vision analyst on the owner's Telegram (flag `amw_vision`, owner only)
+
+Owner order: trade-data `handover/amw_ew/ATP_PRIORITY_vision_live_first.md`. Code: `backend/app/amw_vision/live.py`
+(worker loop, reads), `watcher.py` (events, code only), `live_store.py` (plan / caps / queue / buttons), `inbound.py`
+(Telegram buttons and replies). Information only: no order is placed, blocked or changed; PAPER untouched.
+
+**Migration: no** (all state is JSON rows in `runtime_counters`, name `amw_vision_live`).
+
+## What it does
+
+| When | What |
+|---|---|
+| Once after the close of a trading day | FULL read (NIFTY; 1D / 1h / 15m / 5m, no chain) -> album + Marathi report + [Approve plan] [Correct]; then one line with the day's total cost |
+| Market hours, every minute | Watcher on the current plan (approved or not reviewed): a / c -> CHECK read; b / d -> plan BROKEN + note with [Re-read now] |
+| [Approve plan] | Plan APPROVED (optional - without it the plan runs as NOT REVIEWED) |
+| [Correct] | The next text or photo (caption optional) within 30 min = the correction -> REVISE read; voice -> "Voice is not set up yet" |
+| [Re-read now] | FULL read |
+| [Vision] or `/vision` | CHECK read (event e) |
+| Every read | Daily caps checked first (FULL 1, REVISE 3, CHECK 4; button reads count); every message shows its cost |
+
+Events: a = the price enters a plan area; b = a closed 15m bar beyond the invalidation / deciding level; c = the first
+projection reached; d = the open gaps beyond a plan level. Each once per plan. No automatic FULL read intraday.
+The first 3 days with messages are labelled "VISION LIVE TEST".
+
+## Needs (already in place for the vision proof)
+
+- The private package (`ATP_PRIVATE_REF`, deploy key `~/.ssh/atp_private_ro`) - runbook 4d.
+- The private data read-only key and `ATP_TRADE_DATA_REPO` (as `atp.sh vision-proof`): the deploy copies its
+  `amw_vision` folder to `/opt/atp/amw-vision`, mounted read-only into the backend and the worker as `AMW_VISION_DIR`.
+- Settings -> AI: the owner's Anthropic key. Upstox connected (ATP's own app) for prices, bars and chains.
+- Settings -> Alerts -> Telegram: the bot with the owner's own chat; Telegram inbound on (flag `telegram_inbound`) and its
+  webhook registered, so the buttons reach ATP.
+
+## The owner's ONE block (replace `<REF>` with the atp-private merge commit sha)
+
+```sh
+su - atp -c "cd /opt/atp && (grep -q '^ATP_PRIVATE_REF=' .env && sed -i 's/^ATP_PRIVATE_REF=.*/ATP_PRIVATE_REF=<REF>/' .env || echo 'ATP_PRIVATE_REF=<REF>' >> .env) && nohup sh -c '/opt/atp/deploy/atp.sh deploy && /opt/atp/deploy/atp.sh health' > /tmp/atp-deploy.log 2>&1 &"
+```
+
+Then, when it has finished: `tail -n 15 /tmp/atp-deploy.log` (look for `vision prompts copied to /opt/atp/amw-vision`).
+
+After the deploy, in the app (the script never changes a flag): Admin -> Controls -> `amw_vision`: keep "everyone" OFF
+and add ONLY your own organisation. Telegram goes only to your own chat. To stop: remove your organisation again.
+
+Settings (optional; defaults shown), in the AMW A1 runner settings' `vision` block: `caps` {full 1, revise 3, check 4},
+`typical_move` "100-200", `effort_check` (empty = the package default), `correct_window_minutes` 30, `horizon_sessions` 2.

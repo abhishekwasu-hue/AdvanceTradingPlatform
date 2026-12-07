@@ -189,6 +189,9 @@ FLAG_INFO: Dict[str, FlagInfo] = {
     "amw_a1_bot_users": FlagInfo("AMW A1 bot for user organisations (PAPER only; needs the AMW A1 bot flag)", "trading",
                                  "its signals in the Signals inbox; its PAPER entries in Positions", ("amw_a1_bot",),
                                  "the private package on the server", "unfinished"),
+    "amw_vision": FlagInfo("AMW vision analyst on the owner's own Telegram chat (owner only; NIFTY plan, watcher events, CHECK reads; places no orders)",
+                           "trading", "nothing in the app: the plan and the CHECK messages go to the owner's Telegram chat", (),
+                           "the private package and the vision prompt folder on the server, the owner's AI key and broker session", "unfinished"),
     "option_fit": FlagInfo("Option structures fitted to the vision reading and your own settings, in the Terminal's Conclusion panel (the owner's organisation; places no orders)",
                            "trading", "an Option structures section in the Conclusion panel (NIFTY and SENSEX)", (),
                            "a stored vision reading and a broker session for the option chain", "unfinished"),
@@ -303,6 +306,7 @@ FLAG_GROUP: dict[str, str] = {
     "srv2_bot": "paper",
     "amw_a1_bot": "paper",
     "amw_a1_bot_users": "paper",
+    "amw_vision": "paper",
     "option_fit": "paper",
     "cost_meter": "paper",
     "broker_book": "paper",
@@ -460,6 +464,7 @@ FINISH: Dict[str, str] = {
     "copilot_watch": "M72 PR-7 (each user turns on his own alert types with his own numbers)",
     "ai_platform_key": "M72 PR-1b (owner's organisation only until each plan's budget and the daily cap are set)",
     "bot_vision_button": "BOT-VISION V1-V5 (docs/plans/BOT-VISION-PLAN.md; the owner turns it on)",
+    "amw_vision": "VISION LIVE (3 test sessions, then OPT-FIT: Approve = entry)",
     "option_fit": "OPT-FIT P3-P5 (Telegram approval, exits, LIVE path; docs/plans/OPT-FIT-V2-PLAN.md)",
 }
 KEEP_OFF: Dict[str, str] = {

@@ -117,6 +117,7 @@ EXCLUDED_REASONS: Dict[str, str] = {
     "srv2_bot": "Owner only: the owner's own 15M SRv2 bot (his method; needs the private package)",
     "amw_a1_bot": "ON by default for the owner's organisation only (owner 2 Dec, AMW-BOT); needs the private package",
     "amw_a1_bot_users": "Off until the owner decides (AMW-BOT-Q1: signals-not-advice / legal review first)",
+    "amw_vision": "Owner only: the vision analyst on the owner's own Telegram chat (needs the private package)",
     "option_fit": "The owner's organisation only; off until the owner decides (OPT-FIT)",
 }
 

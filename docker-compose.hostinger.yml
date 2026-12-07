@@ -78,11 +78,14 @@ services:
       # A1: the chart analysis engine (private package atp_private), when deploy/atp.sh has installed it; see `volumes`.
       PYTHONPATH: /opt/atp-private
       ATP_PRIVATE_VERSION: ${ATP_PRIVATE_VERSION:-none}
+      # VISION LIVE: the vision prompt folder (private data amw_vision) deploy/atp.sh copies to /opt/atp/amw-vision.
+      AMW_VISION_DIR: /amw_vision
     # A1 (docs/design/PRIVATE_PACKAGE.md §6): the private checkout deploy/atp.sh keeps at /opt/atp/private, read-only.
     # Never in an image; empty (engine "not installed") until the owner adds the deploy key and ATP_PRIVATE_REF. A changed
     # checkout changes ATP_PRIVATE_VERSION, so the next `up` recreates the backend and the worker on it.
     volumes:
       - ./private:/opt/atp-private:ro
+      - ./amw-vision:/amw_vision:ro
     deploy:
       resources:
         limits:
@@ -94,8 +97,10 @@ services:
       ATP_DEPLOYMENT_PHASE: ${ATP_DEPLOYMENT_PHASE:-phase0}     # the same mode as the API (see backend above)
       PYTHONPATH: /opt/atp-private                              # A1: the private package, as for the API above
       ATP_PRIVATE_VERSION: ${ATP_PRIVATE_VERSION:-none}
+      AMW_VISION_DIR: /amw_vision                               # VISION LIVE: the reads run here (as for the API above)
     volumes:
       - ./private:/opt/atp-private:ro
+      - ./amw-vision:/amw_vision:ro
     deploy:
       replicas: 1          # H-1: exactly one trading worker (ADR-0010); the Redis lock is the backstop, not the plan
       resources:

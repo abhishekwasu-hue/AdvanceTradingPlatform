@@ -1243,6 +1243,7 @@ cmd_deploy() {
   RESTORE_CHECKOUT="${prev:-$head_before}"
   run git -C "$ATP_DIR" checkout -q --detach "$sha"
   private_install
+  vision_live_install
 
   step "images atp-*:$RELEASE (built from the commit, reused by a rollback; nothing running is touched)"
   if [ "$DRY_RUN" != "1" ] && images_exist "$RELEASE"; then ok "images for $RELEASE already built"
@@ -3031,6 +3032,43 @@ cmd_import_trade_data() {
   esac
 }
 
+# The amw_vision folder of the private data checkout: added to a sparse checkout when ATP_TRADE_DATA_FOLDERS leaves it out
+# (shared by vision-proof and the VISION LIVE install below). Returns non-zero when it could not be checked out.
+amw_vision_sparse() {
+  local dir="$1" ssh_cmd
+  if [ -f "$dir/.git/info/sparse-checkout" ] && ! grep -qx '/amw_vision/' "$dir/.git/info/sparse-checkout"; then
+    printf '/amw_vision/\n' >> "$dir/.git/info/sparse-checkout"
+    ssh_cmd="ssh -i $(trade_data_key) -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new"
+    (umask 022 && GIT_SSH_COMMAND="$ssh_cmd" GIT_TERMINAL_PROMPT=0 git -C "$dir" sparse-checkout reapply >/dev/null 2>&1 \
+      && find "$dir/amw_vision" -exec chmod go+rX,go-w {} + 2>/dev/null) || return 1
+  fi
+  return 0
+}
+
+# VISION LIVE (app/amw_vision/live.py, flag amw_vision, owner only): on every deploy the amw_vision folder (prompts) of the
+# owner's private data (the read-only checkout vision-proof uses) is copied to $ATP_DIR/amw-vision (git-ignored), which
+# docker-compose.hostinger.yml mounts READ-ONLY into the backend and the worker as AMW_VISION_DIR. Never fatal: without the
+# private data key / repository the folder stays as it is (empty on a new host) and the vision reads say so on Telegram.
+VISION_LIVE_DIR="$ATP_DIR/amw-vision"
+vision_live_install() {
+  local dir
+  step "vision prompts (private data folder amw_vision, read-only)"
+  if [ "$DRY_RUN" = "1" ]; then info "would copy the amw_vision folder of the private data into $VISION_LIVE_DIR"; return 0; fi
+  mkdir -p "$VISION_LIVE_DIR"                     # the mount source exists even before the first copy
+  if [ ! -f "$(trade_data_key)" ] || [ -z "$(env_get ATP_TRADE_DATA_REPO)" ]; then
+    warn "vision prompts not installed - the private data deploy key / ATP_TRADE_DATA_REPO is not set (docs/runbooks/vision_live.md)"; return 0
+  fi
+  dir="$(trade_data_dir)"
+  if ! (trade_data_fetch && amw_vision_sparse "$dir"); then
+    warn "vision prompts: could not fetch the private data - $VISION_LIVE_DIR kept as it was"; return 0
+  fi
+  if [ ! -d "$dir/amw_vision/prompts" ]; then warn "vision prompts: the private data has no amw_vision/prompts folder - $VISION_LIVE_DIR kept"; return 0; fi
+  if (umask 022 && find "$VISION_LIVE_DIR" -mindepth 1 -delete && cp -R "$dir/amw_vision/." "$VISION_LIVE_DIR/" \
+      && chmod -R go+rX,go-w "$VISION_LIVE_DIR"); then
+    ok "vision prompts copied to $VISION_LIVE_DIR (mounted read-only as AMW_VISION_DIR)"
+  else warn "vision prompts: could not copy into $VISION_LIVE_DIR"; fi
+}
+
 # Order 15 (AMW vision round 2 re-proof): N vision reads per instrument (default 3; NIFTY and SENSEX) on fresh closed bars,
 # a live option chain snapshot and the owner's own settings, in a one-off backend container (app/amw_vision/proof.py).
 # The private prompt files come from the read-only trade-data checkout (folder amw_vision, mounted read-only). Nothing is
@@ -3047,12 +3085,7 @@ cmd_vision_proof() {
   check_tools
   trade_data_fetch
   dir="$(trade_data_dir)"
-  if [ -f "$dir/.git/info/sparse-checkout" ] && ! grep -qx '/amw_vision/' "$dir/.git/info/sparse-checkout"; then
-    printf '/amw_vision/\n' >> "$dir/.git/info/sparse-checkout"
-    ssh_cmd="ssh -i $(trade_data_key) -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new"
-    (umask 022 && GIT_SSH_COMMAND="$ssh_cmd" GIT_TERMINAL_PROMPT=0 git -C "$dir" sparse-checkout reapply >/dev/null 2>&1 \
-      && find "$dir/amw_vision" -exec chmod go+rX,go-w {} + 2>/dev/null) || die "could not check out the amw_vision folder" 1
-  fi
+  amw_vision_sparse "$dir" || die "could not check out the amw_vision folder" 1
   [ -d "$dir/amw_vision/prompts" ] || die "the private data has no amw_vision/prompts folder at $(env_get ATP_TRADE_DATA_REF)" 10
   stamp="$(date -u +%Y%m%dT%H%MZ)"; out="$ATP_DIR/state/vision-proof-$stamp"
   { mkdir -p "$out" && chmod 777 "$out"; } || die "could not create $out" 1

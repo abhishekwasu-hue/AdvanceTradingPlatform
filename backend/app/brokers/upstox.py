@@ -45,6 +45,10 @@ UPSTOX_INTERVAL_MAP = {
 INSTRUMENTS_URL_TEMPLATE = "https://assets.upstox.com/market-quote/instruments/exchange/{exchange}.json.gz"
 # The derivatives "exchanges" ATP names (instruments/master.py) -> the Upstox file that holds them and their segment.
 _DERIVATIVE_FILES: Dict[str, Tuple[str, str]] = {"NFO": ("NSE", "NSE_FO"), "BFO": ("BSE", "BSE_FO")}
+# TODAY-GIFT (owner 7 Dec): Upstox's global instruments (GIFT NIFTY, world indices) are one lower-case file,
+# "global.json.gz" ("GLOBAL.json.gz" is refused); GIFT NIFTY is its row "GIFT NIFTY" (key GLOBAL_INDEX|SGX NIFTY).
+GLOBAL = "GLOBAL"
+_MASTER_FILES: Dict[str, str] = {GLOBAL: "global"}
 
 # The instrument master is a multi-MB file that changes at most once a day; re-downloading and
 # re-parsing it on every historical-data/option-chain/place-order call would add seconds of
@@ -256,7 +260,7 @@ class UpstoxBroker(BrokerInterface):
         return instruments
 
     async def _download_instruments(self, exchange: str) -> List[Instrument]:
-        response = await self._client.get(INSTRUMENTS_URL_TEMPLATE.format(exchange=exchange))
+        response = await self._client.get(INSTRUMENTS_URL_TEMPLATE.format(exchange=_MASTER_FILES.get(exchange, exchange)))
         if response.status_code >= 400:
             raise BrokerAPIError("Failed to fetch instrument master", response.status_code, response.text)
         raw = json.loads(gzip.decompress(response.content))

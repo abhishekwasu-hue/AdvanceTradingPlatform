@@ -17,7 +17,7 @@ import { Skeleton } from "../components/primitives/Feedback";
 import { ConnectLiveButton } from "../ui/ConnectLive";
 
 /**
- * UI2-2 (UI v2 proposal §5 block 3): the market strip - NIFTY 50, BANK NIFTY and INDIA VIX (last price, change, %
+ * UI2-2 (UI v2 proposal §5 block 3): the market strip - NIFTY 50, BANK NIFTY, GIFT NIFTY (TODAY-GIFT) and INDIA VIX (last price, change, %
  * change) from GET /api/market/strip, one OI line per index (desktop), the market's state, the broker chip and today's
  * P&L with its booked / open split. A remembered level (market memory, before a broker login) says when it was taken;
  * no price at all is "–", never 0.
@@ -107,7 +107,6 @@ export default function MarketStripV2({ strip, oi, marketText, broker, pnl, nowM
   // then the chips, then the P&L), and on a phone the two indices share a row with VIX below.
   const big = useBigText();
   const L = (cls: string) => (big ? "" : cls);
-  const cell = (n: number) => (n === 2 ? (big ? "col-span-2 sm:col-span-1" : "col-span-2 min-[380px]:col-span-1") : "");
   const colour = useColourV2();
   const sign = signTone(total);
   // Colour v2: the P&L on a light tint of its sign (none at zero or while unknown).
@@ -117,16 +116,17 @@ export default function MarketStripV2({ strip, oi, marketText, broker, pnl, nowM
   const pnlFirst = colour ? " max-md:order-first" : "";
   // UI-H CA2: the Today hero card - the strip - wears the blue -> violet gradient outline (src/ui/accents.ts).
   return (
-    <section aria-label="Market" data-block="strip" data-tour="dashboard-strip" className={`${colour ? HERO_CARD : CARD} grid gap-space-4 p-space-4 md:p-space-5 ${L("xl:grid-cols-[repeat(3,minmax(0,1fr))_auto_auto] xl:gap-0 xl:p-0")}`}>
-      {/* Item 1: on the narrowest phones (under 380 px; any phone at the larger text sizes) the two indices share a row
-          and VIX takes the next one, so the prices stay large without spilling out of their cells. */}
-      <div className={`grid grid-cols-2 gap-space-3 ${big ? "sm:grid-cols-3" : "min-[380px]:grid-cols-[minmax(0,1.2fr)_minmax(0,1.2fr)_minmax(0,0.8fr)] xl:contents"}`}>
-        {data ? data.indices.map((i, n) => (
-          <div key={i.key} className={`${L("xl:border-r xl:border-subtle xl:p-space-5")} ${cell(n)}`}>
+    <section aria-label="Market" data-block="strip" data-tour="dashboard-strip" className={`${colour ? HERO_CARD : CARD} grid gap-space-4 p-space-4 md:p-space-5 ${L("xl:grid-cols-[repeat(4,minmax(0,1fr))_auto] xl:gap-0 xl:p-0")}`}>
+      {/* TODAY-GIFT (owner 7 Dec, "Gift nifty joda, vix vhya right side la"): four prices - on a phone two rows of two
+          (NIFTY 50 / BANK NIFTY, then GIFT NIFTY / INDIA VIX: VIX on the right), from md up one row of four; on a desktop
+          the four take the width beside the P&L and the market / broker chips move to a row below. */}
+      <div className={`grid grid-cols-2 gap-space-3 ${big ? "lg:grid-cols-4" : "md:grid-cols-4 xl:contents"}`}>
+        {data ? data.indices.map((i) => (
+          <div key={i.key} className={`${L("xl:border-r xl:border-subtle xl:p-space-5")}`}>
             <IndexCell index={i} oi={oi[i.key]} nowMs={nowMs} spark={colour ? sparks?.[i.key] : undefined} />
           </div>
-        )) : ["NIFTY 50", "BANK NIFTY", "INDIA VIX"].map((label, n) => (
-          <div key={label} className={`min-w-0 ${L("xl:border-r xl:border-subtle xl:p-space-5")} ${cell(n)}`}>
+        )) : ["NIFTY 50", "BANK NIFTY", "GIFT NIFTY", "INDIA VIX"].map((label) => (
+          <div key={label} className={`min-w-0 ${L("xl:border-r xl:border-subtle xl:p-space-5")}`}>
             <div className="text-t12 font-medium uppercase text-fg-muted">{label}</div>
             {strip.status === "loading"
               ? <Skeleton className="mt-space-2 h-6 w-20" />
@@ -135,7 +135,7 @@ export default function MarketStripV2({ strip, oi, marketText, broker, pnl, nowM
         ))}
       </div>
       {strip.status === "error" && <p className={`text-t13 text-fg-muted ${L("xl:order-last xl:col-span-5 xl:border-t xl:border-subtle xl:px-space-5 xl:py-space-3")}`}>We could not load the market prices. We will try again in a moment.</p>}
-      <div className={`flex flex-wrap items-center gap-space-2 border-t border-subtle pt-space-4 ${L("xl:flex-col xl:items-stretch xl:justify-center xl:border-r xl:border-t-0 xl:p-space-5")}`}>
+      <div className={`flex flex-wrap items-center gap-space-2 border-t border-subtle pt-space-4 ${L("xl:order-last xl:col-span-5 xl:px-space-5 xl:py-space-3")}`}>
         {live && stale && <Freshness at={stripAsOf(data)} stale />}
         {marketText && <StatusChip tone="neutral"><span aria-hidden className="h-1.5 w-1.5 rounded-pill bg-fg" />{live && !stale && fresh ? `${marketText} · ${fresh}` : marketText}</StatusChip>}
         {connect && <ConnectLiveButton />}

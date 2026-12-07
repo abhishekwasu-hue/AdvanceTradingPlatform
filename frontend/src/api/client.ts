@@ -989,7 +989,11 @@ export const api = {
     request<PortfolioExposure>(`/portfolio/exposure?live_prices=${livePrices}${mine ? "&mine=true" : ""}`),
   // UI2-2: the v2 dashboard's market strip - three indices and the market state in one read-only call.
   // CP-UX CU2: the Copilot's numbers strip adds SENSEX (BSE) with `sensex`.
-  marketStrip: (opts: { sensex?: boolean } = {}) => request<MarketStrip>(opts.sensex ? "/market/strip?sensex=true" : "/market/strip"),
+  // TODAY-GIFT: the Today card asks for GIFT NIFTY too (`gift`); the Copilot strip for SENSEX (`sensex`).
+  marketStrip: (opts: { sensex?: boolean; gift?: boolean } = {}) => {
+    const q = [opts.sensex && "sensex=true", opts.gift && "gift=true"].filter(Boolean).join("&");
+    return request<MarketStrip>(q ? `/market/strip?${q}` : "/market/strip");
+  },
   // AUD-T1: My day in one card (app/today/routes.py; flags ui_v2 + my_day_card, 404 while off). Read-only.
   myDay: () => request<MyDay>("/today/my-day"),
   // MO4: the daily rhythm (app/rhythm/routes.py; flags ui_v2 + daily_rhythm, 404 while off).

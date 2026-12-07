@@ -115,6 +115,8 @@ export interface DashboardData {
 const every = (ms: number) => () => ms;
 /** Risk by default answers 404 while its flag is off: no limits to show, not a failure. */
 const winRateSummary = () => api.getAnalyticsSummary(WIN_RATE_DAYS);
+/** TODAY-GIFT (owner 7 Dec): the Today card's prices with GIFT NIFTY (before INDIA VIX). */
+const readStrip = () => api.marketStrip({ gift: true });
 const riskOrNone = () => api.paperRisk().catch((e: unknown) => {
   if (typeof e === "object" && e !== null && (e as { status?: number }).status === 404) return null;
   throw e;
@@ -122,7 +124,7 @@ const riskOrNone = () => api.paperRisk().catch((e: unknown) => {
 
 /** Every block's data while `enabled` (signed in, broker state known and not blocking the page). */
 export function useDashboardData(enabled: boolean): DashboardData {
-  const [strip, r1] = usePolled(api.marketStrip, stripDelay, enabled);
+  const [strip, r1] = usePolled(readStrip, stripDelay, enabled);
   const [oi, r2] = usePolled(() => api.oiBanners().then((d) => d.banners ?? []), every(OI_REFRESH_MS), enabled);
   const [exposure, r3] = usePolled(() => api.portfolioExposure(true), every(REFRESH_MS), enabled);
   const [positions, r4] = usePolled(api.listPositions, every(REFRESH_MS), enabled);

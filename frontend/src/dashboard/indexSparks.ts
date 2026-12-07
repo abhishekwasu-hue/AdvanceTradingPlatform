@@ -37,7 +37,8 @@ const SPARK_BAR_MS = 5 * 60_000;     // the sparkline's own 5-minute bars (the "
 export function useIndexSparks(enabled: boolean, strip: MarketStrip | null, livePush = false): Record<string, number[]> {
   const [sparks, setSparks] = useState<Record<string, number[]>>({});
   const broker = enabled ? sparkBroker(strip) : null;
-  const keys = strip ? strip.indices.map((i) => i.key).join("|") : "";
+  // TODAY-GIFT: GIFT NIFTY (exchange GLOBAL) has no NSE candles or stream; only the NSE indices get a sparkline.
+  const keys = strip ? strip.indices.filter((i) => i.exchange !== "GLOBAL").map((i) => i.key).join("|") : "";
   const open = !!strip?.market.is_open;
   const pushed = livePush && open && !!broker && !!keys;
   const lastStart = useRef<number | null>(null);

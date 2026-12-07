@@ -38,7 +38,7 @@ export async function mockDashboard(page: Page, { state = "connected", strip, me
   const empty = state === "empty" || state === "none";
   const replies: [RegExp, unknown][] = [
     ...(me ? [[api("/auth/me$"), F.me] as [RegExp, unknown]] : []),
-    [api("/market/strip$"), strip ?? (state === "login" ? F.strip_memory : F.strip)],
+    [api("/market/strip(\\?gift=true)?$"), strip ?? (state === "login" ? F.strip_memory : F.strip)],
     [api("/option-chain/banners$"), empty ? { banners: [] } : F.oi_banners],
     [api("/portfolio/exposure"), empty ? { ...(F.exposure as object), open_positions: 0, unrealised_pnl: 0, realised_today: 0, by_symbol: [], priced_symbols: [] } : F.exposure],
     [api("/positions$"), empty ? [] : F.positions],

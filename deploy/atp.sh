@@ -3056,7 +3056,7 @@ vision_live_install() {
   if [ "$DRY_RUN" = "1" ]; then info "would copy the amw_vision folder of the private data into $VISION_LIVE_DIR"; return 0; fi
   mkdir -p "$VISION_LIVE_DIR"                     # the mount source exists even before the first copy
   if [ ! -f "$(trade_data_key)" ] || [ -z "$(env_get ATP_TRADE_DATA_REPO)" ]; then
-    warn "vision prompts not installed - the private data deploy key / ATP_TRADE_DATA_REPO is not set (docs/runbooks/vision_live.md)"; return 0
+    warn "vision prompts: not set up - the private data deploy key / ATP_TRADE_DATA_REPO is not set (docs/runbooks/vision_live.md)"; return 0
   fi
   dir="$(trade_data_dir)"
   if ! (trade_data_fetch && amw_vision_sparse "$dir"); then

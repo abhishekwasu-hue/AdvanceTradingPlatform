@@ -431,6 +431,9 @@ async def loop_forever(session_factory: Callable) -> None:
     reader: asyncio.Task | None = None
     recovered = False
     while True:
+        if private() is None:               # the private package is not installed here: no database access at all
+            await asyncio.sleep(TICK_SECONDS)
+            continue
         try:
             if not recovered:
                 async with session_factory() as s:

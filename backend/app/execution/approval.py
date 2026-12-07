@@ -488,9 +488,11 @@ async def _execute_bot_legs(session: AsyncSession, action: AiActionRecord, owner
                             signal: Signal, price: float, price_lookup: PriceLookup, now: datetime) -> dict:
     """OPT-FIT P3: a bot without a deployment row (the AMW A1 bot): the approved legs through the same order paths as
     `_execute_legs`, PAPER only, with `rules` from the bot's current settings. No target / stop on the credit and no
-    underlying exit are chosen here (his exit settings, P4); the order type and holding are his Trade settings."""
+    breakeven exit are chosen here; P4: a structure also closes at the reading's invalidation / first projection only
+    while his `chart_exit` switch is on (`amw_a1_bot.chart_exits`). The order type and holding are his Trade settings."""
     from app.execution.multileg import execute_structure
     from app.execution.signal_execution import execute_signal_for_user
+    from app.workers.amw_a1_bot import chart_exits as bot_chart_exits
     today = _utc(now).astimezone(IST).date()
     quotes = _LookupQuotes(price_lookup)
     strategy_id = str(evidence.get("strategy_id") or signal.strategy_id)
@@ -499,7 +501,8 @@ async def _execute_bot_legs(session: AsyncSession, action: AiActionRecord, owner
             session, owner, mode="PAPER", strategy_id=strategy_id, signal=signal, structure=_structure_from(payload["data"], today),
             rules=rules, target_credit_pct=None, stop_credit_pct=None, underlying_exit=False,
             idempotency_key=f"approval:{action.id}", broker=None, quote_broker=quotes, origin=ORIGIN_APPROVAL,
-            approval_action_id=action.id, holding=evidence.get("holding") or None)
+            approval_action_id=action.id, holding=evidence.get("holding") or None,
+            chart_exits=await bot_chart_exits(session, owner, payload))
         if not result.executed:
             raise ValueError("PAPER order not placed: " + ("; ".join(result.reasons) or "the structure was refused"))
         trade_id = result.trades[0].id if result.trades else None

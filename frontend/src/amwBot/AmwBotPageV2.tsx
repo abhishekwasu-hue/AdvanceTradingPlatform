@@ -13,7 +13,7 @@ import { formatDateTimeIST, formatPrice } from "../ui/format";
 import { LiveBadge, PaperBadge } from "../ui/PaperBadge";
 import { Signed } from "../ui/Signed";
 import {
-  STATE_WORD, amwBotApi, changes, formOf, isBotSetting, lotsText, needsLabel, outcomeWord, showsOptionFields, sideWord,
+  STATE_WORD, amwBotApi, changes, formOf, isBotSetting, lotsText, needsLabel, outcomeWord, showsOptionFields, showsStructureFields, sideWord,
   type BotPage, type BotSignal, type BotTrade, type Choice, type FieldErrors, type FormValues,
 } from "./model";
 
@@ -233,6 +233,15 @@ export function SettingsForm({ page, onSaved }: { page: BotPage; onSaved: (p: Bo
           </>
         )}
       </div>
+      {showsStructureFields(form) && (
+        <div className="mt-space-3 flex flex-wrap items-center justify-between gap-space-2 border-t border-subtle pt-space-3" data-field="chart_exit">
+          <div className="min-w-0">
+            <p className="text-t14 text-fg">Exit at the reading&apos;s levels</p>
+            <p className="text-t13 text-fg-muted">Invalidation or first projection. Off: your exits only.</p>
+          </div>
+          <Toggle on={form.chart_exit} label="Exit at the reading's levels" disabled={locked || busy} onChange={(v) => set("chart_exit", v)} />
+        </div>
+      )}
       {!locked && (
         <div className="mt-space-4 flex flex-wrap items-center gap-space-3">
           <Button size="v2" variant="primary" className={BTN} loading={busy} disabled={count === 0 || Object.keys(errors).length > 0}

@@ -37,7 +37,10 @@ SIGNAL_ROWS_READ = 1000                       # the newest internal rows read to
 TRADES_SHOWN = 50
 
 # The fields of the `bot` part of the row the page edits (everything else in the row is kept as stored).
-FIELDS = ("on", "mode", "instrument", "lots", "expiry_rule", "option_position", "strike_rule", "strike_offset", "premium_stop_pct")
+# OPT-FIT P4 (order 16 point 9): `chart_exit` - an option structure also closes when the underlying reaches the vision
+# reading's invalidation or first projection. His switch; not set = off.
+FIELDS = ("on", "mode", "instrument", "lots", "expiry_rule", "option_position", "strike_rule", "strike_offset", "premium_stop_pct",
+          "chart_exit")
 OPTIONAL = FIELDS[2:]                         # empty = not set (removed from the row)
 
 NOT_OPEN = "The AMW A1 bot is not open for your organisation."
@@ -119,6 +122,11 @@ def validate(values: Mapping[str, Any]) -> dict[str, Any]:
         if pct is not None and (isinstance(pct, bool) or not isinstance(pct, (int, float)) or not 0 < pct < 100):
             raise PageError(422, "Premium stop must be a percent above 0 and below 100", "premium_stop_pct")
         out["premium_stop_pct"] = pct
+    if "chart_exit" in values:
+        flag = values["chart_exit"]
+        if flag is not None and not isinstance(flag, bool):
+            raise PageError(422, "Exit at the reading's levels must be on or off", "chart_exit")
+        out["chart_exit"] = True if flag else None          # off = not set (removed from the row)
     return out
 
 
@@ -168,6 +176,7 @@ def settings_of(row: Mapping[str, Any] | None) -> dict[str, Any]:
     out: dict[str, Any] = {name: bot.get(name) for name in OPTIONAL}
     out["on"] = bot.get("on") is not False
     out["mode"] = str(bot.get("mode") or "PAPER").upper()
+    out["chart_exit"] = bot.get("chart_exit") is True
     return out
 
 

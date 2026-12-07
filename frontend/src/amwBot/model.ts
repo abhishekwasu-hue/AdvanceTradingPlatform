@@ -23,6 +23,8 @@ export interface BotSettings {
   strike_rule: string | null;
   strike_offset: number | null;
   premium_stop_pct: number | null;
+  /** OPT-FIT P4: an option structure also closes at the reading's invalidation / first projection (off by default). */
+  chart_exit: boolean;
 }
 
 export interface BotSignal {
@@ -143,6 +145,7 @@ export interface FormValues {
   strike_rule: string;
   strike_offset: string;
   premium_stop_pct: string;
+  chart_exit: boolean;
 }
 
 export function formOf(s: BotSettings): FormValues {
@@ -150,7 +153,7 @@ export function formOf(s: BotSettings): FormValues {
   return {
     on: s.on, mode: s.mode, instrument: t(s.instrument), lots: t(s.lots), expiry_rule: t(s.expiry_rule),
     option_position: t(s.option_position), strike_rule: t(s.strike_rule), strike_offset: t(s.strike_offset),
-    premium_stop_pct: t(s.premium_stop_pct),
+    premium_stop_pct: t(s.premium_stop_pct), chart_exit: s.chart_exit === true,
   };
 }
 
@@ -177,6 +180,7 @@ export function changes(form: FormValues, saved: BotSettings): { values: Partial
     lots: num("lots", (n) => n >= 1, "A whole number of 1 or more.", WHOLE),
     strike_offset: num("strike_offset", (n) => n >= 0, "A whole number of 0 or more.", WHOLE),
     premium_stop_pct: num("premium_stop_pct", (n) => n > 0 && n < 100, "A percent above 0 and below 100.", NUMBER),
+    chart_exit: form.chart_exit,
   };
   for (const [k, v] of Object.entries(next)) {
     if (v === undefined) continue;
@@ -188,6 +192,11 @@ export function changes(form: FormValues, saved: BotSettings): { values: Partial
 /** The option fields only matter for an option; they stay stored (and editable) either way. */
 export function showsOptionFields(form: FormValues): boolean {
   return form.instrument === "OPTION";
+}
+
+/** OPT-FIT P4: the reading's-levels exit only matters for an option structure. */
+export function showsStructureFields(form: FormValues): boolean {
+  return form.instrument === "STRUCTURE";
 }
 
 /** The trade's size in lots when its lot size is known, else its quantity. */

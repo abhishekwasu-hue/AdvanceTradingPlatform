@@ -11,7 +11,9 @@
 """
 from __future__ import annotations
 
+import asyncio
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -341,3 +343,63 @@ def test_a_details_press_answers_in_a_new_message_and_leaves_the_card(monkeypatc
     assert "editMessageText" not in methods and "sendMessage" in methods               # the card and its buttons stay
     forged = _post(t, press(f"pd:{action_id}:0000000000000000")).json()
     assert forged["handled"] == "details" and forged["reply"] is None
+
+
+# --- P4: exit at the reading's levels (his `chart_exit` switch, default off) ----------------------------------------------
+
+def _with_levels(got, invalidation=24300.0, projection=24800.0):
+    from app.option_fit.method import Levels
+    return replace(got, levels=Levels(strikes=[], spot=24500.0, invalidation=invalidation, area_low=None, area_high=None,
+                                      projection=projection, range_low=None, range_high=None, strike_rule="ATM", width=None))
+
+
+@pytest.mark.parametrize("switch", [True, False])
+def test_the_switch_puts_the_readings_levels_on_the_placed_structure(monkeypatch, switch):
+    got = _with_levels(_computed([BULL_PUT], "Bull Put Spread"))
+    tenant_id, user_id, _ = _structure_bot(monkeypatch, got, lots=1, **({"chart_exit": True} if switch else {}))
+    report, _ = _due(Double(), at(D1, 10, 0, 10), quote=_FnoBroker(premium=120.0))
+    [handled] = report.handled
+    status, _result, evidence = _approve(handled["proposal_id"], user_id, premiums={24400.0: 40.0, 24350.0: 25.0})
+    assert status == "EXECUTED"
+    assert evidence["structure"]["fit"]["levels"] == {"invalidation": 24300.0, "projection": 24800.0}
+    metas = {json.dumps(json.loads(t.group_meta).get("chart_exits"), sort_keys=True) for t in _rows(TradeRecord, tenant_id=tenant_id)}
+    want = {"below": {"level": 24300.0, "why": "invalidation"}, "above": {"level": 24800.0, "why": "projection"}} if switch else None
+    assert metas == {json.dumps(want, sort_keys=True)}
+
+
+def test_chart_exits_follow_the_direction_and_need_one(monkeypatch):
+    class Owner:
+        tenant_id = 0
+
+    def go(direction, bot):
+        async def stored(session, key):
+            return {"0": {"bot": bot}}
+        monkeypatch.setattr(R, "_stored_settings", stored)
+        return asyncio.run(B.chart_exits(None, Owner(), {"fit": {"direction": direction,
+                                                                 "levels": {"invalidation": 100.0, "projection": 200.0}}}))
+    assert go("up", {"chart_exit": True}) == {"below": {"level": 100.0, "why": "invalidation"},
+                                              "above": {"level": 200.0, "why": "projection"}}
+    assert go("down", {"chart_exit": True}) == {"above": {"level": 100.0, "why": "invalidation"},
+                                                "below": {"level": 200.0, "why": "projection"}}
+    assert go(None, {"chart_exit": True}) is None                         # no direction: his own exits only
+    assert go("up", {}) is None                                           # the switch is off by default
+
+
+def test_the_monitor_closes_a_credit_and_a_debit_structure_at_the_levels():
+    from app.trading.position_monitor import structure_exit_reason
+    exits = {"below": {"level": 24300.0, "why": "invalidation"}, "above": {"level": 24800.0, "why": "projection"}}
+    credit = {"net_credit": 15.0, "chart_exits": exits}
+    assert structure_exit_reason(credit, 10.0, 24500.0) is None
+    assert structure_exit_reason(credit, 10.0, 24290.0).startswith("Reading's invalidation 24300 reached")
+    debit = {"debit": True, "chart_exits": exits}
+    assert structure_exit_reason(debit, -10.0, 24810.0).startswith("Reading's first projection 24800 reached")
+    assert structure_exit_reason({"debit": True}, -10.0, 24810.0) is None          # without the switch: unchanged
+
+
+def test_the_page_takes_the_switch_on_or_off_only():
+    from app.amw_bot import page
+    assert page.validate({"chart_exit": True}) == {"chart_exit": True}
+    assert page.validate({"chart_exit": False}) == {"chart_exit": None}          # off = not set
+    with pytest.raises(page.PageError):
+        page.validate({"chart_exit": "yes"})
+    assert page.settings_of({"bot": {}})["chart_exit"] is False

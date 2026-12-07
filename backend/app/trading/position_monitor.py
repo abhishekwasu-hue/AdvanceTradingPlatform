@@ -1151,7 +1151,7 @@ def structure_exit_reason(meta: dict, value: float, underlying_price: Optional[f
             return f"Structure stop (worth {worth:.2f} <= {stop_value:g})"
         if target_value is not None and worth >= target_value:
             return f"Structure target (worth {worth:.2f} >= {target_value:g})"
-        return None
+        return chart_exit_reason(meta, underlying_price)
     else:
         if stop_value is not None and value >= stop_value:
             return f"Spread stop (value {value:.2f} >= {stop_value:g})"
@@ -1175,6 +1175,20 @@ def underlying_exit_reason(meta: dict, underlying_price: Optional[float]) -> Opt
             return f"Short {int(strike)} PE breached (underlying {underlying_price:.2f})"
         if right == "CE" and underlying_price >= strike:
             return f"Short {int(strike)} CE breached (underlying {underlying_price:.2f})"
+    return chart_exit_reason(meta, underlying_price)
+
+
+def chart_exit_reason(meta: dict, underlying_price: float | None) -> str | None:
+    """OPT-FIT P4: the vision reading's invalidation / first projection (`chart_exits`), present only when his
+    `chart_exit` switch was on at the approval. Any structure kind, debit ones included."""
+    if underlying_price is None:
+        return None
+    words = {"invalidation": "Reading's invalidation", "projection": "Reading's first projection"}
+    for side, below in (("below", True), ("above", False)):
+        level = (meta.get("chart_exits") or {}).get(side) or {}
+        value = level.get("level")
+        if isinstance(value, (int, float)) and (underlying_price <= value if below else underlying_price >= value):
+            return f"{words.get(str(level.get('why')), 'Reading level')} {float(value):g} reached (underlying {underlying_price:.2f})"
     return None
 
 

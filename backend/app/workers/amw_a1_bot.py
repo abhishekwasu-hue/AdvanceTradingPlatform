@@ -327,6 +327,34 @@ def _lots(bot: Mapping[str, Any]) -> int | None:
     return int(lots) if isinstance(lots, int) and not isinstance(lots, bool) and lots >= 1 else None
 
 
+def _levels_of(levels: Any) -> dict[str, float | None]:
+    def num(name: str) -> float | None:
+        value = getattr(levels, name, None)
+        return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+    return {"invalidation": num("invalidation"), "projection": num("projection")}
+
+
+async def chart_exits(session: Any, owner: Any, payload: Mapping[str, Any]) -> dict[str, dict[str, Any]] | None:
+    """OPT-FIT P4 (order 16 points 5 and 9): the underlying levels an approved option STRUCTURE also closes at - the
+    vision reading's invalidation and first projection - only while his `chart_exit` switch is on (read now, as the
+    lots are). An up reading: invalidation below, projection above; a down reading the other way round. No direction
+    or no level: nothing (his own exit settings only). Information for the position monitor; exits are never blocked."""
+    raw = (await R._stored_settings(session, SETTINGS_KEY)).get(str(owner.tenant_id))
+    if bot_values(raw).get("chart_exit") is not True:
+        return None
+    fit = payload.get("fit") or {}
+    levels = fit.get("levels") or {}
+    sides = {"up": ("below", "above"), "down": ("above", "below")}.get(str(fit.get("direction")))
+    if sides is None:
+        return None
+    out: dict[str, dict[str, Any]] = {}
+    for side, name in zip(sides, ("invalidation", "projection")):
+        level = levels.get(name)
+        if isinstance(level, (int, float)) and not isinstance(level, bool):
+            out[side] = {"level": float(level), "why": name}
+    return out or None
+
+
 def _premium_stop(bot: Mapping[str, Any]) -> float | None:
     pct = bot.get("premium_stop_pct")
     return float(pct) if isinstance(pct, (int, float)) and not isinstance(pct, bool) and 0 < pct < 100 else None
@@ -375,7 +403,10 @@ async def _propose_structure(session: Any, key: str, signal: Any, user: Any, bot
                       "bot_instrument": STRUCTURE, "head": P.head_line(got.result)[0],
                       "line": P.structure_line(1, row).split(". ", 1)[1],
                       "checks": [t for t, _ in P.check_lines(got.cross)], "why": list(row.get("why") or []),
-                      "left_out": [f"{x.get('structure')}: {x.get('reason')}" for x in got.result.get("left_out") or []]}
+                      "left_out": [f"{x.get('structure')}: {x.get('reason')}" for x in got.result.get("left_out") or []],
+                      # P4: the reading's levels as the fit used them (scaled for a trade instrument) and its direction -
+                      # the exit at these levels is his `chart_exit` switch, read when he approves (`chart_exits`).
+                      "direction": direction, "levels": _levels_of(got.levels)}
     try:
         proposal = await approval.propose_entry(session, tenant_id, signal=signal, strategy_id=STRATEGY_ID, source=SOURCE,
                                                 idempotency_key=f"{SOURCE}:{key}", requested_mode=mode, user_id=user.id,
@@ -465,4 +496,4 @@ async def run_due(session_factory: Any, now: datetime | None = None, *, broker_f
 
 __all__ = ["FLAG", "USERS_FLAG", "STRATEGY_ID", "DISPLAY_NAME", "SETTINGS_KEY", "STATE", "DEDUPE", "DAY_LOG", "LOCK_PREFIX",
            "MODEL_PREFIX", "SYMBOLS", "ADDED_SYMBOLS", "STRUCTURE", "ENGINE", "NEEDS_INSTRUMENT", "ENTERED", "NOT_ENTERED", "PROPOSED", "NO_ENTRY", "LATE", "OFF",
-           "BotReport", "enabled", "seed", "contract_rules", "order_signal", "decide", "approved_rules", "exchange_of", "act", "run_due"]
+           "BotReport", "enabled", "seed", "contract_rules", "order_signal", "decide", "approved_rules", "chart_exits", "exchange_of", "act", "run_due"]

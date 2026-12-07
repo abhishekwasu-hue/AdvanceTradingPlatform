@@ -22,7 +22,7 @@ const PAGE = {
   status: { state: "on", reason: "On: each new signal is handled once, from your own settings.", flag_on: true, bot_on: true,
     engine_installed: true, symbols: ["NIFTY", "BANKNIFTY"], needs: [NEEDS] },
   settings: { on: true, mode: "PAPER", instrument: null, lots: null, expiry_rule: null, option_position: null, strike_rule: null,
-    strike_offset: null, premium_stop_pct: null },
+    strike_offset: null, premium_stop_pct: null, chart_exit: false },
   choices: {
     mode: [["PAPER", "Paper"], ["LIVE", "Live"]], instrument: [["FUTURE", "Future"], ["OPTION", "Option"]],
     expiry_rule: [["NEAREST", "Nearest"], ["NEXT", "Next"], ["MONTHLY", "Monthly"]],

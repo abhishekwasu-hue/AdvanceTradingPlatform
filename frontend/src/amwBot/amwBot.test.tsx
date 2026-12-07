@@ -43,7 +43,7 @@ const page = (over: Partial<BotPage> = {}): BotPage => ({
   status: { state: "on", reason: "On: each new signal is handled once, from your own settings.", flag_on: true, bot_on: true,
     engine_installed: true, symbols: ["NIFTY", "BANKNIFTY"], needs: ["Needs your setting: Instrument - its future or an option (AMW A1 bot settings)"] },
   settings: { on: true, mode: "PAPER", instrument: null, lots: null, expiry_rule: null, option_position: null, strike_rule: null,
-    strike_offset: null, premium_stop_pct: null },
+    strike_offset: null, premium_stop_pct: null, chart_exit: false },
   choices: {
     mode: [["PAPER", "Paper"], ["LIVE", "Live"]], instrument: [["FUTURE", "Future"], ["OPTION", "Option"]],
     expiry_rule: [["NEAREST", "Nearest"], ["NEXT", "Next"]], option_position: [["BUY", "Bought"], ["WRITE", "Written (sold)"]],
@@ -94,6 +94,9 @@ describe("AMW A1 bot page: the model", () => {
     expect(changes(form, saved).values).toEqual({ instrument: "OPTION", lots: 2, strike_offset: 1, premium_stop_pct: 30 });
     const stored = { ...saved, lots: 3 };
     expect(changes({ ...formOf(stored), lots: "" }, stored).values).toEqual({ lots: null });
+    // OPT-FIT P4: the reading's-levels exit is sent only when switched (off = the stored default)
+    expect(changes({ ...formOf(saved), chart_exit: true }, saved).values).toEqual({ chart_exit: true });
+    expect(changes(formOf(saved), saved).values).toEqual({});
     const bad = changes({ ...formOf(saved), lots: "0", strike_offset: "-1", premium_stop_pct: "100" }, saved);
     expect(Object.keys(bad.errors).sort()).toEqual(["lots", "premium_stop_pct", "strike_offset"]);
     expect(bad.values).toEqual({});

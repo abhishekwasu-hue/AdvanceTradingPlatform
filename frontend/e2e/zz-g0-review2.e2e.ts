@@ -18,7 +18,11 @@ const CONNECTED = [{ broker_name: "upstox", account_label: "primary", token_stat
   needs_login: false, oauth_supported: true, oauth_callback_url: null, login_url_supported: false, code_param: null }];
 const TF: Record<string, string> = { "5min": "5m", "15min": "15m", "60min": "1h", day: "1d" };
 const ALL_CASES: [string, string][] = [["NIFTY", "5min"], ["NIFTY", "15min"], ["NIFTY", "60min"], ["NIFTY", "day"], ["BANKNIFTY", "15min"], ["SENSEX", "15min"]];
-const CASES = process.env.G0_CASES ? ALL_CASES.filter(([n, t]) => process.env.G0_CASES!.split(",").includes(`${n}:${t}`)) : ALL_CASES;
+// round 6: G0_FILES="H1,H2,..." - holdout case files (NIFTY), every timeframe of each, the shot named by the file
+const FILES = (process.env.G0_FILES ?? "").split(",").filter(Boolean);
+const CASES: [string, string][] = FILES.length ? FILES.flatMap((f) => ["day", "60min", "15min", "5min"].map((t) => [f, t] as [string, string]))
+  : process.env.G0_CASES ? ALL_CASES.filter(([n, t]) => process.env.G0_CASES!.split(",").includes(`${n}:${t}`)) : ALL_CASES;
+const SYMBOL = (file: string) => (FILES.includes(file) ? "NIFTY" : file);
 const SCREENS: [string, number, number][] = [["phone", 412, 915], ["desktop", 1366, 768]];
 const WORDS: Record<string, string> = { "5m": "5 min", "15m": "15 min", "1h": "1 hour", "1d": "Daily" };
 
@@ -27,8 +31,9 @@ interface Review {
   reading?: Record<string, unknown>; timeframes?: string[];
 }
 
-async function open(page: Page, name: string, tf: string, w: number, h: number) {
-  const d = JSON.parse(readFileSync(`${DATA}/${name}.json`, "utf8")) as Review;
+async function open(page: Page, file: string, tf: string, w: number, h: number) {
+  const d = JSON.parse(readFileSync(`${DATA}/${file}.json`, "utf8")) as Review;
+  const name = SYMBOL(file);
   const tfs = d.timeframes ?? ["1d", "1h", "15m", "5m"];
   const bars = d.candles[TF[tf]] ?? [];
   const last = bars[bars.length - 1];
@@ -79,6 +84,16 @@ test.describe("G0 review round 2 (owner proof, not CI)", () => {
       await open(page, name, tf, w, h);
       mkdirSync(OUT, { recursive: true });
       await page.screenshot({ path: `${OUT}/${MODE}_${name}_${TF[tf]}_${screen}.png`, fullPage: screen === "phone" });
+      // round 5: G0_DETAILS=1 adds the reading's Details opened (the count's own invalidation, the new move's legs)
+      if (process.env.G0_DETAILS && screen === "desktop") {
+        const details = page.getByText("Details", { exact: true }).first();
+        if (await details.isVisible()) {
+          await details.click();
+          await page.getByText(/^New (up|down) move \(/).first().scrollIntoViewIfNeeded({ timeout: 2000 }).catch(() => undefined);
+          await page.waitForTimeout(300);
+          await page.screenshot({ path: `${OUT}/${MODE}_${name}_${TF[tf]}_details.png` });
+        }
+      }
     });
   }
 });

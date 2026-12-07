@@ -79,7 +79,8 @@ def test_every_reason_id_is_accepted():
     assert _reading(reasons=c.READING_REASONS).reasons == c.READING_REASONS
     assert set(c.READING_REASONS) == {"margin", "inval_side", "trend_mismatch", "target_passed", "complete_or_extending",
                                       "no_invalidation", "inval_crossed", "y_not_beyond_w",
-                                      "origin_not_visible", "leg_unchecked", "leg_subdivision"}
+                                      "origin_not_visible", "leg_unchecked", "leg_subdivision", "largest_unresolved",
+                                      "new_move_corrective", "new_move_unreadable"}
 
 
 def test_no_next_level_carries_its_reason():
@@ -96,3 +97,43 @@ def test_unverified_and_the_trend_side_area():
     r = _reading(area_side="supply", area_low=100.0, area_high=101.5)
     assert (r.area_side, r.area_low, r.area_high) == ("supply", 100.0, 101.5)
     assert _reading().area_side is None
+
+
+def test_range_and_the_unresolved_largest_structure():
+    """Owner G0 round 4 fixes 1-2: "range" is a trend word (never a larger structure's direction); the unresolved largest
+    structure carries its form, direction and one short note per leg."""
+    assert _reading(trend="range").trend == "range"
+    with pytest.raises(c.ContractViolation):
+        _reading(larger_direction="range")
+    r = _reading(reasons=("largest_unresolved",), unresolved_pattern="flat", unresolved_direction="up",
+                 unresolved_legs=("Leg B: 5 waves, needs 3", "Leg C: inner waves not readable as 3 or 5"))
+    assert (r.unresolved_pattern, r.unresolved_legs[0]) == ("flat", "Leg B: 5 waves, needs 3")
+    for bad in ({"unresolved_direction": "range"}, {"unresolved_legs": ("x" * 61,)},
+                {"unresolved_legs": ("Leg A: x",) * 6}, {"unresolved_pattern": ""}):
+        with pytest.raises(c.ContractViolation):
+            _reading(**bad)
+
+
+def test_the_trade_side_plan_and_the_new_move():
+    """Owner G0 round 5 fixes 1-2: the count's own invalidation (Details) next to the plan's; the move from the
+    correction's end with its forming wave and one note per leg."""
+    r = _reading(invalidation=100.0, count_invalidation=120.0, move_direction="up", move_wave="4",
+                 move_pattern="impulse", move_timeframe="1h", move_legs=("1 at 105.00", "2 at 102.00 (PR 0.60 of 1, TR 0.50)"))
+    assert (r.invalidation, r.count_invalidation, r.move_wave, len(r.move_legs)) == (100.0, 120.0, "4", 2)
+    for bad in ({"move_direction": "range", "move_wave": "4"}, {"move_wave": "4"}, {"move_direction": "up"},
+                {"move_direction": "up", "move_wave": "x" * 13}, {"move_legs": ("x",) * 6}, {"move_legs": ("x" * 61,)},
+                {"count_invalidation": float("nan")}):
+        with pytest.raises(c.ContractViolation):
+            _reading(**bad)
+
+
+def test_the_new_move_points_and_its_reasons():
+    """Owner G0 round 6 fixes 2-3: the new move's pivots (current degree) come with the move; its form's reasons."""
+    at = datetime(2030, 1, 7, 4, 0, tzinfo=UTC)
+    pts = tuple(c.CountLabel(at=at, price=100.0 + k, label=str(k + 1), degree=1) for k in range(3))
+    r = _reading(move_direction="up", move_wave="4", move_points=pts, reasons=("new_move_corrective", "new_move_unreadable"))
+    assert [p.label for p in r.move_points] == ["1", "2", "3"]
+    for bad in ({"move_points": pts}, {"move_direction": "up", "move_wave": "4", "move_points": pts * 3},
+                {"move_direction": "up", "move_wave": "4", "move_points": ("1",)}):
+        with pytest.raises(c.ContractViolation):
+            _reading(**bad)

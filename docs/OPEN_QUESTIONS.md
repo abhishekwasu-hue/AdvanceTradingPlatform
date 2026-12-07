@@ -229,3 +229,16 @@ RUN-Q2, RUN-Q3, RUN-Q4 answered by the owner on 14 Nov: moved to docs/archive/OP
 | V16-Q4 | Events before expiry | "not given": ATP has no event calendar; a source only on the owner's word | amw_vision/supply.with_vol | default |
 | V16-Q5 | Track record: a closed trade with P&L exactly 0 | LOSS (WIN only when rupees > 0) | atp_private track.grade_option | default |
 | V16-Q6 | Track grading: trailing, break-even and time exits | not simulated yet (stop / target / invalidation / target switch only); shown as "not simulated" | atp_private track.grade_option | default |
+
+## VISION-LIVE (owner PRIORITY ORDER 7 Dec; ATP PR 1253, atp-private PR 73)
+| ID | Question | Default (provisional) | Where | Status |
+|----|----------|-----------------------|-------|--------|
+| VL-Q1 | CHECK read: how much of the plan goes in | the current plan trimmed to areas / invalidation / deciding / projections | live.trim_plan | default |
+| VL-Q2 | A plan nobody answered | NOT REVIEWED (in force; the system keeps running) | live_store | default |
+| VL-Q3 | Event c "projection reached" | the first projection only, once per plan | watcher | default |
+| VL-Q4 | Event b reference side | measured from the plan's reference close (beyond = crossed away from it) | watcher.beyond | default |
+| VL-Q5 | 15m bars for event b | built from the 1m bars, closed bars only | watcher | default |
+| VL-Q6 | Margin lines | on CHECK messages only; none on FULL / REVISE | live | default |
+| VL-Q7 | Correction window / button life | a reply counts as a correction within 30 min of [Correct]; buttons expire after 3 days | live_store | default |
+| VL-Q8 | Owner's chart photo | sent to the model as JPEG; images kept for the newest 3 corrections, text for the last 20 | live_store | default |
+| VL-Q9 | Voice note | answer "voice not set up yet" (owner: speech-to-text DEFERRED) | inbound | owner order |

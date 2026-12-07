@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { overlaps, type Converters, type Rect, type Shape } from "../charting/geometry";
 import { AmwBar, DEFAULT_AMW_SHOW, amwLayerData, amwReadingLayer, amwStatus, amwStrip, readAmwPalette, snapper, type AmwDrawable,
          type AmwReply, type AmwState } from "./amwLayer";
-import { AMW_POLICY, AMW_READING_TOGGLES, DEFAULT_AMW_LAYERS, DROP_ORDER, TIER, clampRect, cleanAmwLayers, defaultZoom, labelBudget,
+import { AMW_POLICY, AMW_READING_TOGGLES, DEFAULT_AMW_LAYERS, DROP_ORDER, PHONE_DROP_ORDER, TIER, clampRect, cleanAmwLayers, defaultZoom, labelBudget,
          levelText, pickZones, placeLabels, readingPlan, readingZones, readingShapes, stripOf, waveText, withinBudget, type AmwReading,
          type PlanLabel } from "./amwReading";
 
@@ -172,6 +172,39 @@ describe("AMW P13: zones, strip and words", () => {
     expect(s.details).toContain("Largest not resolved (up flat): Leg B: 5 waves, needs 3; Leg C: inner waves not readable as 3 or 5");
   });
 
+  it("owner G0 round 5 fixes 1-2: the plan's invalidation on the strip, the count's own and the new move in Details", () => {
+    const r: AmwReading = { ...READING, trend: "up", invalidation: 900, count_invalidation: 1023.4,
+      wave: { label: "Y", state: "complete_or_extending", pattern: "double_three", b_pct: null },
+      move: { direction: "up", wave: "4", pattern: "impulse", timeframe: "1h",
+              legs: ["1 at 950.50", "2 at 920.00 (PR 0.60 of 1, TR 0.50)"] } };
+    const s = stripOf(r, { above: null, below: null }, price);
+    expect(s.text).toContain("Wave Y complete or extending · New up move: wave 4");
+    expect(s.text).toContain(`Invalid ${price(900)}`);
+    expect(s.text).not.toContain(price(1023.4));
+    expect(s.details).toContain(`Invalid of the count (double_three, wave Y): ${price(1023.4)}`);
+    expect(s.details.find((d) => d.startsWith("New up move"))).toBe(
+      `New up move (impulse, 1 hour): 1 at ${price(950.5)}; 2 at ${price(920)} (PR 0.60 of 1, TR 0.50)`);
+  });
+
+  it("two Next levels closer than one label height share one label; apart, each has its own", () => {
+    const close = texts(readingShapes(plan({ ...READING, next: [941.2, 941.0] }), pane(1300)));
+    expect(close).toContain(`Next ${price(941.2)}-${price(941.0)}`);
+    expect(close.filter((t) => t.startsWith("Next"))).toHaveLength(1);
+    const apart = texts(readingShapes(plan({ ...READING, next: [941.2, 920.0] }), pane(1300)));
+    expect(apart.filter((t) => t.startsWith("Next"))).toEqual([`Next ${price(941.2)}`, `Next ${price(920)}`]);
+  });
+
+  it("owner G0 round 5 fix 4: a phone keeps the degree-1 tier; key high / low tags go first", () => {
+    const items = [TIER.history, TIER.sweep, TIER.structure, TIER.key, TIER.degree1, TIER.degree1, TIER.core, TIER.degree0]
+      .map((tier) => ({ tier }));
+    expect(PHONE_DROP_ORDER).toEqual([TIER.history, TIER.sweep, TIER.structure, TIER.key]);
+    expect(withinBudget(items, 2, PHONE_DROP_ORDER).map((i) => i.tier)).toEqual([TIER.degree1, TIER.degree1, TIER.core, TIER.degree0]);
+    expect(withinBudget(items, 2).map((i) => i.tier)).toEqual([TIER.key, TIER.core, TIER.degree0]);   // desktop unchanged
+    const phone = placeLabels(plan().labels, pane(300));
+    expect(phone.map((p) => p.label.text)).toEqual(expect.arrayContaining(["i", "ii", "iii", "iv"]));
+    expect(phone.some((p) => p.label.tier === TIER.key)).toBe(false);
+  });
+
   it("owner G0 round 4 fixes 3-4: a wave label is never dropped and never placed under a chart control", () => {
     const c = pane(400, 200);
     const x = c.x(S(60))!, y = c.y(1000)!;
@@ -275,11 +308,11 @@ describe("AMW P13: the declutter (TD3)", () => {
     expect(withinBudget(items, 0).map((i) => i.tier)).toEqual([TIER.core, TIER.degree0]);
   });
 
-  it("zoomed out: degree 0 only; zoomed in: the forming leg's sub-count appears", () => {
+  it("a phone keeps both degrees and drops the secondary text (round 5 Q104); zoomed in, the sub-count too", () => {
     const all = { ...DEFAULT_AMW_LAYERS, structure: true, sweeps: true, history: true };
     const wide = texts(readingShapes(plan(READING, all), pane(380)));                       // a phone: the whole series
-    expect(wide).toEqual(expect.arrayContaining(["(0)", "A", "B", "C"]));
-    for (const w of ["i", "ii", "iii", "iv", "HH", "sweep"]) expect(wide).not.toContain(w);
+    expect(wide).toEqual(expect.arrayContaining(["(0)", "A", "B", "C", "i", "ii", "iii", "iv"]));
+    for (const w of ["HH", "sweep"]) expect(wide).not.toContain(w);
     const zoomed = texts(readingShapes(plan(), pane(1300, 600, 70, 119)));                  // a desktop, the last 50 bars
     expect(zoomed).toEqual(expect.arrayContaining(["B", "C", "i", "ii", "iii", "iv"]));
   });

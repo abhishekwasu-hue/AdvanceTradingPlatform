@@ -204,7 +204,11 @@ def reading_json(r: Any) -> dict[str, Any]:
                      if getattr(r, "area_side", None) else None),
             "unresolved": ({"pattern": _text(r.unresolved_pattern), "direction": r.unresolved_direction,
                             "legs": [x for x in (_text(n) for n in r.unresolved_legs) if x]}
-                           if getattr(r, "unresolved_pattern", None) else None)}
+                           if getattr(r, "unresolved_pattern", None) else None),
+            "count_invalidation": _num(getattr(r, "count_invalidation", None)),
+            "move": ({"direction": r.move_direction, "wave": _text(r.move_wave), "pattern": _text(r.move_pattern),
+                      "timeframe": r.move_timeframe, "legs": [x for x in (_text(n) for n in r.move_legs) if x]}
+                     if getattr(r, "move_wave", None) else None)}
 
 
 def reading_of(result: Any, tf: str) -> dict[str, Any] | None:

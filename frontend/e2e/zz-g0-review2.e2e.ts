@@ -79,6 +79,16 @@ test.describe("G0 review round 2 (owner proof, not CI)", () => {
       await open(page, name, tf, w, h);
       mkdirSync(OUT, { recursive: true });
       await page.screenshot({ path: `${OUT}/${MODE}_${name}_${TF[tf]}_${screen}.png`, fullPage: screen === "phone" });
+      // round 5: G0_DETAILS=1 adds the reading's Details opened (the count's own invalidation, the new move's legs)
+      if (process.env.G0_DETAILS && screen === "desktop") {
+        const details = page.getByText("Details", { exact: true }).first();
+        if (await details.isVisible()) {
+          await details.click();
+          await page.getByText(/^New (up|down) move \(/).first().scrollIntoViewIfNeeded().catch(() => undefined);
+          await page.waitForTimeout(300);
+          await page.screenshot({ path: `${OUT}/${MODE}_${name}_${TF[tf]}_details.png` });
+        }
+      }
     });
   }
 });

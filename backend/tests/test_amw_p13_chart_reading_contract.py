@@ -111,3 +111,16 @@ def test_range_and_the_unresolved_largest_structure():
                 {"unresolved_legs": ("Leg A: x",) * 6}, {"unresolved_pattern": ""}):
         with pytest.raises(c.ContractViolation):
             _reading(**bad)
+
+
+def test_the_trade_side_plan_and_the_new_move():
+    """Owner G0 round 5 fixes 1-2: the count's own invalidation (Details) next to the plan's; the move from the
+    correction's end with its forming wave and one note per leg."""
+    r = _reading(invalidation=100.0, count_invalidation=120.0, move_direction="up", move_wave="4",
+                 move_pattern="impulse", move_timeframe="1h", move_legs=("1 at 105.00", "2 at 102.00 (PR 0.60 of 1, TR 0.50)"))
+    assert (r.invalidation, r.count_invalidation, r.move_wave, len(r.move_legs)) == (100.0, 120.0, "4", 2)
+    for bad in ({"move_direction": "range", "move_wave": "4"}, {"move_wave": "4"}, {"move_direction": "up"},
+                {"move_direction": "up", "move_wave": "x" * 13}, {"move_legs": ("x",) * 6}, {"move_legs": ("x" * 61,)},
+                {"count_invalidation": float("nan")}):
+        with pytest.raises(c.ContractViolation):
+            _reading(**bad)

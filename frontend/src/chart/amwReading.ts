@@ -42,6 +42,10 @@ export interface AmwReading {
   area?: { side: "demand" | "supply"; low: number; high: number } | null;
   /** The largest structure whose legs could not all be read - named in Details, not drawn (owner G0 round 4 fix 2). */
   unresolved?: { pattern: string | null; direction: string | null; legs: string[] } | null;
+  /** Owner G0 round 5 fix 1: with the trade-side plan, `invalidation` is the plan's; this is the corrective count's own. */
+  count_invalidation?: number | null;
+  /** Owner G0 round 5 fix 2: the move counted from the correction's end - its forming wave (Q2) and each leg (PR / TR). */
+  move?: { direction: string | null; wave: string | null; pattern: string | null; timeframe: string | null; legs: string[] } | null;
 }
 
 export function isAmwReading(x: unknown): x is AmwReading {
@@ -84,8 +88,11 @@ export const AMW_POLICY = {
 export type AmwPolicy = typeof AMW_POLICY;
 
 /** TD3.1 drop order: the lower tier goes first; degree-0 wave labels (and the chart's own last price) never. */
-export const TIER = { extra: 0, history: 0, sweep: 1, structure: 2, degree1: 3, core: 4, degree0: 5 } as const;
+export const TIER = { extra: 0, history: 0, sweep: 1, structure: 2, degree1: 3, key: 3.5, core: 4, degree0: 5 } as const;
 export const DROP_ORDER: readonly number[] = [TIER.history, TIER.sweep, TIER.structure, TIER.degree1];
+/** Owner G0 round 5 fix 4 (Q104): a phone keeps the degree-1 tier - the key high / low tags and the other secondary
+ * text go first; a pattern stays whole or out (R9). */
+export const PHONE_DROP_ORDER: readonly number[] = [TIER.history, TIER.sweep, TIER.structure, TIER.key];
 
 // --- TD2: the layer toggles (persisted per user in the chart prefs, `amw_layers`) ---------------------------------------
 
@@ -210,6 +217,7 @@ export function stripOf(r: AmwReading, zones: { above: AmwZone | null; below: Am
   parts.push(r.status === "NONE" || !r.trend ? "Trend unclear" : r.trend === "range" ? "Range" : `Trend ${r.trend}`);
   const wave = waveText(r.wave);
   if (wave) parts.push(wave);
+  if (r.move?.wave && r.move.direction) parts.push(`New ${r.move.direction} move: wave ${r.move.wave}`);   // round 5 fix 2
   const area = [zones.above, zones.below].filter((z): z is AmwZone => !!z).map((z) => zoneText(z, price));
   if (area.length) parts.push(`Area ${area.join(" / ")}`);
   // owner G0 round 2b fix 4: "WAIT: zone visit" only when a zone is shown
@@ -228,6 +236,15 @@ export function stripOf(r: AmwReading, zones: { above: AmwZone | null; below: Am
   if (r.unresolved && r.unresolved.legs?.length) {                                 // owner G0 round 4 fix 2
     const what = [r.unresolved.direction, r.unresolved.pattern].filter(Boolean).join(" ");
     details.push(`Largest not resolved${what ? ` (${what})` : ""}: ${r.unresolved.legs.join("; ")}`);
+  }
+  if (r.count_invalidation != null) {                                              // owner G0 round 5 fix 1
+    const own = [r.wave?.pattern, r.wave?.label ? `wave ${r.wave.label}` : null].filter(Boolean).join(", ");
+    details.push(`Invalid of the count${own ? ` (${own})` : ""}: ${price(r.count_invalidation)}`);
+  }
+  if (r.move?.wave && r.move.legs?.length) {                                       // owner G0 round 5 fix 2
+    const of = [r.move.pattern, tfWords(r.move.timeframe)].filter(Boolean).join(", ");
+    const legs = r.move.legs.map((l) => l.replace(/(?<=\bat )\d+(?:\.\d+)?/g, (m) => price(Number(m))));
+    details.push(`New ${r.move.direction} move${of ? ` (${of})` : ""}: ${legs.join("; ")}`);
   }
   if (r.context && (r.context.leg || r.context.pattern)) {
     const of = [tfWords(r.context.timeframe), r.context.pattern].filter(Boolean).join(" ");
@@ -325,7 +342,7 @@ export function readingPlan(input: PlanInput): AmwPlan {
         const t = at(k.at);
         if (!Number.isFinite(t)) continue;
         plan.dots.push({ time: t, price: k.price, color: palette.key });
-        label({ text: price(k.price), tier: TIER.core, kind: "point", time: t, price: k.price, position: pos, color: palette.key,
+        label({ text: price(k.price), tier: TIER.key, kind: "point", time: t, price: k.price, position: pos, color: palette.key,
                 scale: policy.degree1Scale, pivot: pivot(t) });
       }
     }
@@ -411,9 +428,10 @@ export function labelBudget(width: number, policy: AmwPolicy = AMW_POLICY): numb
 }
 
 /** TD3.1: drop whole tiers in DROP_ORDER while over the budget (zoomed out: degree 0 only); the rest is never dropped here. */
-export function withinBudget<T extends { tier: number }>(items: readonly T[], budget: number): T[] {
+export function withinBudget<T extends { tier: number }>(items: readonly T[], budget: number,
+  order: readonly number[] = DROP_ORDER): T[] {
   let kept = [...items];
-  for (const tier of DROP_ORDER) {
+  for (const tier of order) {
     if (kept.length <= budget) break;
     kept = kept.filter((i) => i.tier !== tier);
   }
@@ -444,7 +462,8 @@ export function placeLabels(labels: readonly PlanLabel[], c: Converters, policy:
     const x = l.kind === "edge" ? c.width : c.x(l.time), y = c.y(l.price);
     return x == null || y == null || !inX(x) || !inY(y) ? [] : [{ l, x, y }];
   });
-  const kept = withinBudget(onScreen.map((o) => ({ ...o, tier: o.l.tier })), labelBudget(c.width, policy));
+  const kept = withinBudget(onScreen.map((o) => ({ ...o, tier: o.l.tier })), labelBudget(c.width, policy),
+    c.width < policy.phoneWidth ? PHONE_DROP_ORDER : DROP_ORDER);
   const pivots: Rect[] = kept.flatMap(({ l }) => {
     if (!l.pivot) return [];
     const span = c.span?.(l.pivot.time, l.pivot.time + 1);
@@ -542,6 +561,11 @@ export function readingShapes(plan: AmwPlan, c: Converters, policy: AmwPolicy = 
     const y = c.y(v.price);
     if (y == null || y < 0 || y > c.height) continue;
     out.push({ type: "segment", x1: 0, y1: y, x2: c.width, y2: y, color: v.color, width: 1, dash: "dashed" });
+    // two Next levels closer than one label height share one label ("Next 23,225-23,256", as the strip says): two
+    // labels there would each sit on the other's line and read as struck through
+    const near = v.text.startsWith("Next ") ? levelLabels.find((l) => l.text.startsWith("Next ") && !l.text.includes("-")
+      && Math.abs((c.y(l.price) ?? Infinity) - y) < fontPx(c) + 4) : undefined;
+    if (near) { near.text = `${near.text}-${v.text.slice(5)}`; continue; }
     levelLabels.push({ text: v.text.slice(0, policy.maxLabelChars), tier: v.tier, kind: "edge", time: 0, price: v.price, position: "above",
                        color: v.color, scale: 1, bold: false });
   }

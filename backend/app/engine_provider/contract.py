@@ -333,6 +333,7 @@ MAX_NEXT_LEVELS = 2
 MAX_KEY_POINTS = 2
 MAX_UNRESOLVED_LEGS = 5                     # G0 round 4 fix 2: the unresolved legs named in Details
 MAX_LEG_NOTE_CHARS = 60
+MAX_MOVE_LEGS = 5                          # G0 round 5 fix 2: the new move's legs named in Details
 
 
 def _price(value: Any, what: str) -> None:
@@ -387,6 +388,10 @@ class ChartReading:
     read (its form, direction and one plain note per leg, e.g. "Leg B: 5 waves, needs 3"); it is not drawn.
     area_side / area_low / area_high: the action area on the trend side (READING_AREA_SIDES),
     all three or none. status "UNVERIFIED": a count is drawn but its origin or a leg could not be checked (reasons say which).
+    count_invalidation: G0 round 5 fix 1 - when the panel shows the trade-side plan (Q1 opposite to a corrective wave),
+    `invalidation` is the plan's (the correction's end) and this is the corrective count's own (Details only).
+    move_*: G0 round 5 fix 2 - the move counted from that correction's end: its direction, forming wave ("4",
+    "B", "1 (or A)"), pattern (None for bare legs), the timeframe it was counted on and one note per leg with PR / TR.
     """
     timeframe: str
     status: str
@@ -418,9 +423,26 @@ class ChartReading:
     unresolved_pattern: str | None = None
     unresolved_direction: str | None = None
     unresolved_legs: tuple[str, ...] = ()
+    count_invalidation: float | None = None
+    move_direction: str | None = None
+    move_wave: str | None = None
+    move_pattern: str | None = None
+    move_timeframe: str | None = None
+    move_legs: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         _short(self.timeframe, "ChartReading.timeframe", 4)
+        if self.move_direction is not None and self.move_direction not in LARGER_DIRECTIONS:
+            raise ContractViolation(f"ChartReading.move_direction must be one of {LARGER_DIRECTIONS} or None")
+        if (self.move_direction is None) != (self.move_wave is None):
+            raise ContractViolation("ChartReading.move_direction and move_wave come together")
+        for name, cap in (("move_wave", 12), ("move_pattern", 40), ("move_timeframe", 4)):
+            if getattr(self, name) is not None:
+                _short(getattr(self, name), f"ChartReading.{name}", cap)
+        if len(self.move_legs) > MAX_MOVE_LEGS:
+            raise ContractViolation(f"ChartReading.move_legs holds at most {MAX_MOVE_LEGS} notes")
+        for note in self.move_legs:
+            _short(note, "ChartReading.move_legs", MAX_LEG_NOTE_CHARS)
         if self.unresolved_pattern is not None:
             _short(self.unresolved_pattern, "ChartReading.unresolved_pattern", 40)
         if self.unresolved_direction is not None and self.unresolved_direction not in LARGER_DIRECTIONS:
@@ -453,7 +475,7 @@ class ChartReading:
                 _short(value, f"ChartReading.{name}", 40)
         if self.pending is not None:
             _short(self.pending, "ChartReading.pending", 80)
-        for name in ("b_pct", "invalidation", "deciding_level", "alternate_b_pct"):
+        for name in ("b_pct", "invalidation", "deciding_level", "alternate_b_pct", "count_invalidation"):
             if getattr(self, name) is not None:
                 _price(getattr(self, name), f"ChartReading.{name}")
         if not all(isinstance(x, CountLabel) for x in self.labels):

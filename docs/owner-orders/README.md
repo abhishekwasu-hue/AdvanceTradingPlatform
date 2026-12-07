@@ -102,6 +102,7 @@ README_HISTORY.md. INBOX.md (every instruction, verbatim) and DECISIONS.md are a
 | - | OPT-FIT v2: option structures from the AMW A1 reading + Telegram approval (5 Dec; supersedes v1) | ATP_ORDER_OPT_FIT_V2.md | OPT-FIT | order 16 (6 Dec): input = the vision decision, cross-check, P1-P4 built continuously (draft PR + tests each); owner APPROVED only before PAPER on and before LIVE |
 | - | Other projects on the ATP host share its Caddy (5 Nov) | ../deploy/HOSTINGER_RUNBOOK.md 5a | OPS-SHARE | done |
 | - | Today: add GIFT NIFTY, INDIA VIX on the right (7 Dec) | INBOX 2026-12-07 | TODAY-GIFT | merged (#1249), deploy pending |
-| - | G0 round 3: "Merge 69" (7 Dec) | INBOX 2026-12-07 | AMW-BOT | merged (atp-private #69); round 4 Q1-Q3 next |
+| - | G0 round 3: "Merge 69" (7 Dec) | INBOX 2026-12-07 | AMW-BOT | merged (atp-private #69) |
+| - | G0 round 3 NOT approved; round 4 fixes 1-5 (7 Dec) | INBOX 2026-12-07 | AMW-BOT | in progress |
 
 Other closed rows (Upstox OAuth redirect, broker field map, `users.ai_language`): README_HISTORY.md.

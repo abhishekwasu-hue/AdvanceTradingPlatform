@@ -151,7 +151,7 @@ def test_status_engine_missing_then_installed_and_what_his_settings_lack(monkeyp
     assert out.status_code == 200, out.text
     body = out.json()
     assert body["status"]["state"] == "on" and body["status"]["bot_on"] is True
-    assert body["status"]["symbols"] == ["NIFTY", "BANKNIFTY"]
+    assert body["status"]["symbols"] == ["NIFTY", "BANKNIFTY", "SENSEX"]
     # Nothing chosen for him: no instrument => the bot's own reason; no New entries => the Automation reason.
     assert B.NEEDS_INSTRUMENT in body["status"]["needs"]
     assert any("Needs your setting" in n and "Automation" in n for n in body["status"]["needs"])

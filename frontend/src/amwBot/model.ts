@@ -16,7 +16,7 @@ export type Outcome = "entered" | "not_entered" | "proposed" | "no_entry" | "lat
 export interface BotSettings {
   on: boolean;
   mode: "PAPER" | "LIVE";
-  instrument: "FUTURE" | "OPTION" | null;
+  instrument: "FUTURE" | "OPTION" | "STRUCTURE" | null;
   lots: number | null;
   expiry_rule: string | null;
   option_position: string | null;

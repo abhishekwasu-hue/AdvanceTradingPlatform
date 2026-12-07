@@ -14,7 +14,7 @@ from __future__ import annotations
 import json
 import logging
 from collections.abc import Mapping
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any
 
@@ -212,34 +212,46 @@ async def section(session: AsyncSession, user: Any, symbol: str, now: datetime) 
     return sec
 
 
-async def _build(session: AsyncSession, user: Any, symbol: str, now: datetime) -> dict[str, Any] | None:
+@dataclass
+class Computed:
+    """One option_fit read for a symbol: what the panel shows and what the bot proposes (P3 parity: one computation)."""
+    symbol: str
+    result: dict[str, Any]
+    cross: dict[str, Any]
+    chain: Mapping[str, Any]
+    stored_at: datetime | None
+    scaled: str | None = None
+
+
+async def compute(session: AsyncSession, tenant_id: int, symbol: str, now: datetime) -> Computed | str:
+    """The option_fit result for `symbol` from the organisation's newest vision reading, the live chain (the owner's broker
+    session) and the owner's own settings; else the NOTES key that says what is missing."""
     from app.amw_a1.chart import stored_settings
     from app.amw_vision import supply as D
-    from app.conclusion import sections as S
     from app.market_data.calendar import IST
     from app.market_lake.intraday_history import owner_session
     from app.me.trade_settings import saved_values
     from app.workers.amw_a1_bot import bot_values
 
     sym = symbol.strip().upper()
-    raw = await stored_settings(session, user.tenant_id) or {}
+    raw = await stored_settings(session, tenant_id) or {}
     vs = D.parse_vision(raw)
     if sym != READ_INSTRUMENT and sym not in vs.trades:
-        return S.na(KEY, TITLE, SOURCE, NOTES["symbol"])
-    answer, stored_at = await latest_answer(session, user.tenant_id)
+        return "symbol"
+    answer, stored_at = await latest_answer(session, tenant_id)
     if answer is None:
-        return S.na(KEY, TITLE, SOURCE, NOTES["answer"])
-    got = await owner_session(session, user.tenant_id, now)
+        return "answer"
+    got = await owner_session(session, tenant_id, now)
     if got is None:
-        return S.na(KEY, TITLE, SOURCE, NOTES["broker"])
+        return "broker"
     from app.brokers.token_lifecycle import build_adapter
     adapter = build_adapter(got[1])
     today = now.astimezone(IST).date()
     cd, _problem = await D.chain(session, adapter, sym, vs.rule_for(sym), today)
     if not cd:
-        return S.na(KEY, TITLE, SOURCE, NOTES["chain"])
+        return "chain"
     vix = await D.india_vix(adapter)
-    cd = await D.with_vol(session, adapter, user.tenant_id, sym, cd, [], now, vix)
+    cd = await D.with_vol(session, adapter, tenant_id, sym, cd, [], now, vix)
     owner = got[0]                       # the owner's own saved settings (lots, width), as the vision proof reads them
     settings = F.settings_from(D.owner_settings(await saved_values(owner, session), bot_values(raw), vs.method))
     inp, idx = V.fit_input(answer, chain=cd or {}, settings=settings, as_of=now)
@@ -249,13 +261,25 @@ async def _build(session: AsyncSession, user: Any, symbol: str, now: datetime) -
         read_last = (read_cd or {}).get("underlying_ltp")
         trade_last = (cd or {}).get("underlying_ltp")
         if not read_last or not trade_last:
-            return S.na(KEY, TITLE, SOURCE, NOTES["ratio"].format(sym=sym))
+            return "ratio"
         inp = replace(inp, levels=V.scale(inp.levels, read_last, trade_last))
         scaled = f"{float(trade_last) / float(read_last):.4f}"
     res = F.fit(inp)
     plans = [p for p in ((answer.get("q") or {}).get("plans") or []) if isinstance(p, Mapping)]
     plan = plans[idx] if idx is not None and idx < len(plans) else None
     cross = C.cross_check(vision_option(plan, sym), res)
-    return build_section(res, cross, symbol=sym, as_of=now.isoformat(),
-                         read_at=when(stored_at), scaled_from=scaled, chain=cd)
+    return Computed(symbol=sym, result=res, cross=cross, chain=cd or {}, stored_at=stored_at, scaled=scaled)
+
+
+def note_for(key: str, symbol: str) -> str:
+    return NOTES[key].format(sym=symbol.strip().upper()) if key == "ratio" else NOTES[key]
+
+
+async def _build(session: AsyncSession, user: Any, symbol: str, now: datetime) -> dict[str, Any] | None:
+    from app.conclusion import sections as S
+    got = await compute(session, user.tenant_id, symbol, now)
+    if isinstance(got, str):
+        return S.na(KEY, TITLE, SOURCE, note_for(got, symbol))
+    return build_section(got.result, got.cross, symbol=got.symbol, as_of=now.isoformat(),
+                         read_at=when(got.stored_at), scaled_from=got.scaled, chain=got.chain)
 

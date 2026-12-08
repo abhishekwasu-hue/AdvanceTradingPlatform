@@ -346,6 +346,10 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
         if problem:
             return await note(f"Vision {mode} read did not run: {problem}.", "skipped")
         allowed, why = await byok.byok_allowed(s, user.id, PROVIDER, now=now, estimate_usd=EST_READ_USD)
+        if not allowed and not ls.caps_on and why in (byok.REASON_DAILY_CAP, byok.REASON_MONTHLY_CAP):
+            # owner 8 Dec: no caps while the pipeline is tested - his own-key spend caps too; spend is still metered and shown
+            logger.info("vision live %s read: own-key %s ignored while the vision caps are OFF", mode, why)
+            allowed = True
         if not allowed:
             return await note(f"Vision {mode} read did not run: {why}.", "skipped")
         candles, as_of, notes = await D.candles(s, user, adapter, INSTRUMENT, now)

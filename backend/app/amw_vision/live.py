@@ -92,10 +92,14 @@ def _http_send(fn: Callable, *args: Any, **kw: Any) -> Any:
 async def send(fn: Callable, *args: Any, **kw: Any) -> Any:
     """A Track A telegram function (synchronous, `http` first) in a thread; a failed send is logged, never raised."""
     try:
-        return await asyncio.to_thread(_http_send, fn, *args, **kw)
+        got = await asyncio.to_thread(_http_send, fn, *args, **kw)
     except Exception:  # noqa: BLE001 - a Telegram problem never stops the loop
         logger.exception("vision live: Telegram send failed")
         return {"ok": False}
+    if isinstance(got, dict) and not got.get("ok"):          # Telegram answered but refused a part (album or text)
+        logger.warning("vision live: Telegram refused %s (sent message ids %s)", getattr(fn, "__name__", "send"),
+                       got.get("message_ids"))
+    return got
 
 
 async def keyboard(session: Any, tenant_id: int, plan_id: str | None, chat_id: str, kinds: tuple[str, ...], now: datetime) -> dict:

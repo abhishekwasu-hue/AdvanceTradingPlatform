@@ -540,3 +540,30 @@ def test_the_flag_is_registered_off_by_default_and_owner_only():
     from app.platform.flag_catalog import FLAG_INFO
     assert "amw_vision" in FEATURE_FLAGS and "amw_vision" not in DEFAULT_ON_FLAGS
     assert "owner only" in FLAG_INFO["amw_vision"].plain
+
+
+def test_the_log_says_when_telegram_refuses_a_part_and_why_a_read_was_skipped(monkeypatch, caplog):
+    """Owner 8 Dec: a test read that sent nothing must leave its reason in the worker log (one grep shows it)."""
+    caplog.set_level("INFO", logger=L.__name__)
+
+    def refused(http, *a, **kw):
+        return {"ok": False, "message_ids": []}
+    assert _run(L.send(refused, "tok", "111")) == {"ok": False, "message_ids": []}
+    assert any("Telegram refused refused" in r.getMessage() for r in caplog.records)
+
+    async def nobody(s):
+        return None
+    monkeypatch.setattr(L, "owner", nobody)
+
+    async def go():
+        async with _session_factory() as s:
+            key = await S.enqueue(s, "FULL", trigger="owner test", event=None, plan_id=None, now=ist(15, 40))
+            await s.commit()
+        assert await L.drain(_session_factory) == 1
+        async with _session_factory() as s:
+            return await S.get(s, key)
+    job = _run(go())
+    assert job["status"] == "skipped" and job["note"] == "flag off / no owner"
+    msgs = [r.getMessage() for r in caplog.records]
+    assert any(m == "vision live FULL read skipped (owner test): flag off / no owner" for m in msgs)
+    assert any(m.startswith("vision live: FULL read q:") and m.endswith("-> skipped") for m in msgs)

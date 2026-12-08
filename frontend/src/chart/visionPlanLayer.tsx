@@ -15,7 +15,8 @@ import { withAlpha } from "./chartTheme";
  * - each plan area a translucent band (buyer side in the demand colour, seller side in the supply colour);
  * - one "Invalid <price>" line and one "Decides <price>" line (the same price: ONE "Invalid / Decides <price>" line);
  * - a dashed "Next <price>" line per plan (its first projection);
- * - the labels at the right edge, moved off the candles; colours only from the chart tokens (`--chart-amw-*`).
+ * - the labels right-aligned at the plot's right edge on their own lines (stacked with a leader when two meet); colours
+ *   only from the chart tokens (`--chart-amw-*`).
  * A small strip above the chart: "Vision plan · Not reviewed|Approved|Broken · <IST time it was made>".
  * ON by default on NIFTY where the flag is on; the trader can turn it off in Indicators (stored as `vision_plan:off`).
  */
@@ -102,38 +103,31 @@ export const LEADER_ALPHA = 0.6;
 export interface PlacedLineLabel { line: PlanLevelLine; rect: Rect; leader: { x: number; y1: number; y2: number } | null }
 const charPx = (size: number) => size * 0.62;
 
-/** Each line's label at the right edge, on its line: just above it first, then just below, each moved left as far as
- * needed, then further away (a thin leader then joins it to its line) - the first spot clear of the candle bodies, the
- * view controls and the other labels. With no clear spot it keeps the first one (a level's name is never dropped). Pure. */
+/** Owner rule (G0 round 6 fix 5: text never over candles): every label is right-aligned in the plot's right-edge column,
+ * ON its own price line (just above it). Two labels that would collide both stay in that column: the later one is
+ * stacked directly above / below the earlier (the smallest shift), with a thin leader back to its line - never moved left
+ * into the candles. Core lines first (Invalid / Decides keep their own line). Pure. */
 export function placeLineLabels(lines: readonly PlanLevelLine[], c: Converters): PlacedLineLabel[] {
   const size = c.labelStyle?.fontPx ?? BAND_LABEL_FONT_PX;
   const h = size + 4;
-  const bodies = c.bodies?.() ?? [];
-  const taken: Rect[] = [...(c.avoid ?? []), ...(c.labelBlocks ?? [])];
+  const taken: Rect[] = [];
   const out: PlacedLineLabel[] = [];
-  // the core lines first (they win the spot on their own line)
   const order = [...lines].sort((a, b) => Number(a.kind === "next") - Number(b.kind === "next"));
+  const clampY = (y: number) => Math.min(Math.max(y, 0), Math.max(0, c.height - h));
   for (const line of order) {
     const y = c.y(line.price);
     if (y == null || y < 0 || y > c.height) continue;
     const w = Math.ceil(c.measure ? c.measure(line.text) : line.text.length * charPx(size)) + 2 * LABEL_PAD;
-    const xs: number[] = [];
-    for (let x = c.width - LABEL_PAD - w; x >= LABEL_PAD; x -= Math.max(8, Math.round(w / 3))) xs.push(x);
-    if (!xs.length) xs.push(LABEL_PAD);
-    const ys: number[] = [];
-    for (let k = 0; k <= 4; k += 1) ys.push(y - 1 - h - k * h, y + 1 + k * h);
-    const fits = (r: Rect) => r.y >= 0 && r.y + r.h <= c.height;
-    let rect: Rect | null = null;
-    for (const yy of ys) {                                         // nearest its line first, then the rightmost spot
-      for (const x of xs) {
-        const r = { x, y: yy, w, h };
-        if (fits(r) && !taken.some((t) => overlaps(r, t)) && !bodies.some((b) => overlaps(r, b))) { rect = r; break; }
-      }
-      if (rect) break;
+    const x = Math.max(0, c.width - LABEL_PAD - w);                       // the right-edge column, always
+    const home = clampY(y - 1 - h);                                       // on its line (just above it)
+    let rect: Rect = { x, y: home, w, h };
+    if (taken.some((t) => overlaps(rect, t))) {
+      // stacked directly above / below a label already placed: the free spot with the smallest shift from its line
+      const spots = taken.flatMap((t) => [t.y - h, t.y + t.h]).map(clampY).map((yy) => ({ x, y: yy, w, h }))
+        .filter((r) => !taken.some((t) => overlaps(r, t))).sort((a, b) => Math.abs(a.y - home) - Math.abs(b.y - home));
+      if (spots.length) rect = spots[0];
     }
-    rect ??= { x: xs[0], y: Math.min(Math.max(ys[0], 0), Math.max(0, c.height - h)), w, h };
     taken.push(rect);
-    // a label moved away from its line gets a thin leader back to it (at the label's right end)
     const gap = rect.y > y ? rect.y - y : y - (rect.y + rect.h);
     out.push({ line, rect, leader: gap > 2 ? { x: rect.x + rect.w - LABEL_PAD, y1: rect.y > y ? rect.y : rect.y + rect.h, y2: y } : null });
   }

@@ -4,7 +4,7 @@ import chartsSource from "./ChartsPageV2.tsx?raw";
 import type { Converters, Rect, Shape } from "../charting/geometry";
 import { MENU_ITEMS, isOn, offKey, onCount, toggle } from "./indicatorsModel";
 import {
-  VISION_PLAN_LAYER_ID, VisionPlanStrip, isNiftySymbol, madeAt, placeLineLabels, stripText, visionDrawing, visionLayerData, visionShapes,
+  LABEL_PAD, VISION_PLAN_LAYER_ID, VisionPlanStrip, isNiftySymbol, madeAt, placeLineLabels, stripText, visionDrawing, visionLayerData, visionShapes,
   type VisionPlanReply,
 } from "./visionPlanLayer";
 
@@ -73,29 +73,21 @@ describe("Vision plan layer: the drawing", () => {
     expect(visionLayerData(null)).toBeNull();
   });
 
-  it("labels sit at the right edge, clear of the candle bodies and of each other, inside the pane", () => {
+  it("every label is right-aligned in the right-edge column, on its own line, inside the pane, none overlapping", () => {
     const d = visionDrawing(PLAN, PALETTE)!;
-    // candles over the right part of the pane around every level
     const bodies: Rect[] = Array.from({ length: 20 }, (_, i) => ({ x: 200 + i * 10, y: 60 + (i % 5) * 30, w: 6, h: 40 }));
     const c = conv({ bodies: () => bodies });
     const placed = placeLineLabels(d.lines, c);
     expect(placed).toHaveLength(4);
     for (const p of placed) {
-      expect(p.rect.x).toBeGreaterThanOrEqual(0);
-      expect(p.rect.x + p.rect.w).toBeLessThanOrEqual(400);
+      expect(p.rect.x + p.rect.w).toBe(400 - LABEL_PAD);                                     // the right-edge column
       expect(p.rect.y).toBeGreaterThanOrEqual(0);
       expect(p.rect.y + p.rect.h).toBeLessThanOrEqual(300);
-      expect(bodies.some((b) => overlaps(p.rect, b))).toBe(false);
-      // a label moved off its line is joined to it by a leader; one beside its line has none
       const y = c.y(p.line.price)!;
-      const gap = p.rect.y > y ? p.rect.y - y : y - (p.rect.y + p.rect.h);
-      if (gap > 2) expect(p.leader).toMatchObject({ y2: y });
-      else expect(p.leader).toBeNull();
+      expect(p.rect.y + p.rect.h).toBe(y - 1);                                                 // just above its own line
+      expect(p.leader).toBeNull();
     }
-    expect(visionShapes(d, c).filter((s) => s.type === "segment").length).toBeGreaterThanOrEqual(4);
     for (let i = 0; i < placed.length; i += 1) for (let j = i + 1; j < placed.length; j += 1) expect(overlaps(placed[i].rect, placed[j].rect)).toBe(false);
-    // with nothing in the way, each label is at the right edge
-    for (const p of placeLineLabels(d.lines, conv())) expect(p.rect.x + p.rect.w).toBeGreaterThan(390);
   });
 
   it("shapes: bands and lines under, the labels on top; Next dashed; no ids or trade words", () => {
@@ -109,13 +101,17 @@ describe("Vision plan layer: the drawing", () => {
     expect(texts.map((t) => t.text).join(" ")).not.toMatch(/\b(buy|sell|target|stop|plan_\w*|id)\b/i);
   });
 
-  it("candles all along a line: its label moves just clear of them with a leader back to the line", () => {
-    const d = visionDrawing({ ...PLAN, areas: [], deciding: null, next: [] }, PALETTE)!;       // Invalid 990 alone, at y 220
-    const c = conv({ bodies: () => [{ x: 0, y: 190, w: 400, h: 50 }] });                     // a wall of candles 190-240 px
-    const [p] = placeLineLabels(d.lines, c);
-    expect(p.rect.y + p.rect.h <= 190 || p.rect.y >= 240).toBe(true);
-    expect(p.leader).toMatchObject({ y2: 220 });
-    expect(p.rect.x + p.rect.w).toBeGreaterThan(390);                                         // still on the right
+  it("two labels that would collide: both stay at the right edge, the later stacked by one row with a leader", () => {
+    // Invalid 990 and Next 992 are 4 px apart
+    const d = visionDrawing({ ...PLAN, areas: [], deciding: null, next: [{ plan: 0, price: 992 }] }, PALETTE)!;
+    const c = conv({ bodies: () => [{ x: 0, y: 0, w: 400, h: 300 }] });                       // candles everywhere: ignored
+    const [inv, next] = placeLineLabels(d.lines, c);
+    expect(inv.line.text).toBe("Invalid 990");
+    expect(inv.leader).toBeNull();
+    expect(overlaps(inv.rect, next.rect)).toBe(false);
+    for (const p of [inv, next]) expect(p.rect.x + p.rect.w).toBe(400 - LABEL_PAD);
+    expect(Math.abs(next.rect.y - inv.rect.y)).toBe(inv.rect.h);                               // the smallest shift: one row
+    expect(next.leader).toMatchObject({ y2: c.y(992) });
   });
 
   it("a level off the pane draws no line and no label", () => {

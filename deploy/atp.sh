@@ -3063,10 +3063,13 @@ vision_live_install() {
     warn "vision prompts: could not fetch the private data - $VISION_LIVE_DIR kept as it was"; return 0
   fi
   if [ ! -d "$dir/amw_vision/prompts" ]; then warn "vision prompts: the private data has no amw_vision/prompts folder - $VISION_LIVE_DIR kept"; return 0; fi
+  if [ ! -w "$VISION_LIVE_DIR" ]; then             # e.g. created by root (docker makes a missing bind-mount source as root)
+    warn "vision prompts: $VISION_LIVE_DIR is not writable by $(id -un) - the owner runs once, as root: chown -R $(id -un):$(id -gn) $VISION_LIVE_DIR (then deploy again)"; return 0
+  fi
   if (umask 022 && find "$VISION_LIVE_DIR" -mindepth 1 -delete && cp -R "$dir/amw_vision/." "$VISION_LIVE_DIR/" \
       && chmod -R go+rX,go-w "$VISION_LIVE_DIR"); then
     ok "vision prompts copied to $VISION_LIVE_DIR (mounted read-only as AMW_VISION_DIR)"
-  else warn "vision prompts: could not copy into $VISION_LIVE_DIR"; fi
+  else warn "vision prompts: could not copy into $VISION_LIVE_DIR (check: ls -ld $VISION_LIVE_DIR; df -h $ATP_DIR)"; fi
 }
 
 # Order 15 (AMW vision round 2 re-proof): N vision reads per instrument (default 3; NIFTY and SENSEX) on fresh closed bars,

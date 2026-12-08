@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elliott wave tools</title>
+<!-- CH-EW (owner 8 Dec: Elliott wave drawing tools - impulse, correction - easy to draw, with their settings, and a chart
+     screenshot). Before = main at b9c63ec4c, after = claude/chart-elliott-tools. Captured with Playwright on made-up bars
+     (e2e/chartsMocks.ts): no real account, price or id. After: e2e/chart-elliott-v2.e2e.ts with EW_SHOTS. -->
+<style>
+:root { color-scheme: light; --bg: 247 248 250; --fg: 15 23 42; --muted: 91 100 117; --line: 227 230 235; --up: 10 125 85; --down: 210 44 61; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { color-scheme: dark; --bg: 11 14 20; --fg: 226 232 240; --muted: 148 163 184; --line: 37 43 61; --up: 34 197 94; --down: 239 68 68; } }
+:root[data-theme="dark"] { color-scheme: dark; --bg: 11 14 20; --fg: 226 232 240; --muted: 148 163 184; --line: 37 43 61; --up: 34 197 94; --down: 239 68 68; }
+body { margin: 0; padding: 16px; background: rgb(var(--bg)); color: rgb(var(--fg)); font: 14px/1.45 system-ui, sans-serif; }
+main { max-width: 1200px; margin: 0 auto; }
+h1 { font-size: 20px; margin: 0 0 4px; } h2 { font-size: 16px; margin: 24px 0 8px; }
+p, li { color: rgb(var(--muted)); }
+table { border-collapse: collapse; width: 100%; margin: 8px 0 16px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid rgb(var(--line)); vertical-align: top; }
+.bad { color: rgb(var(--down)); font-weight: 600; } .good { color: rgb(var(--up)); font-weight: 600; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pair.phone { grid-template-columns: repeat(2, minmax(0, 390px)); justify-content: start; }
+</head>
+<body>
+<main>
+<h1>Elliott wave tools and chart screenshot: before and after</h1>
+<table>
+  <thead><tr><th>Item</th><th>Before</th><th>After</th></tr></thead>
+  <tbody>
+    <tr><td>Wave tools</td><td class="bad">none (trend lines point by point)</td><td class="good">Elliott waves button: Impulse 1-2-3-4-5, Correction A-B-C, Triangle A-B-C-D-E, Double W-X-Y, Triple W-X-Y-X-Z</td></tr>
+    <tr><td>Easy drawing</td><td class="bad">-</td><td class="good">Magnet ON: each point goes to the high or low of the candle clicked; one switch turns it off</td></tr>
+    <tr><td>Settings</td><td class="bad">-</td><td class="good">degree (9, Grand Supercycle to Subminuette, with the label form shown), labels on / off, colour, width, line style; lock, copy, delete</td></tr>
+    <tr><td>Screenshot</td><td class="bad">none</td><td class="good">camera button: the chart with its drawings + symbol / timeframe / time (IST) header; Download, Copy, Share (phone)</td></tr>
+    <tr><td>Where</td><td>-</td><td>Charts page and the Terminal's chart (rail on desktop, Draw menu on the phone; Screenshot under More on the phone)</td></tr>
+  </tbody>
+</table>
+<h2>Desktop 1440 (dark)</h2>
+<div class="pair">
+  <figure><figcaption>Before: the rail, More open</figcaption><img src="before-charts-1440-dark.png" alt="before"></figure>
+  <figure><figcaption>After: Elliott waves menu with the Magnet</figcaption><img src="after-elliott-menu-1440-dark.png" alt="after menu"></figure>
+</div>
+<div class="pair">
+  <figure><figcaption>After: an impulse drawn (6 clicks, snapped), its settings bar</figcaption><img src="after-impulse-1440-dark.png" alt="impulse"></figure>
+  <figure><figcaption>After: the degree list</figcaption><img src="after-degree-1440-dark.png" alt="degree"></figure>
+</div>
+<div class="pair">
+  <figure><figcaption>After: the screenshot dialog (Primary degree, circled labels)</figcaption><img src="after-screenshot-1440-dark.png" alt="screenshot"></figure>
+</div>
+<h2>Phone 390 (light)</h2>
+<div class="pair phone">
+  <figure><figcaption>Before: the Draw menu</figcaption><img src="before-draw-menu-390-light.png" alt="before phone"></figure>
+  <figure><figcaption>After: the Draw menu with Elliott waves + Magnet</figcaption><img src="after-draw-menu-390-light.png" alt="after phone"></figure>
+</div>
+<div class="pair phone">
+  <figure><figcaption>After: a correction A-B-C by taps</figcaption><img src="after-correction-390-light.png" alt="correction"></figure>
+  <figure><figcaption>After: the screenshot on a phone</figcaption><img src="after-screenshot-390-light.png" alt="phone screenshot"></figure>
+</div>
+</main>
+</body>
+</html>

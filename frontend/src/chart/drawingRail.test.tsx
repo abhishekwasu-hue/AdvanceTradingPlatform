@@ -5,7 +5,7 @@ import type { useDrawingTools } from "../charting/DrawingToolbar";
 import { DrawingController, type DrawingsStore, type ToolView } from "../charting/tools";
 import { ConfirmBox } from "./ConfirmBox";
 import { DrawingMenu, DrawingRail } from "./DrawingRail";
-import { MORE_TOOLS, RAIL_TOOLS, deleteAllText, isMoreTool, placeHint } from "./drawingRail";
+import { ELLIOTT_TOOLS, MORE_TOOLS, RAIL_TOOLS, deleteAllText, isMoreTool, placeHint } from "./drawingRail";
 
 /** UI2-4c: the drawing rail's tools and "More" grouping (CHP-8), the Delete all question (UI-11), and the controller's
  * timeframe on a new drawing and its Delete all (UI2-4a1). */
@@ -40,7 +40,7 @@ describe("UI2-4c rail tools (CHP-8)", () => {
   it("the rail holds the brief's six tools in order; every other kind is under More; no kind is lost", () => {
     expect(RAIL_TOOLS.map((t) => t.kind)).toEqual(["trendline", "hline", "ray", "rectangle", "text", "measure"]);
     expect(MORE_TOOLS.map((t) => t.kind)).toEqual(["fib_retracement", "fib_extension", "channel", "vline", "long_position", "short_position"]);
-    const all = [...RAIL_TOOLS, ...MORE_TOOLS].map((t) => t.kind).sort();
+    const all = [...RAIL_TOOLS, ...MORE_TOOLS, ...ELLIOTT_TOOLS].map((t) => t.kind).sort();      // CH-EW: the wave kinds under Elliott waves
     expect(all).toEqual((Object.keys(ANCHOR_RULES) as DrawingKind[]).sort());
     expect(isMoreTool("channel")).toBe(true);
     expect(isMoreTool("hline")).toBe(false);
@@ -59,7 +59,7 @@ describe("UI2-4c rail tools (CHP-8)", () => {
     const tools = { view, controller: {} as DrawingController } as ReturnType<typeof useDrawingTools>;
     const html = renderToStaticMarkup(<DrawingRail tools={tools} symbol="NIFTY 50" hidden={false} onHidden={() => {}} />);
     const labels = [...html.matchAll(/aria-label="([^"]+)"/g)].map((m) => m[1]);
-    expect(labels).toEqual(["Drawing tools", "Trend line", "Horizontal line", "Ray", "Rectangle", "Text", "Measure", "More drawing tools",
+    expect(labels).toEqual(["Drawing tools", "Trend line", "Horizontal line", "Ray", "Rectangle", "Text", "Measure", "Elliott wave tools", "More drawing tools",
       "Hide all drawings", "Delete all drawings"]);
     expect(html).toMatch(/aria-label="Horizontal line"[^>]*aria-pressed="true"/);
     expect(html).toMatch(/aria-label="Delete all drawings"[^>]*disabled=""/);

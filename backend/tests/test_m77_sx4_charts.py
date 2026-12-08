@@ -49,6 +49,9 @@ def _all_drawings(bars):
         {"kind": "text", "anchors": [tp(260, hi)], "text": "my own words", "style": {}},
         {"kind": "long_position", "anchors": [tp(300, mid), {"p": mid - 100}, {"p": mid + 200}], "style": {}},
         {"kind": "short_position", "anchors": [tp(320, mid), {"p": mid + 100}, {"p": mid - 200}], "style": {}},
+        # CH-EW: the Elliott wave kinds (zig-zags between the low and the high)
+        *({"kind": k, "anchors": [tp(330 + 3 * i + 1 * j, lo if j % 2 == 0 else hi) for j in range(n)], "style": {}, "wave": {"degree": "primary"}}
+          for i, (k, n) in enumerate((("ew_impulse", 6), ("ew_correction", 4), ("ew_triangle", 6), ("ew_double", 4), ("ew_triple", 6)))),
     ]
 
 

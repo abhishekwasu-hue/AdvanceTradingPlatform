@@ -42,6 +42,7 @@ import { offKey, toggle as toggleIndicator } from "./indicatorsModel";
 import { CandlePool, START_PARAMS, startChartFrom } from "./multiChart";
 import MultiChartV2 from "./MultiChartV2";
 import type { LevelLine } from "./chartCore";
+import { useChartScreenshot } from "./ScreenshotDialog";
 import { DAILY_OR_LONGER, DEFAULT_TIMEFRAME, timeframeLabel, type TimeframeId } from "./timeframes";
 import { useNoBroker } from "../ui/noBroker";
 import { useChartCandles } from "./useChartCandles";
@@ -334,6 +335,8 @@ export default function ChartsPageV2({ embed }: Partial<PageProps> & { embed?: C
 
   const drawingText = drawingNote(tools?.view?.message) ?? placeHint(tools?.view?.tool, phone);
   // CT-1 C1: the host's actions in the one ChartToolbar - icon buttons from 768 px, labelled rows under More on a phone.
+  // CH-EW (owner 8 Dec): the camera button - the chart with its drawings as a picture to download, copy or share
+  const shot = useChartScreenshot({ engine, root: root.current, symbol, timeframe: timeframeLabel(timeframe), controller: tools?.controller ?? null });
   const actions: ToolbarAction[] = [
     ...(strategyOn ? [{ id: "strategy", label: "Strategy", title: stratChosen.length ? "Add, change or remove your strategies" : "Show one of your strategies",
       moreLabel: "Your strategies on the chart", pressed: stratChosen.length > 0, haspopup: "dialog" as const, testId: "strategy-button",
@@ -348,6 +351,7 @@ export default function ChartsPageV2({ embed }: Partial<PageProps> & { embed?: C
     ...(!shellAsk && features.on("chart_analyze") && !fs.on ? [{ id: "analyze", label: "Analyze a chart", icon: <ScanSearch size={16} aria-hidden />, to: pathFor("chart-analyze") }] : []),
     ...(!shellAsk && readOn && readTf ? [{ id: "read", label: "Read this chart", title: reading ? "Hide the reading" : "Read this chart", moreLabel: reading ? "Hide the reading" : "Read this chart",
       icon: <ScanText size={16} aria-hidden />, pressed: reading, testId: "read-chart-button", onClick: () => setReading((v) => !v) }] : []),
+    shot.action,
   ];
   const inPlace = useInPlace();
   const openTo = chartTabPath(symbol, exchange, chosen);
@@ -435,6 +439,7 @@ export default function ChartsPageV2({ embed }: Partial<PageProps> & { embed?: C
               drawing={{ tools, symbol, hidden: view.drawings_hidden, onHidden: (h) => setView({ drawings_hidden: h }) }}
               settings={{ prefs: prefs.prefs, onChange: prefs.update, error: prefs.error }}
               actions={actions} endActions={endActions} />
+            {shot.dialog}
             {strategyOn && pickerOpen && (
               <div className="relative">
                 <StrategyPickerV2 list={strategies} value={stratChosen.map((c) => c.id)} onPick={pickStrategy} onClose={() => setPickerOpen(false)}

@@ -44,9 +44,13 @@ ANCHORS: Dict[str, List[str]] = {
     "fib_retracement": ["tp", "tp"], "fib_extension": ["tp", "tp", "tp"], "channel": ["tp", "tp", "tp"],
     "hline": ["p"], "vline": ["t"], "text": ["tp"],
     "long_position": ["tp", "p", "p"], "short_position": ["tp", "p", "p"],          # entry, stop, target
+    # CH-EW (owner 8 Dec): Elliott wave drawings - the start, then the end of each wave
+    "ew_impulse": ["tp"] * 6, "ew_correction": ["tp"] * 4, "ew_triangle": ["tp"] * 6, "ew_double": ["tp"] * 4, "ew_triple": ["tp"] * 6,
 }
 Kind = Literal["trendline", "ray", "measure", "rectangle", "fib_retracement", "fib_extension", "channel", "hline", "vline", "text",
-               "long_position", "short_position"]
+               "long_position", "short_position", "ew_impulse", "ew_correction", "ew_triangle", "ew_double", "ew_triple"]
+WAVE_KINDS = ("ew_impulse", "ew_correction", "ew_triangle", "ew_double", "ew_triple")
+WaveDegree = Literal["grand_supercycle", "supercycle", "cycle", "primary", "intermediate", "minor", "minute", "minuette", "subminuette"]
 
 
 class Anchor(BaseModel):
@@ -77,15 +81,23 @@ class Style(BaseModel):
     extend: Literal["none", "left", "right", "both"] = "none"
 
 
+class Wave(BaseModel):
+    """CH-EW: a wave drawing's degree (its label form) and whether the labels show."""
+    model_config = ConfigDict(extra="forbid")
+    degree: WaveDegree = "minor"
+    labels: bool = True
+
+
 class Drawing(BaseModel):
     """`drawing/1`: the engine-neutral shape every engine maps in and out."""
     model_config = ConfigDict(extra="forbid")
     schema_: Literal["drawing/1"] = Field(default="drawing/1", alias="schema")
     kind: Kind
-    anchors: List[Anchor] = Field(min_length=1, max_length=3)
+    anchors: List[Anchor] = Field(min_length=1, max_length=6)
     style: Style = Field(default_factory=Style)
     text: Optional[str] = Field(default=None, max_length=200)
     levels: Optional[List[float]] = Field(default=None, max_length=20, description="Fibonacci levels as ratios")
+    wave: Wave | None = Field(default=None, description="Elliott wave drawings only: degree and labels")
 
     @model_validator(mode="after")
     def _anchors_fit_the_kind(self) -> "Drawing":
@@ -99,6 +111,8 @@ class Drawing(BaseModel):
                 raise ValueError(f"{self.kind} anchor {i + 1} needs a price")
         if self.levels is not None and not self.kind.startswith("fib_"):
             raise ValueError("levels apply to Fibonacci drawings only")
+        if self.wave is not None and self.kind not in WAVE_KINDS:
+            raise ValueError("wave settings apply to Elliott wave drawings only")
         if self.kind == "text" and not (self.text or "").strip():
             raise ValueError("a text drawing needs text")
         if self.text is not None and re.search(r"[<>]", self.text):

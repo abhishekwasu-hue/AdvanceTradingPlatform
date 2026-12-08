@@ -35,6 +35,8 @@ export interface CandleSeriesLike {
 }
 interface MouseParamsLike { time?: unknown; point?: { x: number; y: number }; sourceEvent?: unknown }
 export interface ChartLike {
+  /** CH-EW screenshot: the chart's panes, axes and primitives as one canvas (lightweight-charts `takeScreenshot`). */
+  takeScreenshot?(addTopLayer?: boolean, includeCrosshair?: boolean): HTMLCanvasElement;
   // R4: the gesture options are written as full objects (chart/chartOptions), never as the booleans the library expands.
   applyOptions(options: Partial<InteractionOptions>): void;
   // CH5 crosshair link (optional in the structural slice: test fakes without them simply are not followed).
@@ -320,6 +322,19 @@ export class LightweightEngine implements ChartEngine {
     return t == null || p == null || !Number.isFinite(p) ? null : { t, p };
   }
 
+  /** CH-EW: the chart as an image - candles, layers and drawings (both canvas layers; the host clears the selection
+   * first, so no handles show), the crosshair left out; null on an engine whose chart cannot do it or once removed. */
+  screenshot(): HTMLCanvasElement | null {
+    if (this.disposed || !this.chart.takeScreenshot) return null;
+    return this.chart.takeScreenshot(true, false);
+  }
+
+  /** CH-EW Magnet: the point moved to the candle under it (the nearest bar by time) and to the nearer of its high and
+   * low; null with no candles or past the last one by more than half a bar. */
+  snapToCandle(pt: DataPoint): DataPoint | null {
+    return snapToBars(this.candles.data() as readonly CandleLike[], pt);
+  }
+
   /** Scrolling and zooming off while a drawing is dragged, so the chart does not pan under the pointer. R4: the owner
    * of the gesture options does it, so resuming gives back exactly the options before (a vertical swipe still scrolls
    * the page; the axis drag and double-click settings stay). */
@@ -490,4 +505,31 @@ export class LightweightEngine implements ChartEngine {
     for (const id of [...this.studyLines.keys()]) this.setStudy(id, null);
     this.listeners.clear();
   }
+}
+
+/** A bar of the candle series as the magnet reads it: OHLC bars carry high and low, a line or whitespace bar a value
+ * or nothing. */
+export interface CandleLike { time: unknown; high?: number; low?: number; value?: number }
+
+/** CH-EW Magnet (pure): the bar nearest in time to `pt` among bars in ascending time, and the nearer of its high and
+ * low. A bar without both (whitespace) is skipped; a point more than half a bar's spacing before the first bar or after
+ * the last one is not snapped (null), so a point placed in the empty space to the right stays where it is clicked. */
+export function snapToBars(bars: readonly CandleLike[], pt: DataPoint): DataPoint | null {
+  const rows: { t: number; high: number; low: number }[] = [];
+  for (const b of bars) {
+    const t = timeSec(b.time);
+    const high = b.high ?? b.value;
+    const low = b.low ?? b.value;
+    if (Number.isFinite(t) && high != null && low != null && Number.isFinite(high) && Number.isFinite(low)) rows.push({ t, high, low });
+  }
+  const n = rows.length;
+  if (!n || !Number.isFinite(pt.t) || !Number.isFinite(pt.p)) return null;
+  const gap = n > 1 ? (rows[n - 1].t - rows[0].t) / (n - 1) : 0;
+  if (pt.t < rows[0].t - gap / 2 || pt.t > rows[n - 1].t + gap / 2) return null;
+  let lo = 0, hi = n - 1;                                   // the last bar starting at or before pt.t
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (rows[mid].t <= pt.t) lo = mid; else hi = mid - 1; }
+  const a = rows[lo];
+  const b = rows[Math.min(n - 1, lo + 1)];
+  const bar = Math.abs(b.t - pt.t) < Math.abs(pt.t - a.t) ? b : a;
+  return { t: bar.t, p: Math.abs(pt.p - bar.high) <= Math.abs(pt.p - bar.low) ? bar.high : bar.low };
 }

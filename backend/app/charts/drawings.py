@@ -97,7 +97,7 @@ class Drawing(BaseModel):
     style: Style = Field(default_factory=Style)
     text: Optional[str] = Field(default=None, max_length=200)
     levels: Optional[List[float]] = Field(default=None, max_length=20, description="Fibonacci levels as ratios")
-    wave: Optional[Wave] = Field(default=None, description="Elliott wave drawings only: degree and labels")
+    wave: Wave | None = Field(default=None, description="Elliott wave drawings only: degree and labels")
 
     @model_validator(mode="after")
     def _anchors_fit_the_kind(self) -> "Drawing":

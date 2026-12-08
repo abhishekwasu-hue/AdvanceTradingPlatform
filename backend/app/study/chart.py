@@ -225,7 +225,7 @@ def wave_label(raw: str, degree: str = "minor") -> tuple[str, bool]:
     core = _ROMAN[int(raw) - 1] if raw.isdigit() and 1 <= int(raw) <= 5 and roman else raw
     if lower:
         core = core.lower()
-    return ("((%s))" % core if bracket == 2 else "(%s)" % core if bracket == 1 else core), ring
+    return (f"(({core}))" if bracket == 2 else f"({core})" if bracket == 1 else core), ring
 
 
 # ---------------------------------------------------------------------------------------------------------------------

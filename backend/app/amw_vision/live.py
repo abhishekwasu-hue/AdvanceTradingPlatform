@@ -314,6 +314,7 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
                                                               ("private package not installed" if P is None else "unknown mode"))
             await S.finish(s, key, "skipped", why)
             await s.commit()
+            logger.warning("vision live %s read skipped (%s): %s", mode or "?", trigger, why)   # no Telegram here: the log says why
             return "skipped"
         tid, _ = who
         token, chat = target
@@ -417,7 +418,8 @@ async def drain(session_factory: Callable) -> int:
             return n
         key, job = got
         try:
-            await run_job(session_factory, key, job)
+            status = await run_job(session_factory, key, job)
+            logger.info("vision live: %s read %s -> %s", job.get("mode"), key, status)   # every read's result in the worker log
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # noqa: BLE001 - one failed read never stops the queue

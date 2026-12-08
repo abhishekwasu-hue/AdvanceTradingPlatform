@@ -354,7 +354,8 @@ def _runner(monkeypatch, P, *, problem=None):
     monkeypatch.setattr(L, "margins_for", margins)
 
 
-def test_full_read_stores_a_not_reviewed_plan_and_sends_it_with_approve_correct(monkeypatch):
+def test_full_read_stores_a_not_reviewed_plan_and_sends_it_with_approve_correct(monkeypatch, caplog):
+    caplog.set_level("INFO", logger=L.__name__)
     reads = []
     P = fake_private(reads=reads)
     _runner(monkeypatch, P)
@@ -379,6 +380,7 @@ def test_full_read_stores_a_not_reviewed_plan_and_sends_it_with_approve_correct(
     assert kw["cost_line"] == "cost $1.25 · today $1.25 · FULL 1/∞ REVISE 0/∞ CHECK 0/∞"   # caps OFF while testing (owner 8 Dec)
     assert [b["text"] for b in kw["keyboard"]["inline_keyboard"][0]] == [L.BUTTONS["approve"], L.BUTTONS["correct"]]
     assert P.tg.calls[1][1][2].startswith("Vision today: 1 reads, total $1.25")
+    assert any("vision live: FULL read q:" in r.getMessage() and r.getMessage().endswith("-> done") for r in caplog.records)
 
 
 def test_caps_are_checked_before_every_read_and_check_carries_the_plan(monkeypatch):

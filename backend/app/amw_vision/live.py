@@ -364,6 +364,8 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
         cost_line = P.tg.cost_text(float(res.get("cost_usd") or 0.0), day["cost"], dict(day["used"]), dict(ls.caps))
         lab = await label(s, now)
         if not res.get("ok"):                        # Track A sends a failed read as its one-line note + cost line + keyboard
+            logger.warning("vision live %s read failed: %s | %s", mode, res.get("note") or res.get("status"),
+                           " || ".join(str(x) for x in (res.get("log") or []))[:2000])   # the attempts' reasons, for the owner's log check
             kb = await keyboard(s, tid, (plan or {}).get("id"), chat, ("vision",) if mode == "CHECK" else ("reread",), now)
             await S.finish(s, key, "failed", str(res.get("note") or res.get("status") or "")[:200])
             await s.commit()

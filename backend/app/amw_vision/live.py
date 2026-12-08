@@ -92,10 +92,14 @@ def _http_send(fn: Callable, *args: Any, **kw: Any) -> Any:
 async def send(fn: Callable, *args: Any, **kw: Any) -> Any:
     """A Track A telegram function (synchronous, `http` first) in a thread; a failed send is logged, never raised."""
     try:
-        return await asyncio.to_thread(_http_send, fn, *args, **kw)
+        got = await asyncio.to_thread(_http_send, fn, *args, **kw)
     except Exception:  # noqa: BLE001 - a Telegram problem never stops the loop
         logger.exception("vision live: Telegram send failed")
         return {"ok": False}
+    if isinstance(got, dict) and not got.get("ok"):          # Telegram answered but refused a part (album or text)
+        logger.warning("vision live: Telegram refused %s (sent message ids %s)", getattr(fn, "__name__", "send"),
+                       got.get("message_ids"))
+    return got
 
 
 async def keyboard(session: Any, tenant_id: int, plan_id: str | None, chat_id: str, kinds: tuple[str, ...], now: datetime) -> dict:
@@ -314,6 +318,7 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
                                                               ("private package not installed" if P is None else "unknown mode"))
             await S.finish(s, key, "skipped", why)
             await s.commit()
+            logger.warning("vision live %s read skipped (%s): %s", mode or "?", trigger, why)   # no Telegram here: the log says why
             return "skipped"
         tid, _ = who
         token, chat = target
@@ -341,6 +346,10 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
         if problem:
             return await note(f"Vision {mode} read did not run: {problem}.", "skipped")
         allowed, why = await byok.byok_allowed(s, user.id, PROVIDER, now=now, estimate_usd=EST_READ_USD)
+        if not allowed and not ls.caps_on and why in (byok.REASON_DAILY_CAP, byok.REASON_MONTHLY_CAP):
+            # owner 8 Dec: no caps while the pipeline is tested - his own-key spend caps too; spend is still metered and shown
+            logger.info("vision live %s read: own-key %s ignored while the vision caps are OFF", mode, why)
+            allowed = True
         if not allowed:
             return await note(f"Vision {mode} read did not run: {why}.", "skipped")
         candles, as_of, notes = await D.candles(s, user, adapter, INSTRUMENT, now)
@@ -417,7 +426,8 @@ async def drain(session_factory: Callable) -> int:
             return n
         key, job = got
         try:
-            await run_job(session_factory, key, job)
+            status = await run_job(session_factory, key, job)
+            logger.info("vision live: %s read %s -> %s", job.get("mode"), key, status)   # every read's result in the worker log
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # noqa: BLE001 - one failed read never stops the queue

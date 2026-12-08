@@ -332,7 +332,7 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
             return status
 
         plan = await S.current_plan(s)
-        if S.over_cap(day["used"], ls.caps, mode):
+        if S.capped(ls, day["used"], mode):
             return await note(f"Daily cap reached: {mode} {day['used'][mode]}/{ls.caps.get(mode, 0)} - this {mode} read did not "
                               f"run ({trigger}).", "capped")
         if mode in ("REVISE", "CHECK") and plan is None:
@@ -361,7 +361,7 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
         res = await asyncio.to_thread(P.run.read, INSTRUMENT, candles, as_of, **kw)
         await _meter(s, user, mode, trigger, res)
         day = await S.count_read(s, today, mode, float(res.get("cost_usd") or 0.0)) if res.get("calls") else day
-        cost_line = P.tg.cost_text(float(res.get("cost_usd") or 0.0), day["cost"], dict(day["used"]), dict(ls.caps))
+        cost_line = P.tg.cost_text(float(res.get("cost_usd") or 0.0), day["cost"], dict(day["used"]), S.shown_caps(ls))
         lab = await label(s, now)
         if not res.get("ok"):                        # Track A sends a failed read as its one-line note + cost line + keyboard
             logger.warning("vision live %s read failed: %s | %s", mode, res.get("note") or res.get("status"),
@@ -403,7 +403,7 @@ async def total_line(s: Any, P: SimpleNamespace, token: str, chat: str, today: A
     """The one daily cost total line, after the close."""
     d = await S.day(s, today)
     await send(P.tg.send_note, token, chat, f"Vision today: {d['reads']} reads, total ${d['cost']:.2f} · "
-                                            f"{S.caps_line(d['used'], ls.caps)}")
+                                            f"{S.caps_line(d['used'], S.shown_caps(ls))}")
 
 
 async def drain(session_factory: Callable) -> int:

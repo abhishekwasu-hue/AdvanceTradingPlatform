@@ -12,8 +12,7 @@ import type { LayerBand } from "../charting/engine";
 import { ChartToolbar } from "./ChartToolbar";
 import { toggle as toggleIndicator } from "./indicatorsModel";
 import { chartTabPath, marketChip, offeredTimeframes } from "./chartsPage";
-import { useChartScreenshot } from "./ScreenshotDialog";
-import { DAILY_OR_LONGER, DEFAULT_TIMEFRAME, timeframeLabel, type TimeframeId } from "./timeframes";
+import { DAILY_OR_LONGER, DEFAULT_TIMEFRAME, type TimeframeId } from "./timeframes";
 import { EMBED_HINT_TEXT, useEmbedActivation } from "./embedActivation";
 import { useChartCandles } from "./useChartCandles";
 import { useNoBroker } from "../ui/noBroker";
@@ -171,8 +170,6 @@ export default function EmbeddedChartV2({
   const [tools, setTools] = useState<DrawingTools | null>(null);
   const [drawingsHidden, setDrawingsHidden] = useState(false);
   const drawingProps = drawing ? { tools, symbol: sym, hidden: drawingsHidden, onHidden: setDrawingsHidden } : undefined;
-  // CH-EW (owner 8 Dec): the camera button on the embedded chart too
-  const shot = useChartScreenshot({ engine, root: box.current, symbol: sym, timeframe: timeframeLabel(timeframe), controller: tools?.controller ?? null });
   const emptyText = data.loading ? "Loading prices…" : data.error ? "" : data.empty ?? emptyNote ?? `No prices for ${sym} on this timeframe yet.`;
 
   return (
@@ -191,10 +188,8 @@ export default function EmbeddedChartV2({
           ...(hasReading ? [{ id: "atp-reading", label: readingLabel, title: readingShown ? `Hide ${readingLabel}` : `Show ${readingLabel}`,
             moreLabel: readingShown ? `Hide ${readingLabel}` : `Show ${readingLabel}`, pressed: readingShown, testId: "atp-reading-button",
             icon: <Layers size={16} aria-hidden />, onClick: () => setReadingShown((v) => !v) }] : []),
-          shot.action,
           ...(openLink ? [{ id: "open", label: openLabel, icon: <ExternalLink size={16} aria-hidden />, to: openTo }] : []),
         ]} />}
-      {shot.dialog}
       {!toolbar && drawingProps && (
         <div className="flex justify-end border-b border-subtle px-space-2 py-space-1 md:hidden" data-drawing-menu-own>
           <DrawingMenu {...drawingProps} sheet />

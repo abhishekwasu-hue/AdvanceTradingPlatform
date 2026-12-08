@@ -191,7 +191,7 @@ FLAG_INFO: Dict[str, FlagInfo] = {
                                  "the private package on the server", "unfinished"),
     "amw_vision": FlagInfo("AMW vision analyst on the owner's own Telegram chat (owner only; NIFTY plan, watcher events, CHECK reads; places no orders)",
                            "trading", "nothing in the app: the plan and the CHECK messages go to the owner's Telegram chat", (),
-                           "the private package and the vision prompt folder on the server, the owner's AI key and broker session", "unfinished"),
+                           "the private package and the vision prompt folder on the server, the owner's AI key and broker session", "ready"),
     "option_fit": FlagInfo("Option structures fitted to the vision reading and your own settings, in the Terminal's Conclusion panel (the owner's organisation; places no orders)",
                            "trading", "an Option structures section in the Conclusion panel (NIFTY and SENSEX)", (),
                            "a stored vision reading and a broker session for the option chain", "unfinished"),

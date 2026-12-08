@@ -1,0 +1,135 @@
+import { expect, test, type Page } from "@playwright/test";
+import { mkdirSync } from "node:fs";
+import { api, mockCharts } from "./chartsMocks";
+import { mockApi } from "./mockApi";
+
+/**
+ * Owner 8 Dec: the "Vision plan" layer on the v2 Charts page and the Terminal's chart (flag `amw_vision`) - the vision
+ * analyst's stored NIFTY plan, display only: area bands, the Invalid / Decides lines, a dashed Next line per plan, and a
+ * small strip above the chart ("Vision plan · Not reviewed · <IST time>"). On by default on NIFTY; another symbol or the
+ * flag off reads nothing. The AMW A1 layer is off by default now (the bot on, nothing read until turned on).
+ * The plan is made up (prices near the made-up bars of e2e/chartsMocks.ts): no real account, price, id or method output.
+ * VP_SHOTS (optional): the proof images there (1440 dark, 390 light).
+ */
+
+const CONNECTED = [{ broker_name: "upstox", account_label: "primary", token_status: "VALID", token_expires_at: null, last_verified_at: null,
+  needs_login: false, oauth_supported: true, oauth_callback_url: null, login_url_supported: false, code_param: null }];
+const SHOTS = process.env.VP_SHOTS ?? "";
+
+/** A made-up stored plan (made 16 Oct 2026, 15:42 IST). */
+export const PLAN = {
+  on: true, reason: null, status: "NOT_REVIEWED", approved: false, created_at: "2026-10-16T10:12:00+00:00", mode: "FULL",
+  areas: [{ plan: 0, side: "buyer", low: 24_300, high: 24_360 }, { plan: 1, side: "seller", low: 24_760, high: 24_820 }],
+  invalidation: 24_180, deciding: 24_600,
+  next: [{ plan: 0, price: 24_900 }, { plan: 1, price: 24_050 }],
+  plan_inval: [{ plan: 0, price: 24_180 }, { plan: 1, price: 24_880 }],
+};
+
+interface Opened { asks: string[]; amwAsks: number }
+
+async function open(page: Page, o: { width: number; theme: "dark" | "light"; vision?: boolean; path?: string; reply?: unknown; terminal?: boolean }): Promise<Opened> {
+  const { width, theme, vision = true, path = "/charts?tf=5min", reply = PLAN, terminal = false } = o;
+  await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+  await page.clock.install({ time: new Date("2026-10-19T11:00:00+05:30") });
+  await page.addInitScript((t) => {
+    try {
+      if (sessionStorage.getItem("e2e_seeded")) return;
+      sessionStorage.setItem("e2e_seeded", "1");
+      localStorage.setItem("atp_appearance", JSON.stringify({ theme: t }));
+      localStorage.setItem("atp_install_dismissed", "1");
+      localStorage.setItem("atp_page_intro_dismissed:2", JSON.stringify(["charts", "terminal"]));
+    } catch { /* storage unavailable */ }
+  }, theme);
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+  await mockApi(page, { features: { ui_v2: true, amw_a1_bot: true, amw_vision: vision, ...(terminal ? { terminal: true, paper_account: true } : {}) }, brokers: CONNECTED });
+  await mockCharts(page, { market: "closed", prefs: { theme, indicators: { volume: false, rsi: false } } });
+  const out: Opened = { asks: [], amwAsks: 0 };
+  await page.route(api("/charts/layers/amw-a1"), (r) => { out.amwAsks += 1; return r.fulfill({ json: { on: false, reason: "AMW A1 is off", timeframe: "5m", as_of: null, rsi_period: null, timeframes: [], drawables: [] } }); });
+  await page.route(api("/charts/layers/amw-a1/timeframes"), (r) => { out.amwAsks += 1; return r.fulfill({ json: { on: false, timeframes: [], text: "AMW A1 is off" } }); });
+  await page.route(api("/charts/layers/vision-plan"), (r) => {
+    out.asks.push(new URL(r.request().url()).searchParams.get("symbol") ?? "");
+    return r.fulfill({ json: reply });
+  });
+  await page.goto(terminal ? "/terminal" : path);
+  await page.addStyleTag({ content: "*, *::before, *::after { font-family: 'DejaVu Sans', sans-serif !important; caret-color: transparent !important; }" });
+  await page.waitForLoadState("networkidle");
+  await expect(page.locator(".tv-lightweight-charts canvas").first()).toBeVisible();
+  return out;
+}
+
+async function shot(page: Page, name: string, terminal = false) {
+  if (!SHOTS) return;
+  mkdirSync(SHOTS, { recursive: true });
+  await page.waitForTimeout(500);
+  await page.locator(terminal ? "[data-panel-body='chart']" : "[data-page='charts-v2']").first().screenshot({ path: `${SHOTS}/${name}.png` });
+}
+
+const noOverflow = async (page: Page) =>
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+
+for (const [width, theme] of [[1440, "dark"], [390, "light"]] as const) {
+  test(`Vision plan ${width} ${theme}: on by default on NIFTY - the strip above the chart, AMW A1 off`, async ({ page }) => {
+    const o = await open(page, { width, theme });
+    const strip = page.getByTestId("vision-plan-strip");
+    await expect(strip).toBeVisible();
+    await expect(strip).toContainText("Vision plan");
+    await expect(strip).toContainText("Not reviewed");
+    await expect(strip).toContainText("16 Oct, 15:42 IST");
+    expect(o.asks.at(-1)).toBe("NIFTY");
+    // the strip sits above the chart
+    const s = await strip.boundingBox(), c = await page.locator(".tv-lightweight-charts").first().boundingBox();
+    expect(s!.y + s!.height).toBeLessThanOrEqual(c!.y + 1);
+    expect((await strip.innerText()).toLowerCase()).not.toMatch(/\b(buy|sell|target|stop|full|not_reviewed)\b/);
+    // owner 8 Dec: AMW A1 is off by default - no bar, no read
+    await expect(page.getByTestId("amw-bar")).toHaveCount(0);
+    expect(o.amwAsks).toBe(0);
+    await noOverflow(page);
+    await shot(page, `after-charts-${width}-${theme}`);
+    // Indicators: the switch is on; turning it off removes the strip
+    await page.getByRole("button", { name: /^Indicators/ }).click();
+    const menu = page.getByRole("dialog", { name: "Indicators" });
+    await expect(menu.getByRole("switch", { name: /^AMW A1/ })).toHaveAttribute("aria-checked", "false");
+    const item = menu.getByRole("switch", { name: /^Vision plan/ });
+    await expect(item).toHaveAttribute("aria-checked", "true");
+    await item.scrollIntoViewIfNeeded();
+    await shot(page, `after-indicators-${width}-${theme}`);
+    await item.click();
+    await expect(item).toHaveAttribute("aria-checked", "false");
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("vision-plan-strip")).toHaveCount(0);
+  });
+}
+
+test("Vision plan: Approved and Broken in plain words; no plan yet says when the next one comes", async ({ page }) => {
+  await open(page, { width: 1440, theme: "dark", reply: { ...PLAN, status: "BROKEN", approved: true } });
+  await expect(page.locator("[data-vision-status]")).toHaveText("Broken");
+  await page.unroute(api("/charts/layers/vision-plan"));
+  await page.route(api("/charts/layers/vision-plan"), (r) => r.fulfill({ json: { on: true, plan: null, reason: "No vision plan yet - the next FULL read runs after the close." } }));
+  await page.reload();
+  await expect(page.getByTestId("vision-plan-strip")).toContainText("No vision plan yet");
+});
+
+test("Vision plan: the flag off reads nothing", async ({ page }) => {
+  const off = await open(page, { width: 1440, theme: "dark", vision: false });
+  await expect(page.getByTestId("vision-plan-strip")).toHaveCount(0);
+  expect(off.asks).toHaveLength(0);
+});
+
+test("Vision plan: another symbol reads nothing", async ({ page }) => {
+  const other = await open(page, { width: 1440, theme: "dark", path: "/charts/RELIANCE?tf=5min" });
+  await expect(page.getByTestId("vision-plan-strip")).toHaveCount(0);
+  expect(other.asks).toHaveLength(0);
+});
+
+for (const [width, theme] of [[1440, "dark"], [390, "light"]] as const) {
+  test(`Vision plan on the Terminal chart ${width} ${theme}: the strip above the chart`, async ({ page }) => {
+    const o = await open(page, { width, theme, terminal: true });
+    const chart = page.locator("[data-panel-body='chart'] [data-charts-embed]").first();
+    await chart.scrollIntoViewIfNeeded();
+    await expect(chart.getByTestId("vision-plan-strip")).toContainText("Not reviewed");
+    expect(o.asks.length).toBeGreaterThan(0);
+    await expect(chart.getByTestId("amw-bar")).toHaveCount(0);
+    await noOverflow(page);
+    await shot(page, `after-terminal-${width}-${theme}`, true);
+  });
+}

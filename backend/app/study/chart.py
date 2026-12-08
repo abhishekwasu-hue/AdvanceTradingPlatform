@@ -209,6 +209,25 @@ def fib_levels(kind: str, prices: Sequence[float | None], levels: Sequence[float
     return []
 
 
+# CH-EW: Elliott wave drawings (port of waves.ts) - the labels after the start, and each degree's label form
+WAVE_POINTS = {"ew_impulse": ["1", "2", "3", "4", "5"], "ew_correction": ["A", "B", "C"], "ew_triangle": ["A", "B", "C", "D", "E"],
+               "ew_double": ["W", "X", "Y"], "ew_triple": ["W", "X", "Y", "X", "Z"]}
+# degree -> (bracket 0/1/2, ring, roman, lower)
+WAVE_DEGREES = {"grand_supercycle": (2, False, True, False), "supercycle": (1, False, True, False), "cycle": (0, False, True, False),
+                "primary": (0, True, False, False), "intermediate": (1, False, False, False), "minor": (0, False, False, False),
+                "minute": (0, True, True, True), "minuette": (1, False, True, True), "subminuette": (0, False, True, True)}
+_ROMAN = ["I", "II", "III", "IV", "V"]
+
+
+def wave_label(raw: str, degree: str = "minor") -> tuple[str, bool]:
+    """Port of `waveLabel` (waves.ts): one point's label text in a degree, and whether a ring is painted around it."""
+    bracket, ring, roman, lower = WAVE_DEGREES.get(degree, WAVE_DEGREES["minor"])
+    core = _ROMAN[int(raw) - 1] if raw.isdigit() and 1 <= int(raw) <= 5 and roman else raw
+    if lower:
+        core = core.lower()
+    return ("((%s))" % core if bracket == 2 else "(%s)" % core if bracket == 1 else core), ring
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # The renderer
 # ---------------------------------------------------------------------------------------------------------------------
@@ -323,6 +342,24 @@ def _drawing(draw: ImageDraw.ImageDraw, fill: ImageDraw.ImageDraw, d: Mapping[st
         labels.append((x + 4, yt, f"{_fmt(target)} ({_pct(target - entry, entry)})", pal.buyer, "top" if yt < ye else "bottom"))
         labels.append((x + 4, ys_, f"{_fmt(stop)} ({_pct(stop - entry, entry)})", pal.seller, "top" if ys_ < ye else "bottom"))
         labels.append((x + 4, ye - 2, _fmt(entry), colour, "bottom"))
+    elif kind in WAVE_POINTS and all(placed(i, "tp") for i in range(len(anchors))) and len(anchors) == len(WAVE_POINTS[kind]) + 1:
+        pts = [(float(xs[i]), float(ys[i]), float(anchors[i]["p"])) for i in range(len(anchors))]  # type: ignore[arg-type]
+        for (xa, ya, _), (xb, yb, _) in zip(pts, pts[1:]):
+            seg(xa, ya, xb, yb)
+        wave = d.get("wave") or {}
+        if wave.get("labels", True) is not False:
+            for i in range(1, len(pts)):
+                x, y, p = pts[i]
+                prev = pts[i - 1][2]
+                nxt = pts[i + 1][2] if i + 1 < len(pts) else None
+                high = p >= prev and (nxt is None or p >= nxt)
+                text, ring = wave_label(WAVE_POINTS[kind][i - 1], str(wave.get("degree") or "minor"))
+                cy = y - 17 if high else y + 17          # WAVE_LABEL_GAP (geometry.ts)
+                half = len(text) * font_px * 0.3
+                if ring:
+                    r = max(font_px * 0.85, len(text) * font_px * 0.38)
+                    draw.ellipse((x - r, cy - r, x + r, cy + r), outline=colour, width=1)
+                labels.append((x - half, cy, text, colour, "middle"))
     else:
         return False
     return True

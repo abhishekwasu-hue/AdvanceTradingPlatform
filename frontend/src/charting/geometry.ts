@@ -8,6 +8,7 @@
 import type { DrawingV1 } from "./drawings";
 import type { LayerBand, LayerData, LayerLabel, LayerMark, LayerSegment } from "./engine";
 import { formatNumber } from "../ui/format";
+import { WAVE_POINTS, isWaveKind, waveLabel } from "./waves";
 
 /** Pane coordinates for one paint: `x` maps an anchor time (epoch seconds), `y` a price; null = cannot place it. */
 export interface Converters {
@@ -63,7 +64,8 @@ export type Shape =
   | { type: "polygon"; points: [number, number][]; fill: string }
   | { type: "text"; x: number; y: number; text: string; color: string; align: "left" | "right" | "center"; baseline: "top" | "middle" | "bottom";
       /** M78: painted above the series (a band label), in this font size. */ top?: true; size?: number;
-      /** AMW P13: bold text (a count label). */ bold?: true }
+      /** AMW P13: bold text (a count label). */ bold?: true;
+      /** CH-EW: a ring painted around the label (a circled wave degree). */ ring?: true }
   /** M78 (F1): a band label's rounded background chip, painted above the series under the label's text; `band`: the
    * band it names (its prices for the tooltip, F5). An empty `fill` paints nothing (the box still counts). */
   | { type: "chip"; x: number; y: number; w: number; h: number; r: number; fill: string; top: true; band: BandRef };
@@ -256,9 +258,51 @@ export function shapes(d: DrawingV1, c: Converters): Shape[] {
         label(x + 4, yEntry - 2, headline, "left", "bottom", stats.problem ? LOSS : color),
       ];
     }
+    case "ew_impulse":
+    case "ew_correction":
+    case "ew_triangle":
+    case "ew_double":
+    case "ew_triple":
+      return waveShapes(d, xs, ys, seg, color);
     default:
       return [];
   }
+}
+
+/** CH-EW: a wave label's font size, and how far its centre sits above a high / below a low (pixels). */
+export const WAVE_LABEL_PX = 13;
+export const WAVE_LABEL_GAP = 17;
+
+/** An Elliott wave drawing: one line through its points, each point after the start labelled in the drawing's degree,
+ * above a high and below a low. While it is placed, the points not yet clicked all sit at the pointer: they draw once. */
+function waveShapes(d: DrawingV1, xs: (number | null)[], ys: (number | null)[],
+                    seg: (x1: number, y1: number, x2: number, y2: number) => Shape, color: string): Shape[] {
+  if (!isWaveKind(d.kind)) return [];
+  const names = WAVE_POINTS[d.kind];
+  const pts: { x: number; y: number; p: number; i: number }[] = [];
+  for (let i = 0; i < d.anchors.length; i++) {
+    const [x, y, p] = [xs[i], ys[i], d.anchors[i].p];
+    if (x == null || y == null || p == null || !Number.isFinite(x) || !Number.isFinite(y)) return [];
+    const last = pts[pts.length - 1];
+    if (last && last.x === x && last.y === y) continue;        // a point not clicked yet (it follows the pointer)
+    pts.push({ x, y, p, i });
+  }
+  const out: Shape[] = [];
+  for (let k = 1; k < pts.length; k++) out.push(seg(pts[k - 1].x, pts[k - 1].y, pts[k].x, pts[k].y));
+  if (d.wave?.labels === false) return out;
+  pts.forEach((pt, k) => {
+    if (pt.i === 0) return;                                    // the start carries no label
+    const name = names[pt.i - 1];
+    if (!name) return;
+    const prev = pts[k - 1]?.p;
+    const next = pts[k + 1]?.p;
+    // a high: at or above the point before it (and the one after, when there is one)
+    const high = (prev == null || pt.p >= prev) && (next == null || pt.p >= next);
+    const { text, ring } = waveLabel(name, d.wave?.degree);
+    out.push({ type: "text", x: pt.x, y: pt.y + (high ? -WAVE_LABEL_GAP : WAVE_LABEL_GAP), text, color, align: "center", baseline: "middle",
+               size: WAVE_LABEL_PX, bold: true, ...(ring ? { ring: true as const } : {}) });
+  });
+  return out;
 }
 
 /** M75 W-1: the canvas label font is 11 px (primitives.ts); a label's box is estimated from its length (no canvas in

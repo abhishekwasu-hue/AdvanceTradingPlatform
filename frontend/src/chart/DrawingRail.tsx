@@ -1,12 +1,13 @@
-import { ChevronsLeft, Ellipsis, Eye, EyeOff, Minus, MoveUpRight, PenLine, RectangleHorizontal, Ruler, Slash, Trash2, Type, type LucideIcon } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { Activity, ChevronsLeft, Ellipsis, Magnet, Eye, EyeOff, Minus, MoveUpRight, PenLine, RectangleHorizontal, Ruler, Slash, Trash2, Type, type LucideIcon } from "lucide-react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { DrawingKind } from "../charting/drawings";
 import type { useDrawingTools } from "../charting/DrawingToolbar";
 import { TOOLBAR_KINDS } from "../charting/DrawingToolbar";
+import { WAVE_TOOLS } from "../charting/waves";
 import { cx } from "../components/primitives/cx";
 import { Sheet } from "../components/primitives/Dialog";
 import { ConfirmBox } from "./ConfirmBox";
-import { MORE_TOOLS, RAIL_TOOLS, deleteAllText, isMoreTool } from "./drawingRail";
+import { ELLIOTT_TOOLS, MORE_TOOLS, RAIL_TOOLS, deleteAllText, isElliottTool, isMoreTool, writeMagnet, type RailTool } from "./drawingRail";
 
 /**
  * UI2-4c (Charts page plan §3, CHP-8): the drawing tools of the v2 Chart tab, on the drawing controller ChartV2 hands
@@ -22,7 +23,7 @@ export interface DrawingToolsProps { tools: Tools | null; symbol: string; hidden
 const ICONS: Partial<Record<DrawingKind, LucideIcon>> = {
   trendline: Slash, hline: Minus, ray: MoveUpRight, rectangle: RectangleHorizontal, text: Type, measure: Ruler,
 };
-const TITLES = Object.fromEntries(TOOLBAR_KINDS.map((t) => [t.kind, t.title])) as Record<DrawingKind, string>;
+const TITLES = Object.fromEntries([...TOOLBAR_KINDS, ...WAVE_TOOLS].map((t) => [t.kind, t.title])) as Record<DrawingKind, string>;
 const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand";
 const toolBtn = (on: boolean) => cx("inline-flex items-center justify-center rounded-control disabled:opacity-40 disabled:hover:bg-transparent", focus,
   on ? "bg-surface-3 text-fg ring-1 ring-brand" : "text-fg-muted hover:bg-surface-2 hover:text-fg");
@@ -43,11 +44,41 @@ function useDrawingActions({ tools, symbol, hidden }: DrawingToolsProps) {
   };
   const question = deleteAllText(symbol, drawings);
   const confirm = () => { setAsking(false); void ctl?.deleteAll(); };
-  return { view, ready, deletable, pick, asking, setAsking, question, confirm };
+  const magnet = view?.magnet !== false;
+  const setMagnet = (on: boolean) => { writeMagnet(on); ctl?.setMagnet(on); };
+  return { view, ready, deletable, pick, asking, setAsking, question, confirm, magnet, setMagnet };
+}
+
+/** The Magnet switch (CH-EW): wave points go to a candle's high or low. */
+function MagnetSwitch({ on, onChange, className }: { on: boolean; onChange: (on: boolean) => void; className?: string }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} title="Magnet: each wave point goes to the high or the low of the candle you click"
+      onClick={() => onChange(!on)} className={cx("flex min-h-9 w-full items-center gap-space-2 rounded-control px-space-2 text-left", focus,
+        on ? "font-semibold text-fg" : "text-fg-muted hover:bg-surface-2", className)}>
+      <Magnet size={16} aria-hidden className={on ? "text-brand" : undefined} />
+      <span className="flex-1">Magnet</span>
+      <span className="text-t12">{on ? "On" : "Off"}</span>
+    </button>
+  );
 }
 
 /** "More": the other drawing kinds, as a small menu next to its button. */
 function MoreTools({ active, disabled, onPick }: { active: DrawingKind | null; disabled: boolean; onPick: (kind: DrawingKind) => void }) {
+  return <ToolMenu name="More drawing tools" icon={Ellipsis} tools={MORE_TOOLS} on={isMoreTool(active)} active={active} disabled={disabled} onPick={onPick} />;
+}
+
+/** CH-EW (owner 8 Dec): "Elliott waves" - impulse, correction, triangle and the combinations, and the Magnet switch. */
+function ElliottTools({ active, disabled, onPick, magnet, onMagnet }: { active: DrawingKind | null; disabled: boolean; onPick: (kind: DrawingKind) => void;
+  magnet: boolean; onMagnet: (on: boolean) => void }) {
+  return (
+    <ToolMenu name="Elliott wave tools" icon={Activity} tools={ELLIOTT_TOOLS} on={isElliottTool(active)} active={active} disabled={disabled} onPick={onPick}
+      footer={<div className="mt-space-1 border-t border-subtle pt-space-1"><MagnetSwitch on={magnet} onChange={onMagnet} /></div>} />
+  );
+}
+
+/** A rail button opening a small menu of tools next to it. */
+function ToolMenu({ name, icon: Icon, tools, on, active, disabled, onPick, footer }: { name: string; icon: LucideIcon; tools: readonly RailTool[]; on: boolean;
+  active: DrawingKind | null; disabled: boolean; onPick: (kind: DrawingKind) => void; footer?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const ref = useRef<HTMLDivElement>(null);
@@ -61,17 +92,16 @@ function MoreTools({ active, disabled, onPick }: { active: DrawingKind | null; d
     return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("pointerdown", onDown); };
   }, [open]);
   useEffect(() => { if (disabled) setOpen(false); }, [disabled]);
-  const on = isMoreTool(active);
   return (
     <div ref={ref} className="relative">
-      <button ref={trigger} type="button" aria-label="More drawing tools" title="More drawing tools" aria-haspopup="dialog" aria-expanded={open}
+      <button ref={trigger} type="button" aria-label={name} title={name} aria-haspopup="dialog" aria-expanded={open}
         aria-controls={open ? id : undefined} disabled={disabled} onClick={() => setOpen((o) => !o)} className={cx("h-9 w-9", toolBtn(on))}>
-        <Ellipsis size={16} aria-hidden />
+        <Icon size={16} aria-hidden />
       </button>
       {open && (
-        <div id={id} role="dialog" aria-label="More drawing tools"
+        <div id={id} role="dialog" aria-label={name}
           className="absolute left-full top-0 z-30 ml-space-2 w-52 rounded-panel border border-subtle bg-surface-1 p-space-1 text-t14 text-fg shadow-raised">
-          {MORE_TOOLS.map((t) => (
+          {tools.map((t) => (
             <button key={t.kind} type="button" aria-pressed={active === t.kind} title={TITLES[t.kind]}
               onClick={() => { onPick(t.kind); setOpen(false); }}
               className={cx("flex min-h-9 w-full items-center rounded-control px-space-2 text-left", focus,
@@ -79,6 +109,7 @@ function MoreTools({ active, disabled, onPick }: { active: DrawingKind | null; d
               {t.label}
             </button>
           ))}
+          {footer}
         </div>
       )}
     </div>
@@ -87,7 +118,7 @@ function MoreTools({ active, disabled, onPick }: { active: DrawingKind | null; d
 
 /** The left rail (from the md breakpoint up). */
 export function DrawingRail(props: DrawingToolsProps) {
-  const { view, ready, deletable, pick, asking, setAsking, question, confirm } = useDrawingActions(props);
+  const { view, ready, deletable, pick, asking, setAsking, question, confirm, magnet, setMagnet } = useDrawingActions(props);
   const { hidden, onHidden } = props;
   return (
     <div role="group" aria-label="Drawing tools" data-drawing-rail
@@ -104,6 +135,7 @@ export function DrawingRail(props: DrawingToolsProps) {
           </button>
         );
       })}
+      <ElliottTools active={view?.tool ?? null} disabled={!ready} onPick={pick} magnet={magnet} onMagnet={setMagnet} />
       <MoreTools active={view?.tool ?? null} disabled={!ready} onPick={pick} />
       <span aria-hidden className="my-space-1 h-px w-6 bg-border" />
       <button type="button" aria-label="Hide all drawings" title={hidden ? "Show the drawings again" : "Hide all drawings"} aria-pressed={hidden}
@@ -166,7 +198,7 @@ export function DrawingMenu({ sheet = false, ...props }: DrawingToolsProps & {
    * sheet over the page instead of under the bar. */
   sheet?: boolean;
 }) {
-  const { view, ready, deletable, pick, asking, setAsking, question, confirm } = useDrawingActions(props);
+  const { view, ready, deletable, pick, asking, setAsking, question, confirm, magnet, setMagnet } = useDrawingActions(props);
   const { hidden, onHidden } = props;
   const [open, setOpen] = useState(false);
   const id = useId();
@@ -199,6 +231,16 @@ export function DrawingMenu({ sheet = false, ...props }: DrawingToolsProps & {
                 </button>
               );
             })}
+          </div>
+          <p className="mt-space-2 px-space-1 text-t12 font-medium text-fg-muted">Elliott waves</p>
+          <div className="grid grid-cols-2 gap-space-1">
+            {ELLIOTT_TOOLS.map((t) => (
+              <button key={t.kind} type="button" aria-pressed={view?.tool === t.kind} disabled={!ready} onClick={() => choose(t.kind)}
+                className={cx("min-h-11 px-space-2 text-left text-t13", toolBtn(view?.tool === t.kind))}>
+                {t.label}
+              </button>
+            ))}
+            <MagnetSwitch on={magnet} onChange={setMagnet} className="min-h-11 text-t13" />
           </div>
           <p className="mt-space-2 px-space-1 text-t12 font-medium text-fg-muted">More</p>
           <div className="grid grid-cols-2 gap-space-1">

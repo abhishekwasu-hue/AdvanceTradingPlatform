@@ -21,7 +21,8 @@ def test_every_kind_has_an_anchor_rule_and_the_schema_enforces_it():
         "long_position": [{"t": T1, "p": 100.0}, {"p": 95.0}, {"p": 112.0}],
     }
     for kind, need in ANCHORS.items():
-        anchors = samples.get(kind) or [{"t": t, "p": 100.0 + i} for i, t in enumerate((T1, T2, T3)[:len(need)])]
+        times = [f"2026-03-{2 + i:02d}T04:00:00Z" for i in range(len(need))]                 # CH-EW: up to 6 points
+        anchors = samples.get(kind) or [{"t": t, "p": 100.0 + i} for i, t in enumerate(times)]
         d = Drawing.model_validate({"kind": kind, "anchors": anchors, **({"text": "note"} if kind == "text" else {})})
         assert d.to_json()["schema"] == "drawing/1"
     for bad, words in (({"kind": "trendline", "anchors": [{"t": T1, "p": 1.0}]}, "needs 2 anchor"),

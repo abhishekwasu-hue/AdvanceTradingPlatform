@@ -13,7 +13,7 @@ from app.brokers.models import BrokerOrderRequest, BrokerOrderResponse
 from app.core.enums import OrderSide
 from app.core.models import RiskConfig
 from app.db.models import StrategyDeploymentRecord, TradeRecord, User
-from app.portfolio.engine import snapshot
+from app.portfolio.engine import _ist_day_start, snapshot
 from app.strategy_engine.registry import registry
 from app.trading.degradation import compare, live_metrics
 from tests.test_admin_api import _admin
@@ -52,7 +52,9 @@ def _seed_trade(tenant_id, user_id, *, symbol="RELIANCE", direction="LONG", entr
                             entry_time=now - timedelta(minutes=30), entry_price=entry, quantity=qty, stop_loss=stop, target1=entry + 4, target2=entry + 8,
                             deployment_id=deployment_id)
             if closed:
-                t.exit_time, t.exit_price, t.pnl, t.exit_reason = now - timedelta(minutes=5), entry + (pnl or 0) / qty, pnl, "TEST"
+                # never before 00:00 IST: a suite that runs across midnight IST must still count it as "today"
+                exit_at = max(now - timedelta(minutes=5), _ist_day_start())
+                t.exit_time, t.exit_price, t.pnl, t.exit_reason = exit_at, entry + (pnl or 0) / qty, pnl, "TEST"
             session.add(t)
             await session.commit()
             return t.id

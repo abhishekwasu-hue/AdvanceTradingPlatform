@@ -42,5 +42,6 @@ Then, when it has finished: `tail -n 15 /tmp/atp-deploy.log` (look for `vision p
 After the deploy, in the app (the script never changes a flag): Admin -> Controls -> `amw_vision`: keep "everyone" OFF
 and add ONLY your own organisation. Telegram goes only to your own chat. To stop: remove your organisation again.
 
-Settings (optional; defaults shown), in the AMW A1 runner settings' `vision` block: `caps` {full 1, revise 3, check 4},
+Settings (optional; defaults shown), in the AMW A1 runner settings' `vision` block: `caps_on` false (owner 8 Dec: no
+caps while the pipeline is tested; reads are counted and shown as N/∞; `true` turns them on), `caps` {full 1, revise 3, check 4},
 `typical_move` "100-200", `effort_check` (empty = the package default), `correct_window_minutes` 30, `horizon_sessions` 2.

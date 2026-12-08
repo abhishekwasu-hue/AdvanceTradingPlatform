@@ -242,3 +242,10 @@ RUN-Q2, RUN-Q3, RUN-Q4 answered by the owner on 14 Nov: moved to docs/archive/OP
 | VL-Q7 | Correction window / button life | a reply counts as a correction within 30 min of [Correct]; buttons expire after 3 days | live_store | default |
 | VL-Q8 | Owner's chart photo | sent to the model as JPEG; images kept for the newest 3 corrections, text for the last 20 | live_store | default |
 | VL-Q9 | Voice note | answer "voice not set up yet" (owner: speech-to-text DEFERRED) | inbound | owner order |
+
+## CH-EW: Elliott wave drawing tools + chart screenshot (owner 8 Dec, `claude/chart-ew-tools`)
+| ID | Question | Default (provisional, built) | Where | Status |
+|---|---|---|---|---|
+| EW-Q1 | "Correction wave": only A-B-C, or the whole corrective family | Impulse + Correction A-B-C + Triangle A-B-C-D-E + Double (W-X-Y) and Triple (W-X-Y-X-Z) combination; a diagonal uses the Impulse tool | charting/drawings.ts | default |
+| EW-Q2 | Magnet for wave points | ON by default for the wave tools only (each point goes to the high or low of the candle clicked, the nearer one); a Magnet switch in the drawing tools turns it off; other tools unchanged | charting/toolsBinding.ts | default |
+| EW-Q3 | Screenshot content | the chart as shown (candles, layers, drawings) + a header with symbol, timeframe and time (IST); no watermark; Download PNG, Copy, Share (phone) | chart/chartScreenshot.ts | default |

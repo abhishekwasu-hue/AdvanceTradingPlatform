@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vision plan layer</title>
+<!-- Owner decision 8 Dec: the code-drawn AMW A1 count is OFF by default on the Charts page / Terminal (opt-in under
+     Indicators); in its place the "Vision plan" layer - the vision analyst's stored NIFTY plan, display only.
+     Before = main at c176f48bd (e2e/amw-layer-v2.e2e.ts with AMW_PROOF_DIR), after = claude/vision-plan-layer
+     (e2e/vision-plan-layer-v2.e2e.ts with VP_SHOTS). Made-up bars and a made-up plan (e2e/chartsMocks.ts): no real
+     account, price or id. -->
+<style>
+:root { color-scheme: light; --bg: 247 248 250; --fg: 15 23 42; --muted: 91 100 117; --line: 227 230 235; --up: 10 125 85; --down: 210 44 61; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { color-scheme: dark; --bg: 11 14 20; --fg: 226 232 240; --muted: 148 163 184; --line: 37 43 61; --up: 34 197 94; --down: 239 68 68; } }
+:root[data-theme="dark"] { color-scheme: dark; --bg: 11 14 20; --fg: 226 232 240; --muted: 148 163 184; --line: 37 43 61; --up: 34 197 94; --down: 239 68 68; }
+body { margin: 0; padding: 16px; background: rgb(var(--bg)); color: rgb(var(--fg)); font: 14px/1.45 system-ui, sans-serif; }
+main { max-width: 1200px; margin: 0 auto; }
+h1 { font-size: 20px; margin: 0 0 4px; } h2 { font-size: 16px; margin: 24px 0 8px; }
+p, li, figcaption { color: rgb(var(--muted)); }
+table { border-collapse: collapse; width: 100%; margin: 8px 0 16px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid rgb(var(--line)); vertical-align: top; }
+.bad { color: rgb(var(--down)); font-weight: 600; } .good { color: rgb(var(--up)); font-weight: 600; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pair.phone { grid-template-columns: repeat(2, minmax(0, 390px)); justify-content: start; }
+figure { margin: 0; } img { max-width: 100%; height: auto; border: 1px solid rgb(var(--line)); border-radius: 6px; }
+@media (max-width: 700px) { .pair, .pair.phone { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Vision plan layer: before and after</h1>
+<table>
+  <thead><tr><th>Item</th><th>Before</th><th>After</th></tr></thead>
+  <tbody>
+    <tr><td>AMW A1 (code count)</td><td class="bad">on by default (W-X-Y labels, a stale "4?", no entry level)</td><td class="good">off by default; shown only when turned on under Indicators</td></tr>
+    <tr><td>Vision plan</td><td class="bad">-</td><td class="good">on by default on NIFTY (flag amw_vision): area bands, Invalid / Decides lines, a dashed Next line per plan</td></tr>
+    <tr><td>Strip above the chart</td><td>-</td><td>Vision plan · Not reviewed | Approved | Broken · time made (IST)</td></tr>
+    <tr><td>Labels</td><td>-</td><td>always right-aligned at the plot's right edge, on their own price line; two that meet are stacked one row apart (thin leader), never moved into the candles (G0 round 6 fix 5)</td></tr>
+    <tr><td>Reads / orders</td><td>-</td><td>no new AI read (the stored plan only); touches no order</td></tr>
+  </tbody>
+</table>
+<h2>Charts page, desktop 1440 (dark)</h2>
+<div class="pair">
+  <figure><figcaption>Before: AMW A1 code count on by default</figcaption><img src="before-charts-1440-dark.png" alt="before charts desktop"></figure>
+  <figure><figcaption>After: Vision plan (AMW A1 off)</figcaption><img src="after-charts-1440-dark.png" alt="after charts desktop"></figure>
+</div>
+<div class="pair">
+  <figure><figcaption>After: Indicators - AMW A1 off, Vision plan on</figcaption><img src="after-indicators-1440-dark.png" alt="after indicators desktop"></figure>
+</div>
+<h2>Charts page, phone 390 (light)</h2>
+<div class="pair phone">
+  <figure><figcaption>Before</figcaption><img src="before-charts-390-light.png" alt="before charts phone"></figure>
+  <figure><figcaption>After</figcaption><img src="after-charts-390-light.png" alt="after charts phone"></figure>
+</div>
+<div class="pair phone">
+  <figure><figcaption>After: Indicators</figcaption><img src="after-indicators-390-light.png" alt="after indicators phone"></figure>
+</div>
+<h2>Terminal chart</h2>
+<div class="pair">
+  <figure><figcaption>Before, 1440 dark</figcaption><img src="before-terminal-1440-dark.png" alt="before terminal desktop"></figure>
+  <figure><figcaption>After, 1440 dark</figcaption><img src="after-terminal-1440-dark.png" alt="after terminal desktop"></figure>
+</div>
+<div class="pair phone">
+  <figure><figcaption>Before, 390 light</figcaption><img src="before-terminal-390-light.png" alt="before terminal phone"></figure>
+  <figure><figcaption>After, 390 light</figcaption><img src="after-terminal-390-light.png" alt="after terminal phone"></figure>
+</div>
+</main>
+</body>
+</html>

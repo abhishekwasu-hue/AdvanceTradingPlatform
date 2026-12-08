@@ -23,7 +23,7 @@ export interface MenuItem {
   note?: string;
   /** A layer's feature flag. */
   flag?: string;
-  /** AMW-BOT B3: a layer that is on until the trader turns it off (stored in the view as `<id>:off`). */
+  /** A layer that is on until the trader turns it off (stored in the view as `<id>:off`; owner 8 Dec: the Vision plan). */
   defaultOn?: boolean;
   keywords: string;
 }
@@ -55,10 +55,14 @@ export const MENU_ITEMS: readonly MenuItem[] = [
   // shoulders, cup and handle) with a Why? for each mark.
   { id: "price_patterns", group: "layers", label: "Price patterns", note: "Patterns of the swings and bars, with a Why? for each mark.",
     flag: "pa_pack", keywords: "price patterns fault double trap climax missing link pullback trigger inside outside hammer two-bar head shoulders cup handle" },
-  // M96 N1: the expected move the nearest expiry's option prices imply (ATM straddle and ATM IV), off until turned on.
-  // AMW-BOT B3 (flag amw_a1_bot): the AMW A1 strategy layer - on by default where the bot is on.
-  { id: "amw_a1", group: "layers", label: "AMW A1", flag: "amw_a1_bot", defaultOn: true,
+  // AMW-BOT B3 (flag amw_a1_bot): the AMW A1 strategy layer. Owner 8 Dec: off until the trader turns it on (opt-in, stored
+  // as `amw_a1` in the view) - the code-drawn count stays off by default until the engine passes a blind holdout.
+  { id: "amw_a1", group: "layers", label: "AMW A1", flag: "amw_a1_bot",
     keywords: "amw a1 elliott wave fibonacci channel triangle setup demand supply structure rsi divergence" },
+  // Owner 8 Dec (flag amw_vision): the vision analyst's stored NIFTY plan - on by default, off when the trader turns it off.
+  { id: "vision_plan", group: "layers", label: "Vision plan", note: "The current NIFTY plan: its areas, the invalid and deciding levels and the next levels.",
+    flag: "amw_vision", defaultOn: true, keywords: "vision plan nifty areas invalid decides next levels" },
+  // M96 N1: the expected move the nearest expiry's option prices imply (ATM straddle and ATM IV), off until turned on.
   { id: "options_expected_move", group: "layers", label: "Expected move (from the option prices)",
     note: "The range the nearest expiry's ATM straddle and ATM IV imply around the spot.", flag: "ui_v2", keywords: "expected move straddle iv option range" },
 ];

@@ -5,8 +5,9 @@ import { mockApi } from "./mockApi";
 
 /**
  * AMW-BOT B3 / B4: the "AMW A1" strategy layer on the v2 Charts page (flag `amw_a1_bot`).
- * - On by default where the bot is on: the page reads `/charts/layers/amw-a1` for the chart's timeframe and draws the
- *   answer; the sub-toggles sit under the chart. The bot off: no read, no bar.
+ * - Owner 8 Dec: OFF by default - with the bot on, nothing is read or shown until the trader turns "AMW A1" on in
+ *   Indicators (stored as `amw_a1` in his chart view); then the page reads `/charts/layers/amw-a1` for the chart's
+ *   timeframe and draws the answer; the sub-toggles sit under the chart. The bot off: no read, no bar.
  * - The drawables are a made-up fixture built from the same made-up bars the chart shows (e2e/chartsMocks.ts), so every
  *   shape sits on the candles on screen. No real account, price, id or method output.
  * - Proof images (before / after, phone 390 dark and desktop 1440 light) are written only with AMW_PROOF_DIR set; no
@@ -91,18 +92,22 @@ export function withReading(status: "PRIMARY" | "AMBIGUOUS" = "PRIMARY") {
   };
 }
 
-async function open(page: Page, width: number, theme: "dark" | "light", bot: boolean, answer: () => unknown = fixture) {
+/** Owner 8 Dec: the layer is opt-in - the trader's chart view (user 2 of the mock) with "AMW A1" turned on. */
+const VIEW_ON = JSON.stringify({ timeframe: "5min", type: "candles", overlays: [], layers: ["amw_a1"] });
+
+async function open(page: Page, width: number, theme: "dark" | "light", bot: boolean, answer: () => unknown = fixture, optIn = true) {
   await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
   await page.clock.install({ time: new Date("2026-10-19T11:00:00+05:30") });
-  await page.addInitScript((t) => {
+  await page.addInitScript(([t, view]) => {
     try {
       if (sessionStorage.getItem("e2e_seeded")) return;
       sessionStorage.setItem("e2e_seeded", "1");
       localStorage.setItem("atp_appearance", JSON.stringify({ theme: t }));
       localStorage.setItem("atp_install_dismissed", "1");
       localStorage.setItem("atp_page_intro_dismissed:2", JSON.stringify(["charts"]));
+      if (view) localStorage.setItem("atp_charts_view:2", view);
     } catch { /* storage unavailable */ }
-  }, theme);
+  }, [theme, optIn ? VIEW_ON : ""] as const);
   await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
   await mockApi(page, { features: { ui_v2: true, amw_a1_bot: bot }, brokers: CONNECTED });
   const calls = await mockCharts(page, { market: "closed", prefs: { theme, indicators: { volume: false, rsi: false } } });
@@ -135,7 +140,21 @@ for (const [width, theme] of [[390, "dark"], [1440, "light"]] as const) {
     await proof(page, `amw-before-${width}-${theme}`);
   });
 
-  test(`AMW A1 layer ${width} ${theme}: on by default, drawn from the answer, sub-toggles under the chart`, async ({ page }) => {
+  test(`AMW A1 layer ${width} ${theme}: off by default (owner 8 Dec) - nothing read until turned on in Indicators`, async ({ page }) => {
+    const asks = await open(page, width, theme, true, fixture, false);
+    await expect(page.getByTestId("amw-bar")).toHaveCount(0);
+    expect(asks).toHaveLength(0);
+    await page.getByRole("button", { name: /^Indicators/ }).click();
+    const item = page.getByRole("dialog", { name: "Indicators" }).getByRole("switch", { name: /^AMW A1/ });
+    await expect(item).toHaveAttribute("aria-checked", "false");
+    await item.click();
+    await expect(item).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("amw-bar")).toBeVisible();
+    expect(asks.length).toBeGreaterThan(0);
+  });
+
+  test(`AMW A1 layer ${width} ${theme}: turned on, drawn from the answer, sub-toggles under the chart`, async ({ page }) => {
     const asks = await open(page, width, theme, true);
     const bar = page.getByTestId("amw-bar");
     await expect(bar).toBeVisible();
@@ -192,17 +211,19 @@ for (const [width, theme] of [[390, "dark"], [1440, "light"]] as const) {
 }
 
 /** Owner 4 Dec ("Terminal chart var pan AMW dakhav"; "every Charts tab feature on the Terminal's chart, as it is"): the
- * Terminal's chart is the Charts page itself, so the same layer, on by default, with the AMW A1 bar under the chart. */
-async function openTerminal(page: Page, width: number, theme: "dark" | "light", bot: boolean) {
+ * Terminal's chart is the Charts page itself, so the same layer (owner 8 Dec: off until turned on), with the AMW A1 bar
+ * under the chart. */
+async function openTerminal(page: Page, width: number, theme: "dark" | "light", bot: boolean, optIn = true) {
   await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
   await page.clock.install({ time: new Date("2026-10-19T11:00:00+05:30") });
-  await page.addInitScript((t) => {
+  await page.addInitScript(([t, view]) => {
     try {
       localStorage.setItem("atp_appearance", JSON.stringify({ theme: t }));
       localStorage.setItem("atp_install_dismissed", "1");
       localStorage.setItem("atp_page_intro_dismissed:2", JSON.stringify(["terminal"]));
+      if (view) localStorage.setItem("atp_charts_view:2", view);
     } catch { /* storage unavailable */ }
-  }, theme);
+  }, [theme, optIn ? VIEW_ON : ""] as const);
   await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
   await mockApi(page, { features: { ui_v2: true, terminal: true, paper_account: true, amw_a1_bot: bot }, brokers: CONNECTED });
   await mockCharts(page, { market: "closed", prefs: { theme, indicators: { volume: false, rsi: false } } });
@@ -240,7 +261,13 @@ for (const [width, theme] of [[390, "dark"], [1440, "light"]] as const) {
     await terminalProof(page, `terminal-amw-before-${width}-${theme}`);
   });
 
-  test(`AMW A1 on the Terminal chart ${width} ${theme}: on by default, the bar under the chart`, async ({ page }) => {
+  test(`AMW A1 on the Terminal chart ${width} ${theme}: the bot on but the layer not turned on - nothing (owner 8 Dec)`, async ({ page }) => {
+    const { asks, chart } = await openTerminal(page, width, theme, true, false);
+    await expect(chart.getByTestId("amw-bar")).toHaveCount(0);
+    expect(asks).toHaveLength(0);
+  });
+
+  test(`AMW A1 on the Terminal chart ${width} ${theme}: turned on, the bar under the chart`, async ({ page }) => {
     const { asks, chart } = await openTerminal(page, width, theme, true);
     const bar = chart.getByTestId("amw-bar");
     await expect(bar).toBeVisible();

@@ -525,6 +525,7 @@ ROUTE_TABLE: Dict[Tuple[str, str], str] = {
     ("GET", "/api/charts/layers/fib-ew"): "member",             # M99 P5: the user's own bars (store first, then the user's broker), read-only
     ("GET", "/api/charts/layers/amw-a1"): "member",             # AMW-BOT B3: the user's own bars, the AMW A1 drawing, read-only
     ("GET", "/api/charts/layers/amw-a1/timeframes"): "member",  # AMW-BOT: the timeframes AMW A1 counts on (owner 5 Dec), no read
+    ("GET", "/api/charts/layers/vision-plan"): "member",        # owner 8 Dec: the stored vision plan (owner org + amw_vision), display only
     ("GET", "/api/charts/layers/price-patterns"): "member",     # M99 P6: the user's own bars (store first, then the user's broker), read-only
     # M88-R: the shared daily market report - one stored report of the shared EOD files, the same for every member (no
     # tenant data, no AI call on read); its admin card is SUPER_ADMIN with two-factor

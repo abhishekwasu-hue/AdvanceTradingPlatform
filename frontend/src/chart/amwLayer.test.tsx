@@ -114,18 +114,20 @@ describe("AMW A1 layer: B4 - the RSI pane with his own period and the divergence
   });
 });
 
-describe("AMW A1 layer: on by default, tokens, words", () => {
+describe("AMW A1 layer: off by default (owner 8 Dec), tokens, words", () => {
   const s = (layers: string[]) => ({ panes: { volume: true, rsi: true }, overlays: [] as never[], layers });
-  it("is on until the trader turns it off, and comes back on", () => {
+  it("is off until the trader turns it on, and goes off again (owner 8 Dec: opt-in until a blind holdout)", () => {
     const item = MENU_ITEMS.find((i) => i.id === AMW_LAYER_ID)!;
-    expect(item).toMatchObject({ group: "layers", label: "AMW A1", flag: "amw_a1_bot", defaultOn: true });
-    expect(isOn(AMW_LAYER_ID, s([]))).toBe(true);
-    const off = toggle(AMW_LAYER_ID, s([]));
-    expect(off).toEqual({ layers: [offKey(AMW_LAYER_ID)] });
-    expect(isOn(AMW_LAYER_ID, s([offKey(AMW_LAYER_ID)]))).toBe(false);
-    expect(toggle(AMW_LAYER_ID, s([offKey(AMW_LAYER_ID)]))).toEqual({ layers: [] });
-    expect(onCount(s([]), (f) => f === "amw_a1_bot", ["layers"])).toBe(1);
-    expect(onCount(s([]), () => false, ["layers"])).toBe(0);                 // the bot off: not listed, not counted
+    expect(item).toMatchObject({ group: "layers", label: "AMW A1", flag: "amw_a1_bot" });
+    expect(item.defaultOn).toBeFalsy();
+    expect(isOn(AMW_LAYER_ID, s([]))).toBe(false);
+    expect(toggle(AMW_LAYER_ID, s([]))).toEqual({ layers: [AMW_LAYER_ID] });
+    expect(isOn(AMW_LAYER_ID, s([AMW_LAYER_ID]))).toBe(true);
+    expect(toggle(AMW_LAYER_ID, s([AMW_LAYER_ID]))).toEqual({ layers: [] });
+    expect(isOn(AMW_LAYER_ID, s([offKey(AMW_LAYER_ID)]))).toBe(false);       // an old "turned off" entry stays off
+    expect(onCount(s([]), (f) => f === "amw_a1_bot", ["layers"])).toBe(0);
+    expect(onCount(s([AMW_LAYER_ID]), (f) => f === "amw_a1_bot", ["layers"])).toBe(1);
+    expect(onCount(s([AMW_LAYER_ID]), () => false, ["layers"])).toBe(0);      // the bot off: not listed, not counted
     expect(isOn("vsa", s([]))).toBe(false);                                   // other layers unchanged
   });
 
@@ -136,9 +138,10 @@ describe("AMW A1 layer: on by default, tokens, words", () => {
     }
   });
 
-  it("the page wires the layer behind its flag, on unless turned off", () => {
+  it("the page wires the layer behind its flag, only when the trader turned it on", () => {
     expect(chartsSource).toContain('features.on("amw_a1_bot")');
-    expect(chartsSource).toContain("!view.layers.includes(offKey(AMW_LAYER_ID))");
+    expect(chartsSource).toContain("const amwOn = view.layers.includes(AMW_LAYER_ID)");
+    expect(chartsSource).not.toContain("!view.layers.includes(offKey(AMW_LAYER_ID))");
     expect(chartsSource).toContain("<AmwBar");
   });
 

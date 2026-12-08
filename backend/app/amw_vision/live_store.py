@@ -272,12 +272,12 @@ def over_cap(used: Mapping[str, int], caps: Mapping[str, int], mode: str) -> boo
     return int(used.get(mode, 0)) >= int(caps.get(mode, 0))
 
 
-def capped(ls: "LiveSettings", used: Mapping[str, int], mode: str) -> bool:
+def capped(ls: LiveSettings, used: Mapping[str, int], mode: str) -> bool:
     """The cap stops a read only while the owner has the caps ON (`caps_on`); off = counted and shown, never stopped."""
     return bool(ls.caps_on) and over_cap(used, ls.caps, mode)
 
 
-def shown_caps(ls: "LiveSettings") -> dict:
+def shown_caps(ls: LiveSettings) -> dict:
     """The caps as the messages show them: the numbers while ON, "∞" while OFF (testing)."""
     return {m: int(ls.caps.get(m, 0)) for m in MODES} if ls.caps_on else {m: "∞" for m in MODES}
 

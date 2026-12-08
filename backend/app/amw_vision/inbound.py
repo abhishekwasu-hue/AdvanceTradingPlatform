@@ -45,7 +45,7 @@ async def _queue(session: Any, tenant_id: int, mode: str, *, trigger: str, event
     from app.amw_vision.watcher import ist
     ls = S.parse_live(await stored_settings(session, tenant_id) or {})
     day = await S.day(session, ist(now).date())
-    if S.over_cap(day["used"], ls.caps, mode):
+    if S.capped(ls, day["used"], mode):
         return f"Daily cap reached: {mode} {day['used'][mode]}/{ls.caps.get(mode, 0)} - not queued."
     key = await S.enqueue(session, mode, trigger=trigger, event=event, plan_id=plan_id, now=now, correction_key=correction_key)
     return f"{mode} read queued - it takes a few minutes." if key else f"A {mode} read is already queued."

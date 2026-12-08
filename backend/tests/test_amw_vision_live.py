@@ -72,6 +72,15 @@ def test_live_settings_defaults_and_owner_values():
     assert dict(v.caps) == {"FULL": 2, "REVISE": 3, "CHECK": 6} and v.typical_move == "80-150"
     assert v.effort_check == "low" and v.correct_window_minutes == 10
     assert S.parse_live({"vision": {"effort_check": "turbo", "caps": "x"}}).effort_check is None
+    assert d.caps_on is False and S.parse_live({"vision": {"caps_on": "on"}}).caps_on is True   # owner 8 Dec: OFF while testing
+
+
+def test_caps_off_count_but_never_stop_a_read():
+    off, on = S.parse_live({}), S.parse_live({"vision": {"caps_on": True}})
+    used = {"FULL": 5, "REVISE": 9, "CHECK": 9}
+    assert not any(S.capped(off, used, m) for m in S.MODES) and all(S.capped(on, used, m) for m in S.MODES)
+    assert S.caps_line(used, S.shown_caps(off)) == "FULL 5/∞ REVISE 9/∞ CHECK 9/∞"
+    assert S.caps_line(used, S.shown_caps(on)) == "FULL 5/1 REVISE 9/3 CHECK 9/4"
 
 
 # ------------------------------------------------------------------ watcher (pure)
@@ -367,7 +376,7 @@ def test_full_read_stores_a_not_reviewed_plan_and_sends_it_with_approve_correct(
     assert names == ["send_read", "send_note"]                          # the read, then the day's total line
     _, args, kw = P.tg.calls[0]
     assert kw["mode"] == "FULL" and kw["plan_status"] == S.NOT_REVIEWED and kw["label"] == L.LABEL_TEST
-    assert kw["cost_line"] == "cost $1.25 · today $1.25 · FULL 1/1 REVISE 0/3 CHECK 0/4"
+    assert kw["cost_line"] == "cost $1.25 · today $1.25 · FULL 1/∞ REVISE 0/∞ CHECK 0/∞"   # caps OFF while testing (owner 8 Dec)
     assert [b["text"] for b in kw["keyboard"]["inline_keyboard"][0]] == [L.BUTTONS["approve"], L.BUTTONS["correct"]]
     assert P.tg.calls[1][1][2].startswith("Vision today: 1 reads, total $1.25")
 
@@ -376,6 +385,10 @@ def test_caps_are_checked_before_every_read_and_check_carries_the_plan(monkeypat
     reads = []
     P = fake_private(reads=reads)
     _runner(monkeypatch, P)
+
+    async def caps_on(s, tid):
+        return {"vision": {"caps_on": True}}
+    monkeypatch.setattr("app.amw_a1.chart.stored_settings", caps_on)    # the owner turned the caps ON
 
     async def go():
         now = datetime.now(UTC)

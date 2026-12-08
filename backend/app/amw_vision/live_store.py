@@ -52,6 +52,7 @@ class LiveSettings:
     typical_move: str | None = DEFAULT_TYPICAL_MOVE
     effort_check: str | None = None                         # None = the private package's own default
     correct_window_minutes: int = DEFAULT_CORRECT_WINDOW_MIN
+    caps_on: bool = False          # owner 8 Dec: no daily caps while the pipeline is being tested; he turns them on later
 
 
 def parse_live(raw: Any) -> LiveSettings:
@@ -74,7 +75,8 @@ def parse_live(raw: Any) -> LiveSettings:
         win = int(v.get("correct_window_minutes") or DEFAULT_CORRECT_WINDOW_MIN)
     except (TypeError, ValueError):
         win = DEFAULT_CORRECT_WINDOW_MIN
-    return LiveSettings(caps, tm, eff if eff in EFFORTS else None, max(1, win))
+    caps_on = v.get("caps_on") is True or str(v.get("caps_on")).strip().lower() in ("true", "on", "yes", "1")
+    return LiveSettings(caps, tm, eff if eff in EFFORTS else None, max(1, win), caps_on)
 
 
 # ------------------------------------------------------------------ rows
@@ -270,8 +272,18 @@ def over_cap(used: Mapping[str, int], caps: Mapping[str, int], mode: str) -> boo
     return int(used.get(mode, 0)) >= int(caps.get(mode, 0))
 
 
-def caps_line(used: Mapping[str, int], caps: Mapping[str, int]) -> str:
-    return " ".join(f"{m} {int(used.get(m, 0))}/{int(caps.get(m, 0))}" for m in MODES)
+def capped(ls: "LiveSettings", used: Mapping[str, int], mode: str) -> bool:
+    """The cap stops a read only while the owner has the caps ON (`caps_on`); off = counted and shown, never stopped."""
+    return bool(ls.caps_on) and over_cap(used, ls.caps, mode)
+
+
+def shown_caps(ls: "LiveSettings") -> dict:
+    """The caps as the messages show them: the numbers while ON, "∞" while OFF (testing)."""
+    return {m: int(ls.caps.get(m, 0)) for m in MODES} if ls.caps_on else {m: "∞" for m in MODES}
+
+
+def caps_line(used: Mapping[str, int], caps: Mapping[str, Any]) -> str:
+    return " ".join(f"{m} {int(used.get(m, 0))}/{caps.get(m, 0)}" for m in MODES)
 
 
 # ------------------------------------------------------------------ the read queue (the webhook queues; the worker runs)
@@ -364,5 +376,5 @@ async def claim_button(session: AsyncSession, tenant_id: int, data: str, chat_id
 
 __all__ = ["NAME", "MODES", "DEFAULT_CAPS", "LiveSettings", "parse_live", "get", "put", "cas", "rows", "current_plan",
            "save_plan", "check_status", "approve", "mark_fired", "mark_broken", "save_correction", "correction", "history",
-           "day", "count_read", "over_cap", "caps_line", "enqueue", "claim_next", "finish", "recover_and_prune",
+           "day", "count_read", "over_cap", "capped", "shown_caps", "caps_line", "enqueue", "claim_next", "finish", "recover_and_prune",
            "mint_button", "claim_button", "CALLBACK_PREFIX", "APPROVED", "NOT_REVIEWED", "BROKEN", "parse_at"]

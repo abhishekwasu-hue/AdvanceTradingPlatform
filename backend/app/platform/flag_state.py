@@ -202,7 +202,7 @@ FLAG_STATUS: dict[str, FlagStatus] = {
     "srv2_bot": _setup("Private package on the server and the owner's bot settings", HOST, ("srv2_package", "srv2_settings")),
     "amw_a1_bot": _setup("Private package on the server", HOST),
     "amw_a1_bot_users": _setup("Private package on the server", HOST),
-    "amw_vision": _setup("Private package and the vision prompt folder on the server", HOST),
+    "amw_vision": _ready("Uses the private package and the vision prompt folder on the server (both installed by the deploy)", HOST),
     "option_fit": _setup("A stored vision reading and the owner's broker session (for the option chain)", BROKER),
     "strategy_templates": _ready(),
     "screener_rankings": _ready(),

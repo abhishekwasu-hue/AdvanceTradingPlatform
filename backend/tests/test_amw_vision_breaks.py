@@ -210,7 +210,7 @@ def test_relevance_settings_reach_the_model_settings(monkeypatch):
     async def go():
         vs = D.parse_vision({})
         data, _ = await L.build_data(None, NS(tenant_id=1), None, vs, {D.TRADING_TF: [{"close": 100.0}]}, "FULL", None,
-                                     datetime.now(UTC))
+                                     ist(11, 0))   # in the session: never the pre-open GIFT read (a clock-free test)
         got.update(data["settings"])
     _run(go())
     assert (got["relevance_multiplier"], got["relevance_pct"]) == (1.0, 2.0)

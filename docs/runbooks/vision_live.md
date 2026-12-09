@@ -24,7 +24,7 @@ projection reached; d = the open gaps beyond a plan level, a drawn zone's distal
 beyond a drawn zone's distal line; l = a closed 15m bar beyond a drawn wave line (its value moves by its slope per bar of its
 own timeframe). Each once per plan and item. One break read at a time: a break during a running FULL read waits (the newest
 only) and starts its read when that one ends. Relevance range (drawing only): last price +/- the larger of (10-day average
-daily range x `relevance_multiplier`, default 1) and (`relevance_pct` % of price, default 1.5) - zones / lines outside it are
+daily range x `relevance_multiplier`, default 1) and (`relevance_pct` % of price, default 2 - owner) - zones / lines outside it are
 not drawn and not watched. Settings live in the AMW A1 runner settings under `vision` (no page yet).
 The first 3 days with messages are labelled "VISION LIVE TEST".
 

@@ -31,11 +31,11 @@ def plan(levels, ref=125.0, fired=()):
 # ------------------------------------------------------------------ the watcher (pure)
 def test_settings_defaults_and_owner_values():
     d = S.parse_live({})
-    assert (d.break_cap, d.effort_break, d.relevance_multiplier, d.relevance_pct) == (3, "medium", 1.0, 1.5)
-    o = S.parse_live({"vision": {"break_cap": 5, "effort_break": "LOW", "relevance_multiplier": "1.5", "relevance_pct": 2}})
-    assert (o.break_cap, o.effort_break, o.relevance_multiplier, o.relevance_pct) == (5, "low", 1.5, 2.0)
+    assert (d.break_cap, d.effort_break, d.relevance_multiplier, d.relevance_pct) == (3, "medium", 1.0, 2.0)
+    o = S.parse_live({"vision": {"break_cap": 5, "effort_break": "LOW", "relevance_multiplier": "1.5", "relevance_pct": 2.5}})
+    assert (o.break_cap, o.effort_break, o.relevance_multiplier, o.relevance_pct) == (5, "low", 1.5, 2.5)
     bad = S.parse_live({"vision": {"break_cap": -1, "effort_break": "huge", "relevance_multiplier": 0, "relevance_pct": "x"}})
-    assert (bad.break_cap, bad.effort_break, bad.relevance_multiplier, bad.relevance_pct) == (3, "medium", 1.0, 1.5)
+    assert (bad.break_cap, bad.effort_break, bad.relevance_multiplier, bad.relevance_pct) == (3, "medium", 1.0, 2.0)
     assert S.break_capped(d, {"BREAK": 3}) and not S.break_capped(d, {"BREAK": 2})
     assert not S.break_capped(S.parse_live({"vision": {"caps_on": False}}), {"BREAK": 9})
 

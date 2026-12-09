@@ -255,7 +255,7 @@ def _owner(monkeypatch, P, *, target=("tok", "111")):
 
 
 # ------------------------------------------------------------------ tick
-def test_tick_in_market_b_breaks_the_plan_and_sends_the_reread_note(monkeypatch):
+def test_tick_in_market_b_breaks_the_plan_and_starts_a_break_read(monkeypatch):
     P = fake_private()
     _owner(monkeypatch, P)
 
@@ -284,10 +284,12 @@ def test_tick_in_market_b_breaks_the_plan_and_sends_the_reread_note(monkeypatch)
         async with _session_factory() as s:
             return did, await S.current_plan(s), [v for _, v in await S.rows(s, "q:")]
     did, cur, queue = _run(go())
-    assert did == "b" and cur["status"] == S.BROKEN and cur["broken"]["kind"] == "invalidation" and queue == []
+    assert did == "b" and cur["status"] == S.BROKEN and cur["broken"]["kind"] == "invalidation"
+    # owner addendum 3: a break starts an automatic FULL read with the event as input (no button needed)
+    (q,) = queue
+    assert (q["mode"], q["event"], q["break"]["item"], q["break"]["close"]) == ("FULL", "b", "level:invalidation:90", 85.0)
     (name, args, kw), = P.tg.calls
-    assert name == "send_note" and args[:2] == ("tok", "111") and "plan broken (invalidation 90.0, 85.0)" in args[2]
-    assert [b["text"] for b in kw["keyboard"]["inline_keyboard"][0]] == [L.BUTTONS["reread"], L.BUTTONS["vision"]]
+    assert name == "send_note" and args[:2] == ("tok", "111") and args[2] == "BREAK: invalidation 90 at 85 - re-reading"
 
 
 def test_tick_event_a_queues_one_check_and_the_close_queues_one_full(monkeypatch):

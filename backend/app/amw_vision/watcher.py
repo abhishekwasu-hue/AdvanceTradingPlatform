@@ -6,6 +6,10 @@ b  a CLOSED 15m bar closes beyond the plan invalidation or the deciding level (n
    its 15 minutes are over; it is built from the session's 1-minute bars, buckets from the session open)
 c  the first projection of a plan is reached
 d  the session opens with a gap beyond a plan level (a level strictly between the previous close and the first open)
+z  (addendum 3) a CLOSED 15m bar closes beyond the DISTAL line of a drawn demand / supply zone
+l  (addendum 3) a CLOSED 15m bar closes beyond a drawn wave line (its value at that bar: the line's value at the read's last
+   bar + its slope per bar x the bars of its own timeframe since then)
+A gap beyond a zone's distal line or a line is a d event too. b, d, z and l are BREAKS (live.py: an automatic FULL read).
 
 "Beyond" / "reached" are measured from the plan's reference price (`ref_close`, the last close the read saw): a level
 below it is crossed downwards, a level above it upwards. Nothing here decides a trade or touches an order.
@@ -103,6 +107,44 @@ def gap_level(levels: Sequence[Any], prev_close: float | None, first_open: float
     return min(jumped, key=lambda x: abs(x - prev_close)) if jumped else None
 
 
+def _bucket(t: datetime, minutes: int) -> tuple:
+    """The bar of a `minutes` timeframe that `t` falls in (intraday: from the session open; daily and longer: the date)."""
+    t = ist(t)
+    if minutes >= 1440:
+        return (t.date(),)
+    open_at = t.replace(hour=MARKET_OPEN.hour, minute=MARKET_OPEN.minute, second=0, microsecond=0)
+    return (t.date(), int((t - open_at).total_seconds() // (minutes * 60)))
+
+
+def line_at(line: Mapping[str, Any], bars_1m: Sequence[Mapping[str, Any]], until: datetime) -> float | None:
+    """A drawn line's value at the bar of its timeframe that holds `until`: value at the read's last bar + slope x the
+    new bars of its timeframe (counted from the session's 1-minute bars after that last bar)."""
+    v, slope, mins = _f(line.get("value_last")), _f(line.get("slope")), line.get("tf_minutes")
+    if v is None or slope is None or not isinstance(mins, int) or mins <= 0 or not line.get("last_t"):
+        return None
+    last = _bucket(ist(line["last_t"]), mins)
+    n = len({k for k in (_bucket(b["t"], mins) for b in bars_1m if b["t"] <= ist(until)) if k > last})
+    return v + slope * n
+
+
+def break_items(levels: Mapping[str, Any], bars_1m: Sequence[Mapping[str, Any]], until: datetime) -> list[dict]:
+    """The drawn zones' distal lines and the drawn lines at `until`: [{"item", "event", "kind", "what", "level", "side_of"}];
+    `side_of` = the price that tells which side of the read's close the item was on (distal / the line at the read)."""
+    out = []
+    for z in levels.get("zones") or []:
+        d = _f(z.get("distal"))
+        if d is not None:
+            out.append({"item": f"zone:{z.get('kind')}:{d:g}", "event": "z", "kind": f"{z.get('kind')} zone",
+                        "what": f"{z.get('kind')} zone distal {_num(d)} ({z.get('tf')})", "level": d, "side_of": d})
+    for ln in levels.get("lines") or []:
+        v = line_at(ln, bars_1m, until)
+        if v is not None:
+            out.append({"item": f"line:{ln.get('tf')}:{ln.get('kind')}:{ln.get('value_last')}", "event": "l",
+                        "kind": "line", "what": f"{ln.get('kind')} line {_num(v)} ({ln.get('tf')})", "level": round(v, 2),
+                        "side_of": _f(ln.get("value_last"))})
+    return out
+
+
 def _num(x: float) -> str:
     return f"{x:,.2f}".rstrip("0").rstrip(".")
 
@@ -119,10 +161,12 @@ def events(plan: Mapping[str, Any], *, bars_1m: Sequence[Mapping[str, Any]], ltp
     out: list[dict] = []
     if "d" not in fired and first_tick and bars_1m:
         first = min(bars_1m, key=lambda b: b["t"])
-        g = gap_level(lv.get("levels") or [], prev_close, first["open"])
+        drawn = {x["level"]: x for x in break_items(lv, [first], first["t"]) if x["item"] not in fired}
+        g = gap_level([*(lv.get("levels") or []), *drawn], prev_close, first["open"])
         if g is not None:
-            out.append({"event": "d", "kind": "gap", "level": g, "close": first["open"],
-                        "text": f"d: the open {_num(first['open'])} gapped beyond plan level {_num(g)}"})
+            what = drawn[g]["what"] if g in drawn and g not in (lv.get("levels") or []) else f"plan level {_num(g)}"
+            out.append({"event": "d", "kind": "gap", "level": g, "close": first["open"], "item": f"gap:{g:g}",
+                        "what": what, "text": f"d: the open {_num(first['open'])} gapped beyond {what}"})
             return out
     if "b" not in fired:
         checks = [("invalidation", _f(lv.get("invalidation"))), ("deciding", _f(lv.get("deciding")))]
@@ -132,8 +176,20 @@ def events(plan: Mapping[str, Any], *, bars_1m: Sequence[Mapping[str, Any]], ltp
             hit = next(((k, x) for k, x in checks if x is not None and beyond(x, ref, bar["close"])), None)
             if hit:
                 out.append({"event": "b", "kind": hit[0], "level": hit[1], "close": bar["close"],
+                            "item": f"level:{hit[0]}:{hit[1]:g}", "what": f"{hit[0]} {_num(hit[1])}",
                             "text": f"b: closed 15m bar {_num(bar['close'])} beyond the {hit[0]} {_num(hit[1])}"})
                 return out
+            end = bar["t"] + timedelta(minutes=BAR_MINUTES)
+            for x in break_items(lv, [b for b in since if b["t"] < end], end - timedelta(minutes=1)):
+                at_ref = x["side_of"]
+                if x["item"] in fired or at_ref is None or ref is None or at_ref == ref:
+                    continue
+                broke = bar["close"] < x["level"] if at_ref < ref else bar["close"] > x["level"]
+                if broke:
+                    out.append({"event": x["event"], "kind": x["kind"], "level": x["level"], "close": bar["close"],
+                                "item": x["item"], "what": x["what"],
+                                "text": f"{x['event']}: closed 15m bar {_num(bar['close'])} beyond the {x['what']}"})
+                    return out
     ranges = _ranges(since, ltp)
     if "a" not in fired:
         area = next((a for a in lv.get("areas") or [] if entered(a, ref, ranges)), None)
@@ -149,4 +205,4 @@ def events(plan: Mapping[str, Any], *, bars_1m: Sequence[Mapping[str, Any]], ltp
     return out
 
 
-__all__ = ["closed_15m", "entered", "reached", "beyond", "gap_level", "events", "bar_dict", "ist"]
+__all__ = ["closed_15m", "entered", "reached", "beyond", "gap_level", "events", "bar_dict", "ist", "break_items", "line_at"]

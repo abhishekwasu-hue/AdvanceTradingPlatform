@@ -153,12 +153,12 @@ def _fakes(monkeypatch, *, live_credit=30.0, live_switch_on=True):
     return seen
 
 
-def _place(t, *, raw=None, answer=ANSWER, choice=CHOICE, calc=None):
+def _place(t, *, raw=None, answer=ANSWER, choice=CHOICE, calc=None, lots=1):
     async def go():
         async with _session_factory() as s:
             user = await s.get(User, t["user_id"])
             plan = await S.save_plan(s, obj=answer, mode="FULL", levels={}, ref_close=None, now=NOW)
-            lines = await A.on_check(s, user, answer=answer, plan=plan, raw_settings=raw or {}, choice=choice, lots=1,
+            lines = await A.on_check(s, user, answer=answer, plan=plan, raw_settings=raw or {}, choice=choice, lots=lots,
                                      now=NOW, calc=calc, quotes=_OptionBroker(), job_key="q:this",
                                      pattern={"bar": "2026-09-28T10:20:00+05:30"})
             await s.commit()

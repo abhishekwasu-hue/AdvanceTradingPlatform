@@ -130,6 +130,24 @@ export function VisionAutoForm({ card, onSaved }: { card: Extract<VisionAutoCard
         <p className="mt-space-1 text-t12 text-fg-muted">Live asks for your authenticator code.</p>
         {errors.mode && <p className="mt-space-1 text-t12 text-warn">{errors.mode}</p>}
       </div>
+      <div className="border-b border-subtle py-space-3" role="radiogroup" aria-label="Exit plan" data-field="exit_plan">
+        <p className="text-t14 text-fg">Exit plan</p>
+        <div className="mt-space-1 flex flex-wrap gap-space-2">
+          {([["T1_HALF", "T1 half, rest T2"], ["T2_FULL", "T2 full"]] as const).map(([v, label]) => {
+            const chosen = form.exit_plan === v;
+            return (
+              <button key={v} type="button" role="radio" aria-checked={chosen} disabled={locked} onClick={() => set("exit_plan", v)}
+                className={`min-h-11 rounded-control border px-space-4 text-t14 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50 md:min-h-9 ${chosen ? "border-brand bg-brand/10 text-brand" : "border-border bg-surface-1 text-fg"}`}>
+                {label}
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-space-1 text-t12 text-fg-muted">
+          {form.exit_plan === "T1_HALF" ? "At T1 half the lots close; the rest's stop moves to cost; the rest closes at T2." : "All lots close at T2."} The plan SL applies in both.
+        </p>
+        {errors.exit_plan && <p className="mt-space-1 text-t12 text-warn">{errors.exit_plan}</p>}
+      </div>
       <Row title="Exit when the plan is void" sub="The plan breaks, or a new plan turns against the trade.">
         <Switch on={form.exit_on_void} label="Exit when the plan is void" disabled={locked} onChange={(v) => set("exit_on_void", v)} />
       </Row>
@@ -152,7 +170,7 @@ export function VisionAutoForm({ card, onSaved }: { card: Extract<VisionAutoCard
       <Details id="amw-bot.vision-auto">
         <ul className="list-disc space-y-space-1 pl-space-4 text-t13 text-fg-muted">
           <li>One vision position at a time; NIFTY or SENSEX, one expiry chosen by the expiry dates and the cut-off.</li>
-          <li>Exits: the plan's levels on the chart, your premium stop / target, and the exit when the plan is void. Exits are never blocked.</li>
+          <li>Exits: the plan SL (the REZ SL when there is one), T1 / T2 = the plan's book projections, your premium stop / target, and the exit when the plan is void. Odd lots at T1: the smaller half closes. Exits are never blocked.</li>
           <li>Pause bot (Telegram) stops new vision entries; open positions keep their exits.</li>
         </ul>
       </Details>

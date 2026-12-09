@@ -31,7 +31,8 @@ def test_defaults_and_the_rule_text_are_shown_to_the_owner(monkeypatch):
     body = client.get(V, headers=_h(token)).json()
     assert body["available"] is True and body["can_edit"] is True and body["rule"] == A.SETTINGS_TEXT
     assert body["settings"] == {"on": True, "mode": "PAPER", "credit_slippage_pct": 20.0, "expiry_cutoff": "14:00",
-                                "exit_on_void": True, "premium_stop_pct": None, "premium_target_pct": None}
+                                "exit_on_void": True, "premium_stop_pct": None, "premium_target_pct": None,
+                                "exit_plan": "T1_HALF"}
     assert "Ask me first" in body["rule"] and "APPROVED" in body["rule"]
 
 
@@ -46,8 +47,10 @@ def test_save_validates_and_stores_where_the_vision_bot_reads(monkeypatch):
     assert a.credit_slippage_pct == 15.0 and a.expiry_cutoff.strftime("%H:%M") == "13:30" and a.exit_on_void is False
     assert row["bot"]["on"] is True                                       # the bot's own settings are untouched
     assert _vput(token, premium_stop_pct="").json()["settings"]["premium_stop_pct"] is None   # empty = off
+    assert _vput(token, exit_plan="T2_FULL").json()["settings"]["exit_plan"] == "T2_FULL"
+    assert A.parse_auto(_stored()[str(tenant_id)]).exit_plan == "T2_FULL"
     for bad in ({"credit_slippage_pct": 120}, {"expiry_cutoff": "8:00"}, {"expiry_cutoff": "25:00"}, {"mode": "AUTO"},
-                {"on": "yes"}, {"premium_target_pct": 0}, {"lots": 5}):
+                {"on": "yes"}, {"premium_target_pct": 0}, {"lots": 5}, {"exit_plan": "T3"}):
         out = _vput(token, **bad)
         assert out.status_code == 422 and out.json()["detail"]["field"] == next(iter(bad)), (bad, out.text)
 

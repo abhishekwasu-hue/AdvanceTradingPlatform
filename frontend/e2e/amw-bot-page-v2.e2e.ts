@@ -183,7 +183,7 @@ test.describe("AMW A1 bot page: exit at the reading's levels (390)", () => {
 const VISION = {
   available: true, can_edit: true, account_live_on: true,
   rule: "Vision mode PAPER: a CHECK TRADE_NOW is entered automatically. Vision mode LIVE: entered automatically only on a plan you APPROVED. Your account \"Ask me first\" setting applies to your other bots, not to the vision bot.",
-  settings: { on: true, mode: "PAPER", credit_slippage_pct: 20, expiry_cutoff: "14:00", exit_on_void: true, premium_stop_pct: null, premium_target_pct: null },
+  settings: { on: true, mode: "PAPER", credit_slippage_pct: 20, expiry_cutoff: "14:00", exit_on_void: true, premium_stop_pct: null, premium_target_pct: null, exit_plan: "T1_HALF" },
 };
 
 function vision(live403: boolean) {

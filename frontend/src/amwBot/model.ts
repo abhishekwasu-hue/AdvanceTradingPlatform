@@ -82,9 +82,10 @@ export interface BotPage {
 
 /** The vision bot's own auto-trade settings (owner only; AT-Q6). Vision mode LIVE needs a fresh authenticator check. */
 export type VisionMode = "PAPER" | "LIVE";
+export type ExitPlan = "T1_HALF" | "T2_FULL";
 export type VisionAuto = {
   on: boolean; mode: VisionMode; credit_slippage_pct: number; expiry_cutoff: string; exit_on_void: boolean;
-  premium_stop_pct: number | null; premium_target_pct: number | null;
+  premium_stop_pct: number | null; premium_target_pct: number | null; exit_plan: ExitPlan;
 };
 export type VisionAutoCard =
   | { available: false; reason: string }
@@ -92,13 +93,13 @@ export type VisionAutoCard =
 
 export type VisionForm = {
   on: boolean; mode: VisionMode; credit_slippage_pct: string; expiry_cutoff: string; exit_on_void: boolean;
-  premium_stop_pct: string; premium_target_pct: string;
+  premium_stop_pct: string; premium_target_pct: string; exit_plan: ExitPlan;
 };
 
 export function visionFormOf(s: VisionAuto): VisionForm {
   return { on: s.on, mode: s.mode, credit_slippage_pct: String(s.credit_slippage_pct), expiry_cutoff: s.expiry_cutoff,
     exit_on_void: s.exit_on_void, premium_stop_pct: s.premium_stop_pct == null ? "" : String(s.premium_stop_pct),
-    premium_target_pct: s.premium_target_pct == null ? "" : String(s.premium_target_pct) };
+    premium_target_pct: s.premium_target_pct == null ? "" : String(s.premium_target_pct), exit_plan: s.exit_plan };
 }
 
 /** Only the changed values; a number field is sent as typed (the server checks it), an empty premium field = off. */
@@ -108,7 +109,7 @@ export function visionChanges(form: VisionForm, s: VisionAuto): Record<string, u
   (Object.keys(form) as (keyof VisionForm)[]).forEach((k) => {
     if (form[k] === base[k]) return;
     const v = form[k];
-    out[k] = typeof v === "string" && k !== "expiry_cutoff" && k !== "mode" ? (v.trim() === "" ? null : v.trim()) : v;
+    out[k] = typeof v === "string" && k !== "expiry_cutoff" && k !== "mode" && k !== "exit_plan" ? (v.trim() === "" ? null : v.trim()) : v;
   });
   return out;
 }

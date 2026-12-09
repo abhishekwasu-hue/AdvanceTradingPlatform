@@ -7,7 +7,7 @@ import { VisionAutoForm } from "./VisionAutoCardV2";
 import { visionChanges, visionFormOf, type VisionAuto } from "./model";
 
 const S: VisionAuto = { on: true, mode: "PAPER", credit_slippage_pct: 20, expiry_cutoff: "14:00", exit_on_void: true,
-  premium_stop_pct: null, premium_target_pct: null };
+  premium_stop_pct: null, premium_target_pct: null, exit_plan: "T1_HALF" };
 const RULE = "Vision mode PAPER: a CHECK TRADE_NOW is entered automatically. Vision mode LIVE: entered automatically only on a plan you APPROVED.";
 
 describe("Vision auto-trade settings card (AT-Q6)", () => {
@@ -19,6 +19,8 @@ describe("Vision auto-trade settings card (AT-Q6)", () => {
     expect(html).toContain(RULE);
     expect(html).toMatch(/data-stat="vision-mode".*Paper/s);
     expect(html).toContain("Live asks for your authenticator code.");
+    expect(html).toContain("T1 half, rest T2");
+    expect(html).toMatch(/aria-checked="true"[^>]*>T1 half, rest T2/);
     expect(html).not.toMatch(/\bbuy\b|\bsell\b|target price|stop-loss/i);
   });
 

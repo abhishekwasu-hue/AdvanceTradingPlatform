@@ -3,7 +3,8 @@ own numbers (`levels` = atp_private.amw_vision.live.plan_levels of the plan, sto
 
 a  the price enters a plan area (from outside it: the plan made with the price inside an area needs it to leave first);
    addendum 6: when the read drew a refined entry zone (REZ), the price touching a REZ proximal line instead
-b  a CLOSED 15m bar closes beyond the plan invalidation or the deciding level (no look-ahead: a 15m bar counts only once
+b  a CLOSED 15m bar closes beyond the plan invalidation (the plan void, daily degree; addendum 7: the deciding level and
+   a plan's own invalidation are 15m-degree items "v": suspected / confirmed like a zone, then a LOCAL read) (no look-ahead: a 15m bar counts only once
    its 15 minutes are over; it is built from the session's 1-minute bars, buckets from the session open)
 c  the first projection of a plan is reached
 d  the session opens with a gap beyond a plan level (a level strictly between the previous close and the first open)
@@ -147,6 +148,12 @@ def break_items(levels: Mapping[str, Any], bars_1m: Sequence[Mapping[str, Any]],
         if d is not None:
             out.append({"item": f"zone:{z.get('kind')}:{d:g}", "event": "z", "kind": f"{z.get('kind')} zone",
                         "what": f"{z.get('kind')} zone distal {_num(d)} ({z.get('tf')})", "level": d, "side_of": d})
+    for name, x in [("deciding", levels.get("deciding")),
+                    *(("plan invalidation", p.get("price")) for p in levels.get("plan_inval") or [] if isinstance(p, Mapping))]:
+        v = _f(x)                                          # addendum 7: the 15m-degree levels - suspected, confirmed, LOCAL
+        if v is not None and v != _f(levels.get("invalidation")):
+            out.append({"item": f"level:{name}:{v:g}", "event": "v", "kind": name, "what": f"{name} {_num(v)}",
+                        "level": v, "side_of": v})
     for z in levels.get("rez") or []:                     # addendum 6: checked on closed 5m bars (events)
         d = _f(z.get("distal"))
         if d is not None:
@@ -169,7 +176,7 @@ def _break_15m(lv: Mapping[str, Any], since: list, now: datetime, created: datet
                fired: set, judged: Mapping[str, datetime] | None = None) -> tuple[datetime, dict] | None:
     """(bar end, event) of the first closed 15m bar beyond the invalidation / deciding level (b) or a drawn zone's
     distal line / a drawn line (z / l); the REZ is left to _break_rez."""
-    checks = [("invalidation", _f(lv.get("invalidation"))), ("deciding", _f(lv.get("deciding")))]
+    checks = [("invalidation", _f(lv.get("invalidation")))]      # addendum 7: the plan void (daily degree) only
     for bar in closed_15m(since, now):
         end = bar["t"] + timedelta(minutes=BAR_MINUTES)
         if created is not None and end <= created:
@@ -267,7 +274,8 @@ def events(plan: Mapping[str, Any], *, bars_1m: Sequence[Mapping[str, Any]], ltp
     judged = {k: ist(v) for k, v in (plan.get("judged") or {}).items() if v}
     if "d" not in fired and first_tick and bars_1m:
         first = min(bars_1m, key=lambda b: b["t"])
-        g = gap_level(lv.get("levels") or [], prev_close, first["open"])
+        local = {x["level"] for x in break_items(lv, [], first["t"]) if x["event"] == "v"}   # judged by the first close
+        g = gap_level([x for x in lv.get("levels") or [] if _f(x) not in local], prev_close, first["open"])
         if g is not None:
             kind = next((k for k in ("invalidation", "deciding") if _f(lv.get(k)) == g), "gap")
             what = f"{kind} {_num(g)}" if kind != "gap" else f"plan level {_num(g)}"
@@ -304,4 +312,36 @@ def events(plan: Mapping[str, Any], *, bars_1m: Sequence[Mapping[str, Any]], ltp
     return out
 
 
-__all__ = ["closed_15m", "closed_bars", "confirm", "entered", "reached", "beyond", "gap_level", "events", "bar_dict", "ist", "break_items", "line_at"]
+__all__ = ["closed_15m", "closed_bars", "confirm", "pattern_events", "entered", "reached", "beyond", "gap_level", "events", "bar_dict", "ist", "break_items", "line_at"]
+
+
+def pattern_events(plan: Mapping[str, Any], *, bars_1m: Sequence[Mapping[str, Any]], now: datetime, thresholds: Any = None,
+                   minutes: int = REZ_MINUTES) -> list[dict]:
+    """Addendum 7, the entry watch: the plan-side candle patterns (app/amw_vision/patterns.py) completed by a CLOSED 5m bar
+    after the plan was made, with a bar reaching a REZ (or a plan area when the read drew no REZ). One event per bar
+    (fired item "pat:<bar start>"): {"event": "p", "item", "pattern", "bar", "zone", "side", "close", "text"}."""
+    from app.amw_vision import patterns as PT
+    lv, fired = plan.get("levels") or {}, set(plan.get("fired") or [])
+    created = ist(plan["created_at"]) if plan.get("created_at") else None
+    rez = [(str(z.get("side") or ""), _f(z.get("proximal")), _f(z.get("distal")), "REZ") for z in lv.get("rez") or []]
+    zones = [z for z in rez if z[1] is not None and z[2] is not None] or \
+        [(str(a.get("side") or ""), _f(a.get("low")), _f(a.get("high")), "plan area") for a in lv.get("areas") or []
+         if _f(a.get("low")) is not None and _f(a.get("high")) is not None]
+    bars = closed_bars(bars_1m, now, minutes)
+    out = []
+    for i, b in enumerate(bars):
+        end = b["t"] + timedelta(minutes=minutes)
+        item = f"pat:{b['t'].isoformat()}"
+        if (created is not None and end <= created) or item in fired:
+            continue
+        for side, p, d, word in zones:
+            hits = [h for h in PT.found(bars, i, side, thresholds) if PT.touches(bars, h["bars"], p, d)]
+            if hits:
+                h = hits[0]
+                zone = f"{word} {_num(p)}-{_num(d)}"
+                out.append({"event": "p", "item": item, "pattern": h["pattern"], "bar": b["t"].isoformat(), "zone": zone,
+                            "side": side, "close": b["close"], "kind": "pattern",
+                            "text": f"{h['pattern']} on the 5m bar {b['t'].strftime('%H:%M')} (close {_num(b['close'])}) "
+                                    f"inside {zone}"})
+                break
+    return out

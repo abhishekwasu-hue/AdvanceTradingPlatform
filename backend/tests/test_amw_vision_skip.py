@@ -95,7 +95,7 @@ def test_week_text_and_counts():
             await s.commit()
             return await S.week(s, [ist(0, 0, day=d).date() for d in (7, 8, 9)])
     w = _run(go())
-    assert S.week_text("2030-W02", w) == ("Vision week 2030-W02: FULL 1 run / 1 skipped · REVISE 0 · CHECK 2\n"
+    assert S.week_text("2030-W02", w) == ("Vision week 2030-W02: FULL 1 run / 1 skipped · LOCAL 0 · REVISE 0 · CHECK 2\n"
                                           "Cost: FULL $1.50 · CHECK $0.80 · total $2.30\n"
                                           "Average time: FULL 4.0 min · CHECK 1.5 min")
 

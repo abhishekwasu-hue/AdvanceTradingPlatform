@@ -101,10 +101,10 @@ def test_event_b_on_a_closed_15m_bar_beyond_invalidation_only():
     # a wick beyond the level with a close back inside is not a b
     b2 = bars((9, 15), [95.0] * 15, spread=10.0)
     assert "b" not in [e["event"] for e in W.events(plan(), bars_1m=b2, ltp=95.0, now=ist(9, 31))]
-    # the deciding level above the reference price: a close above it
+    # addendum 7: the deciding level (15m degree) above the reference price is a suspected "v" item, not a b
     up = bars((9, 15), [130.0] * 14 + [145.0], spread=0.5)
     ev = W.events(plan(), bars_1m=up, ltp=145.0, now=ist(9, 31))
-    assert ev[0]["event"] == "b" and ev[0]["kind"] == "deciding"
+    assert [(e["event"], e["kind"], e["item"]) for e in ev] == [("v", "deciding", "level:deciding:140")]
 
 
 def test_event_a_entering_from_outside_and_c_projection():
@@ -129,7 +129,11 @@ def test_each_event_once_per_plan_and_bars_before_the_plan_are_not_read():
 def test_event_d_gap_beyond_a_level_on_the_first_tick_only():
     b = bars((9, 15), [150.0], spread=0.5)
     ev = W.events(plan(), bars_1m=b, ltp=150.0, now=ist(9, 16), prev_close=135.0, first_tick=True)
-    assert [e["event"] for e in ev] == ["d"] and ev[0]["level"] == 140.0 and ev[0]["kind"] == "deciding"
+    # addendum 7: a gap beyond the deciding level (15m degree) is judged by the first bar's close; the projection 160 is not
+    # crossed (open 150) - no gap event
+    assert [e["event"] for e in ev] == []
+    ev = W.events(plan(), bars_1m=b, ltp=150.0, now=ist(9, 16), prev_close=85.0, first_tick=True)
+    assert [e["event"] for e in ev] == ["d"] and ev[0]["level"] == 90.0 and ev[0]["kind"] == "invalidation"
     assert "d" not in [e["event"] for e in W.events(plan(), bars_1m=b, ltp=150.0, now=ist(9, 16), prev_close=135.0)]
     assert W.gap_level([140.0], 135.0, 139.0) is None
 

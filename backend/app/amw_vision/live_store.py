@@ -35,6 +35,9 @@ NAME = "amw_vision_live"
 MODES = ("FULL", "REVISE", "CHECK")
 DEFAULT_CAPS = {"FULL": 1, "REVISE": 3, "CHECK": 4}
 BREAK = "BREAK"                    # addendum 3: automatic FULL reads after a break, counted on their own
+LOCAL = "LOCAL"                    # addendum 7: the LOCAL read after a confirmed break (counted with the break reads)
+JOB_MODES = (*MODES, LOCAL)
+TYPES = (*MODES, BREAK, LOCAL)     # read types counted per day / week
 DEFAULT_BREAK_CAP = 3
 DEFAULT_CONFIRM_BARS = 1           # owner (confirmed breaks): closed bars beyond after the suspected one
 DEFAULT_EFFORT_BREAK = "medium"
@@ -71,6 +74,7 @@ class LiveSettings:
     full_after_expiry: bool = True                               # addendum 5: always a FULL read after an expiry
     zoom_5m: bool = True                                         # addendum 6: the 5m image starts at the plan area / REZ base
     break_confirm_bars: int = DEFAULT_CONFIRM_BARS               # owner: a zone / REZ / line break is confirmed by these bars
+    patterns: Mapping[str, Any] = field(default_factory=dict)    # addendum 7: candle-pattern thresholds (patterns.Thresholds)
 
 
 def parse_live(raw: Any) -> LiveSettings:
@@ -103,7 +107,8 @@ def parse_live(raw: Any) -> LiveSettings:
                         float(_num_or(v.get("relevance_pct"), DEFAULT_RELEVANCE_PCT, low=0, strict=True)),
                         _hhmm(v.get("full_at")), max(1, int(_num_or(v.get("plan_max_age"), DEFAULT_MAX_AGE, low=1))),
                         not _off(v.get("full_after_expiry")), not _off(v.get("zoom_5m")),
-                        max(1, int(_num_or(v.get("break_confirm_bars"), DEFAULT_CONFIRM_BARS, low=1))))
+                        max(1, int(_num_or(v.get("break_confirm_bars"), DEFAULT_CONFIRM_BARS, low=1))),
+                        dict(v["patterns"]) if isinstance(v.get("patterns"), Mapping) else {})
 
 
 def _off(x: Any) -> bool:
@@ -367,10 +372,11 @@ def _day_key(day: date) -> str:
 async def day(session: AsyncSession, d: date) -> dict:
     v = await get(session, _day_key(d))
     v = v if isinstance(v, dict) else {}
-    used = {m: int((v.get("used") or {}).get(m) or 0) for m in (*MODES, BREAK)}
-    by = {k: {m: float((v.get(k) or {}).get(m) or 0.0) for m in (*MODES, BREAK)} for k in ("cost_by", "secs_by")}
+    used = {m: int((v.get("used") or {}).get(m) or 0) for m in TYPES}
+    by = {k: {m: float((v.get(k) or {}).get(m) or 0.0) for m in TYPES} for k in ("cost_by", "secs_by")}
     return {"used": used, "cost": float(v.get("cost") or 0.0), "reads": int(v.get("reads") or 0),
-            "skipped": int(v.get("skipped") or 0), **by}
+            "skipped": int(v.get("skipped") or 0), **by,
+            "patterns": [x for x in v.get("patterns") or [] if isinstance(x, dict)]}
 
 
 async def count_read(session: AsyncSession, d: date, mode: str, cost_usd: float, seconds: float | None = None) -> dict:
@@ -385,6 +391,14 @@ async def count_read(session: AsyncSession, d: date, mode: str, cost_usd: float,
     return cur
 
 
+async def count_pattern(session: AsyncSession, d: date, pattern: str, decision: str | None) -> dict:
+    """Addendum 7, the report: a pattern event's CHECK answer (TRADE_NOW / WAIT / NO_TRADE, or None when the read failed)."""
+    cur = await day(session, d)
+    cur["patterns"] = [*cur["patterns"], {"pattern": pattern, "decision": decision}]
+    await put(session, _day_key(d), cur)
+    return cur
+
+
 async def count_skip(session: AsyncSession, d: date) -> dict:
     """Addendum 5: the day's 08:00 FULL read was skipped (the plan still holds)."""
     cur = await day(session, d)
@@ -395,12 +409,13 @@ async def count_skip(session: AsyncSession, d: date) -> dict:
 
 async def week(session: AsyncSession, days: list[date]) -> dict:
     """Addendum 5: the week's totals - {"used", "skipped", "cost_by", "secs_by"} summed over `days`."""
-    out: dict = {"used": dict.fromkeys((*MODES, BREAK), 0), "skipped": 0, "cost_by": dict.fromkeys((*MODES, BREAK), 0.0),
-                 "secs_by": dict.fromkeys((*MODES, BREAK), 0.0)}
+    out: dict = {"used": dict.fromkeys(TYPES, 0), "skipped": 0, "cost_by": dict.fromkeys(TYPES, 0.0),
+                 "secs_by": dict.fromkeys(TYPES, 0.0), "patterns": []}
     for d in days:
         cur = await day(session, d)
         out["skipped"] += cur["skipped"]
-        for m in (*MODES, BREAK):
+        out["patterns"] += cur["patterns"]
+        for m in TYPES:
             out["used"][m] += cur["used"][m]
             out["cost_by"][m] = round(out["cost_by"][m] + cur["cost_by"][m], 4)
             out["secs_by"][m] = round(out["secs_by"][m] + cur["secs_by"][m], 1)
@@ -412,12 +427,25 @@ def week_text(label: str, w: Mapping[str, Any]) -> str:
     u, c, t = w["used"], w["cost_by"], w["secs_by"]
     full = u["FULL"] + u[BREAK]
     avg = lambda m: f"{t[m] / u[m] / 60:.1f} min" if u[m] else "-"   # noqa: E731
-    kinds = [m for m in (*MODES, BREAK) if u[m]]
+    kinds = [m for m in TYPES if u[m]]
     return "\n".join([
-        f"Vision week {label}: FULL {full} run / {w['skipped']} skipped · REVISE {u['REVISE']} · CHECK {u['CHECK']}",
+        f"Vision week {label}: FULL {full} run / {w['skipped']} skipped · LOCAL {u[LOCAL]} · REVISE {u['REVISE']} · "
+        f"CHECK {u['CHECK']}",
         "Cost: " + " · ".join(f"{m} ${c[m]:.2f}" for m in kinds) + f" · total ${sum(c.values()):.2f}" if kinds
         else "Cost: no reads",
-        "Average time: " + " · ".join(f"{m} {avg(m)}" for m in kinds) if kinds else "Average time: -"])
+        "Average time: " + " · ".join(f"{m} {avg(m)}" for m in kinds) if kinds else "Average time: -",
+        *([pattern_line(w.get("patterns") or [])] if w.get("patterns") else [])])
+
+
+def pattern_line(items: list[dict]) -> str:
+    """Addendum 7: per pattern the CHECK answers, e.g. "Patterns: hammer 2 (TRADE_NOW 1 · WAIT 1) · tweezer top 1 (WAIT 1)"."""
+    by: dict[str, dict[str, int]] = {}
+    for x in items:
+        d = by.setdefault(str(x.get("pattern")), {})
+        k = str(x.get("decision") or "no answer")
+        d[k] = d.get(k, 0) + 1
+    return "Patterns: " + " · ".join(f"{p} {sum(d.values())} (" + " · ".join(f"{k} {n}" for k, n in d.items()) + ")"
+                                     for p, d in by.items())
 
 
 def over_cap(used: Mapping[str, int], caps: Mapping[str, int], mode: str) -> bool:
@@ -431,7 +459,7 @@ def capped(ls: LiveSettings, used: Mapping[str, int], mode: str) -> bool:
 
 def break_capped(ls: LiveSettings, used: Mapping[str, int]) -> bool:
     """Addendum 3: the day's automatic break FULL reads are used up (only while the caps are ON)."""
-    return bool(ls.caps_on) and int(used.get(BREAK, 0)) >= int(ls.break_cap)
+    return bool(ls.caps_on) and int(used.get(BREAK, 0)) + int(used.get(LOCAL, 0)) >= int(ls.break_cap)
 
 
 def shown_caps(ls: LiveSettings) -> dict:
@@ -451,8 +479,9 @@ async def busy(session: AsyncSession, mode: str = "FULL") -> bool:
 
 
 async def enqueue(session: AsyncSession, mode: str, *, trigger: str, event: str | None, plan_id: str | None, now: datetime,
-                  correction_key: str | None = None, then_total: bool = False, brk: Mapping[str, Any] | None = None) -> str | None:
-    """Queues one read. A second read of the same mode while one is still queued is not added (None) - except REVISE,
+                  correction_key: str | None = None, then_total: bool = False, brk: Mapping[str, Any] | None = None,
+                  pattern: Mapping[str, Any] | None = None) -> str | None:
+    """Queues one read (addendum 7: a CHECK may carry the candle-pattern event). A second read of the same mode while one is still queued is not added (None) - except REVISE,
     which carries its own correction."""
     if mode != "REVISE":
         for k, v in await rows(session, "q:"):
@@ -466,7 +495,7 @@ async def enqueue(session: AsyncSession, mode: str, *, trigger: str, event: str 
     key = f"q:{_stamp()}"
     await put(session, key, {"mode": mode, "trigger": trigger, "event": event, "plan_id": plan_id, "at": _iso(now),
                              "correction": correction_key, "then_total": then_total, "status": "queued", "note": None,
-                             "break": dict(brk) if brk else None})
+                             "break": dict(brk) if brk else None, "pattern": dict(pattern) if pattern else None})
     return key
 
 
@@ -543,7 +572,7 @@ async def claim_button(session: AsyncSession, tenant_id: int, data: str, chat_id
     return got, ""
 
 
-__all__ = ["NAME", "MODES", "DEFAULT_CAPS", "LiveSettings", "parse_live", "get", "put", "cas", "rows", "current_plan",
+__all__ = ["NAME", "MODES", "JOB_MODES", "TYPES", "LOCAL", "count_pattern", "pattern_line", "DEFAULT_CAPS", "LiveSettings", "parse_live", "get", "put", "cas", "rows", "current_plan",
            "save_plan", "check_status", "approve", "mark_fired", "mark_broken", "set_pending", "resolve_pending", "save_correction", "correction", "history",
            "day", "count_read", "over_cap", "capped", "shown_caps", "caps_line", "enqueue", "claim_next", "finish", "recover_and_prune",
            "mint_button", "claim_button", "CALLBACK_PREFIX", "APPROVED", "NOT_REVIEWED", "BROKEN", "parse_at"]

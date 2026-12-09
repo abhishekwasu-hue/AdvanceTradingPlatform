@@ -155,7 +155,7 @@ CONCEPTS: List[Concept] = [
             "What the world did overnight sets the mood of the Indian open: US index futures and Asian markets up or down usually show in the NIFTY open; "
             "costlier crude hurts India (it imports most of its oil) - oil marketers, paints, airlines and the rupee; a weaker rupee or a stronger dollar "
             "tends to make foreign investors (FII) sell. These are tendencies for the first minutes, not signals - the opening range still decides. "
-            "The market memory reads them from free, delayed public data (GIFT Nifty has no free reliable source; US futures stand in for it).",
+            "The market memory reads them from free, delayed public data (GIFT Nifty comes from the connected Upstox on the Today card, not from these public cues).",
             ("gap_risk", "vix", "trend")),
     # Trade port (E): teaching entries from the "Candlestick patterns and psychology" and "Gap trading" research reports
     # (Oct 2026), written in English.

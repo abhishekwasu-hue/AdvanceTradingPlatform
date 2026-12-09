@@ -8,8 +8,9 @@ unofficial and can change without notice, so this is background for the plan and
 an input to a signal, an order or a risk check. One fetch serves every tenant (`CACHE_SECONDS`); a
 symbol that fails is simply missing from the read.
 
-GIFT Nifty has no free, stable public source; the US index futures, which trade almost round the
-clock, are the overnight mood it mostly reflects, so they stand in for it.
+GIFT Nifty is not fetched here: ATP reads it from the user's own connected Upstox session (TODAY-GIFT, owner 7 Dec:
+Upstox's global instruments, row "GIFT NIFTY", key GLOBAL_INDEX|SGX NIFTY - the Today card and the vision pre-open read).
+These free public cues do not include it; the US index futures, which trade almost round the clock, add the overnight mood.
 
 `GLOBAL_CUES_ENABLED=false` turns the fetch off (the tests do; so can an operator without internet).
 """
@@ -37,7 +38,8 @@ CACHE_SECONDS = 600
 TIMEOUT_SECONDS = 8.0
 STALE_DAYS = 4          # older than this (a long weekend is fine) and the quote is not shown
 SOURCE_NOTE_EN = "free public data (Yahoo Finance / Stooq), delayed about 15 minutes"
-GIFT_NOTE_EN = "GIFT Nifty has no free reliable source; the US index futures stand in for the overnight mood."
+GIFT_NOTE_EN = ("GIFT Nifty comes from your connected Upstox (the Today card); these free public cues do not include it - "
+                "the US index futures add the overnight mood.")
 YAHOO_URLS = ("https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=5d&interval=1d",
               "https://query2.finance.yahoo.com/v8/finance/chart/{symbol}?range=5d&interval=1d")
 STOOQ_URL = "https://stooq.com/q/d/l/?s={symbol}&i=d"

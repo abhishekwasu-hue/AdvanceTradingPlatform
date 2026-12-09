@@ -292,7 +292,7 @@ def test_tick_in_market_b_breaks_the_plan_and_starts_a_break_read(monkeypatch):
     assert name == "send_note" and args[:2] == ("tok", "111") and args[2] == "BREAK: invalidation 90 at 85 - re-reading"
 
 
-def test_tick_event_a_queues_one_check_and_the_close_queues_one_full(monkeypatch):
+def test_tick_event_a_queues_one_check_the_close_stores_gift_and_08_00_queues_one_full(monkeypatch):
     P = fake_private()
     _owner(monkeypatch, P)
 
@@ -311,6 +311,10 @@ def test_tick_event_a_queues_one_check_and_the_close_queues_one_full(monkeypatch
     monkeypatch.setattr("app.market_data.calendar.family_holidays", hol)
     monkeypatch.setattr(L, "owner_adapter", adapter)
 
+    async def gift(s, user):
+        return 26100.0, "15:31"
+    monkeypatch.setattr("app.amw_vision.supply.gift_price", gift)
+
     async def go():
         async with _session_factory() as s:
             await S.save_plan(s, obj={}, mode="FULL", levels=LEVELS, ref_close=125.0, now=ist(15, 40, day=7))
@@ -319,12 +323,19 @@ def test_tick_event_a_queues_one_check_and_the_close_queues_one_full(monkeypatch
         a2 = await L.tick(_session_factory, ist(9, 18, day=8))
         c1 = await L.tick(_session_factory, ist(15, 31, day=8))
         c2 = await L.tick(_session_factory, ist(15, 45, day=8))
+        early = await L.tick(_session_factory, ist(7, 59, day=9))
+        f1 = await L.tick(_session_factory, ist(8, 0, day=9))
+        f2 = await L.tick(_session_factory, ist(8, 5, day=9))
         night = await L.tick(_session_factory, ist(10, 0, day=12))          # a Saturday: nothing
         async with _session_factory() as s:
-            return (a1, a2, c1, c2, night), [v for _, v in await S.rows(s, "q:")]
-    did, queue = _run(go())
-    assert did == ("a", "watching", "close FULL queued", "idle", "idle")
+            return ((a1, a2, c1, c2, early, f1, f2, night), [v for _, v in await S.rows(s, "q:")],
+                    await S.gift_before(s, ist(8, 0, day=9).date()))
+    did, queue, snap = _run(go())
+    # owner addendum 4: the day's FULL read runs at 08:00 IST (not after the close); GIFT is stored at the close
+    assert did == ("a", "watching", "GIFT snapshot", "idle", "idle", "pre-open FULL queued", "idle", "idle")
     assert [(q["mode"], q["event"], q["then_total"]) for q in queue] == [("CHECK", "a", False), ("FULL", None, True)]
+    assert queue[1]["trigger"] == "08:00 pre-open read"
+    assert snap["day"] == "2030-01-08" and snap["price"] == 26100.0
     assert queue[0]["trigger"].startswith("a: price entered plan area 100-110")
 
 

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import json
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from app.db.models import TradeRecord
 
@@ -23,7 +23,7 @@ KEY = "vision_exit_plan"
 VISION_STRATEGY = "amw_vision"
 
 
-def plan_of(legs: List[TradeRecord]) -> Optional[dict]:
+def plan_of(legs: list[TradeRecord]) -> dict | None:
     try:
         meta = json.loads(legs[0].group_meta or "{}") if legs else {}
     except ValueError:
@@ -41,16 +41,16 @@ def _short(leg: TradeRecord) -> bool:
     return (leg.leg_role or "").upper() == "SHORT" or (leg.leg_role is None and leg.direction == "SHORT")
 
 
-def entry_credit(meta: dict, legs: List[TradeRecord]) -> float:
+def entry_credit(meta: dict, legs: list[TradeRecord]) -> float:
     """The entry net credit per unit from the fills (sold premium minus bought, each leg weighted by its ratio)."""
     return sum((float(l.entry_price) if _short(l) else -float(l.entry_price)) * _weight(meta, l) for l in legs)
 
 
-def closing_cost(meta: dict, legs: List[TradeRecord], prices: Dict[int, float]) -> float:
+def closing_cost(meta: dict, legs: list[TradeRecord], prices: dict[int, float]) -> float:
     return sum((prices[l.id] if _short(l) else -prices[l.id]) * _weight(meta, l) for l in legs)
 
 
-def action(step: dict, meta: dict, legs: List[TradeRecord], prices: Dict[int, float], underlying: Optional[float]) -> Optional[str]:
+def action(step: dict, meta: dict, legs: list[TradeRecord], prices: dict[int, float], underlying: float | None) -> str | None:
     """Pure: "CAP" (owner profit cap, both plans: the closing cost is at or below (100 - cap) % of the entry credit), "T1"
     (plan T1_HALF: the underlying reached T1, not done yet), "COST" (after T1: the closing cost is back at the entry
     credit), or None."""
@@ -78,7 +78,7 @@ def half_of(lots: int) -> int:
     return max(int(lots), 0) // 2
 
 
-def _set_meta(legs: List[TradeRecord], **changes: Any) -> None:
+def _set_meta(legs: list[TradeRecord], **changes: Any) -> None:
     for leg in legs:
         meta = json.loads(leg.group_meta or "{}")
         step = dict(meta.get(KEY) or {})
@@ -91,8 +91,8 @@ def _set_meta(legs: List[TradeRecord], **changes: Any) -> None:
         leg.group_meta = json.dumps(meta)
 
 
-async def step(session: Any, legs: List[TradeRecord], prices: Dict[int, float], underlying: Optional[float], *,
-               broker: Any, user_id: Optional[int]) -> list:
+async def step(session: Any, legs: list[TradeRecord], prices: dict[int, float], underlying: float | None, *,
+               broker: Any, user_id: int | None) -> list:
     """The T1 half / the stop at cost for one open vision group (after the group exit found nothing). Returns the close
     outcomes (empty when nothing closed)."""
     from app.trading.position_monitor import close_group
@@ -140,7 +140,7 @@ async def step(session: Any, legs: List[TradeRecord], prices: Dict[int, float], 
     return outcomes
 
 
-async def tell(session: Any, legs: List[TradeRecord], reason: str, outcomes: list, head: str | None = None) -> None:
+async def tell(session: Any, legs: list[TradeRecord], reason: str, outcomes: list, head: str | None = None) -> None:
     """One Telegram line for a vision group's partial / full exit, with its P&L. A send problem never stops an exit."""
     if not legs or legs[0].strategy_id != VISION_STRATEGY:
         return

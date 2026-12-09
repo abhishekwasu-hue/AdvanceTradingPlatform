@@ -77,6 +77,12 @@ async def on_callback(session: Any, tenant: Any, cfg: Any, callback: dict, chat_
             text = await _queue(session, tenant.id, "FULL", trigger="owner pressed Re-read now", event=None, plan_id=plan_id, now=now)
         elif kind == "vision":
             text = await _queue(session, tenant.id, "CHECK", trigger="e: owner pressed Vision", event="e", plan_id=plan_id, now=now)
+        elif kind == "pause":                              # auto-trade: [Pause bot] = the vision strategy kill switch
+            from app.amw_vision import auto as A
+            from app.amw_vision import live as L
+            who = await L.owner(session)
+            text = (await A.pause(session, who[1]) if who is not None and who[0] == tenant.id
+                    else "No owner account here - not paused.")
         elif kind == "details":
             body = await details_text(session, plan_id)
             await session.commit()

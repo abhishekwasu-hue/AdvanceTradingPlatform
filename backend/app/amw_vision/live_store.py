@@ -107,20 +107,6 @@ def _hhmm(x: Any) -> str:
     return f"{h:02d}:{m:02d}" if 0 <= h < 24 and 0 <= m < 60 else DEFAULT_FULL_AT
 
 
-async def save_gift(session: AsyncSession, d: date, price: float, at: datetime) -> None:
-    """Addendum 4: GIFT Nifty's price at the NIFTY close of day `d` (the gap baseline of the next 08:00 read)."""
-    await put(session, f"gift:{d.isoformat()}", {"price": float(price), "at": _iso(at)})
-
-
-async def gift_before(session: AsyncSession, d: date) -> dict | None:
-    """The newest stored close snapshot of a day before `d`: {"day", "price", "at"} or None."""
-    snaps = [(k[5:], v) for k, v in await rows(session, "gift:") if isinstance(v, dict) and k[5:] < d.isoformat()]
-    if not snaps:
-        return None
-    day, v = max(snaps, key=lambda kv: kv[0])
-    return {"day": day, **v}
-
-
 def _num_or(x: Any, default: float, *, low: float, strict: bool = False) -> float:
     """A number >= low (> low when strict) from the stored value, else the default."""
     try:

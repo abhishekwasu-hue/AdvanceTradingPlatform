@@ -15,9 +15,19 @@ import pytest
 
 from app.option_fit import panel as P
 from app.option_fit.check import cross_check
+from app.option_fit import method as M
 from app.option_fit.fit import FitSettings, fit
 from app.option_fit.vision import fit_input
 from tests.test_option_fit import ANSWER, AS_OF, _chain, _vision_option
+
+
+# The method's full catalogue, listed as the owner's own allowed structures for every DTE bucket: these tests cover the
+# whole method; the default (nothing listed) is the owner's hedged net-credit set, tested in test_option_fit_hedged.py.
+ALL = {b: [s.name for s in M.METHOD] for b in ("0", "1", "2+")}
+
+
+def _S(**k):
+    return FitSettings(**{"allowed_structures": ALL, **k})
 
 
 @pytest.fixture(autouse=True)
@@ -29,7 +39,7 @@ def _fresh_cache():
 
 def _res(settings=None):
     inp, _ = fit_input(ANSWER, chain={**_chain(), "vol": {"atm_iv": 14.0, "atm_iv_percentile": 70.0}},
-                       settings=settings or FitSettings(lots=2, spread_width=20.0), as_of=AS_OF)
+                       settings=settings or _S(lots=2, spread_width=20.0), as_of=AS_OF)
     return fit(inp)
 
 
@@ -66,7 +76,7 @@ def test_mismatch_lines_are_warnings_and_approve_takes_option_fits_first():
 
 
 def test_no_lots_and_nothing_fits_are_said():
-    res = _res(FitSettings(spread_width=20.0))
+    res = _res(_S(spread_width=20.0))
     sec = P.build_section(res, cross_check(None, res), symbol="NIFTY", as_of="t", read_at=None)
     assert "Lots are not set in your settings: totals are not shown." in _texts(sec)
     empty = {**res, "structures": [], "left_out": [{"structure": "all", "reason": "no direction decided"}]}
@@ -144,9 +154,10 @@ def test_off_without_the_flag_or_outside_the_owners_organisation(monkeypatch):
 def test_nifty_from_the_read(monkeypatch):
     _stub(monkeypatch)
     sec = _section("nifty")
-    assert sec["status"] == "ok" and sec["structures"] and sec["structures"][0]["structure"] == "Short Put"
+    assert sec["status"] == "ok" and sec["structures"] and sec["structures"][0]["structure"] == "Bull Put Spread"
     assert sec["structures"][0]["metrics"]["lots"] == 2                       # lots from his settings
-    b = sec["structures"][1]["builder"]                                       # the Options Builder hand-off
+    assert [s["structure"] for s in sec["structures"]] == ["Bull Put Spread"]  # his settings list none: the hedged credit set
+    b = sec["structures"][0]["builder"]                                       # the Options Builder hand-off
     assert b["underlying"] == "NIFTY" and b["spot"] == 1000.0 and b["step"] == 10.0 and b["lot_size"] == 50
     assert b["near_expiry"] == "2030-01-17" and len(b["legs"]) == 2
     assert all(0 < g["iv"] < 1 and g["lot_size"] == 50 and g["premium"] > 0 for g in b["legs"])
@@ -161,7 +172,7 @@ def test_sensex_levels_by_the_ratio_of_the_current_prices(monkeypatch):
     sec = _section("SENSEX")
     assert sec["status"] == "ok" and "by the price ratio 3.0000" in sec["note"]
     short_put = sec["structures"][0]
-    assert short_put["structure"] == "Short Put" and short_put["legs"][0]["strike"] < 955.0 * 3   # beyond the mapped invalidation
+    assert short_put["structure"] == "Bull Put Spread" and short_put["legs"][0]["strike"] < 955.0 * 3   # beyond the mapped invalidation
     P._cache.clear()
     _stub(monkeypatch, chains={"SENSEX": sensex})                             # no NIFTY price now: nothing is mapped
     assert _section("SENSEX")["note"].startswith("The NIFTY and SENSEX prices are not both available")

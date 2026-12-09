@@ -259,9 +259,11 @@ def draw_of(tfs: Mapping[str, Any], tf: str) -> dict[str, Any] | None:
                 continue
             prox, dist = (hi, lo) if _side(x.get("side")) == "buyer" else (lo, hi)
         k = str(x.get("kind") or "").lower()
-        kind = k if k in ("demand", "supply") else "plan_area"
+        kind = k if k in ("demand", "supply", "rez") else "plan_area"
         role = "demand" if kind == "demand" else "supply" if kind == "supply" else _side(x.get("side"))
         role = {"buyer": "demand", "seller": "supply"}.get(str(role), role)
+        if kind == "rez" and role not in ("demand", "supply") and prox != dist:    # addendum 6: by its edges
+            role = "demand" if prox > dist else "supply"
         start = _at(bars, x.get("from_bar"))
         zones.append({"kind": kind, "proximal": prox, "distal": dist, "from_time": start.isoformat() if start else None,
                       "role": role if role in ("demand", "supply") else None})

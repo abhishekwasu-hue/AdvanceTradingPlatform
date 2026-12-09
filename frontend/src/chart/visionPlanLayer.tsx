@@ -37,7 +37,7 @@ export interface VisionArea { plan: number | string | null; side: "buyer" | "sel
 export interface VisionPrice { plan: number | string | null; price: number }
 export interface VisionDrawLabel { time: string; end?: string; at: "high" | "low"; text: string; degree: string; price: number; tf?: string }
 export interface VisionDrawLine { t1: string; p1: number; t2: string; p2: number; extend: boolean; kind: string; value_at_last_bar: number | null }
-export interface VisionDrawZone { kind: "plan_area" | "demand" | "supply"; proximal: number; distal: number; from_time: string | null; role: "demand" | "supply" | null }
+export interface VisionDrawZone { kind: "plan_area" | "demand" | "supply" | "rez"; proximal: number; distal: number; from_time: string | null; role: "demand" | "supply" | null }
 export type VisionLevelKind = "sl" | "t1" | "t2" | "t3" | "invalid" | "decides" | "exp_open" | "level";
 export interface VisionDrawLevel { kind: VisionLevelKind; price: number }
 export interface VisionDraw { tf: string; labels: VisionDrawLabel[]; lines: VisionDrawLine[]; zones: VisionDrawZone[]; levels: VisionDrawLevel[]; last_time: string | null }
@@ -249,7 +249,9 @@ export function visionPlan(d: VisionDraw | null | undefined, candles: readonly B
     const i = z.from_time ? at(secs(z.from_time)) : 0;
     rects.push({ t1: bars[Math.max(0, i)].t, t2: "edge", low, high, color, alpha: AMW_POLICY.zoneAlpha });
     const word = z.kind === "demand" ? "D" : z.kind === "supply" ? "S" : "Area";
-    labels.push({ text: `${word} ${price(low)}-${price(high)}`, tier: TIER.core, kind: "edge", time: 0, price: (low + high) / 2,
+    // addendum 6: the refined entry zone keeps the read's own tag "REZ <proximal>-<distal>"
+    const tag = z.kind === "rez" ? `REZ ${price(z.proximal)}-${price(z.distal)}` : `${word} ${price(low)}-${price(high)}`;
+    labels.push({ text: tag, tier: TIER.core, kind: "edge", time: 0, price: (low + high) / 2,
                   position: "above", color, scale: 1, bold: false });
   }
   const lines: PlanLine[] = [];

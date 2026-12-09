@@ -396,9 +396,14 @@ def read_settings(P: SimpleNamespace, ls: S.LiveSettings) -> Any:
     base = P.run.Settings()
     if ls.effort_check:
         try:
-            return dataclasses.replace(base, effort_check=ls.effort_check)
+            base = dataclasses.replace(base, effort_check=ls.effort_check)
         except (TypeError, ValueError):
             logger.info("vision live: this private package has no effort_check setting - its default is used")
+    if not ls.zoom_5m:                               # addendum 6: the owner turned the 5m zoom off
+        try:
+            base = dataclasses.replace(base, zoom_tfs=())
+        except (TypeError, ValueError):
+            logger.info("vision live: this private package has no zoom_tfs setting - its default is used")
     return base
 
 
@@ -569,7 +574,7 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
             return await note(f"Vision {mode} read did not run: no closed NIFTY bars ({'; '.join(notes[:2])}).", "skipped")
         data, chains = await build_data(s, user, adapter, vs, candles, mode, plan, now)
         corr = await S.correction(s, job.get("correction")) if mode == "REVISE" else None
-        hist = await S.history(s)
+        hist = await S.history(s, skip_key=job.get("correction") if mode == "REVISE" else None)
         kw: dict = {"client": client, "settings": read_settings(P, ls), "data": data, "mode": mode,
                     "history": hist, "typical_move": ls.typical_move}
         if mode in ("REVISE", "CHECK"):

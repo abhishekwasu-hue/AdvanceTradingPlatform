@@ -68,6 +68,7 @@ class LiveSettings:
     full_at: str = DEFAULT_FULL_AT                               # addendum 4: "HH:MM" IST
     plan_max_age: int = DEFAULT_MAX_AGE                          # addendum 5: sessions
     full_after_expiry: bool = True                               # addendum 5: always a FULL read after an expiry
+    zoom_5m: bool = True                                         # addendum 6: the 5m image starts at the plan area / REZ base
 
 
 def parse_live(raw: Any) -> LiveSettings:
@@ -99,8 +100,12 @@ def parse_live(raw: Any) -> LiveSettings:
                         float(_num_or(v.get("relevance_multiplier"), DEFAULT_RELEVANCE_MULTIPLIER, low=0, strict=True)),
                         float(_num_or(v.get("relevance_pct"), DEFAULT_RELEVANCE_PCT, low=0, strict=True)),
                         _hhmm(v.get("full_at")), max(1, int(_num_or(v.get("plan_max_age"), DEFAULT_MAX_AGE, low=1))),
-                        not (v.get("full_after_expiry") is False
-                             or str(v.get("full_after_expiry")).strip().lower() in ("false", "off", "no", "0")))
+                        not _off(v.get("full_after_expiry")), not _off(v.get("zoom_5m")))
+
+
+def _off(x: Any) -> bool:
+    """An owner on / off setting turned off (False or an off word); missing = on."""
+    return x is False or str(x).strip().lower() in ("false", "off", "no", "0")
 
 
 def _hhmm(x: Any) -> str:
@@ -305,14 +310,24 @@ async def correction(session: AsyncSession, key: str | None) -> dict | None:
     return {"text": v.get("text"), "image": img, "media_type": v.get("media_type") if img else None}
 
 
-async def history(session: AsyncSession, limit: int = HISTORY) -> list[dict]:
-    """The last `limit` corrections, newest last, text only: [{"at", "text"}] ("(chart image)" for an image without text)."""
+async def history(session: AsyncSession, limit: int = HISTORY, *, skip_key: str | None = None) -> list[dict]:
+    """The last `limit` corrections, newest last: [{"at", "text"}] ("(chart image)" for an image without text). Addendum 6:
+    a correction that came with a chart is the owner's chart example (a reference, never a rule): "chart": True, and the
+    ones that still keep their image (the newest IMAGES_KEPT) carry it ("image", "media_type"). `skip_key`: the correction
+    a REVISE read already carries (its chart is not sent twice)."""
     out = []
-    for _, v in await rows(session, "corr:"):
+    for k, v in await rows(session, "corr:"):
         if isinstance(v, dict):
-            t = v.get("text") or ("(chart image)" if v.get("image_b64") or v.get("image_dropped") else None)
+            chart = bool(v.get("image_b64") or v.get("image_dropped"))
+            t = v.get("text") or ("(chart image)" if chart else None)
             if t:
-                out.append({"at": v.get("at"), "text": t})
+                item: dict = {"at": v.get("at"), "text": t}
+                if chart:
+                    item["chart"] = True
+                if v.get("image_b64") and k != skip_key:
+                    item["image"] = base64.b64decode(v["image_b64"])
+                    item["media_type"] = v.get("media_type") or "image/jpeg"
+                out.append(item)
     return out[-limit:]
 
 

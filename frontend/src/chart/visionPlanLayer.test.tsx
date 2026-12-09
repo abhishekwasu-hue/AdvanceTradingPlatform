@@ -143,3 +143,87 @@ describe("Vision plan layer: the strip", () => {
     expect(html(PLAN)).not.toMatch(/FULL|NOT_REVIEWED<|"id"/);
   });
 });
+
+// --- order "terminal waves": the read's own drawing ----------------------------------------------------------------------------
+import { readingShapes } from "./amwReading";
+import { EXTEND_BARS, clearTagLines, degreeOf, visionPlan, visionTimeframe, type VisionDraw, type VisionPalette } from "./visionPlanLayer";
+
+const VP = { ...PALETTE, larger: "rgb(255, 213, 79)", current: "rgb(206, 147, 216)", forming: "rgb(129, 212, 250)",
+             structure: "rgb(220, 220, 220)", trade_stop: "rgb(250, 140, 0)", trade_entry: "rgb(0, 150, 250)" } as unknown as VisionPalette;
+const T0 = Date.UTC(2030, 0, 8, 4, 0) / 1000;
+const iso = (i: number) => new Date((T0 + i * 900) * 1000).toISOString();
+// 12 candles of 15 minutes, high = 1000 + 10 i, low = 990 + 10 i (bar 5 holds high 1050)
+const CANDLES = Array.from({ length: 12 }, (_, i) => ({ timestamp: iso(i), high: 1000 + 10 * i, low: 990 + 10 * i, close: 995 + 10 * i }));
+const DRAW: VisionDraw = {
+  tf: "15m", last_time: iso(11),
+  labels: [
+    { time: iso(5), at: "high", text: "3", degree: "current", price: 1050 },
+    { time: iso(2), at: "low", text: "(2)", degree: "larger", price: 1010, tf: "1h" },
+    { time: iso(4), end: iso(8), at: "high", text: "(3)", degree: "larger", price: 1060, tf: "1h" },     // held by bar 6
+    { time: iso(8), at: "low", text: "iv", degree: "forming", price: 1070 },
+  ],
+  lines: [{ t1: iso(2), p1: 1000, t2: iso(6), p2: 1040, extend: true, kind: "wave_line", value_at_last_bar: 1090 }],
+  zones: [{ kind: "demand", proximal: 1030, distal: 1020, from_time: iso(3), role: "demand" },
+          { kind: "plan_area", proximal: 1012, distal: 1005, from_time: null, role: "demand" }],
+  levels: [{ kind: "sl", price: 1000 }, { kind: "t1", price: 1150 }, { kind: "decides", price: 1080 }, { kind: "exp_open", price: 1105 }],
+};
+const sec = (i: number) => T0 + i * 900;
+
+describe("Vision plan layer: the read's drawing (terminal waves)", () => {
+  it("maps the chart timeframes the read draws", () => {
+    expect([visionTimeframe("5min"), visionTimeframe("15min"), visionTimeframe("60min"), visionTimeframe("day"), visionTimeframe("1min")])
+      .toEqual(["5m", "15m", "1h", "1d", null]);
+    expect([degreeOf("larger"), degreeOf("0"), degreeOf("current"), degreeOf("1"), degreeOf("forming"), degreeOf("2")])
+      .toEqual(["larger", "larger", "current", "current", "forming", "forming"]);
+  });
+
+  it("labels sit on their candles by degree colour, a higher timeframe's on the candle holding its high", () => {
+    const plan = visionPlan(DRAW, CANDLES, VP)!;
+    const pts = plan.labels.filter((l) => l.kind === "point");
+    expect(pts.map((l) => [l.text, l.time, l.position, l.color, l.bold])).toEqual([
+      ["3", sec(5), "above", VP.current, true], ["(2)", sec(2), "below", VP.larger, true],
+      ["(3)", sec(6), "above", VP.larger, true], ["iv", sec(8), "below", VP.forming, true]]);
+    expect(pts.every((l) => l.pivot?.time === l.time)).toBe(true);
+  });
+
+  it("zones start at their base candle, lines run on past the last candle, levels carry short tags", () => {
+    const plan = visionPlan(DRAW, CANDLES, VP)!;
+    expect(plan.rects.map((r) => [r.t1, r.t2, r.low, r.high, r.color])).toEqual([
+      [sec(3), "edge", 1020, 1030, VP.zone_demand], [sec(0), "edge", 1005, 1012, VP.zone_demand]]);
+    const wave = plan.lines[0];
+    expect(wave).toMatchObject({ t1: sec(2), p1: 1000, t2: sec(11) + EXTEND_BARS * 900, p2: 1000 + 10 * (11 - 2 + EXTEND_BARS) });
+    const tags = plan.labels.filter((l) => l.kind === "edge").map((l) => l.text);
+    expect(tags).toEqual(["D 1,020-1,030", "Area 1,005-1,012", "Line 1,090", "SL 1,000", "T1 1,150", "Decides 1,080", "Exp. open ~1,105"]);
+  });
+
+  it("draws the whole pattern, no label on another or under a chart control", () => {
+    const plan = visionPlan(DRAW, CANDLES, VP)!;
+    const c: Converters = { x: (t) => 20 + ((t - T0) / 900) * 25, y: (p) => 400 - (p - 950) * 1.6, width: 420, height: 400,
+                            measure: (t) => t.length * 7, avoid: [{ x: 330, y: 0, w: 90, h: 30 }] };
+    const texts = readingShapes(plan, c).filter((s): s is Extract<Shape, { type: "text" }> => s.type === "text");
+    expect(texts.map((t) => t.text)).toEqual(expect.arrayContaining(["3", "(2)", "(3)", "iv", "SL 1,000", "Exp. open ~1,105"]));
+    expect(texts.length).toBe(plan.labels.length);
+    const box = (t: Extract<Shape, { type: "text" }>): Rect => ({ x: t.x - (t.text.length * 7) / 2, y: t.y - 7, w: t.text.length * 7, h: 14 });
+    for (const t of texts) expect(overlaps(box(t), c.avoid![0])).toBe(false);
+  });
+
+  it("no drawing, no candles: nothing", () => {
+    expect(visionPlan(null, CANDLES, VP)).toBeNull();
+    expect(visionPlan(DRAW, [], VP)).toBeNull();
+  });
+});
+
+describe("tag lines never run through their own tags", () => {
+  it("cuts a horizontal line where a tag sits on it and leaves other shapes alone", () => {
+    const c = { x: () => 0, y: () => 0, width: 400, height: 300, measure: (t: string) => t.length * 6 } as unknown as Converters;
+    const line: Shape = { type: "segment", x1: 100, y1: 50, x2: 400, y2: 50, color: "#f00", width: 1.5, dash: "dashed" };
+    const tag: Shape = { type: "text", x: 370, y: 50, text: "SL 100", color: "#f00", align: "center", baseline: "middle", size: 12 };
+    const slope: Shape = { type: "segment", x1: 0, y1: 0, x2: 400, y2: 60, color: "#fff", width: 1, dash: "solid" };
+    const out = clearTagLines([line, tag, slope], c);
+    const segs = out.filter((s): s is Extract<Shape, { type: "segment" }> => s.type === "segment");
+    expect(segs).toHaveLength(3);                                               // the dashed line in two parts + the sloped one
+    expect(segs[0]).toMatchObject({ x1: 100, x2: 370 - 18 - 4 });              // stops before the tag
+    expect(segs[1]).toMatchObject({ x1: 370 + 18 + 4, x2: 400 });
+    expect(segs[2]).toEqual(slope);
+  });
+});

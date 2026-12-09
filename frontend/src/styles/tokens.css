@@ -300,6 +300,9 @@ html { font-size: calc(100% * var(--text-scale)); }
   --chart-amw-invalid: 248 113 113;
   --chart-amw-next: 251 191 36;
   --chart-amw-key: 148 163 184;
+  --chart-vision-larger: 255 213 79;
+  --chart-vision-current: 206 147 216;
+  --chart-vision-forming: 129 212 250;
 }
 :root[data-theme="light"] {
   --chart-amw-wave: 67 56 202;
@@ -318,6 +321,9 @@ html { font-size: calc(100% * var(--text-scale)); }
   --chart-amw-invalid: 185 28 28;
   --chart-amw-next: 180 83 9;
   --chart-amw-key: 100 116 139;
+  --chart-vision-larger: 161 98 7;
+  --chart-vision-current: 126 34 206;
+  --chart-vision-forming: 3 105 161;
 }
 [data-chart-theme="dark"] {
   --chart-amw-wave: 129 140 248;
@@ -336,6 +342,9 @@ html { font-size: calc(100% * var(--text-scale)); }
   --chart-amw-invalid: 248 113 113;
   --chart-amw-next: 251 191 36;
   --chart-amw-key: 148 163 184;
+  --chart-vision-larger: 255 213 79;
+  --chart-vision-current: 206 147 216;
+  --chart-vision-forming: 129 212 250;
 }
 [data-chart-theme="light"] {
   --chart-amw-wave: 67 56 202;
@@ -354,6 +363,9 @@ html { font-size: calc(100% * var(--text-scale)); }
   --chart-amw-invalid: 185 28 28;
   --chart-amw-next: 180 83 9;
   --chart-amw-key: 100 116 139;
+  --chart-vision-larger: 161 98 7;
+  --chart-vision-current: 126 34 206;
+  --chart-vision-forming: 3 105 161;
 }
 :root[data-cvd="on"] { --chart-amw-zone-demand: 86 180 233; --chart-amw-zone-supply: 249 115 22; --chart-amw-trade-target: 0 158 115; --chart-amw-trade-stop: 213 94 0; }
 :root[data-theme="light"][data-cvd="on"] { --chart-amw-zone-demand: 0 114 178; --chart-amw-zone-supply: 194 65 12; --chart-amw-trade-target: 0 120 90; --chart-amw-trade-stop: 166 60 0; }

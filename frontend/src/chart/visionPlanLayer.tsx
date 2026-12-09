@@ -6,8 +6,9 @@ import { BAND_LABEL_FONT_PX, overlaps, type Converters, type Rect, type Shape } 
 import { cx } from "../components/primitives/cx";
 import { formatDateIST, formatTimeIST } from "../ui/format";
 import { readAmwPalette, type AmwPalette } from "./amwLayer";
-import { levelText } from "./amwReading";
+import { AMW_POLICY, TIER, levelText, readingShapes, type AmwPlan, type PlanLabel, type PlanLine, type PlanRect } from "./amwReading";
 import { withAlpha } from "./chartTheme";
+import type { ChartBar, TimeframeId } from "./timeframes";
 
 /**
  * Owner decision 8 Dec (flag `amw_vision`, ui_v2): the "Vision plan" layer - the CURRENT plan the vision analyst already
@@ -19,6 +20,11 @@ import { withAlpha } from "./chartTheme";
  *   only from the chart tokens (`--chart-amw-*`).
  * A small strip above the chart: "Vision plan · Not reviewed|Approved|Broken · <IST time it was made>".
  * ON by default on NIFTY where the flag is on; the trader can turn it off in Indicators (stored as `vision_plan:off`).
+ * Order "terminal waves": on 5m / 15m / 1h / D the layer draws what the read's Telegram chart of that timeframe drew
+ * (`draw` of the reply): bold wave labels at the candle's high / low coloured by degree (larger / current / forming,
+ * `--chart-vision-*`), a higher timeframe's labels on the candle that holds them, book wave lines from their two pivots
+ * extended right, zones from their base candle to the right edge, short right-aligned tags (SL, T1-T3, Invalid, Decides,
+ * Exp. open) - all placed by the AMW reading renderer (no label on another, on a pivot candle or under a chart control).
  */
 export const VISION_PLAN_LAYER_ID = "vision_plan";
 export const VISION_PLAN_LABEL = "Vision plan";
@@ -29,10 +35,18 @@ const NIFTY = new Set(["NIFTY", "NIFTY 50", "NIFTY50"]);
 export type VisionStatus = "NOT_REVIEWED" | "APPROVED" | "BROKEN";
 export interface VisionArea { plan: number | string | null; side: "buyer" | "seller" | null; low: number; high: number }
 export interface VisionPrice { plan: number | string | null; price: number }
+export interface VisionDrawLabel { time: string; end?: string; at: "high" | "low"; text: string; degree: string; price: number; tf?: string }
+export interface VisionDrawLine { t1: string; p1: number; t2: string; p2: number; extend: boolean; kind: string; value_at_last_bar: number | null }
+export interface VisionDrawZone { kind: "plan_area" | "demand" | "supply"; proximal: number; distal: number; from_time: string | null; role: "demand" | "supply" | null }
+export type VisionLevelKind = "sl" | "t1" | "t2" | "t3" | "invalid" | "decides" | "exp_open" | "level";
+export interface VisionDrawLevel { kind: VisionLevelKind; price: number }
+export interface VisionDraw { tf: string; labels: VisionDrawLabel[]; lines: VisionDrawLine[]; zones: VisionDrawZone[]; levels: VisionDrawLevel[]; last_time: string | null }
 export interface VisionPlanReply {
   on: boolean; reason?: string | null; plan?: null;
   status?: VisionStatus; approved?: boolean; created_at?: string | null; mode?: string | null;
   areas?: VisionArea[]; invalidation?: number | null; deciding?: number | null; next?: VisionPrice[]; plan_inval?: VisionPrice[];
+  /** Order "terminal waves": what the read drew on this timeframe's Telegram chart (null: no drawing of it). */
+  draw?: VisionDraw | null;
 }
 
 export const isNiftySymbol = (symbol: string) => NIFTY.has(symbol.trim().toUpperCase());
@@ -46,8 +60,15 @@ export function isVisionPlanReply(x: unknown): x is VisionPlanReply {
 export const hasPlan = (r: VisionPlanReply | null): r is VisionPlanReply & { status: VisionStatus } =>
   !!r && r.on && r.plan !== null && typeof r.status === "string";
 
+/** The read's timeframe of a chart timeframe (null: the read draws no chart of it - the plan levels only). */
+export function visionTimeframe(tf: TimeframeId | undefined): string | null {
+  const map: Partial<Record<TimeframeId, string>> = { "5min": "5m", "15min": "15m", "60min": "1h", day: "1d" };
+  return (tf && map[tf]) ?? null;
+}
+
 export const visionPlanApi = {
-  layer: (symbol: string) => request<VisionPlanReply>(`/charts/layers/vision-plan?${new URLSearchParams({ symbol }).toString()}`),
+  layer: (symbol: string, tf?: string | null) =>
+    request<VisionPlanReply>(`/charts/layers/vision-plan?${new URLSearchParams(tf ? { symbol, tf } : { symbol }).toString()}`),
 };
 
 export const STATUS_WORDS: Record<VisionStatus, string> = { NOT_REVIEWED: "Not reviewed", APPROVED: "Approved", BROKEN: "Broken" };
@@ -110,7 +131,7 @@ const charPx = (size: number) => size * 0.62;
 export function placeLineLabels(lines: readonly PlanLevelLine[], c: Converters): PlacedLineLabel[] {
   const size = c.labelStyle?.fontPx ?? BAND_LABEL_FONT_PX;
   const h = size + 4;
-  const taken: Rect[] = [];
+  const taken: Rect[] = [...(c.avoid ?? [])];                          // never under a chart control (Auto / Reset)
   const out: PlacedLineLabel[] = [];
   const order = [...lines].sort((a, b) => Number(a.kind === "next") - Number(b.kind === "next"));
   const clampY = (y: number) => Math.min(Math.max(y, 0), Math.max(0, c.height - h));
@@ -163,6 +184,129 @@ export function visionLayerData(d: VisionDrawing | null): LayerData | null {
   return d ? { paint: (c) => visionShapes(d, c) } : null;
 }
 
+// --- order "terminal waves": the read's own drawing (pure) ------------------------------------------------------------------
+
+export type VisionPalette = AmwPalette & { larger: string; current: string; forming: string };
+const DEGREE_TOKENS = { larger: ["chart-vision-larger", "255 213 79"], current: ["chart-vision-current", "206 147 216"],
+                        forming: ["chart-vision-forming", "129 212 250"] } as const;
+
+export function readVisionPalette(root: Element | null): VisionPalette {
+  const style = root && typeof getComputedStyle === "function" ? getComputedStyle(root) : null;
+  const read = ([name, fallback]: readonly [string, string]) =>
+    `rgb(${(style?.getPropertyValue(`--${name}`).trim() || fallback).split(/\s+/).join(", ")})`;
+  return { ...readAmwPalette(root), larger: read(DEGREE_TOKENS.larger), current: read(DEGREE_TOKENS.current), forming: read(DEGREE_TOKENS.forming) };
+}
+
+/** The label's degree as the Telegram charts colour it: larger (yellow), current (violet), forming (light blue). */
+export function degreeOf(degree: string): "larger" | "current" | "forming" {
+  const d = String(degree ?? "").trim().toLowerCase();
+  if (["0", "larger", "large", "higher"].includes(d) || d.startsWith("larg")) return "larger";
+  if (["2", "forming", "sub", "minor"].includes(d) || d.startsWith("form")) return "forming";
+  return "current";
+}
+
+const LEVEL_WORD: Record<VisionLevelKind, string> = { sl: "SL", t1: "T1", t2: "T2", t3: "T3", invalid: "Invalid", decides: "Decides",
+                                                      exp_open: "Exp. open ~", level: "Level" };
+export const EXTEND_BARS = 40;                       // a wave line runs on this many bars past the last candle (off the pane)
+const secs = (iso: string | null | undefined) => (iso ? Math.floor(Date.parse(iso) / 1000) : NaN);
+const near = (a: number, b: number) => Math.abs(a - b) <= Math.max(1e-6 * Math.max(Math.abs(a), Math.abs(b)), 1e-9);
+
+type Bar = Pick<ChartBar, "timestamp" | "high" | "low">;
+
+/** The read's drawing of this timeframe as the AMW reading renderer's plan (data coordinates). Pure. */
+export function visionPlan(d: VisionDraw | null | undefined, candles: readonly Bar[], palette: VisionPalette,
+  price: (p: number) => string = (p) => levelText(p, true)): AmwPlan | null {
+  if (!d) return null;
+  const bars = candles.map((c) => ({ t: secs(c.timestamp), high: c.high, low: c.low })).filter((b) => Number.isFinite(b.t))
+    .sort((a, b) => a.t - b.t);
+  if (!bars.length) return null;
+  const times = bars.map((b) => b.t);
+  /** The candle holding time t: the latest start at or before it (null: before the first candle). */
+  const at = (t: number): number => {
+    let lo = 0, hi = times.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (times[mid] <= t) lo = mid + 1; else hi = mid; }
+    return lo - 1;
+  };
+  const last = bars.length - 1;
+  const step = bars.length > 1 ? bars[last].t - bars[last - 1].t : 60;
+  const labels: PlanLabel[] = [];
+  for (const l of d.labels ?? []) {
+    // a higher timeframe's label the server could not place (`end`): the candle in [time, end) holding its high / low
+    const t0 = secs(l.time), t1 = secs(l.end);
+    const i = l.end ? bars.findIndex((b) => b.t >= t0 && b.t < t1 && near(l.at === "low" ? b.low : b.high, l.price)) : at(t0);
+    if (i < 0) continue;
+    const deg = degreeOf(l.degree);
+    labels.push({ text: l.text, tier: TIER.degree0, kind: "point", time: bars[i].t, price: l.price,
+                  position: l.at === "low" ? "below" : "above", color: palette[deg],
+                  scale: deg === "larger" ? AMW_POLICY.degree0Scale : deg === "forming" ? AMW_POLICY.degree1Scale : 1, bold: true,
+                  pivot: { time: bars[i].t, high: bars[i].high, low: bars[i].low } });
+  }
+  const rects: PlanRect[] = [];
+  for (const z of d.zones ?? []) {
+    const low = Math.min(z.proximal, z.distal), high = Math.max(z.proximal, z.distal);
+    const role = z.kind === "demand" || z.kind === "supply" ? z.kind : z.role;
+    const color = role === "supply" ? palette.zone_supply : role === "demand" ? palette.zone_demand : palette.key;
+    const i = z.from_time ? at(secs(z.from_time)) : 0;
+    rects.push({ t1: bars[Math.max(0, i)].t, t2: "edge", low, high, color, alpha: AMW_POLICY.zoneAlpha });
+    const word = z.kind === "demand" ? "D" : z.kind === "supply" ? "S" : "Area";
+    labels.push({ text: `${word} ${price(low)}-${price(high)}`, tier: TIER.core, kind: "edge", time: 0, price: (low + high) / 2,
+                  position: "above", color, scale: 1, bold: false });
+  }
+  const lines: PlanLine[] = [];
+  for (const ln of d.lines ?? []) {
+    const i1 = at(secs(ln.t1)), i2 = at(secs(ln.t2));
+    if (i1 < 0 || i2 < 0) continue;
+    const color = palette.structure;
+    if (!ln.extend || i1 === i2) {
+      lines.push({ t1: bars[i1].t, p1: ln.p1, t2: bars[i2].t, p2: ln.p2, color, width: 1.5, dash: "solid" });
+      continue;
+    }
+    const slope = (ln.p2 - ln.p1) / (i2 - i1);                          // per bar, as the read drew it
+    const atLast = ln.p1 + slope * (last - i1);
+    lines.push({ t1: bars[i1].t, p1: ln.p1, t2: bars[last].t + EXTEND_BARS * step, p2: atLast + slope * EXTEND_BARS, color, width: 1.5, dash: "solid" });
+    labels.push({ text: `Line ${price(ln.value_at_last_bar ?? atLast)}`, tier: TIER.core, kind: "edge", time: 0, price: atLast,
+                  position: "above", color, scale: 1, bold: false });
+  }
+  const lastClose = candles.length ? Number((candles[candles.length - 1] as Partial<ChartBar>).close ?? NaN) : NaN;
+  for (const lv of d.levels ?? []) {
+    const up = Number.isFinite(lastClose) ? lv.price >= lastClose : true;
+    const color = lv.kind === "sl" || lv.kind === "invalid" ? palette.invalid : lv.kind === "decides" ? palette.trade_stop
+      : lv.kind === "exp_open" ? palette.trade_entry : lv.kind === "level" ? palette.key : up ? palette.zone_demand : palette.zone_supply;
+    const word = LEVEL_WORD[lv.kind] ?? LEVEL_WORD.level;
+    lines.push({ t1: bars[last].t, p1: lv.price, t2: "edge", p2: lv.price, color, width: 1.5, dash: "dashed" });
+    labels.push({ text: lv.kind === "exp_open" ? `${word}${price(lv.price)}` : `${word} ${price(lv.price)}`, tier: TIER.core, kind: "edge",
+                  time: 0, price: lv.price, position: "above", color, scale: 1, bold: false });
+  }
+  return labels.length || rects.length || lines.length ? { lines, levels: [], rects, dots: [], labels } : null;
+}
+
+/** The read's drawing as layer data: placed at every paint by the AMW reading renderer. */
+/** The labels carry no box, so a horizontal tag line (SL, T1, Decides, Exp. open) would run through its own tag: each such
+ * line is cut where a tag sits on it (a gap of LINE_GAP px each side). */
+const LINE_GAP = 4;
+export function clearTagLines(shapes: Shape[], c: Converters): Shape[] {
+  const boxes = shapes.flatMap((s) => {
+    if (s.type !== "text") return [];
+    const size = s.size ?? BAND_LABEL_FONT_PX, w = c.measure ? c.measure(s.text, `${s.bold ? "700 " : ""}${size}px sans-serif`) : s.text.length * size * 0.68;
+    const left = s.align === "right" ? s.x - w : s.align === "center" ? s.x - w / 2 : s.x;
+    return [{ x1: left - LINE_GAP, x2: left + w + LINE_GAP, y1: s.y - size / 2, y2: s.y + size / 2 }];
+  });
+  return shapes.flatMap((s): Shape[] => {
+    if (s.type !== "segment" || Math.abs(s.y1 - s.y2) > 0.5) return [s];
+    const lo = Math.min(s.x1, s.x2), hi = Math.max(s.x1, s.x2);
+    let parts: [number, number][] = [[lo, hi]];
+    for (const b of boxes) {
+      if (s.y1 < b.y1 || s.y1 > b.y2) continue;
+      parts = parts.flatMap(([a, z]): [number, number][] => (b.x2 <= a || b.x1 >= z ? [[a, z]] : [[a, b.x1], [b.x2, z]].filter(([u, v]) => v - u > 1) as [number, number][]));
+    }
+    return parts.map(([a, z]) => ({ ...s, x1: a, x2: z, y2: s.y1 }));
+  });
+}
+
+export function visionDrawData(plan: AmwPlan | null): LayerData | null {
+  return plan ? { paint: (c) => clearTagLines(readingShapes(plan, c), c) } : null;
+}
+
 // --- the hook and the strip -----------------------------------------------------------------------------------------------------
 
 function chartRoot(): Element | null {
@@ -174,8 +318,10 @@ export interface VisionPlanState { reply: VisionPlanReply | null; loading: boole
 type Api = typeof visionPlanApi;
 
 /** Reads the stored plan while `on` (again every REFRESH_MS: its status can change) and draws it on `engine`. */
-export function useVisionPlanLayer(args: { engine: LightweightEngine | null; symbol: string; on: boolean; theme?: string }, api: Api = visionPlanApi): VisionPlanState {
-  const { engine, symbol, on, theme } = args;
+export function useVisionPlanLayer(args: { engine: LightweightEngine | null; symbol: string; on: boolean; theme?: string;
+  timeframe?: TimeframeId; candles?: readonly ChartBar[] }, api: Api = visionPlanApi): VisionPlanState {
+  const { engine, symbol, on, theme, timeframe, candles } = args;
+  const tf = visionTimeframe(timeframe);
   const [reply, setReply] = useState<VisionPlanReply | null>(null);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -185,19 +331,24 @@ export function useVisionPlanLayer(args: { engine: LightweightEngine | null; sym
     let live = true;
     if (!active) { setReply(null); setFailed(false); return () => { live = false; }; }
     setLoading(true);
-    api.layer("NIFTY").then(
+    api.layer("NIFTY", tf).then(
       (r) => { if (live) { setReply(isVisionPlanReply(r) ? r : null); setFailed(!isVisionPlanReply(r)); } },
       () => { if (live) { setReply(null); setFailed(true); } },
     ).finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
-  }, [api, active, tick]);
+  }, [api, active, tick, tf]);
   useEffect(() => {
     if (!active) return undefined;
     const id = window.setInterval(() => setTick((t) => t + 1), REFRESH_MS);
     return () => window.clearInterval(id);
   }, [active]);
-  const palette = useMemo(() => (engine ? readAmwPalette(chartRoot()) : null), [engine, theme]);  // eslint-disable-line react-hooks/exhaustive-deps
-  const data = useMemo(() => (active && palette ? visionLayerData(visionDrawing(reply, palette)) : null), [active, palette, reply]);
+  const palette = useMemo(() => (engine ? readVisionPalette(chartRoot()) : null), [engine, theme]);  // eslint-disable-line react-hooks/exhaustive-deps
+  const data = useMemo(() => {
+    if (!active || !palette) return null;
+    // the read's own drawing where it drew this timeframe; the plan levels otherwise (as before)
+    const drawn = hasPlan(reply) && reply.draw ? visionDrawData(visionPlan(reply.draw, candles ?? [], palette)) : null;
+    return drawn ?? visionLayerData(visionDrawing(reply, palette));
+  }, [active, palette, reply, candles]);
   useEffect(() => {
     if (!engine) return undefined;
     engine.setLayer(VISION_PLAN_LAYER_ID, data);

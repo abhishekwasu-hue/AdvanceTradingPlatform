@@ -18,11 +18,12 @@ import dataclasses
 import inspect
 import logging
 from collections.abc import Callable
-from datetime import UTC, datetime, time
+from datetime import UTC, datetime, time, timedelta
 from types import SimpleNamespace
 from typing import Any
 
 from app.amw_vision import live_store as S
+from app.amw_vision import skip as SK
 from app.amw_vision import watcher as W
 from app.market_data.calendar import MARKET_OPEN
 
@@ -143,6 +144,12 @@ async def tick(session_factory: Callable, now: datetime | None = None) -> str | 
         if not is_trading_day(today, hol):
             return "idle"
         t = W.ist(now).time()
+        if t >= MARKET_CLOSE and w.get("gift_day") == today.isoformat() and w.get("week_sent") != _week_key(today) \
+                and _last_session_of_week(today, hol):
+            await S.put(s, "watch", {**w, "week_sent": _week_key(today)})
+            await s.commit()
+            await _week_report(s, tid, today)                 # addendum 5: the weekly reads / cost / time line
+            return "week report"
         if t >= MARKET_CLOSE and w.get("gift_day") != today.isoformat():
             # addendum 4: GIFT Nifty at the NIFTY close = the gap baseline of the next 08:00 read (taken once, only near the close)
             await S.put(s, "watch", {**w, "gift_day": today.isoformat()})
@@ -160,14 +167,114 @@ async def tick(session_factory: Callable, now: datetime | None = None) -> str | 
         ls = S.parse_live(await stored_settings(s, tid) or {})
         hh, mm = (int(x) for x in ls.full_at.split(":"))
         if t < MARKET_CLOSE and t >= time(hh, mm) and w.get("full_day") != today.isoformat():
-            # addendum 4: the day's FULL read at 08:00 IST (replaces the read after the close), with GIFT Nifty's open
+            # addendum 4: the day's FULL read at 08:00 IST (replaces the read after the close), with GIFT Nifty's open;
+            # addendum 5: skipped (code, no AI) while the current plan still holds
             plan = await S.current_plan(s)
-            await S.enqueue(s, "FULL", trigger=f"{ls.full_at} pre-open read", event=None, plan_id=(plan or {}).get("id"),
-                            now=now, then_total=True)
             await S.put(s, "watch", {**w, "full_day": today.isoformat()})
             await s.commit()
+            try:
+                d = await _full_decision(s, who, plan, ls, now, hol)
+            except Exception as exc:  # noqa: BLE001 - the check never costs the day its FULL read
+                await s.rollback()
+                logger.warning("vision live: the 08:00 skip check failed (%s) - the FULL read runs", exc.__class__.__name__)
+                d = {"skip": False, "failed": "the skip check could not run"}
+            line = SK.skip_line(d)
+            logger.info("vision live 08:00 decision: %s", line)
+            if d["skip"]:
+                await S.count_skip(s, today)
+                await s.commit()
+                await _tell(s, tid, line, ("reread",))
+                return "pre-open FULL skipped"
+            await S.enqueue(s, "FULL", trigger=f"{ls.full_at} pre-open read", event=None, plan_id=(plan or {}).get("id"),
+                            now=now, then_total=True)
+            await s.commit()
+            await _tell(s, tid, line)
             return "pre-open FULL queued"
     return "idle"
+
+
+async def _tell(s: Any, tid: int, text: str, kinds: tuple[str, ...] = ()) -> None:
+    """One Telegram line from the watcher (no read); nothing when the private package or the chat is missing."""
+    P, target = private(), await telegram_target(s, tid)
+    if P is None or target is None:
+        logger.info("vision live: no Telegram for %r", text)
+        return
+    token, chat = target
+    kb = await keyboard(s, tid, ((await S.current_plan(s)) or {}).get("id"), chat, kinds, datetime.now(UTC)) if kinds else None
+    await s.commit()
+    await send(P.tg.send_note, token, chat, text, keyboard=kb)
+
+
+async def _full_decision(s: Any, who: tuple[int, Any], plan: dict | None, ls: S.LiveSettings, now: datetime,
+                         hol: Any) -> dict:
+    """Addendum 5: the 08:00 skip decision (skip.decide) with its inputs - the previous NIFTY close (the broker's last
+    price before the open, else the watcher's last price), the GIFT implied open (addendum 4 baseline), the read's drawing
+    and whether the previous session was an expiry of a traded instrument."""
+    from app.amw_vision import supply as D
+    from app.instruments import master
+    tid, user = who
+    if not plan:
+        return SK.decide(None, None, now=now, holidays=hol, prev_close=None, implied_open=None, max_age=ls.plan_max_age,
+                         after_expiry=ls.full_after_expiry, expiry_yesterday=False)
+    w = await S.get(s, "watch") or {}
+    prev_close = None
+    adapter = await owner_adapter(s, tid, now)
+    if adapter is not None:
+        try:
+            prev_close = float(await adapter.get_ltp_for_symbol(*SPOT))
+        except Exception as exc:  # noqa: BLE001 - the watcher's last price stands in
+            logger.info("vision live: NIFTY last price not available at the pre-open (%s)", exc.__class__.__name__)
+    if prev_close is None and isinstance(w.get("last_price"), (int, float)):
+        prev_close = float(w["last_price"])
+    implied = None
+    if prev_close is not None:
+        try:
+            price, at, _ = await D.gift_price(s, user)
+            implied = D.gift_input(price, at, await S.gift_before(s, W.ist(now).date()), prev_close).get("implied_open")
+        except Exception as exc:  # noqa: BLE001 - GIFT not available: the previous close alone (addendum 5)
+            logger.info("vision live: GIFT not available for the 08:00 decision (%s)", exc.__class__.__name__)
+    today = W.ist(now).date()
+    prev = SK.previous_session(today, hol)
+    vs = D.parse_vision(await _raw_settings(s, tid))
+    known = [str(x) for x in w.get("expiries") or []]
+    for t in vs.trades:
+        try:
+            ex = await master.expiries(s, t, on_or_after=prev)
+        except Exception:  # noqa: BLE001
+            await s.rollback()
+            ex = []
+        known += [e.isoformat() for e in ex[:2]]
+    known = sorted(set(known))
+    await S.put(s, "watch", {**w, "expiries": [k for k in known if k >= prev.isoformat()]})  # kept: the master drops old ones
+    layer = await S.layer_of(s, plan.get("id"))
+    return SK.decide(plan, layer, now=now, holidays=hol, prev_close=prev_close, implied_open=implied,
+                     max_age=ls.plan_max_age, after_expiry=ls.full_after_expiry, expiry_yesterday=SK.expiry_was(prev, known))
+
+
+async def _raw_settings(s: Any, tid: int) -> dict:
+    from app.amw_a1.chart import stored_settings
+    return await stored_settings(s, tid) or {}
+
+
+def _week_key(d: Any) -> str:
+    y, wk, _ = d.isocalendar()
+    return f"{y}-W{wk:02d}"
+
+
+def _last_session_of_week(d: Any, hol: Any) -> bool:
+    """`d` is the week's last trading day (the next trading day falls in another ISO week)."""
+    from app.market_data.calendar import is_trading_day
+    nxt = d + timedelta(days=1)
+    while not is_trading_day(nxt, hol):
+        nxt += timedelta(days=1)
+    return _week_key(nxt) != _week_key(d)
+
+
+async def _week_report(s: Any, tid: int, today: Any) -> None:
+    """Addendum 5: FULL reads run / skipped, CHECK reads, cost and average time by type, Monday to today."""
+    monday = today - timedelta(days=today.weekday())
+    days = [monday + timedelta(days=i) for i in range((today - monday).days + 1)]
+    await _tell(s, tid, S.week_text(_week_key(today), await S.week(s, days)))
 
 
 async def _watch(s: Any, tid: int, now: datetime, w: dict) -> str:
@@ -451,7 +558,8 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
         res = await asyncio.to_thread(P.run.read, INSTRUMENT, candles, as_of, **kw)
         await _meter(s, user, mode, trigger, res)
         counted = S.BREAK if brk is not None else mode
-        day = await S.count_read(s, today, counted, float(res.get("cost_usd") or 0.0)) if res.get("calls") else day
+        day = await S.count_read(s, today, counted, float(res.get("cost_usd") or 0.0), float(res.get("seconds") or 0.0)) \
+            if res.get("calls") else day
         cost_line = P.tg.cost_text(float(res.get("cost_usd") or 0.0), day["cost"], dict(day["used"]), S.shown_caps(ls))
         if brk is not None:                                 # addendum 3: latency and cost of each break read
             cap = ls.break_cap if ls.caps_on else "∞"

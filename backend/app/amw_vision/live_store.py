@@ -39,6 +39,7 @@ DEFAULT_BREAK_CAP = 3
 DEFAULT_EFFORT_BREAK = "medium"
 DEFAULT_RELEVANCE_MULTIPLIER = 1.0
 DEFAULT_RELEVANCE_PCT = 2.0        # owner: "Relevance 2 percent" (VL-Q18); his setting decides
+DEFAULT_MAX_AGE = 3                # addendum 5: a plan is used for at most this many sessions before a FULL read (his setting)
 DEFAULT_FULL_AT = "08:00"          # addendum 4: the daily FULL read (IST, trading days), so it knows the expected open
 DEFAULT_TYPICAL_MOVE = "100-200"
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
@@ -65,6 +66,8 @@ class LiveSettings:
     relevance_multiplier: float = DEFAULT_RELEVANCE_MULTIPLIER   # addendum 2: x the 10-day average daily range
     relevance_pct: float = DEFAULT_RELEVANCE_PCT                 # addendum 3: % of the last price
     full_at: str = DEFAULT_FULL_AT                               # addendum 4: "HH:MM" IST
+    plan_max_age: int = DEFAULT_MAX_AGE                          # addendum 5: sessions
+    full_after_expiry: bool = True                               # addendum 5: always a FULL read after an expiry
 
 
 def parse_live(raw: Any) -> LiveSettings:
@@ -95,7 +98,9 @@ def parse_live(raw: Any) -> LiveSettings:
                         eb if eb in EFFORTS else DEFAULT_EFFORT_BREAK,
                         float(_num_or(v.get("relevance_multiplier"), DEFAULT_RELEVANCE_MULTIPLIER, low=0, strict=True)),
                         float(_num_or(v.get("relevance_pct"), DEFAULT_RELEVANCE_PCT, low=0, strict=True)),
-                        _hhmm(v.get("full_at")))
+                        _hhmm(v.get("full_at")), max(1, int(_num_or(v.get("plan_max_age"), DEFAULT_MAX_AGE, low=1))),
+                        not (v.get("full_after_expiry") is False
+                             or str(v.get("full_after_expiry")).strip().lower() in ("false", "off", "no", "0")))
 
 
 def _hhmm(x: Any) -> str:
@@ -320,16 +325,56 @@ async def day(session: AsyncSession, d: date) -> dict:
     v = await get(session, _day_key(d))
     v = v if isinstance(v, dict) else {}
     used = {m: int((v.get("used") or {}).get(m) or 0) for m in (*MODES, BREAK)}
-    return {"used": used, "cost": float(v.get("cost") or 0.0), "reads": int(v.get("reads") or 0)}
+    by = {k: {m: float((v.get(k) or {}).get(m) or 0.0) for m in (*MODES, BREAK)} for k in ("cost_by", "secs_by")}
+    return {"used": used, "cost": float(v.get("cost") or 0.0), "reads": int(v.get("reads") or 0),
+            "skipped": int(v.get("skipped") or 0), **by}
 
 
-async def count_read(session: AsyncSession, d: date, mode: str, cost_usd: float) -> dict:
+async def count_read(session: AsyncSession, d: date, mode: str, cost_usd: float, seconds: float | None = None) -> dict:
+    """One read of the day: its count, its cost and (addendum 5, the weekly report) its cost and time by type."""
     cur = await day(session, d)
     cur["used"][mode] = cur["used"].get(mode, 0) + 1
     cur["cost"] = round(cur["cost"] + float(cost_usd or 0.0), 4)
     cur["reads"] += 1
+    cur["cost_by"][mode] = round(cur["cost_by"].get(mode, 0.0) + float(cost_usd or 0.0), 4)
+    cur["secs_by"][mode] = round(cur["secs_by"].get(mode, 0.0) + float(seconds or 0.0), 1)
     await put(session, _day_key(d), cur)
     return cur
+
+
+async def count_skip(session: AsyncSession, d: date) -> dict:
+    """Addendum 5: the day's 08:00 FULL read was skipped (the plan still holds)."""
+    cur = await day(session, d)
+    cur["skipped"] += 1
+    await put(session, _day_key(d), cur)
+    return cur
+
+
+async def week(session: AsyncSession, days: list[date]) -> dict:
+    """Addendum 5: the week's totals - {"used", "skipped", "cost_by", "secs_by"} summed over `days`."""
+    out: dict = {"used": dict.fromkeys((*MODES, BREAK), 0), "skipped": 0, "cost_by": dict.fromkeys((*MODES, BREAK), 0.0),
+                 "secs_by": dict.fromkeys((*MODES, BREAK), 0.0)}
+    for d in days:
+        cur = await day(session, d)
+        out["skipped"] += cur["skipped"]
+        for m in (*MODES, BREAK):
+            out["used"][m] += cur["used"][m]
+            out["cost_by"][m] = round(out["cost_by"][m] + cur["cost_by"][m], 4)
+            out["secs_by"][m] = round(out["secs_by"][m] + cur["secs_by"][m], 1)
+    return out
+
+
+def week_text(label: str, w: Mapping[str, Any]) -> str:
+    """The weekly Telegram report: FULL run / skipped, CHECK reads, cost and average time by type."""
+    u, c, t = w["used"], w["cost_by"], w["secs_by"]
+    full = u["FULL"] + u[BREAK]
+    avg = lambda m: f"{t[m] / u[m] / 60:.1f} min" if u[m] else "-"   # noqa: E731
+    kinds = [m for m in (*MODES, BREAK) if u[m]]
+    return "\n".join([
+        f"Vision week {label}: FULL {full} run / {w['skipped']} skipped · REVISE {u['REVISE']} · CHECK {u['CHECK']}",
+        "Cost: " + " · ".join(f"{m} ${c[m]:.2f}" for m in kinds) + f" · total ${sum(c.values()):.2f}" if kinds
+        else "Cost: no reads",
+        "Average time: " + " · ".join(f"{m} {avg(m)}" for m in kinds) if kinds else "Average time: -"])
 
 
 def over_cap(used: Mapping[str, int], caps: Mapping[str, int], mode: str) -> bool:

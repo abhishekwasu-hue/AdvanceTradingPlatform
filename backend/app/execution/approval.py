@@ -66,6 +66,11 @@ ORIGIN_APPROVAL = "approval"       # the execution of an APPROVED entry proposal
 # basket or (later) the Terminal. His confirmation IS the approval. Only those routes set it - never a request field - and
 # it never carries a deployment: a bot entry with this origin is still refused.
 ORIGIN_MANUAL = "manual"
+# Owner (vision auto-trade answers, AT-Q1): the vision bot's own entry (app/amw_vision/auto.py) - his account approval-only /
+# "Ask me first" setting stays for his other bots but does not apply to the vision path (PAPER = automatic entry; LIVE only
+# on a plan he APPROVED, checked there). Only that module sets it, only for its own strategy id, never with a deployment.
+ORIGIN_VISION = "vision"
+VISION_STRATEGY = "amw_vision"
 TARGET_RULES = ("TARGET_1_REACHED", "TARGET_2_REACHED")
 
 SOURCE_AMW_A1 = "amw_a1"            # the AMW A1 bot (app/workers/amw_a1_bot.py SOURCE): no deployment row
@@ -158,6 +163,8 @@ async def gate_refusal(session: AsyncSession, tenant_id: int, *, deployment_id: 
         deployment = None
     if origin == ORIGIN_MANUAL and deployment_id is None and approval_action_id is None:
         return None
+    if origin == ORIGIN_VISION and deployment_id is None and approval_action_id is None:
+        return None                                   # owner AT-Q1: approval-only mode is not for the vision path
     if not await required(session, tenant_id, deployment, user_id):
         if deployment is not None and approval_action_id is None:
             # M68 PR-6 (TS1-060): a bot with no entry mode of its own and none in its owner's Trade settings places nothing.

@@ -225,7 +225,7 @@ class Computed:
 
 
 async def compute(session: AsyncSession, tenant_id: int, symbol: str, now: datetime,
-                  answer: Mapping[str, Any] | None = None) -> Computed | str:
+                  answer: Mapping[str, Any] | None = None, expiry: Any = None) -> Computed | str:
     """The option_fit result for `symbol` from the organisation's newest vision reading (or the given `answer`: the vision
     auto-trade's CHECK answer), the live chain (the owner's broker session) and the owner's own settings; else the NOTES
     key that says what is missing."""
@@ -252,7 +252,8 @@ async def compute(session: AsyncSession, tenant_id: int, symbol: str, now: datet
     from app.brokers.token_lifecycle import build_adapter
     adapter = build_adapter(got[1])
     today = now.astimezone(IST).date()
-    cd, _problem = await D.chain(session, adapter, sym, vs.rule_for(sym), today)
+    cd, _problem = await D.chain(session, adapter, sym, vs.rule_for(sym), today,
+                                 **({"expiry": expiry} if expiry is not None else {}))   # the vision auto-trade's choice
     if not cd:
         return "chain"
     vix = await D.india_vix(adapter)

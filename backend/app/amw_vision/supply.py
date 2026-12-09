@@ -178,15 +178,18 @@ def as_date(v: Any) -> date | None:
         return None
 
 
-async def chain(session: AsyncSession, adapter: Any, instrument: str, rule: str, today: date) -> tuple[dict | None, str | None]:
-    """(chain dict, problem). The trading expiry by the instrument's own rule; lot size from the master only."""
+async def chain(session: AsyncSession, adapter: Any, instrument: str, rule: str, today: date,
+                expiry: date | None = None) -> tuple[dict | None, str | None]:
+    """(chain dict, problem). The trading expiry by the instrument's own rule (or the given `expiry`: the vision
+    auto-trade's chosen one); lot size from the master only."""
     from app.instruments import master
     from app.instruments.contracts import ExpiryRule, select_expiry
     from app.instruments.master import INDEX_EXCHANGE
     from app.market_data.calendar import family_holidays, trading_days_until
     sym = instrument.upper()
-    exps = await master.expiries(session, sym, on_or_after=today)
-    expiry = select_expiry(exps, ExpiryRule(rule), today) if exps else None
+    if expiry is None:
+        exps = await master.expiries(session, sym, on_or_after=today)
+        expiry = select_expiry(exps, ExpiryRule(rule), today) if exps else None
     try:
         got = await adapter.get_option_chain(sym, expiry)
     except Exception as exc:  # noqa: BLE001 - no chain = "not given" for the model, never a crash

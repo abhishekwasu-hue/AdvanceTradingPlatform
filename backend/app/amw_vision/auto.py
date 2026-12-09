@@ -1,34 +1,48 @@
 """VISION AUTO-TRADE (owner order "automatic trading on the vision decision", PAPER first): a CHECK read that answers
 decision TRADE_NOW places that plan's hedged net-credit option trade by itself, no tap needed.
 
-Owner rule (binding): the vision bot has its OWN setting "Vision mode: PAPER / LIVE" (`vision.auto.mode`), default PAPER,
-independent of the account LIVE switch. This module never reads the account switch to choose its mode: it hands its own
-mode to the order path (`execute_structure(mode=...)`), so with the account LIVE switch ON a vision trade still goes to
-PAPER. A vision trade is LIVE only when the owner sets Vision mode = LIVE himself and the plan is owner-APPROVED (setting
-`live_needs_approved_plan`, default ON); the LIVE leg placement (LIMIT entries) is not built yet, so LIVE refuses with the
-reason and places nothing.
+Owner rules (binding):
+- Vision mode: the vision bot has its OWN setting "Vision mode: PAPER / LIVE" (`vision.auto.mode`), default PAPER,
+  independent of the account LIVE switch. This module never reads the account switch to choose its mode: it hands its own
+  mode to the order path (`execute_structure(mode=...)`), so with the account LIVE switch ON a vision trade still goes to
+  PAPER. LIVE only when the owner sets Vision mode = LIVE himself and the plan is owner-APPROVED (setting
+  `live_needs_approved_plan`, default ON); the LIVE leg placement (LIMIT entries) is not built yet, so LIVE refuses.
+- ONE trade (AT answers): the plan is read from NIFTY; the code chooses ONE instrument and expiry by the real exchange
+  expiry dates (operational rule, setting `expiry_cutoff`, default 14:00 IST) - `choose_expiry`. SENSEX: the levels are
+  mapped by the NIFTY / SENSEX LTP ratio and the strikes come from the SENSEX chain (option_fit's panel). At most ONE open
+  vision position in total.
+- Approval-only / "Ask me first" stays for his other bots but not for the vision path (origin "vision"): PAPER =
+  automatic entry; LIVE = automatic entry only on an owner-APPROVED plan.
+- Credit slippage (setting `credit_slippage_pct`, default 20): refuse when the live re-quoted net credit is more than that %
+  below the credit the vision answer used.
+- Timing: every entry logs the pattern bar close -> CHECK answer -> fill times (averages in the weekly report).
 
-Entry, per instrument (the read instrument NIFTY and the vision trade instruments, SENSEX): the plan the decision names
-(`plan_ref`), its option block (`option` / `options[<instrument>]`), hedged net credit only; the option_fit cross-check on
-the live chain (bid for sold, ask for bought; credit, max loss and breakeven recomputed) must agree on method AND numbers,
-else a refusal with the reason (no fall-back to another structure); a known event before expiry refuses short premium;
-one open vision position per instrument; no entry while another read waits or runs or when the plan changed meanwhile.
-Lots from the owner's setting. Wings first, unwind on failure, kill switch, risk caps, approval-only mode and the margin
-rules stay those of `execute_structure`. Exits are never blocked (ADR-0004); this module only adds entries.
+Refusals (each one Telegram line, nothing placed): no TRADE_NOW option for the chosen instrument, not a hedged net credit,
+the vision answer's own calc mismatch, option_fit method mismatch on the live chain (no fall-back to another structure),
+the credit slippage, a known event before expiry, a vision position already open, another read waiting / running, the plan
+changed meanwhile, and every gate of `execute_structure` (kill switch, risk caps). Lots from the owner's setting. Wings
+first and the unwind are `execute_structure`'s. Exits are never blocked (ADR-0004); this module only adds entries.
 """
 from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from datetime import datetime
-from typing import Any, Mapping
+from datetime import date, datetime, time, timedelta
+from typing import Any, Mapping, Sequence
 
 logger = logging.getLogger(__name__)
 
 PAPER, LIVE = "PAPER", "LIVE"
-STRATEGY_PREFIX = "amw_vision"          # one strategy id per instrument: "amw_vision_nifty", "amw_vision_sensex"
+READ = "NIFTY"
+TRADE = "SENSEX"
+STRATEGY_ID = "amw_vision"               # ONE vision position in total (owner AT-Q3 answer)
 CREDIT_STRUCTURES = ("Bull Put Spread", "Bear Call Spread", "Iron Condor", "Iron Butterfly")   # hedged net credit
 AUTO_KEY = "auto"
+DEFAULT_CUTOFF = time(14, 0)
+DEFAULT_SLIPPAGE_PCT = 20.0
+SETTINGS_TEXT = ("Vision mode PAPER: a CHECK TRADE_NOW is entered automatically. Vision mode LIVE: entered automatically "
+                 "only on a plan you APPROVED. Your account \"Ask me first\" setting applies to your other bots, not to "
+                 "the vision bot.")
 
 
 @dataclass(frozen=True)
@@ -37,26 +51,68 @@ class AutoSettings:
     mode: str = PAPER                            # owner: "Vision mode", default PAPER, NOT the account LIVE switch
     live_needs_approved_plan: bool = True        # the order point 3, default ON
     exit_on_void: bool = True                    # the order point 4, default ON (the exits come in the next step)
+    credit_slippage_pct: float = DEFAULT_SLIPPAGE_PCT
+    expiry_cutoff: time = DEFAULT_CUTOFF
 
 
 def _off(x: Any) -> bool:
     return x is False or str(x).strip().lower() in ("false", "off", "no", "0")
 
 
+def _flag(a: Mapping[str, Any], key: str) -> bool:
+    return not _off(a.get(key)) if key in a else True
+
+
+def _cutoff(x: Any) -> time:
+    try:
+        h, m = str(x).strip().split(":")
+        return time(int(h), int(m))
+    except (AttributeError, TypeError, ValueError):
+        return DEFAULT_CUTOFF
+
+
+def _pct(x: Any) -> float:
+    try:
+        v = float(x)
+    except (TypeError, ValueError):
+        return DEFAULT_SLIPPAGE_PCT
+    return v if 0 <= v <= 100 else DEFAULT_SLIPPAGE_PCT
+
+
 def parse_auto(raw: Any) -> AutoSettings:
-    """`vision.auto` of the stored runner settings; a missing or bad value = the default (PAPER)."""
+    """`vision.auto` of the stored runner settings; a missing or bad value = the default (PAPER, 20 %, 14:00)."""
     v = raw.get("vision") if isinstance(raw, Mapping) else None
     a = v.get(AUTO_KEY) if isinstance(v, Mapping) else None
     a = a if isinstance(a, Mapping) else {}
     mode = LIVE if str(a.get("mode") or "").strip().upper() == LIVE else PAPER
-    return AutoSettings(on=not _off(a.get("on")) if "on" in a else True, mode=mode,
-                        live_needs_approved_plan=not _off(a.get("live_needs_approved_plan"))
-                        if "live_needs_approved_plan" in a else True,
-                        exit_on_void=not _off(a.get("exit_on_void")) if "exit_on_void" in a else True)
+    return AutoSettings(on=_flag(a, "on"), mode=mode, live_needs_approved_plan=_flag(a, "live_needs_approved_plan"),
+                        exit_on_void=_flag(a, "exit_on_void"),
+                        credit_slippage_pct=_pct(a.get("credit_slippage_pct", DEFAULT_SLIPPAGE_PCT)),
+                        expiry_cutoff=_cutoff(a.get("expiry_cutoff")) if a.get("expiry_cutoff") else DEFAULT_CUTOFF)
 
 
-def strategy_id(instrument: str) -> str:
-    return f"{STRATEGY_PREFIX}_{instrument.strip().lower()}"
+# ------------------------------------------------------------------ the expiry choice (operational rule, pure)
+def choose_expiry(now_ist: datetime, nifty: Sequence[date], sensex: Sequence[date], cutoff: time) -> tuple[str, date] | None:
+    """The ONE instrument + expiry of the trade (owner AT answers), by the real exchange expiry dates:
+    an expiry counts until its own day's cut-off. Before the NIFTY weekly expiry day's cut-off -> NIFTY current weekly;
+    from then until the SENSEX expiry day's cut-off -> SENSEX current weekly; after that -> NIFTY next weekly. (On the
+    NIFTY expiry day before the cut-off: NIFTY current - OPEN_QUESTIONS AT-Q5.)"""
+    t = now_ist.replace(tzinfo=None)
+
+    def first(exps: Sequence[date]) -> date | None:
+        return next((e for e in sorted(exps) if t < datetime.combine(e, cutoff)), None)
+    n, s = first(nifty), first(sensex)
+    if s is not None and (n is None or s < n):
+        return TRADE, s
+    return (READ, n) if n is not None else None
+
+
+async def chosen_expiry(session: Any, now: datetime, cutoff: time) -> tuple[str, date] | None:
+    from app.amw_vision.watcher import ist
+    from app.instruments import master
+    today = ist(now).date()
+    return choose_expiry(ist(now), await master.expiries(session, READ, on_or_after=today),
+                         await master.expiries(session, TRADE, on_or_after=today), cutoff)
 
 
 # ------------------------------------------------------------------ pure checks
@@ -73,41 +129,63 @@ def mode_refusal(a: AutoSettings, plan_status: str) -> str | None:
     return "Vision mode LIVE: LIVE vision orders are not built yet (PAPER first) - nothing was placed"
 
 
+def _legs(option: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    return [g for g in option.get("legs") or [] if isinstance(g, Mapping)]
+
+
+def vision_credit(option: Mapping[str, Any]) -> float | None:
+    """The net credit a lot the vision answer used: its `net_per_lot`, else sold minus bought leg prices."""
+    try:
+        v = float(option.get("net_per_lot"))
+        return abs(v)
+    except (TypeError, ValueError):
+        pass
+    try:
+        legs = _legs(option)
+        return (sum(float(g["price"]) for g in legs if str(g.get("action")).upper() == "SELL")
+                - sum(float(g["price"]) for g in legs if str(g.get("action")).upper() == "BUY"))
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
 def credit_refusal(option: Mapping[str, Any] | None) -> str | None:
     """The method rule: a hedged net-credit structure (both sold and bought legs, sold premium above bought), else why not."""
     from app.option_fit import method as M
     if not isinstance(option, Mapping) or not option.get("legs"):
-        return "the TRADE_NOW plan has no option trade for this instrument"
+        return "the TRADE_NOW plan has no option trade for the chosen expiry"
     name = M.canonical(option.get("structure"))
     if name not in CREDIT_STRUCTURES:
         return f"'{option.get('structure')}' is not a hedged net-credit structure"
-    legs = [g for g in option["legs"] if isinstance(g, Mapping)]
-    acts = {str(g.get("action") or "").upper() for g in legs}
-    if acts != {"BUY", "SELL"}:
+    if {str(g.get("action") or "").upper() for g in _legs(option)} != {"BUY", "SELL"}:
         return "the structure is not hedged (it needs sold and bought legs)"
-    try:
-        sold = sum(float(g["price"]) for g in legs if str(g.get("action")).upper() == "SELL")
-        bought = sum(float(g["price"]) for g in legs if str(g.get("action")).upper() == "BUY")
-    except (KeyError, TypeError, ValueError):
-        return None                                   # no prices in the answer: the live re-quote decides below
-    return None if sold > bought else "the structure is not a net credit"
+    c = vision_credit(option)
+    return "the structure is not a net credit" if c is not None and c <= 0 else None
 
 
-def cross_refusal(cross: Mapping[str, Any], result: Mapping[str, Any]) -> str | None:
-    """The option_fit cross-check on the live chain: method and numbers must agree (no fall-back to another structure);
-    short premium refused with a known event before expiry."""
+def check_refusal(cross: Mapping[str, Any], result: Mapping[str, Any], *, calc_lines: Sequence[str],
+                  vision: float | None, live: float | None, slippage_pct: float) -> str | None:
+    """The option_fit cross-check: the vision answer's own arithmetic (its calc mismatch lines), the method fit on the
+    live chain (no fall-back to another structure), the credit slippage (live re-quote vs the vision's credit), and short
+    premium with a known event before expiry."""
+    if calc_lines:
+        return "calc mismatch in the vision answer: " + "; ".join(calc_lines)
     if not cross.get("method_ok"):
         return f"method mismatch: {cross.get('method_mismatch') or 'the vision trade is not in the method fit'}"
-    if not cross.get("calc_ok"):
-        return "calc mismatch on the live re-quote: " + "; ".join(cross.get("calc_mismatch") or [])
+    if vision is not None and vision > 0:
+        if live is None:
+            return "the live re-quote gave no net credit"
+        if live < vision * (1 - slippage_pct / 100.0):
+            drop = (1 - live / vision) * 100.0
+            return (f"credit slippage: live net credit {live:g} is {drop:.0f} % below the vision's {vision:g} "
+                    f"(your limit {slippage_pct:g} %)")
     if result.get("event_before_expiry") is True:
         return "a known event falls before the expiry (short premium refused)"
     return None
 
 
 def exits_of(levels: Any, direction: Any) -> dict[str, dict[str, Any]] | None:
-    """The plan's SL (invalidation) and T1 (first projection) on the underlying (scaled for a trade instrument), as the
-    position monitor's chart exits. Information for the monitor; exits are never blocked."""
+    """The plan's SL (invalidation) and T1 (first projection) on the underlying (scaled for SENSEX), as the position
+    monitor's chart exits. Information for the monitor; exits are never blocked."""
     sides = {"up": ("below", "above"), "down": ("above", "below")}.get(str(direction))
     if sides is None:
         return None
@@ -119,6 +197,18 @@ def exits_of(levels: Any, direction: Any) -> dict[str, dict[str, Any]] | None:
     return out or None
 
 
+def timing(bar: Any, answered: datetime, filled: datetime, minutes: int = 5) -> dict[str, float] | None:
+    """Seconds from the pattern bar's close (its start + 5 minutes) to the CHECK answer and to the fill."""
+    from app.amw_vision.watcher import ist
+    if not bar:
+        return None
+    try:
+        close = ist(bar) + timedelta(minutes=minutes)
+    except (TypeError, ValueError):
+        return None
+    return {"to_answer_s": round((answered - close).total_seconds(), 1), "to_fill_s": round((filled - close).total_seconds(), 1)}
+
+
 # ------------------------------------------------------------------ placement
 async def _other_read_busy(s: Any, job_key: str | None) -> bool:
     from app.amw_vision import live_store as S
@@ -126,96 +216,108 @@ async def _other_read_busy(s: Any, job_key: str | None) -> bool:
                for k, v in await S.rows(s, "q:"))
 
 
-async def _open_position(s: Any, tenant_id: int, sid: str) -> bool:
+async def _open_position(s: Any, tenant_id: int) -> bool:
     from sqlalchemy import select
 
     from app.db.models import TradeRecord
-    row = await s.scalar(select(TradeRecord.id).where(TradeRecord.tenant_id == tenant_id, TradeRecord.strategy_id == sid,
+    row = await s.scalar(select(TradeRecord.id).where(TradeRecord.tenant_id == tenant_id, TradeRecord.strategy_id == STRATEGY_ID,
                                                       TradeRecord.exit_time.is_(None)).limit(1))
     return row is not None
 
 
-async def place_one(s: Any, user: Any, *, instrument: str, answer: Mapping[str, Any], plan: Mapping[str, Any],
-                    a: AutoSettings, lots: int | None, now: datetime, quotes: Any = None, job_key: str | None = None) -> str:
-    """One instrument's entry: the Telegram line ("ENTRY placed ..." / "REFUSED ...")."""
+async def place(s: Any, user: Any, *, choice: tuple[str, date], answer: Mapping[str, Any], plan: Mapping[str, Any],
+                a: AutoSettings, lots: int | None, now: datetime, calc: Mapping[Any, Sequence[str]] | None = None,
+                quotes: Any = None, job_key: str | None = None, pattern: Mapping[str, Any] | None = None) -> str:
+    """The ONE trade's entry: the Telegram line ("ENTRY placed ..." / "REFUSED ...")."""
     from app.amw_vision import live_store as S
     from app.amw_vision.watcher import ist
     from app.core.enums import SignalDirection
     from app.core.models import Signal
+    from app.execution.approval import ORIGIN_VISION
     from app.execution.multileg import execute_structure
     from app.instruments.contracts import ContractResolutionError
     from app.option_fit import order as O
     from app.option_fit import panel as PN
     from app.option_fit import vision as V
 
-    inst = instrument.strip().upper()
-    head = f"{inst} vision trade ({a.mode})"
-    status = S.check_status(plan)
-    why = mode_refusal(a, status)
+    answered = datetime.now(now.tzinfo) if now.tzinfo else now   # the CHECK answer is in hand
+    inst, expiry = choice
+    head = f"vision trade {inst} {expiry.isoformat()} ({a.mode})"
+    why = mode_refusal(a, S.check_status(plan))
     if why:
         return f"REFUSED {head}: {why}"
     idx, vplan = V.pick_plan(answer)
-    why = credit_refusal(PN.vision_option(vplan, inst))
+    option = PN.vision_option(vplan, inst)
+    why = credit_refusal(option)
     if why:
         return f"REFUSED {head}: {why}"
-    sid = strategy_id(inst)
-    if await _open_position(s, int(user.tenant_id), sid):
-        return f"REFUSED {head}: a vision position is already open on {inst} (one at a time)"
+    if await _open_position(s, int(user.tenant_id)):
+        return f"REFUSED {head}: a vision position is already open (one at a time)"
     if await _other_read_busy(s, job_key):
         return f"REFUSED {head}: another vision read is waiting or running - no entry until it is done"
     cur = await S.current_plan(s)
     if cur is None or cur.get("id") != plan.get("id"):
         return f"REFUSED {head}: the plan changed while this read ran"
-    got = await PN.compute(s, int(user.tenant_id), inst, now, answer=answer)
+    got = await PN.compute(s, int(user.tenant_id), inst, now, answer=answer, expiry=expiry)
     if isinstance(got, str):
         return f"REFUSED {head}: {PN.note_for(got, inst)}"
-    why = cross_refusal(got.cross, got.result)
-    if why:
-        return f"REFUSED {head}: {why}"
-    row = O.chosen(got.result, got.cross)
+    row = next((r for r in got.result.get("structures") or [] if got.cross.get("method_ok")
+                and r.get("structure") == (got.cross.get("option_fit") or {}).get("structure")), None)
+    live = (row or {}).get("metrics", {}).get("net_per_lot")
+    why = check_refusal(got.cross, got.result, calc_lines=list((calc or {}).get(idx) or (calc or {}).get(str(idx)) or []),
+                        vision=vision_credit(option), live=abs(float(live)) if isinstance(live, (int, float)) else None,
+                        slippage_pct=a.credit_slippage_pct)
+    if why or row is None:
+        return f"REFUSED {head}: {why or 'no method structure matches the vision trade'}"
     direction = (got.result.get("view") or {}).get("direction")
     side = SignalDirection.LONG if direction == "up" else SignalDirection.SHORT
     try:
-        structure = await O.resolve(s, inst, row or {}, direction=side, today=ist(now).date())
+        structure = await O.resolve(s, inst, row, direction=side, today=ist(now).date())
     except ContractResolutionError as exc:
         return f"REFUSED {head}: contract not resolved: {exc}"
     if not hasattr(structure, "legs"):
         return f"REFUSED {head}: one-leg trades are not vision credit structures"
     ref = str(((answer.get("decision") or {}).get("plan_ref")) or idx)
-    signal = Signal(symbol=structure.underlying_symbol, strategy_id=sid, strategy_name="AMW vision", direction=side,
+    signal = Signal(symbol=structure.underlying_symbol, strategy_id=STRATEGY_ID, strategy_name="AMW vision", direction=side,
                     timestamp=now, reasons=[f"Vision CHECK TRADE_NOW, plan {ref}: {row.get('structure')}"])
     result = await execute_structure(
         s, user, mode=a.mode,                     # the vision bot's OWN mode - never the account LIVE switch
-        strategy_id=sid, signal=signal, structure=structure, rules=O.structure_rules(max_lots=lots),
-        target_credit_pct=None, stop_credit_pct=None, idempotency_key=f"vision:{plan.get('id')}:{ref}:{inst}",
-        broker=None, quote_broker=quotes, chart_exits=exits_of(got.levels, direction))
+        strategy_id=STRATEGY_ID, signal=signal, structure=structure, rules=O.structure_rules(max_lots=lots),
+        target_credit_pct=None, stop_credit_pct=None, idempotency_key=f"vision:{plan.get('id')}:{ref}",
+        broker=None, quote_broker=quotes, origin=ORIGIN_VISION, chart_exits=exits_of(got.levels, direction))
     if not result.executed:
         return f"REFUSED {head}: " + ("; ".join(result.reasons) or "the structure was refused")
+    filled = datetime.now(now.tzinfo) if now.tzinfo else now
+    t = timing((pattern or {}).get("bar"), answered, filled)
+    if t is not None:
+        await S.count_entry(s, ist(now).date(), t)
+        logger.info("vision auto-trade timing: pattern bar close -> CHECK answer %.0f s, -> fill %.0f s",
+                    t["to_answer_s"], t["to_fill_s"])
     m = row.get("metrics") or {}
     legs = ", ".join(f"{'Sell' if g.side == 'SHORT' else 'Buy'} {g.contract.tradingsymbol}" for g in structure.legs)
     lv = got.levels
     return (f"ENTRY placed {head}: {row.get('structure')} - {legs}; lots {lots or 'per your risk'}; credit "
-            f"{m.get('net_per_lot')} a lot; max loss {m.get('max_loss_per_lot')} a lot; SL {getattr(lv, 'invalidation', None)}"
-            f" · T1 {getattr(lv, 'projection', None)} (underlying)")
+            f"{m.get('net_per_lot')} a lot (vision {vision_credit(option)}); max loss {m.get('max_loss_per_lot')} a lot; "
+            f"SL {getattr(lv, 'invalidation', None)} · T1 {getattr(lv, 'projection', None)} ({inst})")
 
 
 async def on_check(s: Any, user: Any, *, answer: Any, plan: Mapping[str, Any] | None, raw_settings: Any,
-                   instruments: tuple[str, ...], lots: int | None, now: datetime, quotes: Any = None,
-                   job_key: str | None = None) -> list[str]:
-    """After a CHECK read: TRADE_NOW -> one entry per instrument (lines for Telegram); anything else -> nothing."""
+                   choice: tuple[str, date] | None, lots: int | None, now: datetime, calc: Mapping[Any, Any] | None = None,
+                   quotes: Any = None, job_key: str | None = None, pattern: Mapping[str, Any] | None = None) -> list[str]:
+    """After a CHECK read: TRADE_NOW -> the ONE trade on the chosen expiry (a Telegram line); anything else -> nothing."""
     a = parse_auto(raw_settings)
     if not a.on or plan is None or not trade_now(answer):
         return []
-    out = []
-    for inst in instruments:
-        try:
-            out.append(await place_one(s, user, instrument=inst, answer=answer, plan=plan, a=a, lots=lots, now=now,
-                                       quotes=quotes, job_key=job_key))
-        except Exception as exc:                    # one instrument's failure never stops the other or the read
-            logger.exception("vision auto-trade %s failed", inst)
-            out.append(f"REFUSED {inst} vision trade ({a.mode}): {type(exc).__name__}")
-    return out
+    if choice is None:
+        return [f"REFUSED vision trade ({a.mode}): no NIFTY / SENSEX expiry found in the instrument list"]
+    try:
+        return [await place(s, user, choice=choice, answer=answer, plan=plan, a=a, lots=lots, now=now, calc=calc,
+                            quotes=quotes, job_key=job_key, pattern=pattern)]
+    except Exception as exc:                    # a failure never stops the read loop
+        logger.exception("vision auto-trade failed")
+        return [f"REFUSED vision trade {choice[0]} ({a.mode}): {type(exc).__name__}"]
 
 
-__all__ = ["AutoSettings", "LIVE", "PAPER", "credit_refusal", "cross_refusal", "exits_of", "mode_refusal", "on_check",
-           "parse_auto", "place_one", "strategy_id", "trade_now"]
+__all__ = ["AutoSettings", "LIVE", "PAPER", "SETTINGS_TEXT", "STRATEGY_ID", "check_refusal", "choose_expiry",
+           "chosen_expiry", "credit_refusal", "exits_of", "mode_refusal", "on_check", "parse_auto", "place", "timing",
+           "trade_now", "vision_credit"]

@@ -553,11 +553,12 @@ async def _meter(s: Any, user: Any, mode: str, trigger: str, res: dict) -> None:
                    result=result, cost_usd=float(res.get("cost_usd") or 0.0), billed_to_user_key=True)
 
 
-async def _trade_block(s: Any, user: Any, adapter: Any, vs: Any, t: str, now: datetime, vix: float | None) -> dict:
+async def _trade_block(s: Any, user: Any, adapter: Any, vs: Any, t: str, now: datetime, vix: float | None,
+                       expiry: Any = None) -> dict:
     """A trade instrument's last price and chain with its volatility facts (as the proof run); a missing part is None."""
     from app.amw_vision import supply as D
     today = W.ist(now).date()
-    cd, _ = await D.chain(s, adapter, t, vs.rule_for(t), today)
+    cd, _ = await D.chain(s, adapter, t, vs.rule_for(t), today, expiry=expiry)
     daily: list = []
     if cd is not None:
         try:
@@ -571,7 +572,8 @@ async def _trade_block(s: Any, user: Any, adapter: Any, vs: Any, t: str, now: da
 
 async def build_data(s: Any, user: Any, adapter: Any, vs: Any, candles: dict, mode: str, plan: dict | None,
                      now: datetime) -> tuple[dict, dict]:
-    """(data for run.read, {instrument: chain}) - FULL / REVISE: no chain; CHECK: NIFTY + trade chains, vol facts."""
+    """(data for run.read, {instrument: chain}) - FULL / REVISE: no chain; CHECK: the chosen instrument's chain at the
+    chosen expiry (auto-trade answers), vol facts; no expiry found -> NIFTY + trade chains as before."""
     from app.amw_a1.chart import stored_settings
     from app.amw_vision import supply as D
     from app.me.trade_settings import saved_values
@@ -595,10 +597,25 @@ async def build_data(s: Any, user: Any, adapter: Any, vs: Any, candles: dict, mo
         logger.info("vision live GIFT check: %s", check)
     chains: dict = {}
     if mode == "CHECK":
+        from app.amw_vision import auto as A
         vix = await D.india_vix(adapter)
-        cd, _ = await D.chain(s, adapter, INSTRUMENT, vs.rule_for(INSTRUMENT), W.ist(now).date())
+        # owner (auto-trade answers): ONE trade - the CHECK read gets only the chosen instrument's chain at the chosen
+        # expiry (NIFTY current / SENSEX current / NIFTY next weekly by the real expiry dates and his cut-off)
+        choice = await A.chosen_expiry(s, now, A.parse_auto(raw).expiry_cutoff)
+        data["choice"] = choice
+        if choice is not None and choice[0] != INSTRUMENT:
+            b = await _trade_block(s, user, adapter, vs, choice[0], now, vix, expiry=choice[1])
+            data["trades"].append(b)
+            chains[choice[0]] = b["chain"]
+            return data, chains
+        cd, _ = await D.chain(s, adapter, INSTRUMENT, vs.rule_for(INSTRUMENT), W.ist(now).date(),
+                              expiry=choice[1] if choice is not None else None)
         cd = await D.with_vol(s, adapter, user.tenant_id, INSTRUMENT, cd, candles.get("1d") or [], now, vix)
         chains[INSTRUMENT] = cd
+        data["chain"] = cd
+        data["read_last"] = (cd or {}).get("underlying_ltp") or last
+        if choice is not None:
+            return data, chains
         for t in [x for x in vs.trades if x != INSTRUMENT]:
             try:
                 b = await _trade_block(s, user, adapter, vs, t, now, vix)
@@ -788,8 +805,9 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
             from app.amw_vision import auto as A
             lots = (data.get("settings") or {}).get("lots")
             lines = await A.on_check(s, user, answer=res.get("json"), plan=plan, raw_settings=raw,
-                                     instruments=(INSTRUMENT, *vs.trades), now=now, quotes=adapter, job_key=key,
-                                     lots=int(lots) if isinstance(lots, int) and not isinstance(lots, bool) else None)
+                                     choice=data.get("choice"), now=now, quotes=adapter, job_key=key,
+                                     calc=res.get("mismatch") if isinstance(res.get("mismatch"), dict) else None,
+                                     pattern=pat, lots=int(lots) if isinstance(lots, int) and not isinstance(lots, bool) else None)
             await s.commit()
             for ln in lines:
                 logger.info("vision auto-trade: %s", ln)

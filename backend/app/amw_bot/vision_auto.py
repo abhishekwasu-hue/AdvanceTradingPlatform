@@ -21,7 +21,7 @@ from app.db.models import User
 EVENT = "vision_auto_settings"
 NOT_OWNER = "The vision bot trades the owner's account only."
 KEYS = ("on", "mode", "credit_slippage_pct", "expiry_cutoff", "exit_on_void", "premium_stop_pct", "premium_target_pct",
-        "exit_plan")
+        "exit_plan", "profit_cap_pct")
 
 
 class CardError(Exception):
@@ -70,6 +70,8 @@ def validate(values: Mapping[str, Any]) -> dict[str, Any]:
         clean["exit_plan"] = plan
     if "credit_slippage_pct" in values:
         clean["credit_slippage_pct"] = _number(values, "credit_slippage_pct", 0, 100, optional=False)
+    if "profit_cap_pct" in values:                 # owner: "full exit at % of credit", default 90
+        clean["profit_cap_pct"] = _number(values, "profit_cap_pct", 1, 100, optional=False)
     for k in ("premium_stop_pct", "premium_target_pct"):
         if k in values:
             clean[k] = _number(values, k, 0, 999, optional=True)
@@ -89,7 +91,8 @@ def validate(values: Mapping[str, Any]) -> dict[str, Any]:
 def shown(a: A.AutoSettings) -> dict[str, Any]:
     return {"on": a.on, "mode": a.mode, "credit_slippage_pct": a.credit_slippage_pct,
             "expiry_cutoff": a.expiry_cutoff.strftime("%H:%M"), "exit_on_void": a.exit_on_void,
-            "premium_stop_pct": a.premium_stop_pct, "premium_target_pct": a.premium_target_pct, "exit_plan": a.exit_plan}
+            "premium_stop_pct": a.premium_stop_pct, "premium_target_pct": a.premium_target_pct, "exit_plan": a.exit_plan,
+            "profit_cap_pct": a.profit_cap_pct}
 
 
 async def _row(session: AsyncSession, tenant_id: int) -> dict[str, Any] | None:

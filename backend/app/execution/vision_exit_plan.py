@@ -4,7 +4,8 @@ Plan "T1 half, rest T2" (default): when the underlying reaches T1, half the lots
 none) through the one split function (`trade_split.split_off`) and the one group close (`close_group`, sold legs first); the
 rest's stop moves to cost - it closes when the spread's closing cost returns to its entry net credit. T2 and the SL are the
 group's own chart exits (`structure_exit_reason`), checked first every cycle - so the SL always applies, before and after T1.
-Plan "T2 full" carries no step: the chart exits close everything at T2 or the SL.
+Plan "T2 full": the chart exits close everything at T2 or the SL. Both plans: the owner's profit cap - once the closing cost
+is at or below (100 - cap) % of the entry credit (default cap 90), every remaining lot closes at once.
 
 Only groups whose `group_meta` holds `vision_exit_plan` (written by the vision entry) are touched. Nothing here blocks an
 exit (ADR-0004): it only closes. Every partial / full exit of a vision group is one Telegram line with its P&L.
@@ -50,15 +51,25 @@ def closing_cost(meta: dict, legs: List[TradeRecord], prices: Dict[int, float]) 
 
 
 def action(step: dict, meta: dict, legs: List[TradeRecord], prices: Dict[int, float], underlying: Optional[float]) -> Optional[str]:
-    """Pure: "T1" (the underlying reached T1, not done yet), "COST" (after T1: the closing cost is back at the entry credit),
-    or None."""
+    """Pure: "CAP" (owner profit cap, both plans: the closing cost is at or below (100 - cap) % of the entry credit), "T1"
+    (plan T1_HALF: the underlying reached T1, not done yet), "COST" (after T1: the closing cost is back at the entry
+    credit), or None."""
+    priced = all(l.id in prices for l in legs)
+    cap = step.get("cap_pct")
+    if priced and isinstance(cap, (int, float)) and cap > 0:
+        credit = entry_credit(meta, legs)
+        captured = (credit - closing_cost(meta, legs, prices)) * 100     # % of the credit kept, x credit (no float edge at 90)
+        if credit > 0 and captured >= float(cap) * credit - 1e-9:
+            return "CAP"
+    if step.get("plan") != "T1_HALF" or not isinstance(step.get("t1"), (int, float)):
+        return None
     if not step.get("t1_done"):
-        t1 = step.get("t1")
-        if underlying is None or not isinstance(t1, (int, float)):
+        if underlying is None:
             return None
+        t1 = float(step["t1"])
         hit = underlying >= t1 if step.get("side") == "above" else underlying <= t1
         return "T1" if hit else None
-    if any(l.id not in prices for l in legs):
+    if not priced:
         return None
     return "COST" if closing_cost(meta, legs, prices) >= entry_credit(meta, legs) else None
 
@@ -93,6 +104,12 @@ async def step(session: Any, legs: List[TradeRecord], prices: Dict[int, float], 
     what = action(plan, meta, legs, prices, underlying)
     if what is None:
         return []
+    if what == "CAP":                               # owner profit cap: every remaining lot, whatever T1 / T2 says
+        cap = float(plan["cap_pct"])
+        reason = f"Vision profit cap: {cap:g}% of the entry credit captured"
+        outcomes = await close_group(session, legs, prices, reason, broker=broker, user_id=user_id, underlying_price=underlying)
+        await tell(session, legs, reason, outcomes, head=f"EXIT {cap:g}% credit captured")
+        return outcomes
     if what == "COST":
         reason = "Vision stop at cost (the spread is back at its entry credit after T1)"
         outcomes = await close_group(session, legs, prices, reason, broker=broker, user_id=user_id, underlying_price=underlying)
@@ -123,14 +140,17 @@ async def step(session: Any, legs: List[TradeRecord], prices: Dict[int, float], 
     return outcomes
 
 
-async def tell(session: Any, legs: List[TradeRecord], reason: str, outcomes: list) -> None:
+async def tell(session: Any, legs: List[TradeRecord], reason: str, outcomes: list, head: str | None = None) -> None:
     """One Telegram line for a vision group's partial / full exit, with its P&L. A send problem never stops an exit."""
     if not legs or legs[0].strategy_id != VISION_STRATEGY:
         return
     pnl = [o.pnl for o in outcomes if getattr(o, "closed", False) and o.pnl is not None]
     closed = sum(1 for o in outcomes if getattr(o, "closed", False))
-    line = (f"EXIT vision trade ({reason}): {closed} leg(s) closed" + (f", P&L {sum(pnl):+.2f}" if pnl else "")
-            if outcomes else reason)
+    if head and outcomes:                             # owner wording, e.g. "EXIT 90% credit captured, P&L +x"
+        line = head + (f", P&L {sum(pnl):+.2f}" if pnl else "")
+    else:
+        line = (f"EXIT vision trade ({reason}): {closed} leg(s) closed" + (f", P&L {sum(pnl):+.2f}" if pnl else "")
+                if outcomes else reason)
     try:
         from app.amw_vision.live import _tell
         await _tell(session, int(legs[0].tenant_id), line)

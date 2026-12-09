@@ -85,7 +85,7 @@ export type VisionMode = "PAPER" | "LIVE";
 export type ExitPlan = "T1_HALF" | "T2_FULL";
 export type VisionAuto = {
   on: boolean; mode: VisionMode; credit_slippage_pct: number; expiry_cutoff: string; exit_on_void: boolean;
-  premium_stop_pct: number | null; premium_target_pct: number | null; exit_plan: ExitPlan;
+  premium_stop_pct: number | null; premium_target_pct: number | null; exit_plan: ExitPlan; profit_cap_pct: number;
 };
 export type VisionAutoCard =
   | { available: false; reason: string }
@@ -93,13 +93,14 @@ export type VisionAutoCard =
 
 export type VisionForm = {
   on: boolean; mode: VisionMode; credit_slippage_pct: string; expiry_cutoff: string; exit_on_void: boolean;
-  premium_stop_pct: string; premium_target_pct: string; exit_plan: ExitPlan;
+  premium_stop_pct: string; premium_target_pct: string; exit_plan: ExitPlan; profit_cap_pct: string;
 };
 
 export function visionFormOf(s: VisionAuto): VisionForm {
   return { on: s.on, mode: s.mode, credit_slippage_pct: String(s.credit_slippage_pct), expiry_cutoff: s.expiry_cutoff,
     exit_on_void: s.exit_on_void, premium_stop_pct: s.premium_stop_pct == null ? "" : String(s.premium_stop_pct),
-    premium_target_pct: s.premium_target_pct == null ? "" : String(s.premium_target_pct), exit_plan: s.exit_plan };
+    premium_target_pct: s.premium_target_pct == null ? "" : String(s.premium_target_pct), exit_plan: s.exit_plan,
+    profit_cap_pct: String(s.profit_cap_pct) };
 }
 
 /** Only the changed values; a number field is sent as typed (the server checks it), an empty premium field = off. */

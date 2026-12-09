@@ -152,6 +152,8 @@ export function VisionAutoForm({ card, onSaved }: { card: Extract<VisionAutoCard
         <Switch on={form.exit_on_void} label="Exit when the plan is void" disabled={locked} onChange={(v) => set("exit_on_void", v)} />
       </Row>
       <div className="grid grid-cols-1 gap-space-3 pt-space-3 sm:grid-cols-2">
+        <Num id="profit_cap_pct" label="Full exit at" unit="% of credit" hint="All lots close once this much of the credit is captured (plans A and B)."
+          value={form.profit_cap_pct} onChange={(v) => set("profit_cap_pct", v)} disabled={locked} error={errors.profit_cap_pct} />
         <Num id="credit_slippage_pct" label="Credit slippage" unit="%" hint="No entry when the live credit is this much below the vision's."
           value={form.credit_slippage_pct} onChange={(v) => set("credit_slippage_pct", v)} disabled={locked} error={errors.credit_slippage_pct} />
         <Num id="expiry_cutoff" label="Expiry-day cut-off" unit="IST" hint="After it, the next expiry is used." placeholder="14:00"

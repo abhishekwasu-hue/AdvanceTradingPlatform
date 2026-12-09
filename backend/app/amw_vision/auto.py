@@ -42,6 +42,7 @@ DEFAULT_CUTOFF = time(14, 0)
 DEFAULT_SLIPPAGE_PCT = 20.0
 T1_HALF, T2_FULL = "T1_HALF", "T2_FULL"    # owner AT-Q4: (A) T1 half, rest T2 (DEFAULT); (B) T2 full
 EXIT_PLANS = (T1_HALF, T2_FULL)
+DEFAULT_PROFIT_CAP_PCT = 90.0             # owner: "full exit at % of credit" - all lots close at 90 % of the credit captured
 SETTINGS_TEXT = ("Vision mode PAPER: a CHECK TRADE_NOW is entered automatically. Vision mode LIVE: entered automatically "
                  "only on a plan you APPROVED. Your account \"Ask me first\" setting applies to your other bots, not to "
                  "the vision bot.")
@@ -58,6 +59,7 @@ class AutoSettings:
     premium_stop_pct: float | None = None        # the owner's own premium SL on the credit (% of it); None = off
     premium_target_pct: float | None = None      # the owner's own premium target on the credit; None = off
     exit_plan: str = T1_HALF                     # owner AT-Q4: T1_HALF (default) or T2_FULL
+    profit_cap_pct: float = DEFAULT_PROFIT_CAP_PCT   # owner: all lots close once this % of the entry credit is captured
 
 
 def _opt_pct(x: Any) -> float | None:
@@ -66,6 +68,14 @@ def _opt_pct(x: Any) -> float | None:
     except (TypeError, ValueError):
         return None
     return v if 0 < v < 1000 else None
+
+
+def _cap(x: Any) -> float:
+    try:
+        v = float(x)
+    except (TypeError, ValueError):
+        return DEFAULT_PROFIT_CAP_PCT
+    return v if 0 < v <= 100 else DEFAULT_PROFIT_CAP_PCT
 
 
 def _off(x: Any) -> bool:
@@ -104,7 +114,8 @@ def parse_auto(raw: Any) -> AutoSettings:
                         expiry_cutoff=_cutoff(a.get("expiry_cutoff")) if a.get("expiry_cutoff") else DEFAULT_CUTOFF,
                         premium_stop_pct=_opt_pct(a.get("premium_stop_pct")),
                         premium_target_pct=_opt_pct(a.get("premium_target_pct")),
-                        exit_plan=T2_FULL if str(a.get("exit_plan") or "").strip().upper() == T2_FULL else T1_HALF)
+                        exit_plan=T2_FULL if str(a.get("exit_plan") or "").strip().upper() == T2_FULL else T1_HALF,
+                        profit_cap_pct=_cap(a.get("profit_cap_pct")))
 
 
 # ------------------------------------------------------------------ the expiry choice (operational rule, pure)
@@ -225,11 +236,12 @@ def book_levels(vplan: Mapping[str, Any] | None) -> tuple[float | None, float | 
     return sl, (proj[0] if proj else None), (proj[1] if len(proj) > 1 else None)
 
 
-def book_exits(vplan: Mapping[str, Any] | None, direction: Any, plan: str, k: float = 1.0
-               ) -> tuple[dict[str, dict[str, Any]] | None, dict[str, Any] | None]:
+def book_exits(vplan: Mapping[str, Any] | None, direction: Any, plan: str, k: float = 1.0,
+               cap_pct: float | None = DEFAULT_PROFIT_CAP_PCT) -> tuple[dict[str, dict[str, Any]] | None, dict[str, Any] | None]:
     """Owner AT-Q4: (chart exits, the T1-half step) on the trade instrument (levels x `k`, the SENSEX / NIFTY ratio).
     Both plans: the SL closes all, and the last target closes what is left - T2, or T1 when the plan has no T2 (AT-Q8).
-    Plan T1_HALF with a T2: at T1 half the lots close and the rest's stop moves to cost (`vision_exit_plan`)."""
+    Plan T1_HALF with a T2: at T1 half the lots close and the rest's stop moves to cost (`vision_exit_plan`). Both plans:
+    the profit cap (owner) - all remaining lots close once `cap_pct` % of the entry credit is captured."""
     sides = {"up": ("below", "above"), "down": ("above", "below")}.get(str(direction))
     if sides is None:
         return None, None
@@ -240,8 +252,9 @@ def book_exits(vplan: Mapping[str, Any] | None, direction: Any, plan: str, k: fl
     last = t2 if t2 is not None else t1
     if last is not None:
         out[sides[1]] = {"level": last, "why": "plan T2" if t2 is not None else "plan T1"}
-    step = ({"plan": T1_HALF, "t1": t1, "side": sides[1], "t1_done": False}
-            if plan == T1_HALF and t1 is not None and t2 is not None else None)
+    half = plan == T1_HALF and t1 is not None and t2 is not None
+    step: dict[str, Any] = {"plan": T1_HALF if half else T2_FULL, "t1": t1 if half else None, "side": sides[1], "t1_done": False,
+                            "cap_pct": cap_pct}
     return out or None, step
 
 
@@ -338,7 +351,7 @@ async def place(s: Any, user: Any, *, choice: tuple[str, date], answer: Mapping[
     if not hasattr(structure, "legs"):
         return f"REFUSED {head}: one-leg trades are not vision credit structures"
     ref = str(((answer.get("decision") or {}).get("plan_ref")) or idx)
-    chart, step = book_exits(vplan, direction, a.exit_plan, k=_ratio(vplan, got.levels))
+    chart, step = book_exits(vplan, direction, a.exit_plan, k=_ratio(vplan, got.levels), cap_pct=a.profit_cap_pct)
     signal = Signal(symbol=structure.underlying_symbol, strategy_id=STRATEGY_ID, strategy_name="AMW vision", direction=side,
                     timestamp=now, reasons=[f"Vision CHECK TRADE_NOW, plan {ref}: {row.get('structure')}"])
     result = await execute_structure(

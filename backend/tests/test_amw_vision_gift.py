@@ -81,7 +81,7 @@ def test_the_pre_open_full_gets_gift_and_a_later_full_does_not(monkeypatch):
     assert "gift" not in later
 
 
-def test_an_opening_gap_beyond_a_zone_distal_starts_the_break_read(monkeypatch):
+def test_an_opening_gap_beyond_a_zone_distal_breaks_the_plan_with_a_note_and_no_read(monkeypatch):
     P = _market(monkeypatch, [110.0, 110.0])                     # opens 110; the plan's close 125; demand distal 112
 
     async def go():
@@ -92,5 +92,6 @@ def test_an_opening_gap_beyond_a_zone_distal_starts_the_break_read(monkeypatch):
         async with _session_factory() as s:
             return did, [v for _, v in await S.rows(s, "q:")]
     did, queue = _run(go())
-    assert did == "d" and [(q["mode"], q["break"]["item"]) for q in queue] == [("FULL", "gap:112")]
-    assert P.tg.calls[0][1][2] == "BREAK: demand zone distal 112 (15m) at 110 - re-reading"
+    assert did == "d" and queue == []
+    assert P.tg.calls[0][1][2].endswith("BREAK: demand zone distal 112 (15m) at 110.\nPlan BROKEN. The next FULL read runs at "
+                                        "08:00 IST.")

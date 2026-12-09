@@ -285,11 +285,11 @@ def test_tick_in_market_b_breaks_the_plan_and_starts_a_break_read(monkeypatch):
             return did, await S.current_plan(s), [v for _, v in await S.rows(s, "q:")]
     did, cur, queue = _run(go())
     assert did == "b" and cur["status"] == S.BROKEN and cur["broken"]["kind"] == "invalidation"
-    # owner addendum 3: a break starts an automatic FULL read with the event as input (no button needed)
-    (q,) = queue
-    assert (q["mode"], q["event"], q["break"]["item"], q["break"]["close"]) == ("FULL", "b", "level:invalidation:90", 85.0)
+    # owner 9 Dec: one FULL read a day - a break sends a note and starts no read
+    assert queue == []
     (name, args, kw), = P.tg.calls
-    assert name == "send_note" and args[:2] == ("tok", "111") and args[2] == "BREAK: invalidation 90 at 85 - re-reading"
+    assert name == "send_note" and args[:2] == ("tok", "111")
+    assert args[2].endswith("BREAK: invalidation 90 at 85.\nPlan BROKEN. The next FULL read runs at 08:00 IST.")
 
 
 def test_tick_event_a_queues_one_check_the_close_stores_gift_and_08_00_queues_one_full(monkeypatch):

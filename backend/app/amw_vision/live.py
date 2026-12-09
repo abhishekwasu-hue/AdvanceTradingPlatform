@@ -47,7 +47,7 @@ EST_READ_USD = 1.5
 LABEL_TEST, LABEL = "VISION LIVE TEST", "VISION LIVE"
 TEST_SESSIONS = 3                 # order step 8: the first 3 sessions are labelled "VISION LIVE TEST"
 BUTTONS = {"details": "📋 Details", "approve": "✅ Approve plan", "correct": "✏️ Correct", "reread": "🔄 Re-read now",
-           "vision": "👁 Vision"}
+           "vision": "👁 Vision", "pause": "⏸ Pause bot"}
 
 
 def private() -> SimpleNamespace | None:
@@ -433,10 +433,29 @@ async def _on_break(s: Any, tid: int, plan: dict, ev: dict, now: datetime) -> No
     if not ok:
         return
     await s.commit()
-    if _immediate(ev):
+    if _immediate(ev):                                     # the plan void: the open vision trade exits (auto-trade point 4)
+        await _void_exit(s, tid, break_line(ev)[:-1])
         await _break_read(s, tid, plan, ev, f"{break_line(ev)[:-1]} - re-reading", now)
     else:
         await _break_note(s, tid, plan, ev, now)
+
+
+async def _void_exit(s: Any, tid: int, why: str, new_plan: dict | None = None) -> None:
+    """Auto-trade point 4: the plan void (BROKEN, or a new plan against the trade) closes the open vision trade when the
+    owner setting `exit_on_void` is ON; the result is one Telegram line. A failure here never stops the watcher."""
+    from app.amw_a1.chart import stored_settings
+    from app.amw_vision import auto as A
+    try:
+        who = await owner(s)
+        if who is None or who[0] != tid:
+            return
+        line = await A.exit_on_void(s, who[1], await stored_settings(s, tid) or {}, why, new_plan=new_plan)
+    except Exception:  # noqa: BLE001 - the position monitor keeps the trade's own exits
+        logger.exception("vision auto-trade: exit on void failed")
+        return
+    if line:
+        logger.info("vision auto-trade: %s", line)
+        await _tell(s, tid, line)
 
 
 def _breaks(day: dict) -> int:
@@ -790,6 +809,7 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
             await s.commit()
             await send(P.tg.send_read, token, chat, res, mode=mode, plan_status=S.NOT_REVIEWED, cost_line=cost_line,
                        label=lab, keyboard=kb)
+            await _void_exit(s, tid, f"new {mode} plan against the trade", new_plan=res["json"])
         else:
             if pat is not None:                            # addendum 7: per pattern event, the CHECK answer
                 act = ((res.get("json") or {}).get("decision") or {}).get("action") if isinstance(res.get("json"), dict) else None
@@ -811,7 +831,9 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
             await s.commit()
             for ln in lines:
                 logger.info("vision auto-trade: %s", ln)
-                await send(P.tg.send_note, token, chat, ln)
+                pk = await keyboard(s, tid, plan["id"], chat, ("pause",), now) if ln.startswith("ENTRY placed") else None
+                await s.commit()
+                await send(P.tg.send_note, token, chat, ln, keyboard=pk)
         if job.get("then_total"):
             await total_line(s, P, token, chat, today, ls)
         return "done"
@@ -820,8 +842,20 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
 async def total_line(s: Any, P: SimpleNamespace, token: str, chat: str, today: Any, ls: S.LiveSettings) -> None:
     """The one daily cost total line, after the close."""
     d = await S.day(s, today)
-    await send(P.tg.send_note, token, chat, f"Vision today: {d['reads']} reads, total ${d['cost']:.2f} · "
-                                            f"{S.caps_line(d['used'], S.shown_caps(ls))}")
+    text = f"Vision today: {d['reads']} reads, total ${d['cost']:.2f} · {S.caps_line(d['used'], S.shown_caps(ls))}"
+    who = await owner(s)
+    if who is not None:                                    # auto-trade: the day's vision trades + the track record
+        from app.amw_vision import auto as A
+        try:
+            await A.track_closed(s, who[0])
+            await s.commit()
+            got = await A.day_summary(s, who[0], today)
+        except Exception:  # noqa: BLE001 - the cost line still goes
+            logger.exception("vision auto-trade: day summary failed")
+            got = None
+        if got:
+            text += "\n" + got
+    await send(P.tg.send_note, token, chat, text)
 
 
 async def drain(session_factory: Callable) -> int:

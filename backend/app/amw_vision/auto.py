@@ -53,6 +53,16 @@ class AutoSettings:
     exit_on_void: bool = True                    # the order point 4, default ON (the exits come in the next step)
     credit_slippage_pct: float = DEFAULT_SLIPPAGE_PCT
     expiry_cutoff: time = DEFAULT_CUTOFF
+    premium_stop_pct: float | None = None        # the owner's own premium SL on the credit (% of it); None = off
+    premium_target_pct: float | None = None      # the owner's own premium target on the credit; None = off
+
+
+def _opt_pct(x: Any) -> float | None:
+    try:
+        v = float(x)
+    except (TypeError, ValueError):
+        return None
+    return v if 0 < v < 1000 else None
 
 
 def _off(x: Any) -> bool:
@@ -88,7 +98,9 @@ def parse_auto(raw: Any) -> AutoSettings:
     return AutoSettings(on=_flag(a, "on"), mode=mode, live_needs_approved_plan=_flag(a, "live_needs_approved_plan"),
                         exit_on_void=_flag(a, "exit_on_void"),
                         credit_slippage_pct=_pct(a.get("credit_slippage_pct", DEFAULT_SLIPPAGE_PCT)),
-                        expiry_cutoff=_cutoff(a.get("expiry_cutoff")) if a.get("expiry_cutoff") else DEFAULT_CUTOFF)
+                        expiry_cutoff=_cutoff(a.get("expiry_cutoff")) if a.get("expiry_cutoff") else DEFAULT_CUTOFF,
+                        premium_stop_pct=_opt_pct(a.get("premium_stop_pct")),
+                        premium_target_pct=_opt_pct(a.get("premium_target_pct")))
 
 
 # ------------------------------------------------------------------ the expiry choice (operational rule, pure)
@@ -283,7 +295,7 @@ async def place(s: Any, user: Any, *, choice: tuple[str, date], answer: Mapping[
     result = await execute_structure(
         s, user, mode=a.mode,                     # the vision bot's OWN mode - never the account LIVE switch
         strategy_id=STRATEGY_ID, signal=signal, structure=structure, rules=O.structure_rules(max_lots=lots),
-        target_credit_pct=None, stop_credit_pct=None, idempotency_key=f"vision:{plan.get('id')}:{ref}",
+        target_credit_pct=a.premium_target_pct, stop_credit_pct=a.premium_stop_pct, idempotency_key=f"vision:{plan.get('id')}:{ref}",
         broker=None, quote_broker=quotes, origin=ORIGIN_VISION, chart_exits=exits_of(got.levels, direction))
     if not result.executed:
         return f"REFUSED {head}: " + ("; ".join(result.reasons) or "the structure was refused")
@@ -318,6 +330,117 @@ async def on_check(s: Any, user: Any, *, answer: Any, plan: Mapping[str, Any] | 
         return [f"REFUSED vision trade {choice[0]} ({a.mode}): {type(exc).__name__}"]
 
 
-__all__ = ["AutoSettings", "LIVE", "PAPER", "SETTINGS_TEXT", "STRATEGY_ID", "check_refusal", "choose_expiry",
+# ------------------------------------------------------------------ exits, pause, summary, track record
+PAUSE_REASON = "Vision bot paused by the owner (Telegram)"
+
+
+async def open_legs(s: Any, tenant_id: int) -> list:
+    from sqlalchemy import select
+
+    from app.db.models import TradeRecord
+    return list(await s.scalars(select(TradeRecord).where(TradeRecord.tenant_id == tenant_id, TradeRecord.strategy_id == STRATEGY_ID,
+                                                          TradeRecord.exit_time.is_(None)).order_by(TradeRecord.id)))
+
+
+def voids(open_direction: str | None, new_plan: Mapping[str, Any] | None) -> bool:
+    """A new FULL / REVISE / LOCAL plan voids the open trade when its first plan's side is against the trade's direction
+    (OPEN_QUESTIONS AT-Q7). No side in the new plan = not void."""
+    plans = [p for p in (((new_plan or {}).get("q") or {}).get("plans") or []) if isinstance(p, Mapping)]
+    side = str((plans[0] if plans else {}).get("side") or "").lower()
+    want = {"LONG": "buy", "SHORT": "sell"}.get(str(open_direction or "").upper())
+    return bool(side in ("buy", "sell") and want and side != want)
+
+
+async def exit_on_void(s: Any, user: Any, raw_settings: Any, why: str, *, new_plan: Mapping[str, Any] | None = None) -> str | None:
+    """Owner order point 4: the plan void -> the open vision trade closes whole ("Exit now": sold legs first,
+    `close_group`), when the owner setting `exit_on_void` is ON. `new_plan` given: only when that plan is against the
+    trade's direction (`voids`, on the underlying direction). Returns the Telegram line, or None when nothing was open /
+    to do. Exits are never blocked (ADR-0004): no kill switch stops this. LIVE: Phase 0 places no broker exit order -
+    the line says so and the position monitor keeps its exits."""
+    a = parse_auto(raw_settings)
+    legs = await open_legs(s, int(user.tenant_id))
+    if not legs or not a.exit_on_void:
+        return None
+    if new_plan is not None and not voids(legs[0].underlying_direction, new_plan):
+        return None
+    from app.execution.approval import exit_now
+    try:
+        out = await exit_now(s, legs[0], user, via="vision")
+    except Exception as exc:                      # LIVE in Phase 0, or a close error: say it, the monitor keeps watching
+        return f"EXIT vision trade FAILED ({why}): {exc} - the position monitor keeps its exits"
+    await s.commit()
+    closed = sum(1 for o in out if o.closed)
+    status = "CLOSED" if closed == len(out) else ("PARTIAL" if closed else "NOT CLOSED")
+    pnl = await group_pnl(s, int(user.tenant_id), legs[0].leg_group_id)
+    return f"EXIT vision trade ({why}): {status}" + (f", P&L {pnl:+.2f}" if pnl is not None else "")
+
+
+async def group_pnl(s: Any, tenant_id: int, group: str | None) -> float | None:
+    from sqlalchemy import select
+
+    from app.db.models import TradeRecord
+    if not group:
+        return None
+    rows = list(await s.scalars(select(TradeRecord).where(TradeRecord.tenant_id == tenant_id, TradeRecord.leg_group_id == group)))
+    vals = [r.pnl for r in rows if r.pnl is not None]
+    return round(sum(vals), 2) if rows and len(vals) == len(rows) else None
+
+
+async def pause(s: Any, user: Any) -> str:
+    """[Pause bot]: the vision strategy's kill switch - no new vision entry; open positions keep their exits. A pause never
+    needs the authenticator; resuming is in the web app (Kill switch)."""
+    from app.core.enums import KillSwitchScope
+    from app.kill_switch.checks import engage
+    await engage(s, KillSwitchScope.STRATEGY, int(user.tenant_id), user, PAUSE_REASON, strategy_id=STRATEGY_ID)
+    return "Vision bot paused: no new vision entries. Open positions keep their exits. Resume in the web app (Kill switch)."
+
+
+async def day_summary(s: Any, tenant_id: int, d: date) -> str | None:
+    """The day's vision trades for the daily line: entries, closed P&L, open positions (None when no vision trade)."""
+    from sqlalchemy import select
+
+    from app.amw_vision.watcher import ist
+    from app.db.models import TradeRecord
+    rows = list(await s.scalars(select(TradeRecord).where(TradeRecord.tenant_id == tenant_id, TradeRecord.strategy_id == STRATEGY_ID)))
+    today = [r for r in rows if r.entry_time is not None and ist(r.entry_time).date() == d]
+    closed = [r for r in rows if r.exit_time is not None and ist(r.exit_time).date() == d and r.pnl is not None]
+    still = {r.leg_group_id or r.id for r in rows if r.exit_time is None}
+    if not today and not closed and not still:
+        return None
+    entries = len({r.leg_group_id or r.id for r in today})
+    mode = (today or rows)[0].mode
+    return (f"Vision trades today ({mode}): {entries} entered · closed P&L {sum(r.pnl for r in closed):+.2f} · "
+            f"{len(still)} open")
+
+
+async def track_closed(s: Any, tenant_id: int) -> int:
+    """Order 16 A4 / auto-trade point 6: every closed vision trade (all its legs closed) goes into the track record with
+    its real result (PAPER / LIVE). Idempotent (key "auto:<group>"). Returns how many were written."""
+    from sqlalchemy import select
+
+    from app.amw_vision import supply as D
+    from app.db.models import TradeRecord
+    rows = list(await s.scalars(select(TradeRecord).where(TradeRecord.tenant_id == tenant_id, TradeRecord.strategy_id == STRATEGY_ID)))
+    groups: dict[str, list] = {}
+    for r in rows:
+        groups.setdefault(r.leg_group_id or str(r.id), []).append(r)
+    have = {str(x.get("key")) for x in await D.track_items(s, READ)}
+    n = 0
+    for g, legs in groups.items():
+        key = f"auto:{g}"
+        if key in have or any(r.exit_time is None or r.pnl is None for r in legs):
+            continue
+        pnl = round(sum(r.pnl for r in legs), 2)
+        await D.save_item(s, key, {"key": key, "instrument": READ, "kind": "auto_trade", "mode": legs[0].mode,
+                                   "legs": [r.symbol for r in legs], "entry": min(r.entry_time for r in legs),
+                                   "exit": max(r.exit_time for r in legs), "pnl": pnl, "option_pnl": pnl,
+                                   "outcome": "WIN" if pnl > 0 else ("LOSS" if pnl < 0 else "FLAT"),
+                                   "exit_reason": legs[0].exit_reason})
+        n += 1
+    return n
+
+
+__all__ = ["PAUSE_REASON", "day_summary", "exit_on_void", "group_pnl", "open_legs", "pause", "track_closed", "voids",
+           "AutoSettings", "LIVE", "PAPER", "SETTINGS_TEXT", "STRATEGY_ID", "check_refusal", "choose_expiry",
            "chosen_expiry", "credit_refusal", "exits_of", "mode_refusal", "on_check", "parse_auto", "place", "timing",
            "trade_now", "vision_credit"]

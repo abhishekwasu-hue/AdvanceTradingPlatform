@@ -503,7 +503,10 @@ def test_no_held_back_count_when_every_held_back_symbol_was_refused(monkeypatch)
 
     async def nothing_stored(*a, **kw):
         return None
+    async def no_token_now(*a, **kw):
+        return -1
     monkeypatch.setattr(api_budget, "take", no_token)
+    monkeypatch.setattr(api_budget, "_attempt", no_token_now)   # the shared fill's own try too - not the test order
     monkeypatch.setattr(stored_history, "stored_universe", nothing_stored)
     tier: dict[str, Any] = {}
     universe, problems, _ = _run(routes.fetch_frames(None, 1, ["NHLIVE", "NHREF"], "NSE", "15m", {"15m": 20}, user_id=1, tier_out=tier))

@@ -41,6 +41,9 @@ CREDIT_STRUCTURES = ("Bull Put Spread", "Bear Call Spread", "Iron Condor", "Iron
 AUTO_KEY = "auto"
 DEFAULT_CUTOFF = time(14, 0)
 DEFAULT_SLIPPAGE_PCT = 20.0
+T1_HALF, T2_FULL = "T1_HALF", "T2_FULL"    # owner AT-Q4: (A) T1 half, rest T2 (DEFAULT); (B) T2 full
+EXIT_PLANS = (T1_HALF, T2_FULL)
+DEFAULT_PROFIT_CAP_PCT = 90.0             # owner: "full exit at % of credit" - all lots close at 90 % of the credit captured
 SETTINGS_TEXT = ("Vision mode PAPER: a CHECK TRADE_NOW is entered automatically. Vision mode LIVE: entered automatically "
                  "only on a plan you APPROVED. Your account \"Ask me first\" setting applies to your other bots, not to "
                  "the vision bot.")
@@ -56,6 +59,8 @@ class AutoSettings:
     expiry_cutoff: time = DEFAULT_CUTOFF
     premium_stop_pct: float | None = None        # the owner's own premium SL on the credit (% of it); None = off
     premium_target_pct: float | None = None      # the owner's own premium target on the credit; None = off
+    exit_plan: str = T1_HALF                     # owner AT-Q4: T1_HALF (default) or T2_FULL
+    profit_cap_pct: float = DEFAULT_PROFIT_CAP_PCT   # owner: all lots close once this % of the entry credit is captured
 
 
 def _opt_pct(x: Any) -> float | None:
@@ -64,6 +69,14 @@ def _opt_pct(x: Any) -> float | None:
     except (TypeError, ValueError):
         return None
     return v if 0 < v < 1000 else None
+
+
+def _cap(x: Any) -> float:
+    try:
+        v = float(x)
+    except (TypeError, ValueError):
+        return DEFAULT_PROFIT_CAP_PCT
+    return v if 0 < v <= 100 else DEFAULT_PROFIT_CAP_PCT
 
 
 def _off(x: Any) -> bool:
@@ -101,7 +114,9 @@ def parse_auto(raw: Any) -> AutoSettings:
                         credit_slippage_pct=_pct(a.get("credit_slippage_pct", DEFAULT_SLIPPAGE_PCT)),
                         expiry_cutoff=_cutoff(a.get("expiry_cutoff")) if a.get("expiry_cutoff") else DEFAULT_CUTOFF,
                         premium_stop_pct=_opt_pct(a.get("premium_stop_pct")),
-                        premium_target_pct=_opt_pct(a.get("premium_target_pct")))
+                        premium_target_pct=_opt_pct(a.get("premium_target_pct")),
+                        exit_plan=T2_FULL if str(a.get("exit_plan") or "").strip().upper() == T2_FULL else T1_HALF,
+                        profit_cap_pct=_cap(a.get("profit_cap_pct")))
 
 
 # ------------------------------------------------------------------ the expiry choice (operational rule, pure)
@@ -198,7 +213,8 @@ def check_refusal(cross: Mapping[str, Any], result: Mapping[str, Any], *, calc_l
 
 def exits_of(levels: Any, direction: Any) -> dict[str, dict[str, Any]] | None:
     """The plan's SL (invalidation) and T1 (first projection) on the underlying (scaled for SENSEX), as the position
-    monitor's chart exits. Information for the monitor; exits are never blocked."""
+    monitor's chart exits. Information for the monitor; exits are never blocked. (Kept for the read levels; the entry
+    uses `book_exits`, owner AT-Q4.)"""
     sides = {"up": ("below", "above"), "down": ("above", "below")}.get(str(direction))
     if sides is None:
         return None
@@ -208,6 +224,51 @@ def exits_of(levels: Any, direction: Any) -> dict[str, dict[str, Any]] | None:
         if isinstance(v, (int, float)) and not isinstance(v, bool):
             out[side] = {"level": float(v), "why": why}
     return out or None
+
+
+def book_levels(vplan: Mapping[str, Any] | None) -> tuple[float | None, float | None, float | None]:
+    """(SL, T1, T2) of the vision plan as the model wrote them on the read instrument (prompt section 8b / 8e): SL = the
+    plan's stop ("stop" / "sl" / "stop_loss" - the REZ SL when there is a REZ), else its invalidation; T1 / T2 = its first
+    two book projections, nearest first."""
+    from app.option_fit.vision import price_of
+    p = vplan or {}
+    sl = next((x for x in (price_of(p.get(k)) for k in ("stop", "sl", "stop_loss", "invalidation")) if x is not None), None)
+    proj = [x for x in (price_of(v) for v in (p.get("projections") or [])) if x is not None]
+    return sl, (proj[0] if proj else None), (proj[1] if len(proj) > 1 else None)
+
+
+def book_exits(vplan: Mapping[str, Any] | None, direction: Any, plan: str, k: float = 1.0,
+               cap_pct: float | None = DEFAULT_PROFIT_CAP_PCT) -> tuple[dict[str, dict[str, Any]] | None, dict[str, Any] | None]:
+    """Owner AT-Q4: (chart exits, the T1-half step) on the trade instrument (levels x `k`, the SENSEX / NIFTY ratio).
+    Both plans: the SL closes all, and the last target closes what is left - T2, or T1 when the plan has no T2 (AT-Q8).
+    Plan T1_HALF with a T2: at T1 half the lots close and the rest's stop moves to cost (`vision_exit_plan`). Both plans:
+    the profit cap (owner) - all remaining lots close once `cap_pct` % of the entry credit is captured."""
+    sides = {"up": ("below", "above"), "down": ("above", "below")}.get(str(direction))
+    if sides is None:
+        return None, None
+    sl, t1, t2 = (None if x is None else round(x * k, 2) for x in book_levels(vplan))
+    out: dict[str, dict[str, Any]] = {}
+    if sl is not None:
+        out[sides[0]] = {"level": sl, "why": "plan SL"}
+    last = t2 if t2 is not None else t1
+    if last is not None:
+        out[sides[1]] = {"level": last, "why": "plan T2" if t2 is not None else "plan T1"}
+    half = plan == T1_HALF and t1 is not None and t2 is not None
+    step: dict[str, Any] = {"plan": T1_HALF if half else T2_FULL, "t1": t1 if half else None, "side": sides[1], "t1_done": False,
+                            "cap_pct": cap_pct}
+    return out or None, step
+
+
+def _ratio(vplan: Mapping[str, Any] | None, trade: Any) -> float:
+    """Trade-instrument level per read-instrument level: the plan's own invalidation / first projection against the same
+    level option_fit mapped for the trade instrument (1 for NIFTY; the LTP ratio for SENSEX)."""
+    from app.option_fit.vision import price_of
+    p = vplan or {}
+    for raw, name in ((p.get("invalidation"), "invalidation"), (p.get("projections"), "projection")):
+        a, b = price_of(raw), getattr(trade, name, None)
+        if a and isinstance(b, (int, float)) and not isinstance(b, bool):
+            return float(b) / float(a)
+    return 1.0
 
 
 def timing(bar: Any, answered: datetime, filled: datetime, minutes: int = 5) -> dict[str, float] | None:
@@ -291,13 +352,14 @@ async def place(s: Any, user: Any, *, choice: tuple[str, date], answer: Mapping[
     if not hasattr(structure, "legs"):
         return f"REFUSED {head}: one-leg trades are not vision credit structures"
     ref = str(((answer.get("decision") or {}).get("plan_ref")) or idx)
+    chart, step = book_exits(vplan, direction, a.exit_plan, k=_ratio(vplan, got.levels), cap_pct=a.profit_cap_pct)
     signal = Signal(symbol=structure.underlying_symbol, strategy_id=STRATEGY_ID, strategy_name="AMW vision", direction=side,
                     timestamp=now, reasons=[f"Vision CHECK TRADE_NOW, plan {ref}: {row.get('structure')}"])
     result = await execute_structure(
         s, user, mode=a.mode,                     # the vision bot's OWN mode - never the account LIVE switch
         strategy_id=STRATEGY_ID, signal=signal, structure=structure, rules=O.structure_rules(max_lots=lots),
         target_credit_pct=a.premium_target_pct, stop_credit_pct=a.premium_stop_pct, idempotency_key=f"vision:{plan.get('id')}:{ref}",
-        broker=None, quote_broker=quotes, origin=ORIGIN_VISION, chart_exits=exits_of(got.levels, direction))
+        broker=None, quote_broker=quotes, origin=ORIGIN_VISION, chart_exits=chart, exit_plan=step)
     if not result.executed:
         return f"REFUSED {head}: " + ("; ".join(result.reasons) or "the structure was refused")
     filled = datetime.now(now.tzinfo) if now.tzinfo else now
@@ -441,7 +503,7 @@ async def track_closed(s: Any, tenant_id: int) -> int:
     return n
 
 
-__all__ = ["PAUSE_REASON", "day_summary", "exit_on_void", "group_pnl", "open_legs", "pause", "track_closed", "voids",
+__all__ = ["EXIT_PLANS", "T1_HALF", "T2_FULL", "book_exits", "book_levels", "PAUSE_REASON", "day_summary", "exit_on_void", "group_pnl", "open_legs", "pause", "track_closed", "voids",
            "AutoSettings", "LIVE", "PAPER", "SETTINGS_TEXT", "STRATEGY_ID", "check_refusal", "choose_expiry",
            "chosen_expiry", "credit_refusal", "exits_of", "mode_refusal", "on_check", "parse_auto", "place", "timing",
            "trade_now", "vision_credit"]

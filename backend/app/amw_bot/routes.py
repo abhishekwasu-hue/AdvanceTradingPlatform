@@ -4,6 +4,8 @@
                                    their outcome, its PAPER positions / trades. Only the caller's own organisation.
 * `PUT /api/amw-a1-bot/settings` - the organisation's OWNER (or a platform admin, in his own organisation): stores the bot
                                    settings (validated on the server; LIVE refused while LIVE is not open for it).
+* `GET / PUT /api/amw-a1-bot/vision-auto` - the platform owner only: the vision bot's own auto-trade settings (Vision mode
+                                   PAPER / LIVE - LIVE only with a fresh authenticator check - slippage, cut-off, exits).
 
 Nothing here places, changes or exits an order.
 """
@@ -16,7 +18,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.amw_bot import page
-from app.auth.dependencies import get_current_user, require_role
+from app.amw_bot import vision_auto as VA
+from app.auth.dependencies import current_session_id, get_current_user, require_role
 from app.core.enums import UserRole
 from app.db.models import User
 from app.db.session import get_session
@@ -52,3 +55,20 @@ async def put_bot_settings(body: BotSettingsBody, user: User = Depends(require_b
         detail: Any = {"message": exc.message, "field": exc.field} if exc.field else exc.message
         raise HTTPException(status_code=exc.status, detail=detail) from exc
     return await page.read(session, user)
+
+
+@router.get("/vision-auto", dependencies=[Depends(_require_page)])
+async def get_vision_auto(user: User = Depends(get_current_user), session: AsyncSession = Depends(get_session)) -> dict:
+    return await VA.read(session, user)
+
+
+@router.put("/vision-auto", dependencies=[Depends(_require_page)])
+async def put_vision_auto(body: BotSettingsBody, user: User = Depends(require_bot_owner),
+                          session_id: int | None = Depends(current_session_id),
+                          session: AsyncSession = Depends(get_session)) -> dict:
+    try:
+        await VA.save(session, user, body.values, session_id)
+    except VA.CardError as exc:
+        detail: Any = {"message": exc.message, "field": exc.field} if exc.field else exc.message
+        raise HTTPException(status_code=exc.status, detail=detail) from exc
+    return await VA.read(session, user)

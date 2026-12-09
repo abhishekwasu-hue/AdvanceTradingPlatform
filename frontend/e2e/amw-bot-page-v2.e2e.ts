@@ -49,7 +49,7 @@ const PAGE = {
 const CLOSED = { ...PAGE, available: false, signals: [], trades: [], can_edit: false, live_refusal: null,
   status: { ...PAGE.status, state: "unavailable", reason: "The AMW A1 bot is not open for your organisation.", needs: [], symbols: [], bot_on: null } };
 
-async function open(page: Page, o: { theme?: Theme; answer?: unknown; path?: string } = {}) {
+async function open(page: Page, o: { theme?: Theme; answer?: unknown; path?: string; extra?: (p: Page) => Promise<void> } = {}) {
   const saved: unknown[] = [];
   await page.clock.install({ time: new Date(NOW) });
   await page.addInitScript((t) => {
@@ -61,6 +61,7 @@ async function open(page: Page, o: { theme?: Theme; answer?: unknown; path?: str
   }, o.theme ?? "light");
   await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
   await mockApi(page, { features: { ui_v2: true, amw_a1_bot: true }, brokers: [] });
+  if (o.extra) await o.extra(page);                    // after the shared mock: the later route wins
   let answer = o.answer ?? PAGE;
   await page.route(/\/api(?:\/v1)?\/amw-a1-bot(\/settings)?$/, async (r) => {
     if (r.request().method() === "PUT") {
@@ -174,5 +175,80 @@ test.describe("AMW A1 bot page: exit at the reading's levels (390)", () => {
   test("hidden for a future", async ({ page }) => {
     await open(page, { answer: { ...PAGE, settings: { ...PAGE.settings, instrument: "FUTURE" } } });
     await expect(page.locator("[data-field='chart_exit']")).toHaveCount(0);
+  });
+});
+
+// Vision auto-trade settings card (AT-Q6): the platform owner only; Vision mode is its own setting, never the account LIVE
+// switch; Live asks for the authenticator code. Proof only (no new baseline): AMW_BOT_PROOF_DIR gets vision-<size>.png.
+const VISION = {
+  available: true, can_edit: true, account_live_on: true,
+  rule: "Vision mode PAPER: a CHECK TRADE_NOW is entered automatically. Vision mode LIVE: entered automatically only on a plan you APPROVED. Your account \"Ask me first\" setting applies to your other bots, not to the vision bot.",
+  settings: { on: true, mode: "PAPER", credit_slippage_pct: 20, expiry_cutoff: "14:00", exit_on_void: true, premium_stop_pct: null, premium_target_pct: null, exit_plan: "T1_HALF", profit_cap_pct: 90 },
+};
+
+function vision(live403: boolean) {
+  const puts: unknown[] = [];
+  const extra = (page: Page) => page.route(/\/api(?:\/v1)?\/amw-a1-bot\/vision-auto$/, async (r) => {
+    if (r.request().method() === "PUT") {
+      puts.push(r.request().postDataJSON());
+      if (live403) return r.fulfill({ status: 403, json: { detail: "Vision mode LIVE needs a fresh two-factor check (the last one was more than 30 minutes ago)" } });
+      const v = (r.request().postDataJSON() as { values: Record<string, unknown> }).values;
+      return r.fulfill({ json: { ...VISION, settings: { ...VISION.settings, ...v } } });
+    }
+    return r.fulfill({ json: VISION });
+  });
+  return { puts, extra };
+}
+
+for (const size of SIZES) {
+  test.describe(`Vision auto-trade card ${size.name}`, () => {
+    test.use({ viewport: { width: size.width, height: size.height }, isMobile: size.mobile, hasTouch: size.mobile, deviceScaleFactor: 1 });
+
+    test("Vision mode, the account switch not used, the rule text, his settings", async ({ page }) => {
+      await open(page, { extra: vision(false).extra });
+      const card = page.locator("[data-card='amw-vision-auto']");
+      await expect(card).toBeVisible();
+      await expect(card.locator("[data-stat='vision-mode']")).toContainText(/paper/i);
+      await expect(card.locator("[data-stat='account-live']")).toContainText("On");
+      await expect(card.locator("[data-stat='account-live']")).toContainText("not used here");
+      await expect(card.locator("[data-rule]")).toContainText("Ask me first");
+      await expect(card.locator("#va-credit_slippage_pct")).toHaveValue("20");
+      await expect(card.locator("#va-premium_stop_pct")).toHaveValue("");
+      await expect(card.locator("#va-profit_cap_pct")).toHaveValue("90");
+      await noSideways(page);
+      if (size.mobile) await expectPhoneLayout(page);
+      await card.scrollIntoViewIfNeeded();
+      const dir = process.env.AMW_BOT_PROOF_DIR;
+      if (dir) await card.screenshot({ path: `${dir}/vision-${size.name}.png` });
+    });
+  });
+}
+
+test.describe("Vision auto-trade card 1440: actions", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("one change sends one value", async ({ page }) => {
+    const { puts, extra } = vision(false);
+    await open(page, { extra });
+    const card = page.locator("[data-card='amw-vision-auto']");
+    await card.locator("#va-credit_slippage_pct").fill("15");
+    await card.locator("[data-save-vision]").click();
+    await expect.poll(() => puts.length).toBe(1);
+    expect(puts[0]).toEqual({ values: { credit_slippage_pct: "15" } });
+    await expect(card.getByRole("status")).toHaveText("Saved.");
+  });
+
+  test("Vision mode Live asks for the authenticator code", async ({ page }) => {
+    const { puts, extra } = vision(true);
+    await open(page, { extra });
+    const card = page.locator("[data-card='amw-vision-auto']");
+    await card.getByRole("radio", { name: "Live" }).click();
+    await card.locator("[data-save-vision]").click();
+    await expect.poll(() => puts.length).toBe(1);
+    expect(puts[0]).toEqual({ values: { mode: "LIVE" } });
+    await expect(card.getByRole("textbox", { name: "authenticator code" })).toBeVisible();
+    await card.scrollIntoViewIfNeeded();
+    const dir = process.env.AMW_BOT_PROOF_DIR;
+    if (dir) await card.screenshot({ path: `${dir}/vision-live-code-1440.png` });
   });
 });

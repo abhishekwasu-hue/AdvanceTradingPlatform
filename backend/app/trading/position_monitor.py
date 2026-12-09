@@ -1183,7 +1183,8 @@ def chart_exit_reason(meta: dict, underlying_price: float | None) -> str | None:
     `chart_exit` switch was on at the approval. Any structure kind, debit ones included."""
     if underlying_price is None:
         return None
-    words = {"invalidation": "Reading's invalidation", "projection": "Reading's first projection"}
+    words = {"invalidation": "Reading's invalidation", "projection": "Reading's first projection",
+             "plan SL": "Vision plan SL", "plan T1": "Vision plan T1", "plan T2": "Vision plan T2"}
     for side, below in (("below", True), ("above", False)):
         level = (meta.get("chart_exits") or {}).get(side) or {}
         value = level.get("level")
@@ -1217,9 +1218,15 @@ async def _monitor_group(
         # emergency exit, the square-off, "Close the filled legs") - ADR-0004.
         return []
     reason = group_exit(legs, prices, underlying_price)
+    from app.execution import vision_exit_plan
     if reason is None:
+        # Vision auto-trade AT-Q4: the T1 half / the stop at cost (only groups the vision entry marked); SL / T2 came first.
+        if vision_exit_plan.plan_of(legs) is not None:
+            return await vision_exit_plan.step(session, legs, prices, underlying_price, broker=broker, user_id=user_id)
         return []
-    return await close_group(session, legs, prices, reason, broker=broker, user_id=user_id, underlying_price=underlying_price)
+    outcomes = await close_group(session, legs, prices, reason, broker=broker, user_id=user_id, underlying_price=underlying_price)
+    await vision_exit_plan.tell(session, legs, reason, outcomes)          # vision groups only: one Telegram line with P&L
+    return outcomes
 
 
 async def close_group(

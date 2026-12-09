@@ -241,7 +241,7 @@ async def compute(session: AsyncSession, tenant_id: int, symbol: str, now: datet
     vs = D.parse_vision(raw)
     if sym != READ_INSTRUMENT and sym not in vs.trades:
         return "symbol"
-    stored_at = now
+    stored_at: datetime | None = now
     if answer is None:
         answer, stored_at = await latest_answer(session, tenant_id)
     if answer is None:

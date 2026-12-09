@@ -10,13 +10,14 @@ Owner order: trade-data `handover/amw_ew/ATP_PRIORITY_vision_live_first.md`. Cod
 
 | When | What |
 |---|---|
-| Once after the close of a trading day | FULL read (NIFTY; 1D / 1h / 15m / 5m, no chain) -> album + Marathi report + [Approve plan] [Correct]; then one line with the day's total cost |
+| Once after the close of a trading day | FULL read (NIFTY; 1D / 1h / 15m / 5m, no chain) -> message 1 = the chart album (one line under each chart: decision · area · SL · T1); message 2 = the Marathi card (<= 10 lines) + one short mode / plan / cost line + [Details] [Approve plan] [Correct] (owner fix 1, prompt v1.8); then one line with the day's total cost |
 | Market hours, every minute | Watcher on the current plan (approved or not reviewed): a / c -> CHECK read; b / d -> plan BROKEN + note with [Re-read now] |
+| [Details] | The plan's details tables (readings, time, what the chart does not show) |
 | [Approve plan] | Plan APPROVED (optional - without it the plan runs as NOT REVIEWED) |
 | [Correct] | The next text or photo (caption optional) within 30 min = the correction -> REVISE read; voice -> "Voice is not set up yet" |
 | [Re-read now] | FULL read |
 | [Vision] or `/vision` | CHECK read (event e) |
-| Every read | Daily caps checked first (FULL 1, REVISE 3, CHECK 4; button reads count); every message shows its cost |
+| Every read | Daily caps checked first (FULL 1, REVISE 3, CHECK 4; button reads count; ON by default, owner 9 Dec); every message shows its cost; the own-key spend cap never stops a vision read (the caps are the limit; spend is metered) |
 
 Events: a = the price enters a plan area; b = a closed 15m bar beyond the invalidation / deciding level; c = the first
 projection reached; d = the open gaps beyond a plan level. Each once per plan. No automatic FULL read intraday.
@@ -42,6 +43,6 @@ Then, when it has finished: `tail -n 15 /tmp/atp-deploy.log` (look for `vision p
 After the deploy, in the app (the script never changes a flag): Admin -> Controls -> `amw_vision`: keep "everyone" OFF
 and add ONLY your own organisation. Telegram goes only to your own chat. To stop: remove your organisation again.
 
-Settings (optional; defaults shown), in the AMW A1 runner settings' `vision` block: `caps_on` false (owner 8 Dec: no
-caps while the pipeline is tested; reads are counted and shown as N/∞; `true` turns them on), `caps` {full 1, revise 3, check 4},
+Settings (optional; defaults shown), in the AMW A1 runner settings' `vision` block: `caps_on` true (owner 9 Dec, fix 1:
+caps ON by default; `false` turns them off - reads are then counted and shown as N/∞), `caps` {full 1, revise 3, check 4},
 `typical_move` "100-200", `effort_check` (empty = the package default), `correct_window_minutes` 30, `horizon_sessions` 2.

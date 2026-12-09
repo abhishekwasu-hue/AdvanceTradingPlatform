@@ -35,7 +35,8 @@ PROVIDER = "anthropic"
 EST_READ_USD = 1.5
 LABEL_TEST, LABEL = "VISION LIVE TEST", "VISION LIVE"
 TEST_SESSIONS = 3                 # order step 8: the first 3 sessions are labelled "VISION LIVE TEST"
-BUTTONS = {"approve": "✅ Approve plan", "correct": "✏️ Correct", "reread": "🔄 Re-read now", "vision": "👁 Vision"}
+BUTTONS = {"details": "📋 Details", "approve": "✅ Approve plan", "correct": "✏️ Correct", "reread": "🔄 Re-read now",
+           "vision": "👁 Vision"}
 
 
 def private() -> SimpleNamespace | None:
@@ -277,7 +278,7 @@ async def build_data(s: Any, user: Any, adapter: Any, vs: Any, candles: dict, mo
     return data, chains
 
 
-CHECK_DROP = ("draw", "report_mr")      # Track A: the plan handed to CHECK without its drawing and report (cost)
+CHECK_DROP = ("draw", "report_mr", "card_mr", "details_mr")   # the plan handed to CHECK without its drawing and texts (cost)
 
 
 def trim_plan(obj: Any) -> Any:
@@ -346,9 +347,11 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
         if problem:
             return await note(f"Vision {mode} read did not run: {problem}.", "skipped")
         allowed, why = await byok.byok_allowed(s, user.id, PROVIDER, now=now, estimate_usd=EST_READ_USD)
-        if not allowed and not ls.caps_on and why in (byok.REASON_DAILY_CAP, byok.REASON_MONTHLY_CAP):
-            # owner 8 Dec: no caps while the pipeline is tested - his own-key spend caps too; spend is still metered and shown
-            logger.info("vision live %s read: own-key %s ignored while the vision caps are OFF", mode, why)
+        if not allowed and why in (byok.REASON_DAILY_CAP, byok.REASON_MONTHLY_CAP):
+            # owner 8 Dec / 9 Dec (fix 1, 7): the vision reads are limited by the vision caps (FULL 1 / REVISE 3 / CHECK 4 a
+            # day, or none while his caps are off) - never by the own-key spend cap (default $1 a day < one read); the
+            # spend is still metered and shown on every message (OPEN_QUESTIONS VL-Q1)
+            logger.info("vision live %s read: own-key %s - the vision caps limit these reads", mode, why)
             allowed = True
         if not allowed:
             return await note(f"Vision {mode} read did not run: {why}.", "skipped")
@@ -391,7 +394,7 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
             last = data.get("read_last")
             plan = await S.save_plan(s, obj=res["json"], mode=mode, levels=P.live.plan_levels(res["json"]),
                                      ref_close=float(last) if last is not None else None, now=now)
-            kb = await keyboard(s, tid, plan["id"], chat, ("approve", "correct"), now)
+            kb = await keyboard(s, tid, plan["id"], chat, ("details", "approve", "correct"), now)   # owner fix 1 (6)
             await S.finish(s, key, "done")
             await s.commit()
             await send(P.tg.send_read, token, chat, res, mode=mode, plan_status=S.NOT_REVIEWED, cost_line=cost_line,

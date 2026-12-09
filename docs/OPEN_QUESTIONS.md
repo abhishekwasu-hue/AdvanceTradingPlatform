@@ -242,6 +242,10 @@ RUN-Q2, RUN-Q3, RUN-Q4 answered by the owner on 14 Nov: moved to docs/archive/OP
 | VL-Q7 | Correction window / button life | a reply counts as a correction within 30 min of [Correct]; buttons expire after 3 days | live_store | default |
 | VL-Q8 | Owner's chart photo | sent to the model as JPEG; images kept for the newest 3 corrections, text for the last 20 | live_store | default |
 | VL-Q9 | Voice note | answer "voice not set up yet" (owner: speech-to-text DEFERRED) | inbound | owner order |
+| VL-Q10 | Fix 1 (owner 9 Dec): the vision caps are ON again (FULL 1 / REVISE 3 / CHECK 4) - does the own-key spend cap (default $1 a day, below one read) still stop a vision read? | No: the vision caps are the limit of the vision reads; the own-key daily / monthly spend cap never stops one (spend is still metered and shown on every message). `no key` / vision off still stop it | app/amw_vision/live.py | default |
+| VL-Q11 | Fix 1 (3): "daily chart image: last 120 bars" - the drawn chart only, or also the clean image the model reads? | The drawn charts (album) only; the model keeps its clean images and the OHLC table (>= 250 daily bars) unchanged, so its reading inputs do not change | atp-private amw_vision/draw.py | default |
+| VL-Q12 | Fix 1 (2): where do the level tags go with only 8 % empty space right of the last bar? | In the right gutter beside the chart (the price axis moves to the left), next to the last-price tag, each at its own price; never over candles or the price tag; the font shrinks to fit | atp-private amw_vision/draw.py | default |
+| VL-Q13 | Fix 1 wording: SL / T1 / Buy / Sell on the owner's own vision charts and card vs CLAUDE.md section 3 (no buy / sell / target / stop-loss wording on signals) | The owner's order applies to his owner-only vision surfaces (flag `amw_vision`, owner Telegram); every user / public surface keeps section 3 (DECISIONS 9 Dec) | - | default |
 
 ## CH-EW: Elliott wave drawing tools + chart screenshot (owner 8 Dec, `claude/chart-ew-tools`)
 | ID | Question | Default (provisional, built) | Where | Status |

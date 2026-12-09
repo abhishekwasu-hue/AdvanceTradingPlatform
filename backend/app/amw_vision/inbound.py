@@ -77,12 +77,34 @@ async def on_callback(session: Any, tenant: Any, cfg: Any, callback: dict, chat_
             text = await _queue(session, tenant.id, "FULL", trigger="owner pressed Re-read now", event=None, plan_id=plan_id, now=now)
         elif kind == "vision":
             text = await _queue(session, tenant.id, "CHECK", trigger="e: owner pressed Vision", event="e", plan_id=plan_id, now=now)
+        elif kind == "details":
+            body = await details_text(session, plan_id)
+            await session.commit()
+            await _call(cfg, "answerCallbackQuery", {"callback_query_id": callback.get("id"), "text": "Details"}, client)
+            await reply(cfg, chat_id, body, client, parse_mode="HTML")
+            return {"handled": "vision", "reply": body}
         else:
             text = "This button is not valid here."
     await session.commit()
     await _call(cfg, "answerCallbackQuery", {"callback_query_id": callback.get("id"), "text": text[:190]}, client)
     await reply(cfg, chat_id, text, client, parse_mode=None)
     return {"handled": "vision", "reply": text}
+
+
+async def details_text(session: Any, plan_id: str | None) -> str:
+    """[Details] (owner fix 1, 6): the plan's details tables (the model's details_mr, drawn by the private package) as
+    Telegram HTML; a plan that is no longer the current one, or no private package, answers in one line."""
+    import html
+
+    from app.amw_vision.live import private
+    cur = await S.current_plan(session)
+    if cur is None or not plan_id or cur.get("id") != plan_id:
+        return "This plan is no longer the current one - no details."
+    P = private()
+    obj = cur.get("json") if isinstance(cur.get("json"), dict) else {}
+    if P is not None and hasattr(P.tg, "details_html"):
+        return str(P.tg.details_html(obj))[:4000]
+    return html.escape(str(obj.get("details_mr") or "No details in this read."))[:4000]
 
 
 async def _photo(cfg: Any, message: dict, client: Any) -> tuple[bytes | None, str | None]:

@@ -52,7 +52,8 @@ class LiveSettings:
     typical_move: str | None = DEFAULT_TYPICAL_MOVE
     effort_check: str | None = None                         # None = the private package's own default
     correct_window_minutes: int = DEFAULT_CORRECT_WINDOW_MIN
-    caps_on: bool = False          # owner 8 Dec: no daily caps while the pipeline is being tested; he turns them on later
+    caps_on: bool = True           # owner 9 Dec (fix 1, 7): caps ON by default, FULL 1 / REVISE 3 / CHECK 4 per day; his
+                                   # setting `caps_on` false turns them off (8 Dec testing default superseded)
 
 
 def parse_live(raw: Any) -> LiveSettings:
@@ -75,7 +76,8 @@ def parse_live(raw: Any) -> LiveSettings:
         win = int(v.get("correct_window_minutes") or DEFAULT_CORRECT_WINDOW_MIN)
     except (TypeError, ValueError):
         win = DEFAULT_CORRECT_WINDOW_MIN
-    caps_on = v.get("caps_on") is True or str(v.get("caps_on")).strip().lower() in ("true", "on", "yes", "1")
+    off = v.get("caps_on") is False or str(v.get("caps_on")).strip().lower() in ("false", "off", "no", "0")
+    caps_on = not off
     return LiveSettings(caps, tm, eff if eff in EFFORTS else None, max(1, win), caps_on)
 
 

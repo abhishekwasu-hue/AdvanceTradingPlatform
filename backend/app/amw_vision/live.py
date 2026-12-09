@@ -150,9 +150,9 @@ async def tick(session_factory: Callable, now: datetime | None = None) -> str | 
             await s.commit()
             if t <= GIFT_SNAPSHOT_UNTIL:
                 from app.amw_vision import supply as D
-                price, _ = await D.gift_price(s, who[1])
+                price, _, bprev = await D.gift_price(s, who[1])
                 if price is not None:
-                    await S.save_gift(s, today, price, now)
+                    await S.save_gift(s, today, price, now, bprev)
                     await s.commit()
                     return "GIFT snapshot"
             logger.info("vision live: no GIFT NIFTY snapshot at the close today")
@@ -352,8 +352,15 @@ async def build_data(s: Any, user: Any, adapter: Any, vs: Any, candles: dict, mo
     data: dict = {"chain": None, "settings": settings, "horizon": D.horizon(vs), "track": await D.track_items(s, INSTRUMENT),
                   "read_last": last, "trades": []}
     if mode == "FULL" and W.ist(now).time() < MARKET_OPEN:        # addendum 4: the pre-open read gets GIFT Nifty
-        price, at = await D.gift_price(s, user)
-        data["gift"] = D.gift_input(price, at, await S.gift_before(s, W.ist(now).date()), last)
+        price, at, bprev = await D.gift_price(s, user)
+        snap = await S.gift_before(s, W.ist(now).date())
+        data["gift"] = D.gift_input(price, at, snap, last)
+        # owner VL-Q20 choice C: which session is the broker's GIFT "previous close"? Keep it beside the 15:30 snapshot
+        # (data only; the read uses the snapshot gap, choice A)
+        check = {"at": now.isoformat(), "last": price, "broker_prev_close": bprev, "snapshot": (snap or {}).get("price"),
+                 "snapshot_at": (snap or {}).get("at"), "snapshot_broker_prev_close": (snap or {}).get("broker_prev_close")}
+        await S.put(s, f"giftcheck:{W.ist(now).date().isoformat()}", check)
+        logger.info("vision live GIFT check: %s", check)
     chains: dict = {}
     if mode == "CHECK":
         vix = await D.india_vix(adapter)

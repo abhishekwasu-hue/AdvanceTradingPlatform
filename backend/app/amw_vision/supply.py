@@ -411,16 +411,17 @@ __all__ = ["TIMEFRAMES", "TRADING_TF", "VISION_KEY", "TRACK", "VisionSettings", 
 
 
 # ------------------------------------------------------------------ GIFT Nifty (owner addendum 4)
-async def gift_price(session: Any, user: Any) -> tuple[float | None, str | None]:
+async def gift_price(session: Any, user: Any) -> tuple[float | None, str | None, float | None]:
     """GIFT NIFTY's last price from the existing TODAY-GIFT path (Upstox global instruments, GLOBAL_INDEX|SGX NIFTY, through
-    the quotes route with the owner's own broker session) and its quote time; (None, None) when it is not given."""
+    the quotes route with the owner's own broker session), its quote time and the broker's "previous close" of the same quote
+    (kept only for the owner's check of which session that close is - VL-Q20, choice C); (None, None, None) when no price."""
     from app.market_data import strip_routes
     rows, _ = await strip_routes._live(session, user, (strip_routes.GIFT,))
     row = rows.get(strip_routes.GIFT[1]) or {}
-    ltp = row.get("ltp")
+    ltp, prev = row.get("ltp"), row.get("prev_close")
     if row.get("missing") or not isinstance(ltp, (int, float)) or not ltp > 0:
-        return None, None
-    return float(ltp), row.get("timestamp")
+        return None, None, None
+    return float(ltp), row.get("timestamp"), (float(prev) if isinstance(prev, (int, float)) and prev > 0 else None)
 
 
 def _ist_text(v: Any) -> str | None:

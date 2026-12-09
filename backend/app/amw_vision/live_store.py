@@ -107,9 +107,10 @@ def _hhmm(x: Any) -> str:
     return f"{h:02d}:{m:02d}" if 0 <= h < 24 and 0 <= m < 60 else DEFAULT_FULL_AT
 
 
-async def save_gift(session: AsyncSession, d: date, price: float, at: datetime) -> None:
-    """Addendum 4: GIFT Nifty's price at the NIFTY close of day `d` (the gap baseline of the next 08:00 read)."""
-    await put(session, f"gift:{d.isoformat()}", {"price": float(price), "at": _iso(at)})
+async def save_gift(session: AsyncSession, d: date, price: float, at: datetime, broker_prev: float | None = None) -> None:
+    """Addendum 4: GIFT Nifty's price at the NIFTY close of day `d` (the gap baseline of the next 08:00 read); `broker_prev` =
+    the quote's own "previous close" at that time, kept for the owner's check (VL-Q20, choice C)."""
+    await put(session, f"gift:{d.isoformat()}", {"price": float(price), "at": _iso(at), "broker_prev_close": broker_prev})
 
 
 async def gift_before(session: AsyncSession, d: date) -> dict | None:

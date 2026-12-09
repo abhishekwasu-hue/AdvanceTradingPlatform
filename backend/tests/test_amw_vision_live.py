@@ -312,7 +312,7 @@ def test_tick_event_a_queues_one_check_the_close_stores_gift_and_08_00_queues_on
     monkeypatch.setattr(L, "owner_adapter", adapter)
 
     async def gift(s, user):
-        return 26100.0, "15:31"
+        return 26100.0, "15:31", None
     monkeypatch.setattr("app.amw_vision.supply.gift_price", gift)
 
     async def go():

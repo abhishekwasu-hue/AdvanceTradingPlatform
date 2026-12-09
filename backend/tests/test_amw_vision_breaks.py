@@ -69,11 +69,14 @@ def test_a_rising_line_moves_one_slope_per_bar_of_its_own_timeframe():
                                                                               ist(10, 15, day=8)) == 122.0
 
 
-def test_an_opening_gap_beyond_a_zone_or_line_is_a_d_event():
-    b = bars((9, 15), [110.0, 110.0], day=8)                                  # opens 110 from a 125 close: over 112 too
-    ev = W.events(plan(ZONES), bars_1m=b, ltp=110.0, now=ist(9, 16, day=8), prev_close=125.0, first_tick=True)
-    assert [(e["event"], e["level"], e["item"]) for e in ev] == [("d", 112.0, "gap:112")]
-    assert ev[0]["what"] == "demand zone distal 112 (15m)"
+def test_an_opening_gap_beyond_a_zone_is_judged_by_the_first_bars_close():
+    # owner (confirmed breaks): no gap event for a drawn zone; the first 15m bar's close beyond it is a suspected z
+    lv = {**ZONES, "levels": []}
+    b = bars((9, 15), [110.0] * 15, day=8)                                    # opens 110 from a 125 close: over 112
+    first = W.events(plan(lv), bars_1m=b, ltp=110.0, now=ist(9, 16, day=8), prev_close=125.0, first_tick=True)
+    assert [e["event"] for e in first] == ["a"]                               # the plan area 100-110; no gap event
+    ev = W.events(plan(lv, fired=["a"]), bars_1m=b, ltp=110.0, now=ist(9, 31, day=8), prev_close=125.0)
+    assert [(e["event"], e["item"], e["minutes"]) for e in ev] == [("z", "zone:demand:112", 15)]
 
 
 def test_the_break_line_text():
@@ -112,24 +115,46 @@ def _market(monkeypatch, closes, stored=None):
     return P
 
 
-def test_a_zone_break_sends_one_note_and_starts_no_read(monkeypatch):
-    # owner 9 Dec: one FULL read a day; a break never starts a read
-    P = _market(monkeypatch, [120.0] * 15 + [111.0] * 15)
+def _zone_ticks(monkeypatch, closes, at, stored=None):
+    P = _market(monkeypatch, closes, stored)
 
     async def go():
         async with _session_factory() as s:
             await S.save_plan(s, obj={}, mode="FULL", levels=ZONES, ref_close=125.0, now=ist(15, 40, day=7))
             await s.commit()
-        did = await L.tick(_session_factory, ist(9, 46, day=8))
-        again = await L.tick(_session_factory, ist(9, 47, day=8))
+        did = [await L.tick(_session_factory, ist(h, m, day=8)) for h, m in at]
         async with _session_factory() as s:
-            return did, again, await S.current_plan(s), [v for _, v in await S.rows(s, "q:")]
-    did, again, cur, queue = _run(go())
-    assert did == "z" and again == "watching" and queue == []
-    assert cur["status"] == S.NOT_REVIEWED and "zone:demand:112" in cur["fired"]           # a zone break is not a plan break
-    (name, args, kw), = P.tg.calls
-    assert args[2].endswith("BREAK: demand zone distal 112 (15m) at 111.\nThe plan stays; this zone / line is no longer watched.")
-    assert [b["text"] for b in kw["keyboard"]["inline_keyboard"][0]] == [L.BUTTONS["vision"]]
+            return did, await S.current_plan(s), [v for _, v in await S.rows(s, "q:")]
+    return P, *_run(go())
+
+
+def test_a_zone_break_is_suspected_then_confirmed_and_re_read(monkeypatch):
+    # owner (confirmed breaks): bar 1 beyond -> "BREAK?" and no read; the next closed 15m bar beyond -> a break FULL read
+    P, did, cur, queue = _zone_ticks(monkeypatch, [120.0] * 15 + [111.0] * 30, [(9, 46), (9, 47), (10, 1), (10, 2)])
+    assert did == ["z", "watching", "confirmed", "watching"]
+    assert cur["status"] == S.NOT_REVIEWED and "zone:demand:112" in cur["fired"] and cur["pending"] == {}
+    assert [(q["mode"], q["break"]["what"]) for q in queue] == [("FULL", "demand zone distal 112 (15m)")]
+    texts = [c[1][2] for c in P.tg.calls]
+    assert texts == ["BREAK? demand zone distal 112 (15m) 111 - waiting for confirmation",
+                     "BREAK confirmed: demand zone distal 112 (15m) - re-reading"]
+
+
+def test_a_close_back_inside_is_a_false_break_and_a_check_read(monkeypatch):
+    P, did, cur, queue = _zone_ticks(monkeypatch, [120.0] * 15 + [111.0] * 15 + [113.0] * 15, [(9, 46), (10, 1), (10, 2)])
+    assert did == ["z", "false break", "watching"]
+    assert "zone:demand:112" not in cur["fired"] and cur["pending"] == {} and "zone:demand:112" in cur["judged"]
+    assert [(q["mode"], q["event"]) for q in queue] == [("CHECK", "false_break")]
+    assert [c[1][2] for c in P.tg.calls][-1] == "False break: demand zone distal 112 (15m) - checking trigger"
+
+
+def test_confirm_bars_setting_and_the_break_cap(monkeypatch):
+    stored = {"vision": {"break_confirm_bars": 2, "break_cap": 0}}
+    P, did, cur, queue = _zone_ticks(monkeypatch, [120.0] * 15 + [111.0] * 45, [(9, 46), (10, 1), (10, 16)], stored)
+    assert did == ["z", "watching", "confirmed"]                   # two bars after the suspected one
+    assert queue == []                                              # cap 0: no automatic read
+    last = P.tg.calls[-1]
+    assert last[1][2].startswith("BREAK confirmed: demand zone distal 112 (15m). Daily cap reached: break reads 0/0")
+    assert [b["text"] for b in last[2]["keyboard"]["inline_keyboard"][0]] == [L.BUTTONS["vision"]]
 
 
 def test_a_break_read_runs_at_the_break_effort_counts_as_break_and_reports_latency(monkeypatch):
@@ -189,3 +214,16 @@ def test_relevance_settings_reach_the_model_settings(monkeypatch):
         got.update(data["settings"])
     _run(go())
     assert (got["relevance_multiplier"], got["relevance_pct"]) == (1.0, 2.0)
+
+
+def test_only_the_newest_break_read_waits():
+    async def go():
+        async with _session_factory() as s:
+            now = ist(10, 0, day=8)
+            k1 = await S.enqueue(s, "FULL", trigger="BREAK confirmed: A", event="z", plan_id="p1", now=now, brk={"what": "A"})
+            k2 = await S.enqueue(s, "FULL", trigger="BREAK confirmed: B", event="z", plan_id="p1", now=now, brk={"what": "B"})
+            rows = [v for _, v in await S.rows(s, "q:")]
+            await s.commit()
+            return k1, k2, rows
+    k1, k2, rows = _run(go())
+    assert k1 == k2 and [(r["trigger"], r["break"]["what"]) for r in rows] == [("BREAK confirmed: B", "B")]

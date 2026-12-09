@@ -67,11 +67,12 @@ def test_the_earlier_break_comes_first():
     assert [e["item"] for e in ev] == ["rez:105"]
 
 
-def test_a_gap_beyond_the_rez_distal_is_d():
+def test_a_gap_beyond_the_rez_distal_is_judged_by_the_first_5m_close():
     lv = {"levels": [], "rez": [{"tf": "5m", "side": "buy", "proximal": 118.0, "distal": 116.0}]}
-    b = bars((9, 15), [115.0] * 3, day=8, spread=0.5)
-    ev = W.events(plan(lv), bars_1m=b, ltp=115.0, now=ist(9, 16, day=8), prev_close=120.0, first_tick=True)
-    assert [(e["event"], e["what"]) for e in ev] == [("d", "REZ distal 116 (5m)")]
+    b = bars((9, 15), [115.0] * 5, day=8, spread=0.5)
+    assert W.events(plan(lv), bars_1m=b, ltp=115.0, now=ist(9, 16, day=8), prev_close=120.0, first_tick=True) == []
+    ev = W.events(plan(lv), bars_1m=b, ltp=115.0, now=ist(9, 21, day=8), prev_close=120.0)
+    assert [(e["event"], e["what"], e["minutes"]) for e in ev] == [("z", "REZ distal 116 (5m)", 5)]
 
 
 # ------------------------------------------------------------------ the terminal layer

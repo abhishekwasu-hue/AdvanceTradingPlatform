@@ -4,7 +4,10 @@ Flag `amw_vision` (the owner's organisation only). It sends information only: no
 
 The worker runs `loop_forever` (one task): every TICK_SECONDS
 - in market hours (ATP's NSE calendar): the watcher (app/amw_vision/watcher.py, code only) on the current plan:
-  a / c -> a CHECK read is queued (the entry); b / d -> the plan is BROKEN and a note goes out; z / l -> a note only;
+  a / c -> a CHECK read is queued (the entry); b (and a gap d beyond the plan invalidation / deciding level) -> the plan is
+  BROKEN and a break FULL read is queued at once; another gap d -> BROKEN + a note; z / l -> SUSPECTED ("BREAK? ..."), then
+  CONFIRMED on the next closed bar(s) of its own timeframe (a break FULL read) or a FALSE break (a CHECK read) - owner
+  (confirmed breaks, supersedes VL-Q21); break FULL reads within the owner's break cap, then a note + [Vision];
 - once every trading day at `full_at` (08:00 IST): one FULL read is queued (+ the day's cost total line after it). It is the
   day's only automatic FULL read (owner 9 Dec: the direction comes from it; the reads after it are for the entry);
 - a reader task runs the queued reads one at a time (minutes each): FULL / REVISE / CHECK through
@@ -339,10 +342,12 @@ async def _watch(s: Any, tid: int, now: datetime, w: dict) -> str:
             await _on_break(s, tid, plan, ev, now)
         elif await S.mark_fired(s, plan["id"], ev["event"]):
             await S.enqueue(s, "CHECK", trigger=ev["text"], event=ev["event"], plan_id=plan["id"], now=now)
-    return ",".join(e["event"] for e in evs) or "watching"
+    judged = await _judge(s, tid, plan["id"], bars, now)
+    return ",".join([*(e["event"] for e in evs), *judged]) or "watching"
 
 
-BREAKS = ("b", "d", "z", "l")      # breaks: a note only (owner 9 Dec: one FULL read a day, no FULL re-read in the day)
+BREAKS = ("b", "d", "z", "l")
+SUSPECT = ("z", "l")               # owner (confirmed breaks): zone / REZ / line breaks wait for confirmation
 
 
 def break_line(ev: dict) -> str:
@@ -350,21 +355,78 @@ def break_line(ev: dict) -> str:
     return f"BREAK: {ev.get('what') or ev.get('kind')} at {W._num(float(ev['close']))}."
 
 
+def _immediate(ev: dict) -> bool:
+    """The plan invalidation / deciding level: a closed 15m bar beyond (b) or a gap beyond (d) - a FULL read at once."""
+    return ev["event"] == "b" or (ev["event"] == "d" and ev.get("kind") in ("invalidation", "deciding"))
+
+
 async def _on_break(s: Any, tid: int, plan: dict, ev: dict, now: datetime) -> None:
-    """A break never starts a read (owner 9 Dec: the direction comes from the day's one FULL read; the reads after it are
-    for the entry). A level break / gap (b, d) marks the plan BROKEN, as before; a zone / line break (z, l) is recorded once
-    per item and the plan stays. Either way one note goes out, with the [Vision] button (a CHECK read)."""
+    """Owner (confirmed breaks, supersedes VL-Q21): b / a gap beyond the invalidation or deciding level -> the plan is
+    BROKEN and a break FULL read is queued at once; another gap (d) -> BROKEN and a note; a zone / REZ / line break (z, l)
+    -> SUSPECTED: one line "BREAK? <item> <price> - waiting for confirmation", no read (`_judge` decides on later bars)."""
     item = ev.get("item") or ev["event"]
-    if ev["event"] in ("b", "d"):
-        ok = await S.mark_broken(s, plan["id"], ev["event"], ev["kind"], ev["level"], now)
-        if ok and item != ev["event"]:
-            await S.mark_fired(s, plan["id"], item)
-    else:
-        ok = await S.mark_fired(s, plan["id"], item)
+    if ev["event"] in SUSPECT:
+        if await S.set_pending(s, plan["id"], item, {"minutes": ev.get("minutes"), "bar_end": ev.get("bar_end"),
+                                                      "what": ev.get("what"), "level": ev.get("level")}):
+            await s.commit()
+            await _tell(s, tid, f"BREAK? {ev.get('what') or item} {W._num(float(ev['close']))} - waiting for confirmation")
+        return
+    ok = await S.mark_broken(s, plan["id"], ev["event"], ev["kind"], ev["level"], now)
+    if ok and item != ev["event"]:
+        await S.mark_fired(s, plan["id"], item)
     if not ok:
         return
     await s.commit()
-    await _break_note(s, tid, plan, ev, now)
+    if _immediate(ev):
+        await _break_read(s, tid, plan, ev, f"{break_line(ev)[:-1]} - re-reading", now)
+    else:
+        await _break_note(s, tid, plan, ev, now)
+
+
+async def _break_read(s: Any, tid: int, plan: dict, ev: dict, line: str, now: datetime) -> None:
+    """A break FULL read (owner's break effort, default medium) within the day's break cap; over the cap: a note with the
+    [Vision] button. Only the newest break read waits in the queue."""
+    from app.amw_a1.chart import stored_settings
+    ls = S.parse_live(await stored_settings(s, tid) or {})
+    day = await S.day(s, W.ist(now).date())
+    if S.break_capped(ls, day["used"]):
+        await _tell(s, tid, f"{line.split(' - ')[0]}. Daily cap reached: break reads {day['used'][S.BREAK]}/{ls.break_cap} - "
+                            "no automatic read; tap Vision for a CHECK read.", ("vision",))
+        return
+    brk = {k: ev.get(k) for k in ("event", "kind", "level", "close", "what", "text", "item")}
+    await S.enqueue(s, "FULL", trigger=line, event=ev["event"], plan_id=plan["id"], now=now, brk=brk)
+    await s.commit()
+    await _tell(s, tid, line)
+
+
+async def _judge(s: Any, tid: int, plan_id: str, bars: list, now: datetime) -> list[str]:
+    """Owner (confirmed breaks): the suspected zone / REZ / line breaks judged on the closed bars of their own timeframe:
+    confirmed -> "BREAK confirmed: <item> - re-reading" and a break FULL read; a close back inside first -> "False break:
+    <item> - checking trigger", the item stays valid, and a CHECK read (a possible reversal trigger after the sweep)."""
+    plan = await S.current_plan(s)
+    if plan is None or plan.get("id") != plan_id or not plan.get("pending"):
+        return []
+    from app.amw_a1.chart import stored_settings
+    ls = S.parse_live(await stored_settings(s, tid) or {})
+    out = []
+    for r in W.confirm(plan, bars_1m=bars, now=now, confirm_bars=ls.break_confirm_bars):
+        ok = r["outcome"] == "confirmed"
+        if not await S.resolve_pending(s, plan_id, r["item"], confirmed=ok, judged_at=r["bar_end"]):
+            continue
+        await s.commit()
+        if ok:
+            ev = {"event": "z" if not r["item"].startswith("line:") else "l", "kind": "confirmed break",
+                  "level": r["level"], "close": r["close"], "what": r["what"], "item": r["item"],
+                  "text": f"BREAK confirmed: {r['what']} (close {W._num(float(r['close']))})"}
+            await _break_read(s, tid, plan, ev, f"BREAK confirmed: {r['what']} - re-reading", now)
+            out.append("confirmed")
+        else:
+            line = f"False break: {r['what']} - checking trigger"
+            await S.enqueue(s, "CHECK", trigger=line, event="false_break", plan_id=plan_id, now=now)
+            await s.commit()
+            await _tell(s, tid, line)
+            out.append("false break")
+    return out
 
 
 async def _break_note(s: Any, tid: int, plan: dict, ev: dict, now: datetime) -> None:
@@ -551,7 +613,7 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
         brk = job.get("break") if mode == "FULL" and isinstance(job.get("break"), dict) else None   # addendum 3
         if brk is not None and S.break_capped(ls, day["used"]):
             return await note(f"Daily cap reached: break reads {day['used'][S.BREAK]}/{ls.break_cap} - this read did not "
-                              f"run ({trigger}). Tap Re-read now for a FULL read now.", "capped", ("reread",))
+                              f"run ({trigger}). Tap Vision for a CHECK read.", "capped", ("vision",))
         if brk is None and S.capped(ls, day["used"], mode):
             return await note(f"Daily cap reached: {mode} {day['used'][mode]}/{ls.caps.get(mode, 0)} - this {mode} read did not "
                               f"run ({trigger}).", "capped")

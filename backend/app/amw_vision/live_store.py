@@ -36,6 +36,7 @@ MODES = ("FULL", "REVISE", "CHECK")
 DEFAULT_CAPS = {"FULL": 1, "REVISE": 3, "CHECK": 4}
 BREAK = "BREAK"                    # addendum 3: automatic FULL reads after a break, counted on their own
 DEFAULT_BREAK_CAP = 3
+DEFAULT_CONFIRM_BARS = 1           # owner (confirmed breaks): closed bars beyond after the suspected one
 DEFAULT_EFFORT_BREAK = "medium"
 DEFAULT_RELEVANCE_MULTIPLIER = 1.0
 DEFAULT_RELEVANCE_PCT = 2.0        # owner: "Relevance 2 percent" (VL-Q18); his setting decides
@@ -69,6 +70,7 @@ class LiveSettings:
     plan_max_age: int = DEFAULT_MAX_AGE                          # addendum 5: sessions
     full_after_expiry: bool = True                               # addendum 5: always a FULL read after an expiry
     zoom_5m: bool = True                                         # addendum 6: the 5m image starts at the plan area / REZ base
+    break_confirm_bars: int = DEFAULT_CONFIRM_BARS               # owner: a zone / REZ / line break is confirmed by these bars
 
 
 def parse_live(raw: Any) -> LiveSettings:
@@ -100,7 +102,8 @@ def parse_live(raw: Any) -> LiveSettings:
                         float(_num_or(v.get("relevance_multiplier"), DEFAULT_RELEVANCE_MULTIPLIER, low=0, strict=True)),
                         float(_num_or(v.get("relevance_pct"), DEFAULT_RELEVANCE_PCT, low=0, strict=True)),
                         _hhmm(v.get("full_at")), max(1, int(_num_or(v.get("plan_max_age"), DEFAULT_MAX_AGE, low=1))),
-                        not _off(v.get("full_after_expiry")), not _off(v.get("zoom_5m")))
+                        not _off(v.get("full_after_expiry")), not _off(v.get("zoom_5m")),
+                        max(1, int(_num_or(v.get("break_confirm_bars"), DEFAULT_CONFIRM_BARS, low=1))))
 
 
 def _off(x: Any) -> bool:
@@ -279,6 +282,31 @@ async def mark_fired(session: AsyncSession, plan_id: str, event: str) -> bool:
     return await cas(session, "plan", change) is not None
 
 
+async def set_pending(session: AsyncSession, plan_id: str, item: str, data: Mapping[str, Any]) -> bool:
+    """Owner (confirmed breaks): a SUSPECTED break waits on the plan for its confirmation. False when the item was already
+    pending or fired, or the plan changed."""
+    def change(p):
+        if not isinstance(p, dict) or p.get("id") != plan_id or item in (p.get("pending") or {}) \
+                or item in (p.get("fired") or []):
+            return None
+        return {**p, "pending": {**(p.get("pending") or {}), item: dict(data)}}
+    return await cas(session, "plan", change) is not None
+
+
+async def resolve_pending(session: AsyncSession, plan_id: str, item: str, *, confirmed: bool, judged_at: str) -> bool:
+    """The suspected break is judged: confirmed -> the item is fired (never looked at again); false -> it stays valid and
+    is looked at again only on bars after `judged_at`. False when it was not pending or the plan changed."""
+    def change(p):
+        if not isinstance(p, dict) or p.get("id") != plan_id or item not in (p.get("pending") or {}):
+            return None
+        pending = {k: v for k, v in (p.get("pending") or {}).items() if k != item}
+        out = {**p, "pending": pending, "judged": {**(p.get("judged") or {}), item: judged_at}}
+        if confirmed:
+            out["fired"] = [*(p.get("fired") or []), item]
+        return out
+    return await cas(session, "plan", change) is not None
+
+
 async def mark_broken(session: AsyncSession, plan_id: str, event: str, kind: str, level: float, at: datetime) -> bool:
     def change(p):
         if not isinstance(p, dict) or p.get("id") != plan_id or p.get("status") == BROKEN:
@@ -427,8 +455,13 @@ async def enqueue(session: AsyncSession, mode: str, *, trigger: str, event: str 
     """Queues one read. A second read of the same mode while one is still queued is not added (None) - except REVISE,
     which carries its own correction."""
     if mode != "REVISE":
-        for _, v in await rows(session, "q:"):
+        for k, v in await rows(session, "q:"):
             if isinstance(v, dict) and v.get("status") == "queued" and v.get("mode") == mode:
+                if brk:                  # owner: one break read waits - the newest break replaces the queued one
+                    await cas(session, k, lambda o: {**o, "trigger": trigger, "event": event, "plan_id": plan_id,
+                                                     "break": dict(brk)} if isinstance(o, dict) and o.get("status") == "queued"
+                              else None)
+                    return k
                 return None
     key = f"q:{_stamp()}"
     await put(session, key, {"mode": mode, "trigger": trigger, "event": event, "plan_id": plan_id, "at": _iso(now),
@@ -511,6 +544,6 @@ async def claim_button(session: AsyncSession, tenant_id: int, data: str, chat_id
 
 
 __all__ = ["NAME", "MODES", "DEFAULT_CAPS", "LiveSettings", "parse_live", "get", "put", "cas", "rows", "current_plan",
-           "save_plan", "check_status", "approve", "mark_fired", "mark_broken", "save_correction", "correction", "history",
+           "save_plan", "check_status", "approve", "mark_fired", "mark_broken", "set_pending", "resolve_pending", "save_correction", "correction", "history",
            "day", "count_read", "over_cap", "capped", "shown_caps", "caps_line", "enqueue", "claim_next", "finish", "recover_and_prune",
            "mint_button", "claim_button", "CALLBACK_PREFIX", "APPROVED", "NOT_REVIEWED", "BROKEN", "parse_at"]

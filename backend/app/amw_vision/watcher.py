@@ -11,7 +11,10 @@ z  (addendum 3) a CLOSED 15m bar closes beyond the DISTAL line of a drawn demand
 l  (addendum 3) a CLOSED 15m bar closes beyond a drawn wave line (its value at that bar: the line's value at the read's last
    bar + its slope per bar x the bars of its own timeframe since then)
 z  (addendum 6) also: a CLOSED 5m bar closes beyond the DISTAL line of a refined entry zone (kind "REZ zone")
-A gap beyond a zone's or REZ's distal line or a line is a d event too. b, d, z and l are BREAKS (live.py: a note; b / d mark the plan BROKEN).
+Owner (confirmed breaks, supersedes VL-Q21): a z / l event is only SUSPECTED; `confirm` judges it on the next closed bars of
+its own timeframe: all of `confirm_bars` beyond -> CONFIRMED, a close back inside first -> a FALSE break (the item stays valid
+and is looked at again only on later bars). A gap beyond a plan level is a d event (the plan invalidation / deciding level:
+kind "invalidation" / "deciding"); a gap beyond a drawn zone / REZ / line is judged by the first bar's close (a z / l).
 
 "Beyond" / "reached" are measured from the plan's reference price (`ref_close`, the last close the read saw): a level
 below it is crossed downwards, a level above it upwards. Nothing here decides a trade or touches an order.
@@ -163,7 +166,7 @@ def _num(x: float) -> str:
 
 
 def _break_15m(lv: Mapping[str, Any], since: list, now: datetime, created: datetime | None, ref: float | None,
-               fired: set) -> tuple[datetime, dict] | None:
+               fired: set, judged: Mapping[str, datetime] | None = None) -> tuple[datetime, dict] | None:
     """(bar end, event) of the first closed 15m bar beyond the invalidation / deciding level (b) or a drawn zone's
     distal line / a drawn line (z / l); the REZ is left to _break_rez."""
     checks = [("invalidation", _f(lv.get("invalidation"))), ("deciding", _f(lv.get("deciding")))]
@@ -177,14 +180,16 @@ def _break_15m(lv: Mapping[str, Any], since: list, now: datetime, created: datet
                          "item": f"level:{hit[0]}:{hit[1]:g}", "what": f"{hit[0]} {_num(hit[1])}",
                          "text": f"b: closed 15m bar {_num(bar['close'])} beyond the {hit[0]} {_num(hit[1])}"}
         for x in break_items(lv, [b for b in since if b["t"] < end], end - timedelta(minutes=1)):
-            ev = _crossed(x, bar["close"], ref, fired, 15) if not x.get("rez") else None
+            if x.get("rez") or end <= (judged or {}).get(x["item"], end - timedelta(minutes=1)):
+                continue
+            ev = _crossed(x, bar["close"], ref, fired, BAR_MINUTES, end)
             if ev is not None:
                 return end, ev
     return None
 
 
 def _break_rez(lv: Mapping[str, Any], since: list, now: datetime, created: datetime | None, ref: float | None,
-               fired: set) -> tuple[datetime, dict] | None:
+               fired: set, judged: Mapping[str, datetime] | None = None) -> tuple[datetime, dict] | None:
     """Addendum 6: (bar end, event) of the first closed 5m bar beyond a REZ distal line."""
     items = [x for x in break_items({"rez": lv.get("rez") or []}, [], now) if x.get("rez")]
     if not items:
@@ -194,20 +199,58 @@ def _break_rez(lv: Mapping[str, Any], since: list, now: datetime, created: datet
         if created is not None and end <= created:
             continue
         for x in items:
-            ev = _crossed(x, bar["close"], ref, fired, REZ_MINUTES)
+            if end <= (judged or {}).get(x["item"], end - timedelta(minutes=1)):
+                continue
+            ev = _crossed(x, bar["close"], ref, fired, REZ_MINUTES, end)
             if ev is not None:
                 return end, ev
     return None
 
 
-def _crossed(x: Mapping[str, Any], close: float, ref: float | None, fired: set, minutes: int) -> dict | None:
+def _beyond_item(x: Mapping[str, Any], close: float, ref: float | None) -> bool | None:
+    """True when `close` is beyond the item (on the far side from the read's close), None when the side is not known."""
     at_ref = x["side_of"]
-    if x["item"] in fired or at_ref is None or ref is None or at_ref == ref:
+    if at_ref is None or ref is None or at_ref == ref:
         return None
-    if not (close < x["level"] if at_ref < ref else close > x["level"]):
+    return close < x["level"] if at_ref < ref else close > x["level"]
+
+
+def _crossed(x: Mapping[str, Any], close: float, ref: float | None, fired: set, minutes: int,
+             end: datetime | None = None) -> dict | None:
+    if x["item"] in fired or not _beyond_item(x, close, ref):
         return None
     return {"event": x["event"], "kind": x["kind"], "level": x["level"], "close": close, "item": x["item"],
-            "what": x["what"], "text": f"{x['event']}: closed {minutes}m bar {_num(close)} beyond the {x['what']}"}
+            "what": x["what"], "minutes": minutes, "bar_end": end.isoformat() if end else None,
+            "text": f"{x['event']}: closed {minutes}m bar {_num(close)} beyond the {x['what']}"}
+
+
+def confirm(plan: Mapping[str, Any], *, bars_1m: Sequence[Mapping[str, Any]], now: datetime, confirm_bars: int) -> list[dict]:
+    """Owner (confirmed breaks): each SUSPECTED item of `plan["pending"]` ({item: {"minutes", "bar_end", ...}}) judged on
+    the closed bars of its own timeframe after its suspected bar: a close back inside -> "false"; `confirm_bars` closes
+    beyond in a row -> "confirmed"; else nothing yet. [{"item", "outcome", "what", "level", "close", "bar_end"}]."""
+    lv, ref = plan.get("levels") or {}, _f(plan.get("ref_close"))
+    out = []
+    for item, p in (plan.get("pending") or {}).items():
+        minutes, after = int(p.get("minutes") or BAR_MINUTES), ist(p["bar_end"]) if p.get("bar_end") else None
+        n = 0
+        for bar in closed_bars(bars_1m, now, minutes):
+            end = bar["t"] + timedelta(minutes=minutes)
+            if after is not None and end <= after:
+                continue
+            x = next((y for y in break_items(lv, [b for b in bars_1m if b["t"] < end], end - timedelta(minutes=1))
+                      if y["item"] == item), None)
+            beyond_now = _beyond_item(x, bar["close"], ref) if x is not None else None
+            if beyond_now is None:
+                break
+            res = {"item": item, "what": x["what"], "level": x["level"], "close": bar["close"], "bar_end": end.isoformat()}
+            if not beyond_now:
+                out.append({**res, "outcome": "false"})
+                break
+            n += 1
+            if n >= max(1, int(confirm_bars)):
+                out.append({**res, "outcome": "confirmed"})
+                break
+    return out
 
 
 def events(plan: Mapping[str, Any], *, bars_1m: Sequence[Mapping[str, Any]], ltp: float | None, now: datetime,
@@ -220,18 +263,20 @@ def events(plan: Mapping[str, Any], *, bars_1m: Sequence[Mapping[str, Any]], ltp
     created = ist(plan["created_at"]) if plan.get("created_at") else None
     since = [b for b in bars_1m if created is None or b["t"] >= created]
     out: list[dict] = []
+    skip = fired | set(plan.get("pending") or {})          # a suspected item waits for `confirm`
+    judged = {k: ist(v) for k, v in (plan.get("judged") or {}).items() if v}
     if "d" not in fired and first_tick and bars_1m:
         first = min(bars_1m, key=lambda b: b["t"])
-        drawn = {x["level"]: x for x in break_items(lv, [first], first["t"]) if x["item"] not in fired}
-        g = gap_level([*(lv.get("levels") or []), *drawn], prev_close, first["open"])
+        g = gap_level(lv.get("levels") or [], prev_close, first["open"])
         if g is not None:
-            what = drawn[g]["what"] if g in drawn and g not in (lv.get("levels") or []) else f"plan level {_num(g)}"
-            out.append({"event": "d", "kind": "gap", "level": g, "close": first["open"], "item": f"gap:{g:g}",
+            kind = next((k for k in ("invalidation", "deciding") if _f(lv.get(k)) == g), "gap")
+            what = f"{kind} {_num(g)}" if kind != "gap" else f"plan level {_num(g)}"
+            out.append({"event": "d", "kind": kind, "level": g, "close": first["open"], "item": f"gap:{g:g}",
                         "what": what, "text": f"d: the open {_num(first['open'])} gapped beyond {what}"})
             return out
     if "b" not in fired:
-        hit15 = _break_15m(lv, since, now, created, ref, fired)
-        hit5 = _break_rez(lv, since, now, created, ref, fired)
+        hit15 = _break_15m(lv, since, now, created, ref, skip, judged)
+        hit5 = _break_rez(lv, since, now, created, ref, skip, judged)
         hits = [h for h in (hit15, hit5) if h is not None]
         if hits:                                   # the earlier bar end first; at the same end the 15m check (b) first
             out.append(min(hits, key=lambda h: h[0])[1])
@@ -259,4 +304,4 @@ def events(plan: Mapping[str, Any], *, bars_1m: Sequence[Mapping[str, Any]], ltp
     return out
 
 
-__all__ = ["closed_15m", "closed_bars", "entered", "reached", "beyond", "gap_level", "events", "bar_dict", "ist", "break_items", "line_at"]
+__all__ = ["closed_15m", "closed_bars", "confirm", "entered", "reached", "beyond", "gap_level", "events", "bar_dict", "ist", "break_items", "line_at"]

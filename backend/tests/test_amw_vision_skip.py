@@ -146,7 +146,7 @@ def test_tick_skips_the_0800_full_read_while_the_plan_holds(monkeypatch):
     did, again, queue, day = _tick_at_0800({})
     assert (did, again, queue, day["skipped"]) == ("pre-open FULL skipped", "idle", [], 1)
     notes = [c[1][2] for c in P.tg.calls if c[0] == "send_note"]
-    assert notes == ["FULL skipped - price inside the plan (age 2/3). Watching triggers."]
+    assert notes == ["FULL skipped - price inside the plan (age 2/3). Watching triggers. (GIFT not available - checked with the previous close alone.)"]
     assert P.tg.calls[0][2]["keyboard"] is not None                     # Re-read now: he can always force a FULL read
 
 
@@ -156,7 +156,7 @@ def test_tick_runs_the_0800_full_read_when_a_condition_fails_and_says_which(monk
     did, _, queue, day = _tick_at_0800({})
     assert did == "pre-open FULL queued" and [q["mode"] for q in queue] == ["FULL"] and day["skipped"] == 0
     assert [c[1][2] for c in P.tg.calls if c[0] == "send_note"] == [
-        "FULL read runs - previous close 141 is beyond the plan level 140."]
+        "FULL read runs - previous close 141 is beyond the plan level 140. (GIFT not available - checked with the previous close alone.)"]
 
 
 def test_the_week_report_goes_once_after_the_weeks_last_session(monkeypatch):
@@ -191,3 +191,55 @@ def test_a_failing_skip_check_never_costs_the_full_read(monkeypatch):
     did, _, queue, _ = _tick_at_0800({})
     assert did == "pre-open FULL queued" and [q["mode"] for q in queue] == ["FULL"]
     assert [c[1][2] for c in P.tg.calls if c[0] == "send_note"] == ["FULL read runs - the skip check could not run."]
+
+
+# ------------------------------------------------------------------ owner 9 Dec: nothing stops; a missing piece is told
+def test_gift_missing_is_said_in_the_0800_line(monkeypatch):
+    P = fake_private()
+    _tick_env(monkeypatch, P, 128.0)                                   # gift_price gives nothing
+    _tick_at_0800({})
+    assert [c[1][2] for c in P.tg.calls if c[0] == "send_note"] == [
+        "FULL skipped - price inside the plan (age 2/3). Watching triggers. "
+        "(GIFT not available - checked with the previous close alone.)"]
+
+
+def test_no_broker_session_is_told_once_a_day_and_the_watcher_goes_on(monkeypatch):
+    P = fake_private()
+    _tick_env(monkeypatch, P, 128.0)
+
+    async def none(s, tid, now):
+        return None
+    monkeypatch.setattr(L, "owner_adapter", none)
+
+    async def go():
+        async with _session_factory() as s:
+            await S.put(s, "plan", _plan())
+            await s.commit()
+        return [await L.tick(_session_factory, ist(h, m, day=9)) for h, m in ((9, 20), (9, 21), (11, 0))]
+    assert _run(go()) == ["no broker session"] * 3
+    notes = [c[1][2] for c in P.tg.calls if c[0] == "send_note"]
+    assert len(notes) == 1 and notes[0].startswith("Vision watcher: no broker session")
+
+
+def test_a_crashed_read_is_told_and_the_queue_goes_on(monkeypatch):
+    P = fake_private()
+    _tick_env(monkeypatch, P, 128.0)
+    ran = []
+
+    async def job(sf, key, j, now=None):
+        ran.append(j["mode"])
+        if j["mode"] == "CHECK":
+            raise RuntimeError("x")
+        return "done"
+    monkeypatch.setattr(L, "run_job", job)
+
+    async def go():
+        async with _session_factory() as s:
+            await S.enqueue(s, "CHECK", trigger="t", event="a", plan_id="p1", now=ist(9, 30, day=9))
+            await S.enqueue(s, "FULL", trigger="t", event=None, plan_id="p1", now=ist(9, 31, day=9))
+            await s.commit()
+        return await L.drain(_session_factory)
+    assert _run(go()) == 2 and ran == ["CHECK", "FULL"]
+    notes = [c[1][2] for c in P.tg.calls if c[0] == "send_note"]
+    assert notes == ["Vision CHECK read stopped (RuntimeError) - the current plan and the watcher go on. Tap Re-read now "
+                     "for a new read."]

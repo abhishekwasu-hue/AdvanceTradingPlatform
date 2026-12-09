@@ -174,9 +174,10 @@ def decide(plan: Mapping[str, Any] | None, layer: Mapping[str, Any] | None, *, n
 
 def skip_line(d: Mapping[str, Any]) -> str:
     """The one Telegram line of the 08:00 decision."""
+    note = f" ({d['note']}.)" if d.get("note") else ""
     if d.get("skip"):
-        return f"FULL skipped - price inside the plan (age {d.get('age')}/{d.get('max')}). Watching triggers."
-    return f"FULL read runs - {d.get('failed')}."
+        return f"FULL skipped - price inside the plan (age {d.get('age')}/{d.get('max')}). Watching triggers.{note}"
+    return f"FULL read runs - {d.get('failed')}.{note}"
 
 
 def expiry_was(day: date, known: Sequence[Any]) -> bool:

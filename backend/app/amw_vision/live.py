@@ -162,6 +162,8 @@ async def tick(session_factory: Callable, now: datetime | None = None) -> str | 
                     await s.commit()
                     return "GIFT snapshot"
             logger.info("vision live: no GIFT NIFTY snapshot at the close today")
+            await alert(s, tid, "gift_snapshot", "GIFT NIFTY not available at the close - the next 08:00 read runs without "
+                        "the GIFT gap (GIFT not available).", now)
             return "no GIFT snapshot"
         from app.amw_a1.chart import stored_settings
         ls = S.parse_live(await stored_settings(s, tid) or {})
@@ -203,6 +205,26 @@ async def _tell(s: Any, tid: int, text: str, kinds: tuple[str, ...] = ()) -> Non
     kb = await keyboard(s, tid, ((await S.current_plan(s)) or {}).get("id"), chat, kinds, datetime.now(UTC)) if kinds else None
     await s.commit()
     await send(P.tg.send_note, token, chat, text, keyboard=kb)
+
+
+async def alert(s: Any, tid: int, key: str, text: str, now: datetime) -> None:
+    """Owner 9 Dec: nothing may stop the system - a missing piece is told on Telegram (once a day per kind) and the work
+    goes on; he updates it himself. Never raises."""
+    try:
+        w = await S.get(s, "watch") or {}
+        day = W.ist(now).date().isoformat()
+        seen = dict(w.get("alerts") or {})
+        if seen.get(key) == day:
+            return
+        await S.put(s, "watch", {**w, "alerts": {**seen, key: day}})
+        await s.commit()
+        await _tell(s, tid, text)
+    except Exception as exc:  # noqa: BLE001 - an alert never stops the watcher
+        logger.warning("vision live: alert %s not sent (%s)", key, exc.__class__.__name__)
+        try:
+            await s.rollback()
+        except Exception:  # noqa: BLE001
+            pass
 
 
 async def _full_decision(s: Any, who: tuple[int, Any], plan: dict | None, ls: S.LiveSettings, now: datetime,
@@ -247,8 +269,11 @@ async def _full_decision(s: Any, who: tuple[int, Any], plan: dict | None, ls: S.
     known = sorted(set(known))
     await S.put(s, "watch", {**w, "expiries": [k for k in known if k >= prev.isoformat()]})  # kept: the master drops old ones
     layer = await S.layer_of(s, plan.get("id"))
-    return SK.decide(plan, layer, now=now, holidays=hol, prev_close=prev_close, implied_open=implied,
-                     max_age=ls.plan_max_age, after_expiry=ls.full_after_expiry, expiry_yesterday=SK.expiry_was(prev, known))
+    d = SK.decide(plan, layer, now=now, holidays=hol, prev_close=prev_close, implied_open=implied,
+                  max_age=ls.plan_max_age, after_expiry=ls.full_after_expiry, expiry_yesterday=SK.expiry_was(prev, known))
+    if implied is None and prev_close is not None:          # owner 9 Dec: a missing piece is said on Telegram
+        d["note"] = "GIFT not available - checked with the previous close alone"
+    return d
 
 
 async def _raw_settings(s: Any, tid: int) -> dict:
@@ -283,12 +308,16 @@ async def _watch(s: Any, tid: int, now: datetime, w: dict) -> str:
         return "no plan to watch"
     adapter = await owner_adapter(s, tid, now)
     if adapter is None:
+        await alert(s, tid, "no_broker", "Vision watcher: no broker session - the plan is not watched until the broker "
+                    "login is done (it retries every minute).", now)
         return "no broker session"
     try:
         raw = await adapter.get_intraday_candles(SPOT[0], SPOT[1], "1min")
         bars = [W.bar_dict(b) for b in raw or []]
     except Exception as exc:  # noqa: BLE001 - no bars this minute; the next tick tries again
         logger.info("vision live: NIFTY 1-minute bars not available (%s)", exc.__class__.__name__)
+        await alert(s, tid, "no_bars", "Vision watcher: NIFTY 1-minute bars not available - closed-bar checks wait, the "
+                    "last price is still watched (it retries every minute).", now)
         bars = []
     today = W.ist(now).date()
     bars = [b for b in bars if b["t"].date() == today]
@@ -633,6 +662,11 @@ async def drain(session_factory: Callable) -> int:
             async with session_factory() as s:
                 await S.finish(s, key, "failed", f"{exc.__class__.__name__}"[:200])
                 await s.commit()
+                who = await owner(s)
+                if who is not None:                         # owner 9 Dec: said on Telegram; the plan and the watcher go on
+                    await alert(s, who[0], f"read_failed:{job.get('mode')}:{key}",
+                                f"Vision {job.get('mode')} read stopped ({exc.__class__.__name__}) - the current plan and the "
+                                "watcher go on. Tap Re-read now for a new read.", datetime.now(UTC))
         n += 1
 
 
@@ -659,8 +693,16 @@ async def loop_forever(session_factory: Callable) -> None:
             if reader is not None and not reader.done():
                 reader.cancel()
             raise
-        except Exception:  # noqa: BLE001 - the vision never stops the worker
+        except Exception as exc:  # noqa: BLE001 - the vision never stops the worker
             logger.exception("vision live step failed")
+            try:
+                async with session_factory() as s:
+                    who = await owner(s)
+                    if who is not None:
+                        await alert(s, who[0], f"step:{exc.__class__.__name__}", f"Vision watcher step failed "
+                                    f"({exc.__class__.__name__}) - it retries every minute.", datetime.now(UTC))
+            except Exception:  # noqa: BLE001 - the alert itself never stops the loop
+                logger.warning("vision live: the step alert could not be sent")
         await asyncio.sleep(TICK_SECONDS)
 
 

@@ -129,11 +129,11 @@ def _zone_ticks(monkeypatch, closes, at, stored=None):
 
 
 def test_a_zone_break_is_suspected_then_confirmed_and_re_read(monkeypatch):
-    # owner (confirmed breaks): bar 1 beyond -> "BREAK?" and no read; the next closed 15m bar beyond -> a break FULL read
+    # owner (confirmed breaks): bar 1 beyond -> "BREAK?" and no read; the next closed 15m bar beyond -> a LOCAL read (addendum 7)
     P, did, cur, queue = _zone_ticks(monkeypatch, [120.0] * 15 + [111.0] * 30, [(9, 46), (9, 47), (10, 1), (10, 2)])
     assert did == ["z", "watching", "confirmed", "watching"]
     assert cur["status"] == S.NOT_REVIEWED and "zone:demand:112" in cur["fired"] and cur["pending"] == {}
-    assert [(q["mode"], q["break"]["what"]) for q in queue] == [("FULL", "demand zone distal 112 (15m)")]
+    assert [(q["mode"], q["break"]["what"]) for q in queue] == [("LOCAL", "demand zone distal 112 (15m)")]
     texts = [c[1][2] for c in P.tg.calls]
     assert texts == ["BREAK? demand zone distal 112 (15m) 111 - waiting for confirmation",
                      "BREAK confirmed: demand zone distal 112 (15m) - re-reading"]

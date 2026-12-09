@@ -4,10 +4,13 @@ Flag `amw_vision` (the owner's organisation only). It sends information only: no
 
 The worker runs `loop_forever` (one task): every TICK_SECONDS
 - in market hours (ATP's NSE calendar): the watcher (app/amw_vision/watcher.py, code only) on the current plan:
-  a / c -> a CHECK read is queued (the entry); b (and a gap d beyond the plan invalidation / deciding level) -> the plan is
-  BROKEN and a break FULL read is queued at once; another gap d -> BROKEN + a note; z / l -> SUSPECTED ("BREAK? ..."), then
-  CONFIRMED on the next closed bar(s) of its own timeframe (a break FULL read) or a FALSE break (a CHECK read) - owner
-  (confirmed breaks, supersedes VL-Q21); break FULL reads within the owner's break cap, then a note + [Vision];
+  a / c -> a CHECK read is queued (the entry; a REZ touch alone: one line "Price in REZ - watching 5m candles"); b (and a
+  gap d beyond the plan void) -> the plan is BROKEN and a break FULL read is queued at once; another gap d -> BROKEN + a
+  note; z / l / v (zone, REZ, line, 15m-degree invalidation / deciding level) -> SUSPECTED ("BREAK? ..."), then CONFIRMED
+  on the next closed bar(s) of its own timeframe (a LOCAL read, addendum 7; "FULL read needed" -> a FULL read) or a FALSE
+  break (a CHECK read) - owner (confirmed breaks, supersedes VL-Q21); break / LOCAL reads within the owner's break cap,
+  then a note + [Vision]; p (addendum 7, the entry watch): a plan-side candle pattern on the last closed 5m bar inside the
+  REZ / plan area -> a CHECK read with the event;
 - once every trading day at `full_at` (08:00 IST): one FULL read is queued (+ the day's cost total line after it). It is the
   day's only automatic FULL read (owner 9 Dec: the direction comes from it; the reads after it are for the entry);
 - a reader task runs the queued reads one at a time (minutes each): FULL / REVISE / CHECK through
@@ -340,14 +343,65 @@ async def _watch(s: Any, tid: int, now: datetime, w: dict) -> str:
     for ev in evs:
         if ev["event"] in BREAKS:
             await _on_break(s, tid, plan, ev, now)
+        elif ev["event"] == "a" and ev.get("kind") == "rez":       # addendum 7: a REZ touch alone sends no read
+            if await S.mark_fired(s, plan["id"], "a"):
+                await s.commit()
+                await _tell(s, tid, REZ_LINE)
         elif await S.mark_fired(s, plan["id"], ev["event"]):
             await S.enqueue(s, "CHECK", trigger=ev["text"], event=ev["event"], plan_id=plan["id"], now=now)
     judged = await _judge(s, tid, plan["id"], bars, now)
-    return ",".join([*(e["event"] for e in evs), *judged]) or "watching"
+    pats = await _patterns(s, tid, plan["id"], bars, now, judged)
+    return ",".join([*(e["event"] for e in evs), *(j for j in judged if j), *pats]) or "watching"
 
 
-BREAKS = ("b", "d", "z", "l")
-SUSPECT = ("z", "l")               # owner (confirmed breaks): zone / REZ / line breaks wait for confirmation
+async def _patterns(s: Any, tid: int, plan_id: str, bars: list, now: datetime, judged: list) -> list[str]:
+    """Addendum 7, the entry watch: a plan-side candle pattern completed by the LAST closed 5m bar inside the REZ (or the
+    plan area) -> a CHECK read with the event (one per bar; a false break with a pattern = one CHECK carrying both)."""
+    plan = await S.current_plan(s)
+    if plan is None or plan.get("id") != plan_id or plan.get("status") == S.BROKEN:
+        return []
+    from app.amw_a1.chart import stored_settings
+    from app.amw_vision import patterns as PT
+    ls = S.parse_live(await stored_settings(s, tid) or {})
+    closed = W.closed_bars(bars, now, W.REZ_MINUTES)
+    if not closed:
+        return []
+    last = closed[-1]["t"].isoformat()                 # only the latest closed 5m bar: no read for an old pattern
+    evs = [e for e in W.pattern_events(plan, bars_1m=bars, now=now, thresholds=PT.Thresholds.of(ls.patterns))
+           if e["bar"] == last]
+    if not evs:
+        return []
+    ev = evs[-1]
+    trigger = f"Pattern: {ev['text']}"
+    merged = next((k for k in judged if k and k.startswith("false break")), None)
+    if merged:                                     # the false break's CHECK is queued already: it carries the pattern too
+        await S.mark_fired(s, plan_id, ev["item"])
+        await _amend_check(s, trigger, ev["pattern"])
+        await s.commit()
+        return ["p"]
+    key = await S.enqueue(s, "CHECK", trigger=trigger, event="p", plan_id=plan_id, now=now,
+                          pattern={"text": ev["text"], "pattern": ev["pattern"], "bar": ev["bar"], "zone": ev["zone"]})
+    if key is None:                                # a CHECK is already waiting: this bar is looked at again next tick
+        return []
+    await S.mark_fired(s, plan_id, ev["item"])
+    await s.commit()
+    await _tell(s, tid, f"{trigger} - checking trigger")
+    return ["p"]
+
+
+async def _amend_check(s: Any, extra: str, pattern: str) -> None:
+    """Adds the pattern to the queued false-break CHECK read (its trigger and event text)."""
+    for k, v in await S.rows(s, "q:"):
+        if isinstance(v, dict) and v.get("status") == "queued" and v.get("mode") == "CHECK" and v.get("event") == "false_break":
+            await S.cas(s, k, lambda o: {**o, "trigger": f"{o.get('trigger')} + {extra}",
+                                         "pattern": {"text": f"{o.get('trigger')} + {extra}", "pattern": pattern}}
+                        if isinstance(o, dict) and o.get("status") == "queued" else None)
+            return
+
+
+BREAKS = ("b", "d", "z", "l", "v")
+REZ_LINE = "Price in REZ - watching 5m candles"
+SUSPECT = ("z", "l", "v")          # owner (confirmed breaks): zone / REZ / line / 15m-degree level breaks wait for confirmation
 
 
 def break_line(ev: dict) -> str:
@@ -356,14 +410,15 @@ def break_line(ev: dict) -> str:
 
 
 def _immediate(ev: dict) -> bool:
-    """The plan invalidation / deciding level: a closed 15m bar beyond (b) or a gap beyond (d) - a FULL read at once."""
-    return ev["event"] == "b" or (ev["event"] == "d" and ev.get("kind") in ("invalidation", "deciding"))
+    """The plan void (the daily-degree invalidation): a closed 15m bar beyond (b) or a gap beyond (d) - a FULL read at once
+    (addendum 7). The 15m-degree invalidation / deciding levels ("v") wait for confirmation, then a LOCAL read."""
+    return ev["event"] == "b" or (ev["event"] == "d" and ev.get("kind") == "invalidation")
 
 
 async def _on_break(s: Any, tid: int, plan: dict, ev: dict, now: datetime) -> None:
-    """Owner (confirmed breaks, supersedes VL-Q21): b / a gap beyond the invalidation or deciding level -> the plan is
-    BROKEN and a break FULL read is queued at once; another gap (d) -> BROKEN and a note; a zone / REZ / line break (z, l)
-    -> SUSPECTED: one line "BREAK? <item> <price> - waiting for confirmation", no read (`_judge` decides on later bars)."""
+    """Owner (confirmed breaks, supersedes VL-Q21; addendum 7): b / a gap beyond the plan void (invalidation) -> the plan
+    is BROKEN and a break FULL read is queued at once; another gap (d) -> BROKEN and a note; a zone / REZ / line / 15m-degree
+    level break (z, l, v) -> SUSPECTED: one line "BREAK? <item> <price> - waiting for confirmation", no read (`_judge` decides on later bars)."""
     item = ev.get("item") or ev["event"]
     if ev["event"] in SUSPECT:
         if await S.set_pending(s, plan["id"], item, {"minutes": ev.get("minutes"), "bar_end": ev.get("bar_end"),
@@ -383,25 +438,31 @@ async def _on_break(s: Any, tid: int, plan: dict, ev: dict, now: datetime) -> No
         await _break_note(s, tid, plan, ev, now)
 
 
-async def _break_read(s: Any, tid: int, plan: dict, ev: dict, line: str, now: datetime) -> None:
-    """A break FULL read (owner's break effort, default medium) within the day's break cap; over the cap: a note with the
-    [Vision] button. Only the newest break read waits in the queue."""
+def _breaks(day: dict) -> int:
+    """Break reads used today: break FULL + LOCAL (one cap, owner addendum 7)."""
+    return int(day["used"].get(S.BREAK, 0)) + int(day["used"].get(S.LOCAL, 0))
+
+
+async def _break_read(s: Any, tid: int, plan: dict, ev: dict, line: str, now: datetime, mode: str = "FULL") -> None:
+    """A break read (owner's break effort, default medium) within the day's break cap; over the cap: a note with the
+    [Vision] button. Only the newest break read waits in the queue. Addendum 7: a confirmed zone / REZ / line / 15m-degree
+    level break -> LOCAL; the plan void (daily degree: b, gap d) -> FULL."""
     from app.amw_a1.chart import stored_settings
     ls = S.parse_live(await stored_settings(s, tid) or {})
     day = await S.day(s, W.ist(now).date())
     if S.break_capped(ls, day["used"]):
-        await _tell(s, tid, f"{line.split(' - ')[0]}. Daily cap reached: break reads {day['used'][S.BREAK]}/{ls.break_cap} - "
+        await _tell(s, tid, f"{line.split(' - ')[0]}. Daily cap reached: break reads {_breaks(day)}/{ls.break_cap} - "
                             "no automatic read; tap Vision for a CHECK read.", ("vision",))
         return
     brk = {k: ev.get(k) for k in ("event", "kind", "level", "close", "what", "text", "item")}
-    await S.enqueue(s, "FULL", trigger=line, event=ev["event"], plan_id=plan["id"], now=now, brk=brk)
+    await S.enqueue(s, mode, trigger=line, event=ev["event"], plan_id=plan["id"], now=now, brk=brk)
     await s.commit()
     await _tell(s, tid, line)
 
 
 async def _judge(s: Any, tid: int, plan_id: str, bars: list, now: datetime) -> list[str]:
     """Owner (confirmed breaks): the suspected zone / REZ / line breaks judged on the closed bars of their own timeframe:
-    confirmed -> "BREAK confirmed: <item> - re-reading" and a break FULL read; a close back inside first -> "False break:
+    confirmed -> "BREAK confirmed: <item> - re-reading" and a LOCAL read (addendum 7); a close back inside first -> "False break:
     <item> - checking trigger", the item stays valid, and a CHECK read (a possible reversal trigger after the sweep)."""
     plan = await S.current_plan(s)
     if plan is None or plan.get("id") != plan_id or not plan.get("pending"):
@@ -415,10 +476,11 @@ async def _judge(s: Any, tid: int, plan_id: str, bars: list, now: datetime) -> l
             continue
         await s.commit()
         if ok:
-            ev = {"event": "z" if not r["item"].startswith("line:") else "l", "kind": "confirmed break",
+            kind = "l" if r["item"].startswith("line:") else ("v" if r["item"].startswith("level:") else "z")
+            ev = {"event": kind, "kind": "confirmed break",
                   "level": r["level"], "close": r["close"], "what": r["what"], "item": r["item"],
                   "text": f"BREAK confirmed: {r['what']} (close {W._num(float(r['close']))})"}
-            await _break_read(s, tid, plan, ev, f"BREAK confirmed: {r['what']} - re-reading", now)
+            await _break_read(s, tid, plan, ev, f"BREAK confirmed: {r['what']} - re-reading", now, mode=S.LOCAL)
             out.append("confirmed")
         else:
             line = f"False break: {r['what']} - checking trigger"
@@ -586,7 +648,10 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
     async with session_factory() as s:
         who = await owner(s)
         target = await telegram_target(s, who[0]) if who else None
-        if who is None or target is None or P is None or mode not in S.MODES:
+        if mode == S.LOCAL and P is not None and not hasattr(P.live, "full_needed"):   # an older private package
+            logger.info("vision live: this private package has no LOCAL read - a break FULL read runs")
+            mode = "FULL"
+        if who is None or target is None or P is None or mode not in S.JOB_MODES:
             why = "flag off / no owner" if who is None else ("no Telegram chat" if target is None else
                                                               ("private package not installed" if P is None else "unknown mode"))
             await S.finish(s, key, "skipped", why)
@@ -610,14 +675,15 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
             return status
 
         plan = await S.current_plan(s)
-        brk = job.get("break") if mode == "FULL" and isinstance(job.get("break"), dict) else None   # addendum 3
+        brk = job.get("break") if mode in ("FULL", S.LOCAL) and isinstance(job.get("break"), dict) else None   # addendum 3
+        pat = job.get("pattern") if mode == "CHECK" and isinstance(job.get("pattern"), dict) else None   # addendum 7
         if brk is not None and S.break_capped(ls, day["used"]):
-            return await note(f"Daily cap reached: break reads {day['used'][S.BREAK]}/{ls.break_cap} - this read did not "
+            return await note(f"Daily cap reached: break reads {_breaks(day)}/{ls.break_cap} - this read did not "
                               f"run ({trigger}). Tap Vision for a CHECK read.", "capped", ("vision",))
         if brk is None and S.capped(ls, day["used"], mode):
             return await note(f"Daily cap reached: {mode} {day['used'][mode]}/{ls.caps.get(mode, 0)} - this {mode} read did not "
                               f"run ({trigger}).", "capped")
-        if mode in ("REVISE", "CHECK") and plan is None:
+        if mode in ("REVISE", "CHECK", S.LOCAL) and plan is None:
             return await note(f"No plan yet - the {mode} read did not run; a FULL read runs after the close.", "skipped")
         user, adapter, client, problem = await _context(s, now)
         if problem:
@@ -639,10 +705,12 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
         hist = await S.history(s, skip_key=job.get("correction") if mode == "REVISE" else None)
         kw: dict = {"client": client, "settings": read_settings(P, ls), "data": data, "mode": mode,
                     "history": hist, "typical_move": ls.typical_move}
-        if mode in ("REVISE", "CHECK"):
+        if mode in ("REVISE", "CHECK", S.LOCAL):
             kw["plan"] = trim_plan(plan.get("json")) if mode == "CHECK" else plan.get("json")
-        if mode == "CHECK":
+        if mode in ("CHECK", S.LOCAL):
             kw["plan_status"] = S.check_status(plan)
+        if pat is not None and _takes(P.run.read, "break_event"):   # addendum 7: the candle-pattern event in the CHECK
+            kw["break_event"] = pat
         if mode == "REVISE":
             kw["correction"] = corr
         if brk is not None:                                 # addendum 3: the break as input, at the owner's break effort
@@ -653,21 +721,23 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
         await s.commit()                                    # no transaction held open through a read of several minutes
         res = await asyncio.to_thread(P.run.read, INSTRUMENT, candles, as_of, **kw)
         await _meter(s, user, mode, trigger, res)
-        counted = S.BREAK if brk is not None else mode
+        counted = S.LOCAL if mode == S.LOCAL else (S.BREAK if brk is not None else mode)
         day = await S.count_read(s, today, counted, float(res.get("cost_usd") or 0.0), float(res.get("seconds") or 0.0)) \
             if res.get("calls") else day
         cost_line = P.tg.cost_text(float(res.get("cost_usd") or 0.0), day["cost"], dict(day["used"]), S.shown_caps(ls))
         if brk is not None:                                 # addendum 3: latency and cost of each break read
             cap = ls.break_cap if ls.caps_on else "∞"
-            cost_line += f" · BREAK {day['used'][S.BREAK]}/{cap} · read {float(res.get('seconds') or 0) / 60:.1f} min"
-            logger.info("vision live break read (%s): %.0f s, $%.2f, effort %s", trigger, float(res.get("seconds") or 0),
-                        float(res.get("cost_usd") or 0), ls.effort_break)
+            cost_line += f" · {counted} {_breaks(day)}/{cap} · read {float(res.get('seconds') or 0) / 60:.1f} min"
+            logger.info("vision live %s break read (%s): %.0f s, $%.2f, effort %s", counted, trigger,
+                        float(res.get("seconds") or 0), float(res.get("cost_usd") or 0), ls.effort_break)
         lab = await label(s, now)
         if not res.get("ok"):                        # Track A sends a failed read as its one-line note + cost line + keyboard
             logger.warning("vision live %s read failed: %s | %s", mode, res.get("note") or res.get("status"),
                            " || ".join(str(x) for x in (res.get("log") or []))[:2000])   # the attempts' reasons, for the owner's log check
             kb = await keyboard(s, tid, (plan or {}).get("id"), chat, ("vision",) if mode == "CHECK" else ("reread",), now)
             await S.finish(s, key, "failed", str(res.get("note") or res.get("status") or "")[:200])
+            if pat is not None:                            # addendum 7: the pattern event's CHECK gave no answer
+                await S.count_pattern(s, today, str(pat.get("pattern") or "?"), None)
             await s.commit()
             if mode == "CHECK":
                 await send(P.tg.send_check, token, chat, res, plan_status=S.check_status(plan), trigger=trigger,
@@ -678,19 +748,34 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
             if job.get("then_total"):
                 await total_line(s, P, token, chat, today, ls)
             return "failed"
-        if mode in ("FULL", "REVISE"):
+        why_full = P.live.full_needed(res["json"]) if mode == S.LOCAL else None
+        if why_full:                                       # addendum 7: "FULL read needed" -> a FULL read within the caps
+            await S.finish(s, key, "done", "FULL read needed")
+            await S.enqueue(s, "FULL", trigger=f"{trigger} - FULL read needed", event=str((brk or {}).get("event") or ""),
+                            plan_id=plan["id"], now=now, brk=brk)
+            await s.commit()
+            await send(P.tg.send_note, token, chat, f"LOCAL read: {why_full} - a FULL read runs.\n{cost_line}")
+            return "done"
+        if mode in ("FULL", "REVISE", S.LOCAL):
             last = data.get("read_last")
             levels = {**P.live.plan_levels(res["json"]), **(res.get("watch") or {})}   # addendum 3: drawn zones / lines
+            old_layer = await S.layer_of(s, plan["id"]) if mode == S.LOCAL and plan else None
+            if mode == S.LOCAL:                            # the daily / 1h degree was not re-read: its levels stay watched
+                levels = {**(plan.get("levels") or {}), **levels}
             plan = await S.save_plan(s, obj=res["json"], mode=mode, levels=levels,
                                      ref_close=float(last) if last is not None else None, now=now)
             if isinstance(res.get("layer"), dict):         # order "terminal waves": the chart layer draws what Telegram drew
-                await S.save_layer(s, plan["id"], res["layer"], now)
+                tfs = {**((old_layer or {}).get("tfs") or {}), **res["layer"]}   # LOCAL: the 1D / 1h drawing stays
+                await S.save_layer(s, plan["id"], tfs, now)
             kb = await keyboard(s, tid, plan["id"], chat, ("details", "approve", "correct"), now)   # owner fix 1 (6)
             await S.finish(s, key, "done")
             await s.commit()
             await send(P.tg.send_read, token, chat, res, mode=mode, plan_status=S.NOT_REVIEWED, cost_line=cost_line,
                        label=lab, keyboard=kb)
         else:
+            if pat is not None:                            # addendum 7: per pattern event, the CHECK answer
+                act = ((res.get("json") or {}).get("decision") or {}).get("action") if isinstance(res.get("json"), dict) else None
+                await S.count_pattern(s, today, str(pat.get("pattern") or "?"), str(act or "?"))
             margins = await margins_for(s, adapter, res, chains, data["settings"].get("lots"))
             kb = await keyboard(s, tid, plan["id"], chat, ("approve", "correct", "vision"), now)
             await S.finish(s, key, "done")

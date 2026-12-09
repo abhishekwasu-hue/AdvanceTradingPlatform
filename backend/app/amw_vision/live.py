@@ -1,6 +1,7 @@
 """VISION LIVE (owner order "vision live first"): the AMW A1 vision analyst on the owner's own Telegram chat, NIFTY only.
-Flag `amw_vision` (the owner's organisation only). It sends information only: no order is placed, blocked or changed
-(ADR-0004 / ADR-0006); PAPER untouched.
+Flag `amw_vision` (the owner's organisation only). The reads send information; the owner order "automatic trading on the
+vision decision" lets a CHECK TRADE_NOW place the plan's trade through app/amw_vision/auto.py in the vision bot's OWN mode
+(default PAPER, never the account LIVE switch). Nothing here blocks or changes an order; exits are never blocked (ADR-0004).
 
 The worker runs `loop_forever` (one task): every TICK_SECONDS
 - in market hours (ATP's NSE calendar): the watcher (app/amw_vision/watcher.py, code only) on the current plan:
@@ -782,6 +783,17 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
             await s.commit()
             await send(P.tg.send_check, token, chat, res, plan_status=S.check_status(plan), trigger=trigger,
                        cost_line=cost_line, label=lab, keyboard=kb, margins=margins)
+            # owner order "automatic trading on the vision decision": TRADE_NOW -> the plan's trade, in the vision bot's
+            # OWN mode (default PAPER, never the account LIVE switch); every action is one Telegram line
+            from app.amw_vision import auto as A
+            lots = (data.get("settings") or {}).get("lots")
+            lines = await A.on_check(s, user, answer=res.get("json"), plan=plan, raw_settings=raw,
+                                     instruments=(INSTRUMENT, *vs.trades), now=now, quotes=adapter, job_key=key,
+                                     lots=int(lots) if isinstance(lots, int) and not isinstance(lots, bool) else None)
+            await s.commit()
+            for ln in lines:
+                logger.info("vision auto-trade: %s", ln)
+                await send(P.tg.send_note, token, chat, ln)
         if job.get("then_total"):
             await total_line(s, P, token, chat, today, ls)
         return "done"

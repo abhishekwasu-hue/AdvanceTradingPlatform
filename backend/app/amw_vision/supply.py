@@ -320,12 +320,33 @@ async def india_vix(adapter: Any) -> float | None:
 
 async def with_vol(session: AsyncSession, adapter: Any, tenant_id: int, instrument: str, cd: dict[str, Any] | None,
                    daily: Sequence[Mapping[str, Any]], now: datetime, vix: float | None) -> dict[str, Any] | None:
-    """The chain dict with its volatility facts (`vol`) and `events` (None = not given: ATP has no event calendar)."""
+    """The chain dict with its volatility facts (`vol`) and `events` before its expiry (events_before)."""
     if cd is None:
         return None
     from app.engine_provider.frames import IST
-    hist = await atm_iv_history(session, tenant_id, instrument, now.astimezone(IST).date())
-    return {**cd, "vol": vol_facts(cd, now, daily=daily, history=hist, vix=vix), "events": None}
+    today = now.astimezone(IST).date()
+    hist = await atm_iv_history(session, tenant_id, instrument, today)
+    events = await events_before(session, tenant_id, instrument, today, as_date(cd.get("expiry")))
+    return {**cd, "vol": vol_facts(cd, now, daily=daily, history=hist, vix=vix), "events": events}
+
+
+async def events_before(session: AsyncSession, tenant_id: int, instrument: str, today: date, expiry: date | None) -> list[str] | None:
+    """Vision live fix 1 (8): the scheduled market events from today to the expiry (the Risk Guardian calendar,
+    `market_events`: global rows and the tenant's own, for every symbol / the index bucket / this instrument), as
+    "<date> <kind>: <description>". None = not given: no expiry, or the calendar holds no upcoming event at all (not kept)."""
+    from sqlalchemy import or_
+
+    from app.db.models import MarketEventRecord as E
+    if expiry is None:
+        return None
+    mine = or_(E.tenant_id.is_(None), E.tenant_id == tenant_id)
+    kept = await session.scalar(select(E.id).where(mine, E.event_date >= today).limit(1))
+    if kept is None:
+        return None
+    rows = await session.scalars(select(E).where(
+        mine, E.event_date >= today, E.event_date <= expiry,
+        or_(E.underlying.is_(None), E.underlying.in_(("*", "INDEX", instrument.upper())))).order_by(E.event_date, E.id))
+    return [f"{r.event_date.isoformat()} {r.kind}: {r.description}".strip().rstrip(":") for r in rows]
 
 
 async def margin(session: AsyncSession, adapter: Any, instrument: str, expiry: date | None, legs: Sequence[Mapping[str, Any]],

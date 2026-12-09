@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
+import inspect
 import logging
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -35,7 +36,8 @@ PROVIDER = "anthropic"
 EST_READ_USD = 1.5
 LABEL_TEST, LABEL = "VISION LIVE TEST", "VISION LIVE"
 TEST_SESSIONS = 3                 # order step 8: the first 3 sessions are labelled "VISION LIVE TEST"
-BUTTONS = {"approve": "✅ Approve plan", "correct": "✏️ Correct", "reread": "🔄 Re-read now", "vision": "👁 Vision"}
+BUTTONS = {"details": "📋 Details", "approve": "✅ Approve plan", "correct": "✏️ Correct", "reread": "🔄 Re-read now",
+           "vision": "👁 Vision"}
 
 
 def private() -> SimpleNamespace | None:
@@ -133,7 +135,8 @@ async def tick(session_factory: Callable, now: datetime | None = None) -> str | 
         today = W.ist(now).date()
         w = await S.get(s, "watch") or {}
         if session_status(now, hol, "NSE").is_open:
-            done = await _watch(s, tid, now, w)
+            pend = await _pending(s, tid, now)
+            done = pend or await _watch(s, tid, now, w)
             await s.commit()
             return done
         if is_trading_day(today, hol) and W.ist(now).time() >= MARKET_CLOSE and w.get("close_day") != today.isoformat():
@@ -175,13 +178,69 @@ async def _watch(s: Any, tid: int, now: datetime, w: dict) -> str:
         w["gap_day"] = today.isoformat()
     await S.put(s, "watch", w)
     for ev in evs:
-        if ev["event"] in ("b", "d"):
-            if await S.mark_broken(s, plan["id"], ev["event"], ev["kind"], ev["level"], now):
-                await s.commit()
-                await _broken_note(s, tid, plan, ev, now)
+        if ev["event"] in BREAKS:
+            await _on_break(s, tid, plan, ev, now)
         elif await S.mark_fired(s, plan["id"], ev["event"]):
             await S.enqueue(s, "CHECK", trigger=ev["text"], event=ev["event"], plan_id=plan["id"], now=now)
     return ",".join(e["event"] for e in evs) or "watching"
+
+
+BREAKS = ("b", "d", "z", "l")      # addendum 3: a break starts an automatic FULL read
+
+
+def break_line(ev: dict) -> str:
+    """Addendum 3: the one line sent before a break re-read."""
+    return f"BREAK: {ev.get('what') or ev.get('kind')} at {W._num(float(ev['close']))} - re-reading"
+
+
+async def _on_break(s: Any, tid: int, plan: dict, ev: dict, now: datetime) -> None:
+    """Addendum 3. A level break / gap (b, d) still marks the plan BROKEN; a zone / line break (z, l) is recorded once per
+    item. Then: a FULL read already queued or running -> this event waits as the newest pending break; the day's break
+    reads left -> "BREAK: ... - re-reading" and an automatic FULL read with the event as input; none left -> the
+    BROKEN / break note with the [Re-read now] button."""
+    item = ev.get("item") or ev["event"]
+    if ev["event"] in ("b", "d"):
+        ok = await S.mark_broken(s, plan["id"], ev["event"], ev["kind"], ev["level"], now)
+        if ok and item != ev["event"]:
+            await S.mark_fired(s, plan["id"], item)
+    else:
+        ok = await S.mark_fired(s, plan["id"], item)
+    if not ok:
+        return
+    await s.commit()
+    if await S.busy(s, "FULL"):
+        await S.put(s, "pending_break", {"ev": ev, "plan_id": plan["id"], "at": now.isoformat()})   # the newest only
+        await s.commit()
+        return
+    await _start_break_read(s, tid, plan, ev, now)
+
+
+async def _start_break_read(s: Any, tid: int, plan: dict, ev: dict, now: datetime) -> None:
+    from app.amw_a1.chart import stored_settings
+    ls = S.parse_live(await stored_settings(s, tid) or {})
+    used = (await S.day(s, W.ist(now).date()))["used"]
+    if S.break_capped(ls, used):
+        await _broken_note(s, tid, plan, ev, now)
+        return
+    key = await S.enqueue(s, "FULL", trigger=ev["text"], event=ev["event"], plan_id=plan["id"], now=now,
+                          brk={**ev, "at": now.isoformat()})
+    await s.commit()
+    P, target = private(), await telegram_target(s, tid)
+    if key is not None and P is not None and target is not None:
+        await send(P.tg.send_note, target[0], target[1], break_line(ev))
+
+
+async def _pending(s: Any, tid: int, now: datetime) -> str | None:
+    """A break that came while a FULL read ran: once no FULL is queued or running, it starts its own read (once)."""
+    pend = await S.get(s, "pending_break")
+    if not isinstance(pend, dict) or not pend.get("ev") or await S.busy(s, "FULL"):
+        return None
+    await S.put(s, "pending_break", None)
+    await s.commit()
+    plan = await S.current_plan(s) or {"id": pend.get("plan_id")}
+    await _start_break_read(s, tid, plan, pend["ev"], now)
+    await s.commit()
+    return f"pending break {pend['ev'].get('event')}"
 
 
 async def _broken_note(s: Any, tid: int, plan: dict, ev: dict, now: datetime) -> None:
@@ -190,13 +249,24 @@ async def _broken_note(s: Any, tid: int, plan: dict, ev: dict, now: datetime) ->
         return
     token, chat = target
     lab = await label(s, now)
-    text = P.tg.broken_text(ev["kind"], ev["level"], ev["close"], label=lab)
+    if ev["event"] in ("b", "d"):
+        text = P.tg.broken_text(ev["kind"], ev["level"], ev["close"], label=lab)
+    else:                                    # addendum 3: a zone / line break after the day's break reads are used
+        text = "\n".join(x for x in (lab, f"BREAK: {ev.get('what') or ev['kind']} at {W._num(float(ev['close']))}.",
+                                      "Today's automatic break reads are used. Tap Re-read now for a FULL read now.") if x)
     kb = await keyboard(s, tid, plan["id"], chat, ("reread", "vision"), now)
     await s.commit()
     await send(P.tg.send_note, token, chat, text, keyboard=kb)
 
 
 # ------------------------------------------------------------------ the reads
+def _takes(fn: Callable, name: str) -> bool:
+    try:
+        return name in inspect.signature(fn).parameters
+    except (TypeError, ValueError):
+        return False
+
+
 def read_settings(P: SimpleNamespace, ls: S.LiveSettings) -> Any:
     """run.Settings with the owner's CHECK effort when he set one (the package's default otherwise)."""
     base = P.run.Settings()
@@ -254,6 +324,8 @@ async def build_data(s: Any, user: Any, adapter: Any, vs: Any, candles: dict, mo
     from app.workers.amw_a1_bot import bot_values
     raw = await stored_settings(s, user.tenant_id) or {}
     settings = D.owner_settings(await saved_values(user, s), bot_values(raw), vs.method)
+    ls = S.parse_live(raw)                                  # addenda 2-3: the relevance range is his setting (input + filter)
+    settings.update(relevance_multiplier=ls.relevance_multiplier, relevance_pct=ls.relevance_pct)
     last = (candles.get(D.TRADING_TF) or [{}])[-1].get("close")
     data: dict = {"chain": None, "settings": settings, "horizon": D.horizon(vs), "track": await D.track_items(s, INSTRUMENT),
                   "read_last": last, "trades": []}
@@ -277,7 +349,7 @@ async def build_data(s: Any, user: Any, adapter: Any, vs: Any, candles: dict, mo
     return data, chains
 
 
-CHECK_DROP = ("draw", "report_mr")      # Track A: the plan handed to CHECK without its drawing and report (cost)
+CHECK_DROP = ("draw", "report_mr", "card_mr", "details_mr")   # the plan handed to CHECK without its drawing and texts (cost)
 
 
 def trim_plan(obj: Any) -> Any:
@@ -337,7 +409,11 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
             return status
 
         plan = await S.current_plan(s)
-        if S.capped(ls, day["used"], mode):
+        brk = job.get("break") if mode == "FULL" and isinstance(job.get("break"), dict) else None   # addendum 3
+        if brk is not None and S.break_capped(ls, day["used"]):
+            return await note(f"Daily cap reached: break reads {day['used'][S.BREAK]}/{ls.break_cap} - this read did not "
+                              f"run ({trigger}). Tap Re-read now for a FULL read now.", "capped", ("reread",))
+        if brk is None and S.capped(ls, day["used"], mode):
             return await note(f"Daily cap reached: {mode} {day['used'][mode]}/{ls.caps.get(mode, 0)} - this {mode} read did not "
                               f"run ({trigger}).", "capped")
         if mode in ("REVISE", "CHECK") and plan is None:
@@ -346,9 +422,11 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
         if problem:
             return await note(f"Vision {mode} read did not run: {problem}.", "skipped")
         allowed, why = await byok.byok_allowed(s, user.id, PROVIDER, now=now, estimate_usd=EST_READ_USD)
-        if not allowed and not ls.caps_on and why in (byok.REASON_DAILY_CAP, byok.REASON_MONTHLY_CAP):
-            # owner 8 Dec: no caps while the pipeline is tested - his own-key spend caps too; spend is still metered and shown
-            logger.info("vision live %s read: own-key %s ignored while the vision caps are OFF", mode, why)
+        if not allowed and why in (byok.REASON_DAILY_CAP, byok.REASON_MONTHLY_CAP):
+            # owner 8 Dec / 9 Dec (fix 1, 7): the vision reads are limited by the vision caps (FULL 1 / REVISE 3 / CHECK 4 a
+            # day, or none while his caps are off) - never by the own-key spend cap (default $1 a day < one read); the
+            # spend is still metered and shown on every message (OPEN_QUESTIONS VL-Q1)
+            logger.info("vision live %s read: own-key %s - the vision caps limit these reads", mode, why)
             allowed = True
         if not allowed:
             return await note(f"Vision {mode} read did not run: {why}.", "skipped")
@@ -366,11 +444,22 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
             kw["plan_status"] = S.check_status(plan)
         if mode == "REVISE":
             kw["correction"] = corr
+        if brk is not None:                                 # addendum 3: the break as input, at the owner's break effort
+            if _takes(P.run.read, "break_event"):
+                kw["break_event"], kw["effort"] = brk, ls.effort_break
+            else:
+                logger.info("vision live: this private package takes no break event - a plain FULL read runs")
         await s.commit()                                    # no transaction held open through a read of several minutes
         res = await asyncio.to_thread(P.run.read, INSTRUMENT, candles, as_of, **kw)
         await _meter(s, user, mode, trigger, res)
-        day = await S.count_read(s, today, mode, float(res.get("cost_usd") or 0.0)) if res.get("calls") else day
+        counted = S.BREAK if brk is not None else mode
+        day = await S.count_read(s, today, counted, float(res.get("cost_usd") or 0.0)) if res.get("calls") else day
         cost_line = P.tg.cost_text(float(res.get("cost_usd") or 0.0), day["cost"], dict(day["used"]), S.shown_caps(ls))
+        if brk is not None:                                 # addendum 3: latency and cost of each break read
+            cap = ls.break_cap if ls.caps_on else "∞"
+            cost_line += f" · BREAK {day['used'][S.BREAK]}/{cap} · read {float(res.get('seconds') or 0) / 60:.1f} min"
+            logger.info("vision live break read (%s): %.0f s, $%.2f, effort %s", trigger, float(res.get("seconds") or 0),
+                        float(res.get("cost_usd") or 0), ls.effort_break)
         lab = await label(s, now)
         if not res.get("ok"):                        # Track A sends a failed read as its one-line note + cost line + keyboard
             logger.warning("vision live %s read failed: %s | %s", mode, res.get("note") or res.get("status"),
@@ -389,9 +478,10 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
             return "failed"
         if mode in ("FULL", "REVISE"):
             last = data.get("read_last")
-            plan = await S.save_plan(s, obj=res["json"], mode=mode, levels=P.live.plan_levels(res["json"]),
+            levels = {**P.live.plan_levels(res["json"]), **(res.get("watch") or {})}   # addendum 3: drawn zones / lines
+            plan = await S.save_plan(s, obj=res["json"], mode=mode, levels=levels,
                                      ref_close=float(last) if last is not None else None, now=now)
-            kb = await keyboard(s, tid, plan["id"], chat, ("approve", "correct"), now)
+            kb = await keyboard(s, tid, plan["id"], chat, ("details", "approve", "correct"), now)   # owner fix 1 (6)
             await S.finish(s, key, "done")
             await s.commit()
             await send(P.tg.send_read, token, chat, res, mode=mode, plan_status=S.NOT_REVIEWED, cost_line=cost_line,

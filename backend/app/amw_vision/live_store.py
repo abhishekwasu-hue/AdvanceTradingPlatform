@@ -34,6 +34,11 @@ from app.amw_vision.supply import VISION_KEY
 NAME = "amw_vision_live"
 MODES = ("FULL", "REVISE", "CHECK")
 DEFAULT_CAPS = {"FULL": 1, "REVISE": 3, "CHECK": 4}
+BREAK = "BREAK"                    # addendum 3: automatic FULL reads after a break, counted on their own
+DEFAULT_BREAK_CAP = 3
+DEFAULT_EFFORT_BREAK = "medium"
+DEFAULT_RELEVANCE_MULTIPLIER = 1.0
+DEFAULT_RELEVANCE_PCT = 1.5        # provisional owner default (addendum 3); his setting decides
 DEFAULT_TYPICAL_MOVE = "100-200"
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 DEFAULT_CORRECT_WINDOW_MIN = 30
@@ -52,7 +57,12 @@ class LiveSettings:
     typical_move: str | None = DEFAULT_TYPICAL_MOVE
     effort_check: str | None = None                         # None = the private package's own default
     correct_window_minutes: int = DEFAULT_CORRECT_WINDOW_MIN
-    caps_on: bool = False          # owner 8 Dec: no daily caps while the pipeline is being tested; he turns them on later
+    caps_on: bool = True           # owner 9 Dec (fix 1, 7): caps ON by default, FULL 1 / REVISE 3 / CHECK 4 per day; his
+                                   # setting `caps_on` false turns them off (8 Dec testing default superseded)
+    break_cap: int = DEFAULT_BREAK_CAP                      # addendum 3: automatic break FULL reads per day
+    effort_break: str = DEFAULT_EFFORT_BREAK                # addendum 3: break re-reads run at this effort
+    relevance_multiplier: float = DEFAULT_RELEVANCE_MULTIPLIER   # addendum 2: x the 10-day average daily range
+    relevance_pct: float = DEFAULT_RELEVANCE_PCT                 # addendum 3: % of the last price
 
 
 def parse_live(raw: Any) -> LiveSettings:
@@ -75,8 +85,23 @@ def parse_live(raw: Any) -> LiveSettings:
         win = int(v.get("correct_window_minutes") or DEFAULT_CORRECT_WINDOW_MIN)
     except (TypeError, ValueError):
         win = DEFAULT_CORRECT_WINDOW_MIN
-    caps_on = v.get("caps_on") is True or str(v.get("caps_on")).strip().lower() in ("true", "on", "yes", "1")
-    return LiveSettings(caps, tm, eff if eff in EFFORTS else None, max(1, win), caps_on)
+    off = v.get("caps_on") is False or str(v.get("caps_on")).strip().lower() in ("false", "off", "no", "0")
+    caps_on = not off
+    brk = _num_or(v.get("break_cap"), DEFAULT_BREAK_CAP, low=0)
+    eb = str(v.get("effort_break") or "").lower()
+    return LiveSettings(caps, tm, eff if eff in EFFORTS else None, max(1, win), caps_on, int(brk),
+                        eb if eb in EFFORTS else DEFAULT_EFFORT_BREAK,
+                        float(_num_or(v.get("relevance_multiplier"), DEFAULT_RELEVANCE_MULTIPLIER, low=0, strict=True)),
+                        float(_num_or(v.get("relevance_pct"), DEFAULT_RELEVANCE_PCT, low=0, strict=True)))
+
+
+def _num_or(x: Any, default: float, *, low: float, strict: bool = False) -> float:
+    """A number >= low (> low when strict) from the stored value, else the default."""
+    try:
+        f = float(x)
+    except (TypeError, ValueError):
+        return default
+    return f if (f > low if strict else f >= low) and f == f and f != float("inf") else default
 
 
 # ------------------------------------------------------------------ rows
@@ -255,7 +280,7 @@ def _day_key(day: date) -> str:
 async def day(session: AsyncSession, d: date) -> dict:
     v = await get(session, _day_key(d))
     v = v if isinstance(v, dict) else {}
-    used = {m: int((v.get("used") or {}).get(m) or 0) for m in MODES}
+    used = {m: int((v.get("used") or {}).get(m) or 0) for m in (*MODES, BREAK)}
     return {"used": used, "cost": float(v.get("cost") or 0.0), "reads": int(v.get("reads") or 0)}
 
 
@@ -277,6 +302,11 @@ def capped(ls: LiveSettings, used: Mapping[str, int], mode: str) -> bool:
     return bool(ls.caps_on) and over_cap(used, ls.caps, mode)
 
 
+def break_capped(ls: LiveSettings, used: Mapping[str, int]) -> bool:
+    """Addendum 3: the day's automatic break FULL reads are used up (only while the caps are ON)."""
+    return bool(ls.caps_on) and int(used.get(BREAK, 0)) >= int(ls.break_cap)
+
+
 def shown_caps(ls: LiveSettings) -> dict:
     """The caps as the messages show them: the numbers while ON, "∞" while OFF (testing)."""
     return {m: int(ls.caps.get(m, 0)) for m in MODES} if ls.caps_on else {m: "∞" for m in MODES}
@@ -287,8 +317,14 @@ def caps_line(used: Mapping[str, int], caps: Mapping[str, Any]) -> str:
 
 
 # ------------------------------------------------------------------ the read queue (the webhook queues; the worker runs)
+async def busy(session: AsyncSession, mode: str = "FULL") -> bool:
+    """A read of this mode is queued or running."""
+    return any(isinstance(v, dict) and v.get("status") in ("queued", "running") and v.get("mode") == mode
+               for _, v in await rows(session, "q:"))
+
+
 async def enqueue(session: AsyncSession, mode: str, *, trigger: str, event: str | None, plan_id: str | None, now: datetime,
-                  correction_key: str | None = None, then_total: bool = False) -> str | None:
+                  correction_key: str | None = None, then_total: bool = False, brk: Mapping[str, Any] | None = None) -> str | None:
     """Queues one read. A second read of the same mode while one is still queued is not added (None) - except REVISE,
     which carries its own correction."""
     if mode != "REVISE":
@@ -297,7 +333,8 @@ async def enqueue(session: AsyncSession, mode: str, *, trigger: str, event: str 
                 return None
     key = f"q:{_stamp()}"
     await put(session, key, {"mode": mode, "trigger": trigger, "event": event, "plan_id": plan_id, "at": _iso(now),
-                             "correction": correction_key, "then_total": then_total, "status": "queued", "note": None})
+                             "correction": correction_key, "then_total": then_total, "status": "queued", "note": None,
+                             "break": dict(brk) if brk else None})
     return key
 
 

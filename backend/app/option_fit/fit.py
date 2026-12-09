@@ -243,17 +243,19 @@ def fit(inp: FitInput) -> dict:
                   range_low=inp.levels.range_low, range_high=inp.levels.range_high, strike_rule=st.strike_rule,
                   width=st.spread_width)
     allowed = [M.canonical(n) for n in (st.allowed_structures.get(bucket) or [])] if bucket else []
-    allowed = [n for n in allowed if n]
+    allowed = [n for n in allowed if n] or list(M.HEDGED_CREDIT)      # owner rule: hedged net-credit by default
     ranked: list[dict[str, Any]] = []
     left: list[dict[str, Any]] = []
     for s in M.METHOD:
         if s.direction != direction:
             continue
-        if iv_high is not None and s.iv_high != iv_high:
+        hedged = s.name in M.HEDGED_CREDIT                  # IV changes the credit, never a hedged credit structure
+        if iv_high is not None and s.iv_high != iv_high and not hedged:
             left.append({"structure": s.name, "reason": f"suits IV {'high' if s.iv_high else 'low'}; {iv_line}"})
             continue
-        if allowed and s.name not in allowed:
-            left.append({"structure": s.name, "reason": f"not in your allowed structures for {bucket} DTE"})
+        if s.name not in allowed:
+            left.append({"structure": s.name, "reason": f"not in your allowed structures for {bucket} DTE" if bucket and
+                         st.allowed_structures.get(bucket) else "not a hedged net-credit structure (owner rule)"})
             continue
         try:
             legs = price_legs(s.build(lv), ch, lot_size=lot, t=t)
@@ -261,14 +263,18 @@ def fit(inp: FitInput) -> dict:
             left.append({"structure": s.name, "reason": str(exc)})
             continue
         event_fit = not (event is True and s.short_premium)
-        matches = 1 + (1 if iv_high is not None else 0) + (1 if event_fit else 0)
+        iv_fit = iv_high is not None and s.iv_high == iv_high
+        matches = 1 + (1 if iv_fit else 0) + (1 if event_fit else 0)
         met = metrics(legs, spot=spot, as_of=inp.as_of, t=t, atm_iv_pct=_f(inp.vol.get("atm_iv")),
                       invalidation=inp.levels.invalidation, lots=st.lots)
+        if hedged and met["net_per_lot"] <= 0:
+            left.append({"structure": s.name, "reason": "no net credit at these strikes (owner rule: hedged net credit only)"})
+            continue
         why = [decided_by]
         for g in legs:
             why.append(f"{g['direction']} {g['option_type']} {g['strike']:g}{' x' + str(g['lots']) if g['lots'] > 1 else ''}: "
                        f"{g['role']}; {g['strike'] - spot:+g} points from price")
-        why.append(iv_line + f" ({head['facts']})")
+        why.append(iv_line + f" ({head['facts']})" + ("; IV changes the credit, not the structure" if hedged and not iv_fit else ""))
         if bucket:
             gk = met["greeks_per_lot"] or {}
             why.append(f"{sessions} session(s) to expiry ({bucket} DTE)" +

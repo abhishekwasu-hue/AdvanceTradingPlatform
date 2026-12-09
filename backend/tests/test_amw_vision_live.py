@@ -72,11 +72,12 @@ def test_live_settings_defaults_and_owner_values():
     assert dict(v.caps) == {"FULL": 2, "REVISE": 3, "CHECK": 6} and v.typical_move == "80-150"
     assert v.effort_check == "low" and v.correct_window_minutes == 10
     assert S.parse_live({"vision": {"effort_check": "turbo", "caps": "x"}}).effort_check is None
-    assert d.caps_on is False and S.parse_live({"vision": {"caps_on": "on"}}).caps_on is True   # owner 8 Dec: OFF while testing
+    assert d.caps_on is True and S.parse_live({"vision": {"caps_on": "off"}}).caps_on is False   # owner 9 Dec: ON by default
+    assert S.parse_live({"vision": {"caps_on": False}}).caps_on is False and S.parse_live({"vision": {"caps_on": "on"}}).caps_on
 
 
 def test_caps_off_count_but_never_stop_a_read():
-    off, on = S.parse_live({}), S.parse_live({"vision": {"caps_on": True}})
+    off, on = S.parse_live({"vision": {"caps_on": False}}), S.parse_live({})
     used = {"FULL": 5, "REVISE": 9, "CHECK": 9}
     assert not any(S.capped(off, used, m) for m in S.MODES) and all(S.capped(on, used, m) for m in S.MODES)
     assert S.caps_line(used, S.shown_caps(off)) == "FULL 5/∞ REVISE 9/∞ CHECK 9/∞"
@@ -254,7 +255,7 @@ def _owner(monkeypatch, P, *, target=("tok", "111")):
 
 
 # ------------------------------------------------------------------ tick
-def test_tick_in_market_b_breaks_the_plan_and_sends_the_reread_note(monkeypatch):
+def test_tick_in_market_b_breaks_the_plan_and_starts_a_break_read(monkeypatch):
     P = fake_private()
     _owner(monkeypatch, P)
 
@@ -283,10 +284,12 @@ def test_tick_in_market_b_breaks_the_plan_and_sends_the_reread_note(monkeypatch)
         async with _session_factory() as s:
             return did, await S.current_plan(s), [v for _, v in await S.rows(s, "q:")]
     did, cur, queue = _run(go())
-    assert did == "b" and cur["status"] == S.BROKEN and cur["broken"]["kind"] == "invalidation" and queue == []
+    assert did == "b" and cur["status"] == S.BROKEN and cur["broken"]["kind"] == "invalidation"
+    # owner addendum 3: a break starts an automatic FULL read with the event as input (no button needed)
+    (q,) = queue
+    assert (q["mode"], q["event"], q["break"]["item"], q["break"]["close"]) == ("FULL", "b", "level:invalidation:90", 85.0)
     (name, args, kw), = P.tg.calls
-    assert name == "send_note" and args[:2] == ("tok", "111") and "plan broken (invalidation 90.0, 85.0)" in args[2]
-    assert [b["text"] for b in kw["keyboard"]["inline_keyboard"][0]] == [L.BUTTONS["reread"], L.BUTTONS["vision"]]
+    assert name == "send_note" and args[:2] == ("tok", "111") and args[2] == "BREAK: invalidation 90 at 85 - re-reading"
 
 
 def test_tick_event_a_queues_one_check_and_the_close_queues_one_full(monkeypatch):
@@ -377,8 +380,8 @@ def test_full_read_stores_a_not_reviewed_plan_and_sends_it_with_approve_correct(
     assert names == ["send_read", "send_note"]                          # the read, then the day's total line
     _, args, kw = P.tg.calls[0]
     assert kw["mode"] == "FULL" and kw["plan_status"] == S.NOT_REVIEWED and kw["label"] == L.LABEL_TEST
-    assert kw["cost_line"] == "cost $1.25 · today $1.25 · FULL 1/∞ REVISE 0/∞ CHECK 0/∞"   # caps OFF while testing (owner 8 Dec)
-    assert [b["text"] for b in kw["keyboard"]["inline_keyboard"][0]] == [L.BUTTONS["approve"], L.BUTTONS["correct"]]
+    assert kw["cost_line"] == "cost $1.25 · today $1.25 · FULL 1/1 REVISE 0/3 CHECK 0/4"   # owner 9 Dec: caps ON by default
+    assert [b["text"] for b in kw["keyboard"]["inline_keyboard"][0]] == [L.BUTTONS[k] for k in ("details", "approve", "correct")]
     assert P.tg.calls[1][1][2].startswith("Vision today: 1 reads, total $1.25")
     assert any("vision live: FULL read q:" in r.getMessage() and r.getMessage().endswith("-> done") for r in caplog.records)
 
@@ -569,10 +572,10 @@ def test_the_log_says_when_telegram_refuses_a_part_and_why_a_read_was_skipped(mo
     assert any(m.startswith("vision live: FULL read q:") and m.endswith("-> skipped") for m in msgs)
 
 
-def test_own_key_spend_cap_does_not_stop_a_read_while_the_caps_are_off(monkeypatch):
+def test_own_key_spend_cap_never_stops_a_vision_read(monkeypatch):
     """Owner 8 Dec ("caps only once the whole pipeline works"): the live server skipped a FULL read on the own-key daily
-    spend cap after the vision caps were turned off. While `caps_on` is false that cap is ignored (spend still metered);
-    with the caps ON it stops the read as before. "no key" / "vision off" always stop it."""
+    spend cap. Owner 9 Dec (fix 1, 7): the vision caps FULL 1 / REVISE 3 / CHECK 4 are the limit, so the own-key spend
+    cap never stops a vision read, caps ON or OFF (spend still metered). "no key" / "vision off" always stop it."""
     def run(stored, reason):
         P = fake_private()
         _runner(monkeypatch, P)
@@ -596,6 +599,53 @@ def test_own_key_spend_cap_does_not_stop_a_read_while_the_caps_are_off(monkeypat
     job, P = run({}, "daily cap reached")
     assert job["status"] == "done" and [c[0] for c in P.tg.calls] == ["send_read"]
     job, P = run({"vision": {"caps_on": True, "caps": {"full": 99}}}, "daily cap reached")   # the vision cap itself not reached
-    assert job["status"] == "skipped" and job["note"] == "Vision FULL read did not run: daily cap reached."
-    job, P = run({}, "no key")
+    assert job["status"] == "done" and [c[0] for c in P.tg.calls] == ["send_read"]
+    job, P = run({"vision": {"caps_on": False}}, "monthly cap reached")
+    assert job["status"] == "done"
+    job, P = run({"vision": {"caps": {"full": 99}}}, "no key")          # (today's FULL count is used up by the runs above)
     assert job["status"] == "skipped" and job["note"] == "Vision FULL read did not run: no key."
+
+
+def test_details_button_sends_the_current_plans_details(monkeypatch):
+    """Owner fix 1 (6): [Details] answers with the plan's details_mr (the private package's HTML); an older plan: one line."""
+    P = fake_private()
+    P.tg.details_html = lambda obj: f"<pre>{obj['details_mr']}</pre>"
+    _owner(monkeypatch, P)
+    Sent(monkeypatch)
+
+    async def go():
+        now = datetime.now(UTC)
+        async with _session_factory() as s:
+            old = await S.save_plan(s, obj={"details_mr": "old"}, mode="FULL", levels=LEVELS, ref_close=1.0, now=now)
+            stale = await S.mint_button(s, TID, "details", old["id"], "111", now)
+            p = await S.save_plan(s, obj={"details_mr": "| readings | % |"}, mode="FULL", levels=LEVELS, ref_close=1.0, now=now)
+            d = await S.mint_button(s, TID, "details", p["id"], "111", now)
+            await s.commit()
+        async with _session_factory() as s:
+            r1 = await I.on_callback(s, TENANT, CFG, {"id": "c1", "data": d}, "111", "111", now=now)
+            r2 = await I.on_callback(s, TENANT, CFG, {"id": "c2", "data": stale}, "111", "111", now=now)
+            return r1, r2
+    r1, r2 = _run(go())
+    assert r1["reply"] == "<pre>| readings | % |</pre>"
+    assert r2["reply"] == "This plan is no longer the current one - no details."
+
+
+def test_check_trims_the_plans_texts_and_events_come_from_the_calendar():
+    from datetime import date
+
+    from app.amw_vision import supply as D
+    from app.db.models import MarketEventRecord
+    assert L.trim_plan({"q": 1, "draw": 2, "card_mr": "c", "details_mr": "d", "report_mr": "r"}) == {"q": 1}
+    today, expiry = date(2031, 3, 3), date(2031, 3, 6)
+
+    async def go(rows):
+        async with _session_factory() as s:
+            for r in rows:
+                s.add(MarketEventRecord(tenant_id=None, action="BLOCK", **r))
+            await s.commit()
+            return await D.events_before(s, TID, "NIFTY", today, expiry), await D.events_before(s, TID, "NIFTY", today, None)
+    assert _run(go([])) == (None, None)                      # no upcoming event kept at all: "not given"
+    got, none = _run(go([{"event_date": date(2031, 3, 4), "kind": "RBI", "description": "policy", "underlying": "INDEX"},
+                         {"event_date": date(2031, 3, 5), "kind": "RESULTS", "description": "x", "underlying": "TCS"},
+                         {"event_date": date(2031, 3, 9), "kind": "BUDGET", "description": "later", "underlying": None}]))
+    assert got == ["2031-03-04 RBI: policy"] and none is None

@@ -10,8 +10,8 @@ Owner order: trade-data `handover/amw_ew/ATP_PRIORITY_vision_live_first.md`. Cod
 
 | When | What |
 |---|---|
-| Once after the close of a trading day | FULL read (NIFTY; 1D / 1h / 15m / 5m, no chain) -> message 1 = the chart album (one line under each chart: decision · area · SL · T1); message 2 = the Marathi card (<= 10 lines) + one short mode / plan / cost line + [Details] [Approve plan] [Correct] (owner fix 1, prompt v2.1: option trades only hedged net-credit structures; fresh demand / supply zones and book wave lines only inside the relevance range); then one line with the day's total cost |
-| Market hours, every minute | Watcher on the current plan (approved or not reviewed): a / c -> CHECK read; a BREAK (b / d / z / l) -> one line "BREAK: <item> at <price> - re-reading", then an automatic FULL read with the break as input (effort `effort_break`, default medium; the card's cost line adds "BREAK n/3 · read x min"); after the day's break reads (`break_cap`, default 3) -> the note with [Re-read now]. b / d also mark the plan BROKEN |
+| Once every trading day at 08:00 IST (`full_at`; owner addendum 4, replaces the read after the close) | FULL read with GIFT Nifty (last price, its price at the previous NIFTY close = a snapshot taken at 15:30-16:00 IST, implied gap and open; "GIFT not available" when a piece is missing; source: the TODAY-GIFT Upstox quote; owner "A and C": the read uses the 15:30 snapshot, and the quote's own "previous close" is stored beside it at 15:30 and 08:00 as `giftcheck:<day>` + the log line "vision live GIFT check" to find which session that close is) and an "Exp. open ~<price>" tag on the charts (NIFTY; 1D / 1h / 15m / 5m, no chain) -> message 1 = the chart album (one line under each chart: decision · area · SL · T1); message 2 = the Marathi card (<= 10 lines) + one short mode / plan / cost line + [Details] [Approve plan] [Correct] (owner fix 1, prompt v2.2: option trades only hedged net-credit structures; fresh demand / supply zones and book wave lines only inside the relevance range); then one line with the day's total cost |
+| Market hours, every minute | Watcher on the current plan (approved or not reviewed): a / c -> CHECK read (the entry); a BREAK (b / d / z / l) -> one note "BREAK: <item> at <price>." with [Vision], and NO read (owner 9 Dec: one FULL read a day - the direction comes from it, the reads after it are for the entry). b / d also mark the plan BROKEN ("The next FULL read runs at 08:00 IST."); z / l: the plan stays, that zone / line is no longer watched |
 | [Details] | The plan's details tables (readings, time, what the chart does not show) |
 | [Approve plan] | Plan APPROVED (optional - without it the plan runs as NOT REVIEWED) |
 | [Correct] | The next text or photo (caption optional) within 30 min = the correction -> REVISE read; voice -> "Voice is not set up yet" |
@@ -22,9 +22,8 @@ Owner order: trade-data `handover/amw_ew/ATP_PRIORITY_vision_live_first.md`. Cod
 Events: a = the price enters a plan area; b = a closed 15m bar beyond the invalidation / deciding level; c = the first
 projection reached; d = the open gaps beyond a plan level, a drawn zone's distal line or a drawn line; z = a closed 15m bar
 beyond a drawn zone's distal line; l = a closed 15m bar beyond a drawn wave line (its value moves by its slope per bar of its
-own timeframe). Each once per plan and item. One break read at a time: a break during a running FULL read waits (the newest
-only) and starts its read when that one ends. Relevance range (drawing only): last price +/- the larger of (10-day average
-daily range x `relevance_multiplier`, default 1) and (`relevance_pct` % of price, default 1.5) - zones / lines outside it are
+own timeframe). Each once per plan and item. Relevance range (drawing only): last price +/- the larger of (10-day average
+daily range x `relevance_multiplier`, default 1) and (`relevance_pct` % of price, default 2 - owner) - zones / lines outside it are
 not drawn and not watched. Settings live in the AMW A1 runner settings under `vision` (no page yet).
 The first 3 days with messages are labelled "VISION LIVE TEST".
 

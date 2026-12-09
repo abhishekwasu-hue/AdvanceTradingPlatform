@@ -4,9 +4,9 @@ Flag `amw_vision` (the owner's organisation only). It sends information only: no
 
 The worker runs `loop_forever` (one task): every TICK_SECONDS
 - in market hours (ATP's NSE calendar): the watcher (app/amw_vision/watcher.py, code only) on the current plan:
-  a / c -> a CHECK read is queued; b / d -> the plan is BROKEN and a note with [Re-read now] goes out;
-- once after the close of a trading day: one FULL read is queued (+ the day's cost total line after it). No automatic
-  intraday FULL read;
+  a / c -> a CHECK read is queued (the entry); b / d -> the plan is BROKEN and a note goes out; z / l -> a note only;
+- once every trading day at `full_at` (08:00 IST): one FULL read is queued (+ the day's cost total line after it). It is the
+  day's only automatic FULL read (owner 9 Dec: the direction comes from it; the reads after it are for the entry);
 - a reader task runs the queued reads one at a time (minutes each): FULL / REVISE / CHECK through
   atp_private.amw_vision.run.read with the data of app/amw_vision/supply.py, the daily caps checked before every read.
 The webhook (app/amw_vision/inbound.py) only queues reads.
@@ -18,12 +18,13 @@ import dataclasses
 import inspect
 import logging
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time
 from types import SimpleNamespace
 from typing import Any
 
 from app.amw_vision import live_store as S
 from app.amw_vision import watcher as W
+from app.market_data.calendar import MARKET_OPEN
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +32,7 @@ FLAG = "amw_vision"
 INSTRUMENT = "NIFTY"
 SPOT = ("NIFTY 50", "NSE")
 TICK_SECONDS = 60.0
+GIFT_SNAPSHOT_UNTIL = time(16, 0)   # addendum 4: a GIFT snapshot later than this is no longer "at the NIFTY close"
 FEATURE = {"FULL": "amw_vision", "REVISE": "amw_vision", "CHECK": "amw_vision_check"}
 PROVIDER = "anthropic"
 EST_READ_USD = 1.5
@@ -135,17 +137,36 @@ async def tick(session_factory: Callable, now: datetime | None = None) -> str | 
         today = W.ist(now).date()
         w = await S.get(s, "watch") or {}
         if session_status(now, hol, "NSE").is_open:
-            pend = await _pending(s, tid, now)
-            done = pend or await _watch(s, tid, now, w)
+            done = await _watch(s, tid, now, w)
             await s.commit()
             return done
-        if is_trading_day(today, hol) and W.ist(now).time() >= MARKET_CLOSE and w.get("close_day") != today.isoformat():
-            plan = await S.current_plan(s)
-            await S.enqueue(s, "FULL", trigger="after the close", event=None, plan_id=(plan or {}).get("id"), now=now,
-                            then_total=True)
-            await S.put(s, "watch", {**w, "close_day": today.isoformat()})
+        if not is_trading_day(today, hol):
+            return "idle"
+        t = W.ist(now).time()
+        if t >= MARKET_CLOSE and w.get("gift_day") != today.isoformat():
+            # addendum 4: GIFT Nifty at the NIFTY close = the gap baseline of the next 08:00 read (taken once, only near the close)
+            await S.put(s, "watch", {**w, "gift_day": today.isoformat()})
             await s.commit()
-            return "close FULL queued"
+            if t <= GIFT_SNAPSHOT_UNTIL:
+                from app.amw_vision import supply as D
+                price, _, bprev = await D.gift_price(s, who[1])
+                if price is not None:
+                    await S.save_gift(s, today, price, now, bprev)
+                    await s.commit()
+                    return "GIFT snapshot"
+            logger.info("vision live: no GIFT NIFTY snapshot at the close today")
+            return "no GIFT snapshot"
+        from app.amw_a1.chart import stored_settings
+        ls = S.parse_live(await stored_settings(s, tid) or {})
+        hh, mm = (int(x) for x in ls.full_at.split(":"))
+        if t < MARKET_CLOSE and t >= time(hh, mm) and w.get("full_day") != today.isoformat():
+            # addendum 4: the day's FULL read at 08:00 IST (replaces the read after the close), with GIFT Nifty's open
+            plan = await S.current_plan(s)
+            await S.enqueue(s, "FULL", trigger=f"{ls.full_at} pre-open read", event=None, plan_id=(plan or {}).get("id"),
+                            now=now, then_total=True)
+            await S.put(s, "watch", {**w, "full_day": today.isoformat()})
+            await s.commit()
+            return "pre-open FULL queued"
     return "idle"
 
 
@@ -185,19 +206,18 @@ async def _watch(s: Any, tid: int, now: datetime, w: dict) -> str:
     return ",".join(e["event"] for e in evs) or "watching"
 
 
-BREAKS = ("b", "d", "z", "l")      # addendum 3: a break starts an automatic FULL read
+BREAKS = ("b", "d", "z", "l")      # breaks: a note only (owner 9 Dec: one FULL read a day, no FULL re-read in the day)
 
 
 def break_line(ev: dict) -> str:
-    """Addendum 3: the one line sent before a break re-read."""
-    return f"BREAK: {ev.get('what') or ev.get('kind')} at {W._num(float(ev['close']))} - re-reading"
+    """The one line of a break note."""
+    return f"BREAK: {ev.get('what') or ev.get('kind')} at {W._num(float(ev['close']))}."
 
 
 async def _on_break(s: Any, tid: int, plan: dict, ev: dict, now: datetime) -> None:
-    """Addendum 3. A level break / gap (b, d) still marks the plan BROKEN; a zone / line break (z, l) is recorded once per
-    item. Then: a FULL read already queued or running -> this event waits as the newest pending break; the day's break
-    reads left -> "BREAK: ... - re-reading" and an automatic FULL read with the event as input; none left -> the
-    BROKEN / break note with the [Re-read now] button."""
+    """A break never starts a read (owner 9 Dec: the direction comes from the day's one FULL read; the reads after it are
+    for the entry). A level break / gap (b, d) marks the plan BROKEN, as before; a zone / line break (z, l) is recorded once
+    per item and the plan stays. Either way one note goes out, with the [Vision] button (a CHECK read)."""
     item = ev.get("item") or ev["event"]
     if ev["event"] in ("b", "d"):
         ok = await S.mark_broken(s, plan["id"], ev["event"], ev["kind"], ev["level"], now)
@@ -208,53 +228,21 @@ async def _on_break(s: Any, tid: int, plan: dict, ev: dict, now: datetime) -> No
     if not ok:
         return
     await s.commit()
-    if await S.busy(s, "FULL"):
-        await S.put(s, "pending_break", {"ev": ev, "plan_id": plan["id"], "at": now.isoformat()})   # the newest only
-        await s.commit()
-        return
-    await _start_break_read(s, tid, plan, ev, now)
+    await _break_note(s, tid, plan, ev, now)
 
 
-async def _start_break_read(s: Any, tid: int, plan: dict, ev: dict, now: datetime) -> None:
-    from app.amw_a1.chart import stored_settings
-    ls = S.parse_live(await stored_settings(s, tid) or {})
-    used = (await S.day(s, W.ist(now).date()))["used"]
-    if S.break_capped(ls, used):
-        await _broken_note(s, tid, plan, ev, now)
-        return
-    key = await S.enqueue(s, "FULL", trigger=ev["text"], event=ev["event"], plan_id=plan["id"], now=now,
-                          brk={**ev, "at": now.isoformat()})
-    await s.commit()
-    P, target = private(), await telegram_target(s, tid)
-    if key is not None and P is not None and target is not None:
-        await send(P.tg.send_note, target[0], target[1], break_line(ev))
-
-
-async def _pending(s: Any, tid: int, now: datetime) -> str | None:
-    """A break that came while a FULL read ran: once no FULL is queued or running, it starts its own read (once)."""
-    pend = await S.get(s, "pending_break")
-    if not isinstance(pend, dict) or not pend.get("ev") or await S.busy(s, "FULL"):
-        return None
-    await S.put(s, "pending_break", None)
-    await s.commit()
-    plan = await S.current_plan(s) or {"id": pend.get("plan_id")}
-    await _start_break_read(s, tid, plan, pend["ev"], now)
-    await s.commit()
-    return f"pending break {pend['ev'].get('event')}"
-
-
-async def _broken_note(s: Any, tid: int, plan: dict, ev: dict, now: datetime) -> None:
+async def _break_note(s: Any, tid: int, plan: dict, ev: dict, now: datetime) -> None:
     P, target = private(), await telegram_target(s, tid)
     if P is None or target is None:
         return
+    from app.amw_a1.chart import stored_settings
+    ls = S.parse_live(await stored_settings(s, tid) or {})
     token, chat = target
     lab = await label(s, now)
-    if ev["event"] in ("b", "d"):
-        text = P.tg.broken_text(ev["kind"], ev["level"], ev["close"], label=lab)
-    else:                                    # addendum 3: a zone / line break after the day's break reads are used
-        text = "\n".join(x for x in (lab, f"BREAK: {ev.get('what') or ev['kind']} at {W._num(float(ev['close']))}.",
-                                      "Today's automatic break reads are used. Tap Re-read now for a FULL read now.") if x)
-    kb = await keyboard(s, tid, plan["id"], chat, ("reread", "vision"), now)
+    tail = (f"Plan BROKEN. The next FULL read runs at {ls.full_at} IST." if ev["event"] in ("b", "d")
+            else "The plan stays; this zone / line is no longer watched.")
+    text = "\n".join(x for x in (lab, break_line(ev), tail) if x)
+    kb = await keyboard(s, tid, plan["id"], chat, ("vision",), now)
     await s.commit()
     await send(P.tg.send_note, token, chat, text, keyboard=kb)
 
@@ -329,6 +317,16 @@ async def build_data(s: Any, user: Any, adapter: Any, vs: Any, candles: dict, mo
     last = (candles.get(D.TRADING_TF) or [{}])[-1].get("close")
     data: dict = {"chain": None, "settings": settings, "horizon": D.horizon(vs), "track": await D.track_items(s, INSTRUMENT),
                   "read_last": last, "trades": []}
+    if mode == "FULL" and W.ist(now).time() < MARKET_OPEN:        # addendum 4: the pre-open read gets GIFT Nifty
+        price, at, bprev = await D.gift_price(s, user)
+        snap = await S.gift_before(s, W.ist(now).date())
+        data["gift"] = D.gift_input(price, at, snap, last)
+        # owner VL-Q20 choice C: which session is the broker's GIFT "previous close"? Keep it beside the 15:30 snapshot
+        # (data only; the read uses the snapshot gap, choice A)
+        check = {"at": now.isoformat(), "last": price, "broker_prev_close": bprev, "snapshot": (snap or {}).get("price"),
+                 "snapshot_at": (snap or {}).get("at"), "snapshot_broker_prev_close": (snap or {}).get("broker_prev_close")}
+        await S.put(s, f"giftcheck:{W.ist(now).date().isoformat()}", check)
+        logger.info("vision live GIFT check: %s", check)
     chains: dict = {}
     if mode == "CHECK":
         vix = await D.india_vix(adapter)

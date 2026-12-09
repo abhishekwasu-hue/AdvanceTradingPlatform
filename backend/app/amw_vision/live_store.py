@@ -38,7 +38,8 @@ BREAK = "BREAK"                    # addendum 3: automatic FULL reads after a br
 DEFAULT_BREAK_CAP = 3
 DEFAULT_EFFORT_BREAK = "medium"
 DEFAULT_RELEVANCE_MULTIPLIER = 1.0
-DEFAULT_RELEVANCE_PCT = 1.5        # provisional owner default (addendum 3); his setting decides
+DEFAULT_RELEVANCE_PCT = 2.0        # owner: "Relevance 2 percent" (VL-Q18); his setting decides
+DEFAULT_FULL_AT = "08:00"          # addendum 4: the daily FULL read (IST, trading days), so it knows the expected open
 DEFAULT_TYPICAL_MOVE = "100-200"
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 DEFAULT_CORRECT_WINDOW_MIN = 30
@@ -63,6 +64,7 @@ class LiveSettings:
     effort_break: str = DEFAULT_EFFORT_BREAK                # addendum 3: break re-reads run at this effort
     relevance_multiplier: float = DEFAULT_RELEVANCE_MULTIPLIER   # addendum 2: x the 10-day average daily range
     relevance_pct: float = DEFAULT_RELEVANCE_PCT                 # addendum 3: % of the last price
+    full_at: str = DEFAULT_FULL_AT                               # addendum 4: "HH:MM" IST
 
 
 def parse_live(raw: Any) -> LiveSettings:
@@ -92,7 +94,32 @@ def parse_live(raw: Any) -> LiveSettings:
     return LiveSettings(caps, tm, eff if eff in EFFORTS else None, max(1, win), caps_on, int(brk),
                         eb if eb in EFFORTS else DEFAULT_EFFORT_BREAK,
                         float(_num_or(v.get("relevance_multiplier"), DEFAULT_RELEVANCE_MULTIPLIER, low=0, strict=True)),
-                        float(_num_or(v.get("relevance_pct"), DEFAULT_RELEVANCE_PCT, low=0, strict=True)))
+                        float(_num_or(v.get("relevance_pct"), DEFAULT_RELEVANCE_PCT, low=0, strict=True)),
+                        _hhmm(v.get("full_at")))
+
+
+def _hhmm(x: Any) -> str:
+    """'HH:MM' (00:00-23:59) from the stored value, else the 08:00 default."""
+    try:
+        h, m = (int(p) for p in str(x).strip().split(":"))
+    except (TypeError, ValueError):
+        return DEFAULT_FULL_AT
+    return f"{h:02d}:{m:02d}" if 0 <= h < 24 and 0 <= m < 60 else DEFAULT_FULL_AT
+
+
+async def save_gift(session: AsyncSession, d: date, price: float, at: datetime, broker_prev: float | None = None) -> None:
+    """Addendum 4: GIFT Nifty's price at the NIFTY close of day `d` (the gap baseline of the next 08:00 read); `broker_prev` =
+    the quote's own "previous close" at that time, kept for the owner's check (VL-Q20, choice C)."""
+    await put(session, f"gift:{d.isoformat()}", {"price": float(price), "at": _iso(at), "broker_prev_close": broker_prev})
+
+
+async def gift_before(session: AsyncSession, d: date) -> dict | None:
+    """The newest stored close snapshot of a day before `d`: {"day", "price", "at"} or None."""
+    snaps = [(k[5:], v) for k, v in await rows(session, "gift:") if isinstance(v, dict) and k[5:] < d.isoformat()]
+    if not snaps:
+        return None
+    day, v = max(snaps, key=lambda kv: kv[0])
+    return {"day": day, **v}
 
 
 def _num_or(x: Any, default: float, *, low: float, strict: bool = False) -> float:

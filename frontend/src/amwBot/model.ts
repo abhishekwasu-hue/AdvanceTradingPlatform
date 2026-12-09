@@ -80,8 +80,44 @@ export interface BotPage {
   trades: BotTrade[];
 }
 
+/** The vision bot's own auto-trade settings (owner only; AT-Q6). Vision mode LIVE needs a fresh authenticator check. */
+export type VisionMode = "PAPER" | "LIVE";
+export type VisionAuto = {
+  on: boolean; mode: VisionMode; credit_slippage_pct: number; expiry_cutoff: string; exit_on_void: boolean;
+  premium_stop_pct: number | null; premium_target_pct: number | null;
+};
+export type VisionAutoCard =
+  | { available: false; reason: string }
+  | { available: true; settings: VisionAuto; rule: string; account_live_on: boolean; can_edit: boolean };
+
+export type VisionForm = {
+  on: boolean; mode: VisionMode; credit_slippage_pct: string; expiry_cutoff: string; exit_on_void: boolean;
+  premium_stop_pct: string; premium_target_pct: string;
+};
+
+export function visionFormOf(s: VisionAuto): VisionForm {
+  return { on: s.on, mode: s.mode, credit_slippage_pct: String(s.credit_slippage_pct), expiry_cutoff: s.expiry_cutoff,
+    exit_on_void: s.exit_on_void, premium_stop_pct: s.premium_stop_pct == null ? "" : String(s.premium_stop_pct),
+    premium_target_pct: s.premium_target_pct == null ? "" : String(s.premium_target_pct) };
+}
+
+/** Only the changed values; a number field is sent as typed (the server checks it), an empty premium field = off. */
+export function visionChanges(form: VisionForm, s: VisionAuto): Record<string, unknown> {
+  const base = visionFormOf(s);
+  const out: Record<string, unknown> = {};
+  (Object.keys(form) as (keyof VisionForm)[]).forEach((k) => {
+    if (form[k] === base[k]) return;
+    const v = form[k];
+    out[k] = typeof v === "string" && k !== "expiry_cutoff" && k !== "mode" ? (v.trim() === "" ? null : v.trim()) : v;
+  });
+  return out;
+}
+
 export const amwBotApi = {
   read: () => request<BotPage>("/amw-a1-bot"),
+  visionAuto: () => request<VisionAutoCard>("/amw-a1-bot/vision-auto"),
+  saveVisionAuto: (values: Record<string, unknown>) =>
+    request<VisionAutoCard>("/amw-a1-bot/vision-auto", { method: "PUT", body: JSON.stringify({ values }) }),
   save: (values: Partial<BotSettings>) =>
     request<BotPage>("/amw-a1-bot/settings", { method: "PUT", body: JSON.stringify({ values }) }),
 };

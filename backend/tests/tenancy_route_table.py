@@ -1157,6 +1157,10 @@ ROUTE_TABLE: Dict[Tuple[str, str], str] = {
     # AMW-BOT B6 (app/amw_bot/routes.py): the AMW A1 bot page - any member reads; the organisation's OWNER sets the bot.
     ("GET", "/api/amw-a1-bot"): "member",
     ("PUT", "/api/amw-a1-bot/settings"): "owner",
+    # Vision auto-trade settings card (AT-Q6): only the platform owner gets them (others read "not available"); LIVE needs
+    # a fresh authenticator check.
+    ("GET", "/api/amw-a1-bot/vision-auto"): "member",
+    ("PUT", "/api/amw-a1-bot/vision-auto"): "owner",
     ("GET", "/api/runner/device/rules"): ("public: the runner pulls its user's own saved rules - signed by the device like "
                                           "the heartbeat; only that device's own user's strategies, deployments and settings"),
     ("GET", "/api/runner/device/reference"): ("public: the runner pulls the F&O ban list and its user's own symbols' contracts - "

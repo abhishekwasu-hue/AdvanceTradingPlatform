@@ -129,7 +129,7 @@ def test_each_event_once_per_plan_and_bars_before_the_plan_are_not_read():
 def test_event_d_gap_beyond_a_level_on_the_first_tick_only():
     b = bars((9, 15), [150.0], spread=0.5)
     ev = W.events(plan(), bars_1m=b, ltp=150.0, now=ist(9, 16), prev_close=135.0, first_tick=True)
-    assert [e["event"] for e in ev] == ["d"] and ev[0]["level"] == 140.0 and ev[0]["kind"] == "gap"
+    assert [e["event"] for e in ev] == ["d"] and ev[0]["level"] == 140.0 and ev[0]["kind"] == "deciding"
     assert "d" not in [e["event"] for e in W.events(plan(), bars_1m=b, ltp=150.0, now=ist(9, 16), prev_close=135.0)]
     assert W.gap_level([140.0], 135.0, 139.0) is None
 
@@ -285,11 +285,11 @@ def test_tick_in_market_b_breaks_the_plan_and_starts_a_break_read(monkeypatch):
             return did, await S.current_plan(s), [v for _, v in await S.rows(s, "q:")]
     did, cur, queue = _run(go())
     assert did == "b" and cur["status"] == S.BROKEN and cur["broken"]["kind"] == "invalidation"
-    # owner 9 Dec: one FULL read a day - a break sends a note and starts no read
-    assert queue == []
+    # owner (confirmed breaks): the plan invalidation needs no waiting - a break FULL read is queued at once
+    assert [(q["mode"], q["break"]["kind"], q["break"]["level"]) for q in queue] == [("FULL", "invalidation", 90.0)]
     (name, args, kw), = P.tg.calls
     assert name == "send_note" and args[:2] == ("tok", "111")
-    assert args[2].endswith("BREAK: invalidation 90 at 85.\nPlan BROKEN. The next FULL read runs at 08:00 IST.")
+    assert args[2] == "BREAK: invalidation 90 at 85 - re-reading"
 
 
 def test_tick_event_a_queues_one_check_the_close_stores_gift_and_08_00_queues_one_full(monkeypatch):

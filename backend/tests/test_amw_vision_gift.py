@@ -81,17 +81,19 @@ def test_the_pre_open_full_gets_gift_and_a_later_full_does_not(monkeypatch):
     assert "gift" not in later
 
 
-def test_an_opening_gap_beyond_a_zone_distal_breaks_the_plan_with_a_note_and_no_read(monkeypatch):
+def test_an_opening_gap_beyond_a_zone_distal_is_judged_by_the_first_bars_close(monkeypatch):
+    # owner (confirmed breaks): no plan break at the open; the first 15m close beyond the distal is a suspected break
     P = _market(monkeypatch, [110.0, 110.0])                     # opens 110; the plan's close 125; demand distal 112
 
     async def go():
         async with _session_factory() as s:
             await S.save_plan(s, obj={}, mode="FULL", levels=ZONES, ref_close=125.0, now=ist(8, 6, day=8))
             await s.commit()
-        did = await L.tick(_session_factory, ist(9, 16, day=8))
+        first = await L.tick(_session_factory, ist(9, 16, day=8))
+        later = await L.tick(_session_factory, ist(9, 31, day=8))
         async with _session_factory() as s:
-            return did, [v for _, v in await S.rows(s, "q:")]
-    did, queue = _run(go())
-    assert did == "d" and queue == []
-    assert P.tg.calls[0][1][2].endswith("BREAK: demand zone distal 112 (15m) at 110.\nPlan BROKEN. The next FULL read runs at "
-                                        "08:00 IST.")
+            return first, later, await S.current_plan(s), [v for _, v in await S.rows(s, "q:") if v["mode"] == "FULL"]
+    first, later, cur, full = _run(go())
+    assert "d" not in first.split(",") and later == "z" and full == [] and cur["status"] == S.NOT_REVIEWED
+    assert "zone:demand:112" in cur["pending"]
+    assert P.tg.calls[-1][1][2] == "BREAK? demand zone distal 112 (15m) 110 - waiting for confirmation"

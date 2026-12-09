@@ -252,7 +252,7 @@ export default function ChartsPageV2({ embed }: Partial<PageProps> & { embed?: C
   // Owner 8 Dec (flag amw_vision): the vision analyst's stored NIFTY plan - on by default on NIFTY (off only when the trader
   // turned it off); display only, no new read, it touches no order
   const visionOn = !view.layers.includes(offKey(VISION_PLAN_LAYER_ID)) && features.on("amw_vision") && tab === "chart" && !hubView;
-  const vision = useVisionPlanLayer({ engine, symbol, on: visionOn, theme: prefs.prefs.theme });
+  const vision = useVisionPlanLayer({ engine, symbol, on: visionOn, theme: prefs.prefs.theme, timeframe, candles: data.candles });
   // M99 P6: the price pattern readings (flag pa_pack) - read again when a new bar closes; each mark with its "Why?" below
   const [paOptions, setPaOptions] = useState<PaOptions>(DEFAULT_PA_OPTIONS);
   const paOn = view.layers.includes(PA_LAYER_ID) && features.on("pa_pack") && tab === "chart" && !hubView;

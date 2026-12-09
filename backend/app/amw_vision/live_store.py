@@ -226,6 +226,18 @@ async def save_plan(session: AsyncSession, *, obj: Any, mode: str, levels: Mappi
     return plan
 
 
+async def save_layer(session: AsyncSession, plan_id: str, layer: Mapping[str, Any], now: datetime) -> None:
+    """Order "terminal waves": the read's drawing (per timeframe its bar times and the elements its Telegram charts draw),
+    kept beside the plan it belongs to (one row; the next FULL / REVISE read replaces it) - display only."""
+    await put(session, "layer", {"plan_id": plan_id, "at": _iso(now), "tfs": dict(layer)})
+
+
+async def layer_of(session: AsyncSession, plan_id: str | None) -> dict | None:
+    """The stored drawing of this plan (None: none stored, or it belongs to another plan)."""
+    row = await get(session, "layer")
+    return row if isinstance(row, dict) and plan_id and row.get("plan_id") == plan_id else None
+
+
 def check_status(plan: Mapping[str, Any] | None) -> str:
     """The plan status a CHECK read and its message carry: APPROVED or NOT_REVIEWED (a broken plan keeps its approval)."""
     return APPROVED if plan and plan.get("approved") else NOT_REVIEWED

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
-import { api, mockCharts } from "./chartsMocks";
+import { api, madeUpBars, mockCharts } from "./chartsMocks";
 import { mockApi } from "./mockApi";
 
 /**
@@ -25,7 +25,30 @@ export const PLAN = {
   plan_inval: [{ plan: 0, price: 24_180 }, { plan: 1, price: 24_880 }],
 };
 
-interface Opened { asks: string[]; amwAsks: number }
+/** Order "terminal waves": a made-up drawing of the 5m chart on the made-up 5m bars - five current-degree labels at the
+ * swing highs / lows of the last 80 bars, one larger-degree label, a demand zone from its base candle, a wave line, tags. */
+export function madeUpDraw() {
+  const bars = madeUpBars("5min");
+  const n = bars.length, from = n - 80, seg = 16;
+  const labels = [0, 1, 2, 3, 4].map((k) => {
+    const part = bars.slice(from + k * seg, from + (k + 1) * seg);
+    const high = k % 2 === 0;
+    const b = part.reduce((a, c) => ((high ? c.high > a.high : c.low < a.low) ? c : a));
+    return { time: b.timestamp, at: high ? "high" : "low", text: String(k + 1), degree: "current", price: high ? b.high : b.low };
+  });
+  const top = bars.slice(from - 60, from).reduce((a, c) => (c.high > a.high ? c : a));
+  const l2 = labels[1], l4 = labels[3];
+  return {
+    tf: "5m", last_time: bars[n - 1].timestamp,
+    labels: [...labels, { time: top.timestamp, at: "high", text: "(3)", degree: "larger", price: top.high, tf: "1h" }],
+    lines: [{ t1: l2.time, p1: l2.price, t2: l4.time, p2: l4.price, extend: true, kind: "wave_line", value_at_last_bar: null }],
+    zones: [{ kind: "demand", proximal: l4.price + 40, distal: l4.price, from_time: l4.time, role: "demand" }],
+    levels: [{ kind: "sl", price: Math.round(l4.price - 60) }, { kind: "t1", price: Math.round(labels[4].price + 150) },
+             { kind: "decides", price: Math.round(labels[2].price) }, { kind: "exp_open", price: Math.round(bars[n - 1].close + 35) }],
+  };
+}
+
+interface Opened { asks: string[]; amwAsks: number; tfs: (string | null)[] }
 
 async function open(page: Page, o: { width: number; theme: "dark" | "light"; vision?: boolean; path?: string; reply?: unknown; terminal?: boolean }): Promise<Opened> {
   const { width, theme, vision = true, path = "/charts?tf=5min", reply = PLAN, terminal = false } = o;
@@ -43,11 +66,12 @@ async function open(page: Page, o: { width: number; theme: "dark" | "light"; vis
   await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
   await mockApi(page, { features: { ui_v2: true, amw_a1_bot: true, amw_vision: vision, ...(terminal ? { terminal: true, paper_account: true } : {}) }, brokers: CONNECTED });
   await mockCharts(page, { market: "closed", prefs: { theme, indicators: { volume: false, rsi: false } } });
-  const out: Opened = { asks: [], amwAsks: 0 };
+  const out: Opened = { asks: [], amwAsks: 0, tfs: [] };
   await page.route(api("/charts/layers/amw-a1"), (r) => { out.amwAsks += 1; return r.fulfill({ json: { on: false, reason: "AMW A1 is off", timeframe: "5m", as_of: null, rsi_period: null, timeframes: [], drawables: [] } }); });
   await page.route(api("/charts/layers/amw-a1/timeframes"), (r) => { out.amwAsks += 1; return r.fulfill({ json: { on: false, timeframes: [], text: "AMW A1 is off" } }); });
   await page.route(api("/charts/layers/vision-plan"), (r) => {
     out.asks.push(new URL(r.request().url()).searchParams.get("symbol") ?? "");
+    out.tfs.push(new URL(r.request().url()).searchParams.get("tf"));
     return r.fulfill({ json: reply });
   });
   await page.goto(terminal ? "/terminal" : path);
@@ -131,5 +155,24 @@ for (const [width, theme] of [[1440, "dark"], [390, "light"]] as const) {
     await expect(chart.getByTestId("amw-bar")).toHaveCount(0);
     await noOverflow(page);
     await shot(page, `after-terminal-${width}-${theme}`, true);
+  });
+}
+
+for (const [width, theme] of [[1440, "dark"], [390, "light"]] as const) {
+  test(`Vision plan ${width} ${theme}: the read's own drawing on 5m (labels, line, zone, tags)`, async ({ page }) => {
+    const o = await open(page, { width, theme, reply: { ...PLAN, draw: madeUpDraw() } });
+    await expect(page.getByTestId("vision-plan-strip")).toContainText("Not reviewed");
+    expect(o.tfs.at(-1)).toBe("5m");                                   // the chart asks for its own timeframe
+    await noOverflow(page);
+    await shot(page, `draw-charts-${width}-${theme}`);
+  });
+  test(`Vision plan on the Terminal chart ${width} ${theme}: the read's own drawing`, async ({ page }) => {
+    const o = await open(page, { width, theme, terminal: true, reply: { ...PLAN, draw: madeUpDraw() } });
+    const chart = page.locator("[data-panel-body='chart'] [data-charts-embed]").first();
+    await chart.scrollIntoViewIfNeeded();
+    await expect(chart.getByTestId("vision-plan-strip")).toContainText("Not reviewed");
+    expect(o.tfs.some((t) => t !== null)).toBe(true);
+    await noOverflow(page);
+    await shot(page, `draw-terminal-${width}-${theme}`, true);
   });
 }

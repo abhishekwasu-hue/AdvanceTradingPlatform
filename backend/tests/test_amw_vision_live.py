@@ -397,6 +397,24 @@ def test_full_read_stores_a_not_reviewed_plan_and_sends_it_with_approve_correct(
     assert any("vision live: FULL read q:" in r.getMessage() and r.getMessage().endswith("-> done") for r in caplog.records)
 
 
+def test_a_full_read_keeps_its_drawing_for_the_chart_layer(monkeypatch):
+    # order "terminal waves": the read's drawing (bar times + elements) is kept beside the plan it belongs to
+    lay = {"15m": {"bars": [["2030-01-08T09:15:00+05:30", 1.0, 0.5]], "labels": [], "lines": [], "zones": [], "levels": []}}
+    P = fake_private({"ok": True, "json": {"q": {"plans": []}}, "calls": 1, "cost_usd": 1.0, "charts": [], "layer": lay})
+    _runner(monkeypatch, P)
+
+    async def go():
+        async with _session_factory() as s:
+            await S.enqueue(s, "FULL", trigger="08:00 pre-open read", event=None, plan_id=None, now=ist(8, 0))
+            await s.commit()
+        assert await L.drain(_session_factory) == 1
+        async with _session_factory() as s:
+            cur = await S.current_plan(s)
+            return cur, await S.layer_of(s, cur["id"]), await S.layer_of(s, "other")
+    cur, mine, other = _run(go())
+    assert mine["tfs"] == lay and mine["plan_id"] == cur["id"] and other is None
+
+
 def test_caps_are_checked_before_every_read_and_check_carries_the_plan(monkeypatch):
     reads = []
     P = fake_private(reads=reads)

@@ -479,6 +479,8 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
             levels = {**P.live.plan_levels(res["json"]), **(res.get("watch") or {})}   # addendum 3: drawn zones / lines
             plan = await S.save_plan(s, obj=res["json"], mode=mode, levels=levels,
                                      ref_close=float(last) if last is not None else None, now=now)
+            if isinstance(res.get("layer"), dict):         # order "terminal waves": the chart layer draws what Telegram drew
+                await S.save_layer(s, plan["id"], res["layer"], now)
             kb = await keyboard(s, tid, plan["id"], chat, ("details", "approve", "correct"), now)   # owner fix 1 (6)
             await S.finish(s, key, "done")
             await s.commit()

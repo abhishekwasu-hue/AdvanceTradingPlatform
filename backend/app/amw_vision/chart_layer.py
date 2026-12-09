@@ -7,11 +7,18 @@ GET /api/charts/layers/vision-plan?symbol=NIFTY
   * The data is `live_store.current_plan` as stored: its status, approval, time, mode and the numbers of its `levels`
     (areas, the plan invalidation, the deciding level, the first projection per plan, each plan's invalidation).
     Never in an answer: the model's raw json, its report text, the plan id, the reference close, fired events.
+  * Order "terminal waves" (`tf`=5m|15m|1h|1D): `draw` = what the read's Telegram chart of that timeframe drew (stored
+    with the plan by the read): labels {time, at, text, degree}, lines {t1, p1, t2, p2, extend, kind, value_at_last_bar},
+    zones {kind, proximal, distal, from_time, role}, levels {kind sl|t1|t2|t3|invalid|decides|exp_open|level, price}.
+    A higher timeframe's labels also come on a lower one, on the lower-timeframe candle inside that period holding the
+    same high / low (outside the read's lower-timeframe table: the period, `end`, for the chart to place); a lower
+    timeframe's labels never on a higher one. The model's own texts are never sent (the chart writes the short tags).
   * No new AI read: nothing here reads a chart or calls a model. Nothing here places, blocks or changes an order.
 """
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import datetime, timedelta
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query
@@ -32,8 +39,17 @@ MAX_ITEMS = 20                       # areas / lines per list (a stored plan nev
 # Short plain reasons (labels, never developer text).
 OFF = "The vision plan is not open for your organisation."
 NIFTY_ONLY = "The vision plan covers NIFTY only."
-NO_PLAN = "No vision plan yet - the next FULL read runs after the close."
+NO_PLAN = "No vision plan yet - the next FULL read runs at 08:00 IST."
 NOT_NOW = "The vision plan could not be read just now."
+
+TF_MINUTES = {"5m": 5, "15m": 15, "1h": 60, "1d": 1440}
+TF_ALIASES = {"5m": "5m", "5min": "5m", "15m": "15m", "15min": "15m", "1h": "1h", "60m": "1h", "1d": "1d", "d": "1d",
+              "1day": "1d", "day": "1d"}
+LEVEL_TAGS = {"sl": "sl", "t1": "t1", "t2": "t2", "t3": "t3", "void": "invalid", "invalid": "invalid", "decides": "decides",
+              "deciding": "decides"}
+KIND_LEVELS = {"invalidation": "invalid", "deciding": "decides"}
+PRICE_TOL = 1e-6                     # a share of the price: "the same high / low"
+MAX_LABELS = 60                      # every timeframe's labels on the lowest one (20 per chart, prompt budget)
 
 rate_limited = user_rate_limit("chart_vision_plan_layer", limit=60, window_seconds=60)
 
@@ -115,7 +131,150 @@ def answer(plan: Mapping[str, Any] | None) -> dict[str, Any]:
     }
 
 
-async def layer(session: AsyncSession, user: User, symbol: str) -> dict[str, Any]:
+def norm_tf(tf: str | None) -> str | None:
+    return TF_ALIASES.get(str(tf or "").strip().lower())
+
+
+def _t(x: Any) -> datetime | None:
+    try:
+        return datetime.fromisoformat(str(x))
+    except (TypeError, ValueError):
+        return None
+
+
+def _bars(item: Mapping[str, Any]) -> list[tuple[datetime, float, float]]:
+    out = []
+    for b in item.get("bars") or []:
+        if isinstance(b, list | tuple) and len(b) == 3:
+            t, hi, lo = _t(b[0]), _num(b[1]), _num(b[2])
+            if t is not None and hi is not None and lo is not None:
+                out.append((t, hi, lo))
+    return out
+
+
+def _at(bars: list[tuple[datetime, float, float]], n: Any) -> datetime | None:
+    i = int(n) if isinstance(n, int | float) and not isinstance(n, bool) else -1
+    return bars[i][0] if 0 <= i < len(bars) else None
+
+
+def _same(a: float, b: float) -> bool:
+    return abs(a - b) <= PRICE_TOL * max(abs(a), abs(b), 1.0)
+
+
+def _label(x: Mapping[str, Any], time: datetime, end: datetime | None = None, tf: str | None = None) -> dict[str, Any] | None:
+    text, price = str(x.get("text") or "").strip(), _num(x.get("price"))
+    if not text or len(text) > 8 or price is None:
+        return None
+    out = {"time": time.isoformat(), "at": "low" if x.get("at") == "low" else "high", "text": text,
+           "degree": str(x.get("degree") or "current")[:12], "price": price}
+    if end is not None:
+        out["end"] = end.isoformat()                             # not placed: the chart puts it inside [time, end)
+    if tf is not None:
+        out["tf"] = tf
+    return out
+
+
+def _period_end(bars: list[tuple[datetime, float, float]], i: int, minutes: int) -> datetime:
+    return bars[i + 1][0] if i + 1 < len(bars) else bars[i][0] + timedelta(minutes=minutes)
+
+
+def mapped_labels(tfs: Mapping[str, Any], tf: str) -> list[dict[str, Any]]:
+    """This timeframe's labels at their candles, and every higher timeframe's labels on the candle of this timeframe inside
+    that period holding the same high / low."""
+    own = _bars(tfs.get(tf) or {})
+    out: list[dict[str, Any]] = []
+    for x in _list((tfs.get(tf) or {}).get("labels")):
+        t = _at(own, x.get("bar"))
+        lab = _label(x, t) if t is not None else None
+        if lab:
+            out.append(lab)
+    for htf, minutes in sorted(TF_MINUTES.items(), key=lambda kv: -kv[1]):
+        if minutes <= TF_MINUTES[tf] or not isinstance(tfs.get(htf), Mapping):
+            continue
+        hb = _bars(tfs[htf])
+        for x in _list(tfs[htf].get("labels")):
+            i = int(x["bar"]) if isinstance(x.get("bar"), int) and 0 <= x["bar"] < len(hb) else -1
+            price = _num(x.get("price"))
+            if i < 0 or price is None:
+                continue
+            start, end = hb[i][0], _period_end(hb, i, minutes)
+            low = x.get("at") == "low"
+            inside = [b for b in own if start <= b[0] < end]
+            hit = next((b for b in inside if _same(b[2] if low else b[1], price)), None)
+            if hit is not None:
+                lab = _label(x, hit[0], tf=htf)
+            elif inside and own and own[0][0] <= start:
+                lab = None                         # the lower timeframe covers the period and no candle holds it: left out
+            else:
+                lab = _label(x, start, end, tf=htf)                     # before the read's lower-timeframe table
+            if lab:
+                out.append(lab)
+    return out[:MAX_LABELS]
+
+
+def _tag(x: Mapping[str, Any]) -> str | None:
+    """The level's own short tag ("SL 25,802" -> sl, "T2 ..." -> t2, "Void ..." -> invalid), None without one."""
+    return LEVEL_TAGS.get(str(x.get("text") or "").strip().split(" ")[0].lower().rstrip(".:"))
+
+
+def level_kinds(items: list[Mapping[str, Any]]) -> list[str]:
+    """Each level's kind: its tag; else invalidation -> invalid, deciding -> decides, a projection -> the next free T1-T3
+    (the tagged ones first), anything else "level"."""
+    used = {t for t in (_tag(x) for x in items) if t in ("t1", "t2", "t3")}
+    out = []
+    for x in items:
+        tag = _tag(x)
+        kind = str(x.get("kind") or "").lower()
+        if tag is None and kind == "projection":
+            tag = next((f"t{n}" for n in (1, 2, 3) if f"t{n}" not in used), "level")
+            used.add(tag)
+        out.append(tag or KIND_LEVELS.get(kind, "level"))
+    return out
+
+
+def draw_of(tfs: Mapping[str, Any], tf: str) -> dict[str, Any] | None:
+    """What the read drew on this timeframe's Telegram chart, in chart time (None: the read drew no chart of it)."""
+    item = tfs.get(tf)
+    if not isinstance(item, Mapping):
+        return None
+    bars = _bars(item)
+    lines = []
+    for x in _list(item.get("lines")):
+        t1, t2, p1, p2 = _at(bars, x.get("from_bar")), _at(bars, x.get("to_bar")), _num(x.get("p0")), _num(x.get("p1"))
+        if t1 is None or t2 is None or p1 is None or p2 is None:
+            continue
+        extend = x.get("to_bar") != x.get("from_bar")
+        value = _num(x.get("value_at_last_bar"))
+        if value is None and extend and bars:
+            slope = (p2 - p1) / (int(x["to_bar"]) - int(x["from_bar"]))
+            value = round(p1 + slope * (len(bars) - 1 - int(x["from_bar"])), 2)
+        lines.append({"t1": t1.isoformat(), "p1": p1, "t2": t2.isoformat(), "p2": p2, "extend": extend,
+                      "kind": str(x.get("kind") or "line")[:20], "value_at_last_bar": value})
+    zones = []
+    for x in _list(item.get("zones")):
+        prox, dist = _num(x.get("proximal")), _num(x.get("distal"))
+        if prox is None or dist is None:
+            lo, hi = _num(x.get("low")), _num(x.get("high"))
+            if lo is None or hi is None:
+                continue
+            prox, dist = (hi, lo) if _side(x.get("side")) == "buyer" else (lo, hi)
+        k = str(x.get("kind") or "").lower()
+        kind = k if k in ("demand", "supply") else "plan_area"
+        role = "demand" if kind == "demand" else "supply" if kind == "supply" else _side(x.get("side"))
+        role = {"buyer": "demand", "seller": "supply"}.get(str(role), role)
+        start = _at(bars, x.get("from_bar"))
+        zones.append({"kind": kind, "proximal": prox, "distal": dist, "from_time": start.isoformat() if start else None,
+                      "role": role if role in ("demand", "supply") else None})
+    items = [x for x in _list(item.get("levels")) if _num(x.get("price")) is not None]
+    levels = [{"kind": k, "price": _num(x.get("price"))} for x, k in zip(items, level_kinds(items), strict=True)]
+    eo = _num(item.get("expected_open"))
+    if eo is not None:
+        levels.append({"kind": "exp_open", "price": eo})
+    return {"tf": tf, "labels": mapped_labels(tfs, tf), "lines": lines, "zones": zones, "levels": levels,
+            "last_time": bars[-1][0].isoformat() if bars else None}
+
+
+async def layer(session: AsyncSession, user: User, symbol: str, tf: str | None = None) -> dict[str, Any]:
     from app.amw_vision import live as L
     from app.amw_vision import live_store as S
     who = await L.owner(session)
@@ -125,16 +284,23 @@ async def layer(session: AsyncSession, user: User, symbol: str) -> dict[str, Any
         return {"on": False, "reason": NIFTY_ONLY}
     try:
         plan = await S.current_plan(session)
+        stored = await S.layer_of(session, (plan or {}).get("id")) if plan and norm_tf(tf) else None
     except Exception:  # noqa: BLE001 - a store problem shows a plain line, never an error page
         return {"on": True, "plan": None, "reason": NOT_NOW}
-    return answer(plan)
+    out = answer(plan)
+    if plan and norm_tf(tf):
+        tfs = (stored or {}).get("tfs")
+        out["draw"] = draw_of(tfs, norm_tf(tf)) if isinstance(tfs, Mapping) else None
+    return out
 
 
 @router.get("/vision-plan", dependencies=[Depends(rate_limited)])
 async def vision_plan_layer(symbol: str = Query(..., min_length=1, max_length=60),
+                            tf: str | None = Query(None, max_length=8),
                             user: User = Depends(get_current_user), session: AsyncSession = Depends(get_session)) -> dict[str, Any]:
     """The current stored vision plan of NIFTY, for the chart (owner's organisation, flag amw_vision). Read-only."""
-    return await layer(session, user, symbol)
+    return await layer(session, user, symbol, tf)
 
 
-__all__ = ["router", "OFF", "NIFTY_ONLY", "NO_PLAN", "NOT_NOW", "answer", "areas_of", "prices_of", "layer"]
+__all__ = ["router", "OFF", "NIFTY_ONLY", "NO_PLAN", "NOT_NOW", "answer", "areas_of", "prices_of", "layer", "draw_of",
+           "mapped_labels", "norm_tf"]

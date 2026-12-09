@@ -411,19 +411,16 @@ __all__ = ["TIMEFRAMES", "TRADING_TF", "VISION_KEY", "TRACK", "VisionSettings", 
 
 
 # ------------------------------------------------------------------ GIFT Nifty (owner addendum 4)
-async def gift_quote(session: Any, user: Any) -> dict | None:
-    """GIFT NIFTY at the read time from the existing TODAY-GIFT path (Upstox global instruments, GLOBAL_INDEX|SGX NIFTY, through
-    the quotes route with the owner's own broker session): {"last", "prev_close", "at"} - its own previous close comes from the
-    same quote (the Today card's change), so no stored snapshot is needed (owner: GIFT data of the same time, not 15:30-16:00).
-    None when no price is given."""
+async def gift_price(session: Any, user: Any) -> tuple[float | None, str | None]:
+    """GIFT NIFTY's last price from the existing TODAY-GIFT path (Upstox global instruments, GLOBAL_INDEX|SGX NIFTY, through
+    the quotes route with the owner's own broker session) and its quote time; (None, None) when it is not given."""
     from app.market_data import strip_routes
     rows, _ = await strip_routes._live(session, user, (strip_routes.GIFT,))
     row = rows.get(strip_routes.GIFT[1]) or {}
-    ltp, prev = row.get("ltp"), row.get("prev_close")
+    ltp = row.get("ltp")
     if row.get("missing") or not isinstance(ltp, (int, float)) or not ltp > 0:
-        return None
-    return {"last": float(ltp), "prev_close": float(prev) if isinstance(prev, (int, float)) and prev > 0 else None,
-            "at": row.get("timestamp")}
+        return None, None
+    return float(ltp), row.get("timestamp")
 
 
 def _ist_text(v: Any) -> str | None:
@@ -438,18 +435,16 @@ def _ist_text(v: Any) -> str | None:
         return str(v)
 
 
-def gift_input(quote: Mapping[str, Any] | None, prev_close: float | None) -> dict:
-    """The model's GIFT Nifty block from one quote at the read time: the gap = GIFT now - GIFT's own previous close (same
-    contract, same quote); implied open = previous NIFTY close + gap. Anything missing -> {"note": why} ("GIFT not available")."""
-    q = quote or {}
-    if not isinstance(q.get("last"), (int, float)):
+def gift_input(last: float | None, quote_at: Any, snap: Mapping[str, Any] | None, prev_close: float | None) -> dict:
+    """The model's GIFT Nifty block: the gap = GIFT now - GIFT at the previous NIFTY close (same instrument); implied open =
+    previous NIFTY close + gap. Anything missing -> {"note": why} ("GIFT not available")."""
+    if last is None:
         return {"note": "no GIFT NIFTY quote"}
-    if not isinstance(q.get("prev_close"), (int, float)):
-        return {"note": "no GIFT NIFTY previous close in the quote"}
+    if not snap or not isinstance(snap.get("price"), (int, float)):
+        return {"note": "no GIFT snapshot at the previous NIFTY close"}
     if prev_close is None:
         return {"note": "no previous NIFTY close"}
-    last, base = float(q["last"]), float(q["prev_close"])
-    gap = round(last - base, 2)
-    return {"last": round(last, 2), "quote_at": _ist_text(q.get("at")), "gift_prev_close": round(base, 2), "gap_points": gap,
-            "gap_pct": round(gap / base * 100.0, 2), "prev_close": round(float(prev_close), 2),
-            "implied_open": round(float(prev_close) + gap, 2)}
+    gap = round(last - float(snap["price"]), 2)
+    return {"last": round(last, 2), "quote_at": _ist_text(quote_at), "at_prev_close": float(snap["price"]),
+            "snapshot_at": _ist_text(snap.get("at")), "gap_points": gap, "gap_pct": round(gap / float(snap["price"]) * 100.0, 2),
+            "prev_close": round(float(prev_close), 2), "implied_open": round(float(prev_close) + gap, 2)}

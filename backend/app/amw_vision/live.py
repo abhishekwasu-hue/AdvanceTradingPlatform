@@ -32,6 +32,7 @@ FLAG = "amw_vision"
 INSTRUMENT = "NIFTY"
 SPOT = ("NIFTY 50", "NSE")
 TICK_SECONDS = 60.0
+GIFT_SNAPSHOT_UNTIL = time(16, 0)   # addendum 4: a GIFT snapshot later than this is no longer "at the NIFTY close"
 FEATURE = {"FULL": "amw_vision", "REVISE": "amw_vision", "CHECK": "amw_vision_check"}
 PROVIDER = "anthropic"
 EST_READ_USD = 1.5
@@ -143,6 +144,19 @@ async def tick(session_factory: Callable, now: datetime | None = None) -> str | 
         if not is_trading_day(today, hol):
             return "idle"
         t = W.ist(now).time()
+        if t >= MARKET_CLOSE and w.get("gift_day") != today.isoformat():
+            # addendum 4: GIFT Nifty at the NIFTY close = the gap baseline of the next 08:00 read (taken once, only near the close)
+            await S.put(s, "watch", {**w, "gift_day": today.isoformat()})
+            await s.commit()
+            if t <= GIFT_SNAPSHOT_UNTIL:
+                from app.amw_vision import supply as D
+                price, _ = await D.gift_price(s, who[1])
+                if price is not None:
+                    await S.save_gift(s, today, price, now)
+                    await s.commit()
+                    return "GIFT snapshot"
+            logger.info("vision live: no GIFT NIFTY snapshot at the close today")
+            return "no GIFT snapshot"
         from app.amw_a1.chart import stored_settings
         ls = S.parse_live(await stored_settings(s, tid) or {})
         hh, mm = (int(x) for x in ls.full_at.split(":"))
@@ -338,7 +352,8 @@ async def build_data(s: Any, user: Any, adapter: Any, vs: Any, candles: dict, mo
     data: dict = {"chain": None, "settings": settings, "horizon": D.horizon(vs), "track": await D.track_items(s, INSTRUMENT),
                   "read_last": last, "trades": []}
     if mode == "FULL" and W.ist(now).time() < MARKET_OPEN:        # addendum 4: the pre-open read gets GIFT Nifty
-        data["gift"] = D.gift_input(await D.gift_quote(s, user), last)    # owner: GIFT of the same time, no 15:30 snapshot
+        price, at = await D.gift_price(s, user)
+        data["gift"] = D.gift_input(price, at, await S.gift_before(s, W.ist(now).date()), last)
     chains: dict = {}
     if mode == "CHECK":
         vix = await D.india_vix(adapter)

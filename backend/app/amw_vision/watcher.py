@@ -1,7 +1,8 @@
 """VISION LIVE watcher: pure code, no AI and no analysis - it only compares the live NIFTY price with the current plan's
 own numbers (`levels` = atp_private.amw_vision.live.plan_levels of the plan, stored with it). Events (each once per plan):
 
-a  the price enters a plan area (from outside it: the plan made with the price inside an area needs it to leave first)
+a  the price enters a plan area (from outside it: the plan made with the price inside an area needs it to leave first);
+   addendum 6: when the read drew a refined entry zone (REZ), the price touching a REZ proximal line instead
 b  a CLOSED 15m bar closes beyond the plan invalidation or the deciding level (no look-ahead: a 15m bar counts only once
    its 15 minutes are over; it is built from the session's 1-minute bars, buckets from the session open)
 c  the first projection of a plan is reached
@@ -9,7 +10,8 @@ d  the session opens with a gap beyond a plan level (a level strictly between th
 z  (addendum 3) a CLOSED 15m bar closes beyond the DISTAL line of a drawn demand / supply zone
 l  (addendum 3) a CLOSED 15m bar closes beyond a drawn wave line (its value at that bar: the line's value at the read's last
    bar + its slope per bar x the bars of its own timeframe since then)
-A gap beyond a zone's distal line or a line is a d event too. b, d, z and l are BREAKS (live.py: an automatic FULL read).
+z  (addendum 6) also: a CLOSED 5m bar closes beyond the DISTAL line of a refined entry zone (kind "REZ zone")
+A gap beyond a zone's or REZ's distal line or a line is a d event too. b, d, z and l are BREAKS (live.py: a note; b / d mark the plan BROKEN).
 
 "Beyond" / "reached" are measured from the plan's reference price (`ref_close`, the last close the read saw): a level
 below it is crossed downwards, a level above it upwards. Nothing here decides a trade or touches an order.
@@ -23,6 +25,7 @@ from typing import Any
 from app.market_data.calendar import IST, MARKET_OPEN
 
 BAR_MINUTES = 15
+REZ_MINUTES = 5                          # addendum 6: a REZ is broken by a closed 5m bar
 CLOSE_GRACE = timedelta(seconds=60)      # the bar's last 1-minute bar has arrived before it counts as closed
 
 
@@ -49,6 +52,11 @@ def bar_dict(b: Any) -> dict:
 
 def closed_15m(bars_1m: Sequence[Mapping[str, Any]], now: datetime) -> list[dict]:
     """15m bars of the session from its 1-minute bars, only those whose 15 minutes (+ CLOSE_GRACE) are over at `now`."""
+    return closed_bars(bars_1m, now, BAR_MINUTES)
+
+
+def closed_bars(bars_1m: Sequence[Mapping[str, Any]], now: datetime, minutes: int) -> list[dict]:
+    """`minutes` bars of the session from its 1-minute bars (buckets from the session open), only the closed ones."""
     now = ist(now)
     out: dict[datetime, dict] = {}
     for b in sorted(bars_1m, key=lambda x: x["t"]):
@@ -56,13 +64,13 @@ def closed_15m(bars_1m: Sequence[Mapping[str, Any]], now: datetime) -> list[dict
         open_at = t.replace(hour=MARKET_OPEN.hour, minute=MARKET_OPEN.minute, second=0, microsecond=0)
         if t < open_at:
             continue
-        start = open_at + timedelta(minutes=BAR_MINUTES * int((t - open_at).total_seconds() // (BAR_MINUTES * 60)))
+        start = open_at + timedelta(minutes=minutes * int((t - open_at).total_seconds() // (minutes * 60)))
         cur = out.get(start)
         if cur is None:
             out[start] = {"t": start, "open": b["open"], "high": b["high"], "low": b["low"], "close": b["close"]}
         else:
             cur["high"], cur["low"], cur["close"] = max(cur["high"], b["high"]), min(cur["low"], b["low"]), b["close"]
-    return [v for k, v in sorted(out.items()) if k + timedelta(minutes=BAR_MINUTES) + CLOSE_GRACE <= now]
+    return [v for k, v in sorted(out.items()) if k + timedelta(minutes=minutes) + CLOSE_GRACE <= now]
 
 
 def _ranges(bars: Sequence[Mapping[str, Any]], ltp: float | None) -> list[tuple[float, float]]:
@@ -136,6 +144,11 @@ def break_items(levels: Mapping[str, Any], bars_1m: Sequence[Mapping[str, Any]],
         if d is not None:
             out.append({"item": f"zone:{z.get('kind')}:{d:g}", "event": "z", "kind": f"{z.get('kind')} zone",
                         "what": f"{z.get('kind')} zone distal {_num(d)} ({z.get('tf')})", "level": d, "side_of": d})
+    for z in levels.get("rez") or []:                     # addendum 6: checked on closed 5m bars (events)
+        d = _f(z.get("distal"))
+        if d is not None:
+            out.append({"item": f"rez:{d:g}", "event": "z", "kind": "REZ zone", "rez": True,
+                        "what": f"REZ distal {_num(d)} ({z.get('tf')})", "level": d, "side_of": d})
     for ln in levels.get("lines") or []:
         v = line_at(ln, bars_1m, until)
         if v is not None:
@@ -147,6 +160,54 @@ def break_items(levels: Mapping[str, Any], bars_1m: Sequence[Mapping[str, Any]],
 
 def _num(x: float) -> str:
     return f"{x:,.2f}".rstrip("0").rstrip(".")
+
+
+def _break_15m(lv: Mapping[str, Any], since: list, now: datetime, created: datetime | None, ref: float | None,
+               fired: set) -> tuple[datetime, dict] | None:
+    """(bar end, event) of the first closed 15m bar beyond the invalidation / deciding level (b) or a drawn zone's
+    distal line / a drawn line (z / l); the REZ is left to _break_rez."""
+    checks = [("invalidation", _f(lv.get("invalidation"))), ("deciding", _f(lv.get("deciding")))]
+    for bar in closed_15m(since, now):
+        end = bar["t"] + timedelta(minutes=BAR_MINUTES)
+        if created is not None and end <= created:
+            continue
+        hit = next(((k, x) for k, x in checks if x is not None and beyond(x, ref, bar["close"])), None)
+        if hit:
+            return end, {"event": "b", "kind": hit[0], "level": hit[1], "close": bar["close"],
+                         "item": f"level:{hit[0]}:{hit[1]:g}", "what": f"{hit[0]} {_num(hit[1])}",
+                         "text": f"b: closed 15m bar {_num(bar['close'])} beyond the {hit[0]} {_num(hit[1])}"}
+        for x in break_items(lv, [b for b in since if b["t"] < end], end - timedelta(minutes=1)):
+            ev = _crossed(x, bar["close"], ref, fired, 15) if not x.get("rez") else None
+            if ev is not None:
+                return end, ev
+    return None
+
+
+def _break_rez(lv: Mapping[str, Any], since: list, now: datetime, created: datetime | None, ref: float | None,
+               fired: set) -> tuple[datetime, dict] | None:
+    """Addendum 6: (bar end, event) of the first closed 5m bar beyond a REZ distal line."""
+    items = [x for x in break_items({"rez": lv.get("rez") or []}, [], now) if x.get("rez")]
+    if not items:
+        return None
+    for bar in closed_bars(since, now, REZ_MINUTES):
+        end = bar["t"] + timedelta(minutes=REZ_MINUTES)
+        if created is not None and end <= created:
+            continue
+        for x in items:
+            ev = _crossed(x, bar["close"], ref, fired, REZ_MINUTES)
+            if ev is not None:
+                return end, ev
+    return None
+
+
+def _crossed(x: Mapping[str, Any], close: float, ref: float | None, fired: set, minutes: int) -> dict | None:
+    at_ref = x["side_of"]
+    if x["item"] in fired or at_ref is None or ref is None or at_ref == ref:
+        return None
+    if not (close < x["level"] if at_ref < ref else close > x["level"]):
+        return None
+    return {"event": x["event"], "kind": x["kind"], "level": x["level"], "close": close, "item": x["item"],
+            "what": x["what"], "text": f"{x['event']}: closed {minutes}m bar {_num(close)} beyond the {x['what']}"}
 
 
 def events(plan: Mapping[str, Any], *, bars_1m: Sequence[Mapping[str, Any]], ltp: float | None, now: datetime,
@@ -169,33 +230,26 @@ def events(plan: Mapping[str, Any], *, bars_1m: Sequence[Mapping[str, Any]], ltp
                         "what": what, "text": f"d: the open {_num(first['open'])} gapped beyond {what}"})
             return out
     if "b" not in fired:
-        checks = [("invalidation", _f(lv.get("invalidation"))), ("deciding", _f(lv.get("deciding")))]
-        for bar in closed_15m(since, now):
-            if created is not None and bar["t"] + timedelta(minutes=BAR_MINUTES) <= created:
-                continue
-            hit = next(((k, x) for k, x in checks if x is not None and beyond(x, ref, bar["close"])), None)
-            if hit:
-                out.append({"event": "b", "kind": hit[0], "level": hit[1], "close": bar["close"],
-                            "item": f"level:{hit[0]}:{hit[1]:g}", "what": f"{hit[0]} {_num(hit[1])}",
-                            "text": f"b: closed 15m bar {_num(bar['close'])} beyond the {hit[0]} {_num(hit[1])}"})
-                return out
-            end = bar["t"] + timedelta(minutes=BAR_MINUTES)
-            for x in break_items(lv, [b for b in since if b["t"] < end], end - timedelta(minutes=1)):
-                at_ref = x["side_of"]
-                if x["item"] in fired or at_ref is None or ref is None or at_ref == ref:
-                    continue
-                broke = bar["close"] < x["level"] if at_ref < ref else bar["close"] > x["level"]
-                if broke:
-                    out.append({"event": x["event"], "kind": x["kind"], "level": x["level"], "close": bar["close"],
-                                "item": x["item"], "what": x["what"],
-                                "text": f"{x['event']}: closed 15m bar {_num(bar['close'])} beyond the {x['what']}"})
-                    return out
+        hit15 = _break_15m(lv, since, now, created, ref, fired)
+        hit5 = _break_rez(lv, since, now, created, ref, fired)
+        hits = [h for h in (hit15, hit5) if h is not None]
+        if hits:                                   # the earlier bar end first; at the same end the 15m check (b) first
+            out.append(min(hits, key=lambda h: h[0])[1])
+            return out
     ranges = _ranges(since, ltp)
     if "a" not in fired:
-        area = next((a for a in lv.get("areas") or [] if entered(a, ref, ranges)), None)
-        if area is not None:
-            out.append({"event": "a", "kind": "area", "level": None, "close": ltp,
-                        "text": f"a: price entered plan area {_num(float(area['low']))}-{_num(float(area['high']))}"})
+        rez = [z for z in lv.get("rez") or [] if _f(z.get("proximal")) is not None and _f(z.get("distal")) is not None]
+        if rez:                                    # addendum 6: the REZ proximal line, not the whole plan area
+            z = next((z for z in rez if entered({"low": z["proximal"], "high": z["distal"]}, ref, ranges)), None)
+            if z is not None:
+                p, d = float(z["proximal"]), float(z["distal"])
+                out.append({"event": "a", "kind": "rez", "level": p, "close": ltp,
+                            "text": f"a: price touched the REZ proximal {_num(p)} (REZ {_num(p)}-{_num(d)}, {z.get('tf')})"})
+        else:
+            area = next((a for a in lv.get("areas") or [] if entered(a, ref, ranges)), None)
+            if area is not None:
+                out.append({"event": "a", "kind": "area", "level": None, "close": ltp,
+                            "text": f"a: price entered plan area {_num(float(area['low']))}-{_num(float(area['high']))}"})
     if "c" not in fired:
         proj = next((p for p in lv.get("projections") or [] if _f(p.get("price")) is not None
                      and reached(float(p["price"]), ref, ranges)), None)
@@ -205,4 +259,4 @@ def events(plan: Mapping[str, Any], *, bars_1m: Sequence[Mapping[str, Any]], ltp
     return out
 
 
-__all__ = ["closed_15m", "entered", "reached", "beyond", "gap_level", "events", "bar_dict", "ist", "break_items", "line_at"]
+__all__ = ["closed_15m", "closed_bars", "entered", "reached", "beyond", "gap_level", "events", "bar_dict", "ist", "break_items", "line_at"]

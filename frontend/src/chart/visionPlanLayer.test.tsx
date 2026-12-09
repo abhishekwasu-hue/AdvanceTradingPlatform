@@ -196,6 +196,16 @@ describe("Vision plan layer: the read's drawing (terminal waves)", () => {
     expect(tags).toEqual(["D 1,020-1,030", "Area 1,005-1,012", "Line 1,090", "SL 1,000", "T1 1,150", "Decides 1,080", "Exp. open ~1,105"]);
   });
 
+  it("a refined entry zone (REZ) is tagged with its proximal-distal and coloured by its side", () => {
+    const rez: VisionDraw = { ...DRAW, zones: [{ kind: "rez", proximal: 1030, distal: 1022, from_time: iso(3), role: "demand" },
+                                               { kind: "rez", proximal: 1100, distal: 1108, from_time: null, role: "supply" }] };
+    const plan = visionPlan(rez, CANDLES, VP)!;
+    expect(plan.rects.map((r) => [r.t1, r.low, r.high, r.color])).toEqual([
+      [sec(3), 1022, 1030, VP.zone_demand], [sec(0), 1100, 1108, VP.zone_supply]]);
+    const tags = plan.labels.filter((l) => l.kind === "edge").map((l) => l.text);
+    expect(tags.slice(0, 2)).toEqual(["REZ 1,030-1,022", "REZ 1,100-1,108"]);
+  });
+
   it("draws the whole pattern, no label on another or under a chart control", () => {
     const plan = visionPlan(DRAW, CANDLES, VP)!;
     const c: Converters = { x: (t) => 20 + ((t - T0) / 900) * 25, y: (p) => 400 - (p - 950) * 1.6, width: 420, height: 400,

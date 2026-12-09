@@ -108,6 +108,10 @@ def _items(levels: Mapping[str, Any], now: datetime, holidays: Iterable[date]) -
         d = _f(z.get("distal"))
         if d is not None:
             out.append((d, f"{z.get('kind')} zone distal {W._num(d)}"))
+    for z in levels.get("rez") or []:                    # addendum 6: the refined entry zone's distal line
+        d = _f(z.get("distal"))
+        if d is not None:
+            out.append((d, f"REZ distal {W._num(d)}"))
     for ln in levels.get("lines") or []:
         v, slope, mins = _f(ln.get("value_last")), _f(ln.get("slope")), ln.get("tf_minutes")
         if v is None or slope is None or not isinstance(mins, int) or mins <= 0 or not ln.get("last_t"):
@@ -115,6 +119,19 @@ def _items(levels: Mapping[str, Any], now: datetime, holidays: Iterable[date]) -
         x = round(v + slope * bars_after(W.ist(ln["last_t"]), mins, now, holidays), 2)
         out.append((x, f"{ln.get('kind')} line {W._num(x)}"))
     return out
+
+
+def _crossed_item(fired: Sequence[Any]) -> str | None:
+    """The first drawn zone / REZ distal or line the watcher saw crossed (its fired item), in words; None if none."""
+    for it in fired:
+        parts = str(it).split(":")
+        if parts[0] == "rez" and len(parts) == 2:
+            return f"REZ distal {parts[1]}"
+        if parts[0] == "zone" and len(parts) == 3:
+            return f"{parts[1]} zone distal {parts[2]}"
+        if parts[0] == "line" and len(parts) >= 3:
+            return f"{parts[2]} line"
+    return None
 
 
 def decide(plan: Mapping[str, Any] | None, layer: Mapping[str, Any] | None, *, now: datetime, holidays: Iterable[date],
@@ -133,6 +150,9 @@ def decide(plan: Mapping[str, Any] | None, layer: Mapping[str, Any] | None, *, n
         b = plan.get("broken") or {}
         lvl = _f(b.get("level"))
         return fail(f"plan broken ({b.get('kind') or 'level'}{f' {W._num(lvl)}' if lvl is not None else ''})")
+    crossed = _crossed_item(plan.get("fired") or [])
+    if crossed:                                     # a drawn zone / REZ distal or a wave line crossed (a note was sent)
+        return fail(f"plan broken ({crossed})")
     ref = _f(plan.get("ref_close"))                                                                     # 2
     if ref is None:
         return fail("the plan has no reference price")

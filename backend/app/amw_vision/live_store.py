@@ -376,7 +376,8 @@ async def day(session: AsyncSession, d: date) -> dict:
     by = {k: {m: float((v.get(k) or {}).get(m) or 0.0) for m in TYPES} for k in ("cost_by", "secs_by")}
     return {"used": used, "cost": float(v.get("cost") or 0.0), "reads": int(v.get("reads") or 0),
             "skipped": int(v.get("skipped") or 0), **by,
-            "patterns": [x for x in v.get("patterns") or [] if isinstance(x, dict)]}
+            "patterns": [x for x in v.get("patterns") or [] if isinstance(x, dict)],
+            "entries": [x for x in v.get("entries") or [] if isinstance(x, dict)]}
 
 
 async def count_read(session: AsyncSession, d: date, mode: str, cost_usd: float, seconds: float | None = None) -> dict:
@@ -389,6 +390,23 @@ async def count_read(session: AsyncSession, d: date, mode: str, cost_usd: float,
     cur["secs_by"][mode] = round(cur["secs_by"].get(mode, 0.0) + float(seconds or 0.0), 1)
     await put(session, _day_key(d), cur)
     return cur
+
+
+async def count_entry(session: AsyncSession, d: date, t: Mapping[str, float]) -> dict:
+    """Owner (auto-trade timing): one vision entry's seconds from the pattern bar close to the CHECK answer and to the fill."""
+    cur = await day(session, d)
+    cur["entries"] = [*cur.get("entries", []), {k: float(v) for k, v in t.items()}]
+    await put(session, _day_key(d), cur)
+    return cur
+
+
+def entry_line(items: list[dict]) -> str:
+    """The averages of the entries' times, e.g. "Entries 3: pattern bar close -> CHECK answer 2.1 min, -> fill 2.2 min"."""
+    def avg(k: str) -> float:
+        xs = [float(x[k]) for x in items if isinstance(x.get(k), (int, float))]
+        return sum(xs) / len(xs) / 60 if xs else 0.0
+    return (f"Entries {len(items)}: pattern bar close -> CHECK answer {avg('to_answer_s'):.1f} min, "
+            f"-> fill {avg('to_fill_s'):.1f} min")
 
 
 async def count_pattern(session: AsyncSession, d: date, pattern: str, decision: str | None) -> dict:
@@ -410,11 +428,12 @@ async def count_skip(session: AsyncSession, d: date) -> dict:
 async def week(session: AsyncSession, days: list[date]) -> dict:
     """Addendum 5: the week's totals - {"used", "skipped", "cost_by", "secs_by"} summed over `days`."""
     out: dict = {"used": dict.fromkeys(TYPES, 0), "skipped": 0, "cost_by": dict.fromkeys(TYPES, 0.0),
-                 "secs_by": dict.fromkeys(TYPES, 0.0), "patterns": []}
+                 "secs_by": dict.fromkeys(TYPES, 0.0), "patterns": [], "entries": []}
     for d in days:
         cur = await day(session, d)
         out["skipped"] += cur["skipped"]
         out["patterns"] += cur["patterns"]
+        out["entries"] += cur["entries"]
         for m in TYPES:
             out["used"][m] += cur["used"][m]
             out["cost_by"][m] = round(out["cost_by"][m] + cur["cost_by"][m], 4)
@@ -434,7 +453,8 @@ def week_text(label: str, w: Mapping[str, Any]) -> str:
         "Cost: " + " · ".join(f"{m} ${c[m]:.2f}" for m in kinds) + f" · total ${sum(c.values()):.2f}" if kinds
         else "Cost: no reads",
         "Average time: " + " · ".join(f"{m} {avg(m)}" for m in kinds) if kinds else "Average time: -",
-        *([pattern_line(w.get("patterns") or [])] if w.get("patterns") else [])])
+        *([pattern_line(w.get("patterns") or [])] if w.get("patterns") else []),
+        *([entry_line(w.get("entries") or [])] if w.get("entries") else [])])
 
 
 def pattern_line(items: list[dict]) -> str:
@@ -572,7 +592,7 @@ async def claim_button(session: AsyncSession, tenant_id: int, data: str, chat_id
     return got, ""
 
 
-__all__ = ["NAME", "MODES", "JOB_MODES", "TYPES", "LOCAL", "count_pattern", "pattern_line", "DEFAULT_CAPS", "LiveSettings", "parse_live", "get", "put", "cas", "rows", "current_plan",
+__all__ = ["NAME", "MODES", "JOB_MODES", "TYPES", "LOCAL", "count_pattern", "pattern_line", "count_entry", "entry_line", "DEFAULT_CAPS", "LiveSettings", "parse_live", "get", "put", "cas", "rows", "current_plan",
            "save_plan", "check_status", "approve", "mark_fired", "mark_broken", "set_pending", "resolve_pending", "save_correction", "correction", "history",
            "day", "count_read", "over_cap", "capped", "shown_caps", "caps_line", "enqueue", "claim_next", "finish", "recover_and_prune",
            "mint_button", "claim_button", "CALLBACK_PREFIX", "APPROVED", "NOT_REVIEWED", "BROKEN", "parse_at"]

@@ -144,8 +144,11 @@ async def execute_structure(
                                     broker_name=getattr(broker, "name", None) if broker is not None else None)
     # Z3 / BT2 + M55 T2: under approval-only mode a structure passes only as an APPROVED entry proposal's execution
     # (origin "approval" with its id, checked against the database); every other caller is refused.
+    # Owner AT-Q1: the vision bot's own entry (its strategy id, no deployment) is not under approval-only mode.
+    vision = (origin == approval_gate.ORIGIN_VISION and strategy_id == approval_gate.VISION_STRATEGY and deployment_id is None)
     gate = await approval_gate.gate_refusal(session, user.tenant_id, deployment_id=deployment_id,
-                                            origin=origin if origin == approval_gate.ORIGIN_APPROVAL else approval_gate.ORIGIN_AUTOMATIC,
+                                            origin=origin if origin == approval_gate.ORIGIN_APPROVAL else
+                                            approval_gate.ORIGIN_VISION if vision else approval_gate.ORIGIN_AUTOMATIC,
                                             approval_action_id=approval_action_id if origin == approval_gate.ORIGIN_APPROVAL else None,
                                             user_id=user.id)
     if gate:

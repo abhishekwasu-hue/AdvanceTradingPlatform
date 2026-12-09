@@ -152,9 +152,9 @@ export function VisionAutoForm({ card, onSaved }: { card: Extract<VisionAutoCard
         <Switch on={form.exit_on_void} label="Exit when the plan is void" disabled={locked} onChange={(v) => set("exit_on_void", v)} />
       </Row>
       <div className="grid grid-cols-1 gap-space-3 pt-space-3 sm:grid-cols-2">
-        <Num id="profit_cap_pct" label="Full exit at" unit="% of credit" hint="All lots close once this much of the credit is captured (plans A and B)."
+        <Num id="profit_cap_pct" label="Full exit at" unit="% of credit" hint="All lots close at this share of the credit."
           value={form.profit_cap_pct} onChange={(v) => set("profit_cap_pct", v)} disabled={locked} error={errors.profit_cap_pct} />
-        <Num id="credit_slippage_pct" label="Credit slippage" unit="%" hint="No entry when the live credit is this much below the vision's."
+        <Num id="credit_slippage_pct" label="Credit slippage" unit="%" hint="Max drop of the live credit vs the vision's."
           value={form.credit_slippage_pct} onChange={(v) => set("credit_slippage_pct", v)} disabled={locked} error={errors.credit_slippage_pct} />
         <Num id="expiry_cutoff" label="Expiry-day cut-off" unit="IST" hint="After it, the next expiry is used." placeholder="14:00"
           value={form.expiry_cutoff} onChange={(v) => set("expiry_cutoff", v)} disabled={locked} error={errors.expiry_cutoff} />
@@ -173,6 +173,8 @@ export function VisionAutoForm({ card, onSaved }: { card: Extract<VisionAutoCard
         <ul className="list-disc space-y-space-1 pl-space-4 text-t13 text-fg-muted">
           <li>One vision position at a time; NIFTY or SENSEX, one expiry chosen by the expiry dates and the cut-off.</li>
           <li>Exits: the plan SL (the REZ SL when there is one), T1 / T2 = the plan's book projections, your premium stop / target, and the exit when the plan is void. Odd lots at T1: the smaller half closes. Exits are never blocked.</li>
+          <li>Full exit at: all lots close once this much of the credit is captured (plans A and B).</li>
+          <li>Credit slippage: no entry when the live credit is this much below the vision's.</li>
           <li>Pause bot (Telegram) stops new vision entries; open positions keep their exits.</li>
         </ul>
       </Details>

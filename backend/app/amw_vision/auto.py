@@ -96,7 +96,7 @@ def choose_expiry(now_ist: datetime, nifty: Sequence[date], sensex: Sequence[dat
     """The ONE instrument + expiry of the trade (owner AT answers), by the real exchange expiry dates:
     an expiry counts until its own day's cut-off. Before the NIFTY weekly expiry day's cut-off -> NIFTY current weekly;
     from then until the SENSEX expiry day's cut-off -> SENSEX current weekly; after that -> NIFTY next weekly. (On the
-    NIFTY expiry day before the cut-off: NIFTY current - OPEN_QUESTIONS AT-Q5.)"""
+    NIFTY expiry day before the cut-off: NIFTY current.) Owner AT-Q5: final."""
     t = now_ist.replace(tzinfo=None)
 
     def first(exps: Sequence[date]) -> date | None:

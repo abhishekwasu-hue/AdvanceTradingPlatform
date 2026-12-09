@@ -169,6 +169,7 @@ def test_flag_is_registered_off_by_default():
 
 # --- worker: a signal becomes a proposal, never an order ---------------------------------------------------------------
 
+@pytest.mark.usefixtures("redis_required")   # entries are held while Redis is unreachable (worker replica lock, M55 A18)
 def test_worker_raises_one_entry_proposal_and_places_nothing_until_approved(monkeypatch):
     t = _tenant(_email("worker"))
     _flag_for(t["tenant_id"])
@@ -205,6 +206,7 @@ def test_worker_raises_one_entry_proposal_and_places_nothing_until_approved(monk
     assert [o.idempotency_key for o in orders] == [f"approval:{row.id}"] and orders[0].mode == "PAPER"
 
 
+@pytest.mark.usefixtures("redis_required")   # entries are held while Redis is unreachable (worker replica lock, M55 A18)
 def test_live_and_derived_deployments_are_not_proposed_in_phase_0(monkeypatch):
     t = _tenant(_email("live"))
     _flag_for(t["tenant_id"])

@@ -13,13 +13,12 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from app.option_fit import method as M
 from app.option_fit import panel as P
 from app.option_fit.check import cross_check
-from app.option_fit import method as M
 from app.option_fit.fit import FitSettings, fit
 from app.option_fit.vision import fit_input
 from tests.test_option_fit import ANSWER, AS_OF, _chain, _vision_option
-
 
 # The method's full catalogue, listed as the owner's own allowed structures for every DTE bucket: these tests cover the
 # whole method; the default (nothing listed) is the owner's hedged net-credit set, tested in test_option_fit_hedged.py.

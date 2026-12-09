@@ -17,7 +17,6 @@ from app.option_fit.vision import fit_input, pick_plan, scale, side_of
 from app.options_builder import catalog
 from app.options_builder import model as OB
 
-
 # The method's full catalogue, listed as the owner's own allowed structures for every DTE bucket: these tests cover the
 # whole method; the default (nothing listed) is the owner's hedged net-credit set, tested in test_option_fit_hedged.py.
 ALL = {b: [s.name for s in M.METHOD] for b in ("0", "1", "2+")}

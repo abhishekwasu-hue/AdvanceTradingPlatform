@@ -6,7 +6,11 @@ Owner rules (binding):
   independent of the account LIVE switch. This module never reads the account switch to choose its mode: it hands its own
   mode to the order path (`execute_structure(mode=...)`), so with the account LIVE switch ON a vision trade still goes to
   PAPER. LIVE only when the owner sets Vision mode = LIVE himself and the plan is owner-APPROVED (setting
-  `live_needs_approved_plan`, default ON); the LIVE leg placement (LIMIT entries) is not built yet, so LIVE refuses.
+  `live_needs_approved_plan`, default ON). LIVE (owner "Live cha part bandhun ghe"): the SAME order path with his own
+  broker session (`live_broker`), entry legs as LIMIT orders at his own price-protection band (`entry_limit`), exits at
+  market by the position monitor; every LIVE gate first - the account LIVE switch and the owner-organisation rule
+  (`live_switch.live_refusal`), a usable broker session of his own, the broker not switched off by the platform, the
+  account ACTIVE; the broker-uncertain flag, kill switch and risk caps are `execute_structure`'s.
 - ONE trade (AT answers): the plan is read from NIFTY; the code chooses ONE instrument and expiry by the real exchange
   expiry dates (operational rule, setting `expiry_cutoff`, default 14:00 IST) - `choose_expiry`. SENSEX: the levels are
   mapped by the NIFTY / SENSEX LTP ratio and the strikes come from the SENSEX chain (option_fit's panel). At most ONE open
@@ -46,7 +50,7 @@ EXIT_PLANS = (T1_HALF, T2_FULL)
 DEFAULT_PROFIT_CAP_PCT = 90.0             # owner: "full exit at % of credit" - all lots close at 90 % of the credit captured
 SETTINGS_TEXT = ("Vision mode PAPER: a CHECK TRADE_NOW is entered automatically. Vision mode LIVE: entered automatically "
                  "only on a plan you APPROVED. Your account \"Ask me first\" setting applies to your other bots, not to "
-                 "the vision bot.")
+                 "the vision bot. LIVE entries go as LIMIT orders; exits at market.")
 
 
 @dataclass(frozen=True)
@@ -154,7 +158,32 @@ def mode_refusal(a: AutoSettings, plan_status: str) -> str | None:
         return None
     if a.live_needs_approved_plan and plan_status != "APPROVED":
         return "Vision mode LIVE trades only an APPROVED plan - this plan is not approved"
-    return "Vision mode LIVE: LIVE vision orders are not built yet (PAPER first) - nothing was placed"
+    return None
+
+
+async def live_broker(s: Any, user: Any, now: datetime) -> tuple[Any, int | None, str | None]:
+    """(broker adapter, broker account id, refusal) for a LIVE vision entry, read fresh just before the order: the account
+    LIVE switch and the owner-organisation rule (B1), his OWN usable broker session (the owner's, as the vision reads
+    use), the broker not switched off by the platform operator, its account ACTIVE. Any refusal = nothing is sent."""
+    from app.accounts.service import ensure_account_for_credential
+    from app.brokers.token_lifecycle import build_adapter
+    from app.market_lake.intraday_history import owner_session
+    from app.platform import controls as platform_controls
+    from app.platform import live_switch
+    tid = int(user.tenant_id)
+    why = await live_switch.live_refusal(s, tid)
+    if why:
+        return None, None, why
+    got = await owner_session(s, tid, now, user_id=getattr(user, "id", None))
+    if got is None:
+        return None, None, "no usable broker session of yours - log in again on the Broker page"
+    record = got[1]
+    if (record.broker_name or "").lower() in (await platform_controls.status(s))["disabled_brokers"]:
+        return None, None, f"broker {record.broker_name} is switched off by the platform operator"
+    account = await ensure_account_for_credential(s, record)
+    if account.status != "ACTIVE":
+        return None, account.id, f"broker account {account.display_name} is {account.status}"
+    return build_adapter(record), account.id, None
 
 
 def _legs(option: Mapping[str, Any]) -> list[Mapping[str, Any]]:
@@ -352,6 +381,11 @@ async def place(s: Any, user: Any, *, choice: tuple[str, date], answer: Mapping[
     if not hasattr(structure, "legs"):
         return f"REFUSED {head}: one-leg trades are not vision credit structures"
     ref = str(((answer.get("decision") or {}).get("plan_ref")) or idx)
+    broker, account_id = None, None
+    if a.mode == LIVE:                            # read fresh right before the order: the switch may have changed
+        broker, account_id, why = await live_broker(s, user, now)
+        if why:
+            return f"REFUSED {head}: {why}"
     chart, step = book_exits(vplan, direction, a.exit_plan, k=_ratio(vplan, got.levels), cap_pct=a.profit_cap_pct)
     signal = Signal(symbol=structure.underlying_symbol, strategy_id=STRATEGY_ID, strategy_name="AMW vision", direction=side,
                     timestamp=now, reasons=[f"Vision CHECK TRADE_NOW, plan {ref}: {row.get('structure')}"])
@@ -359,7 +393,8 @@ async def place(s: Any, user: Any, *, choice: tuple[str, date], answer: Mapping[
         s, user, mode=a.mode,                     # the vision bot's OWN mode - never the account LIVE switch
         strategy_id=STRATEGY_ID, signal=signal, structure=structure, rules=O.structure_rules(max_lots=lots),
         target_credit_pct=a.premium_target_pct, stop_credit_pct=a.premium_stop_pct, idempotency_key=f"vision:{plan.get('id')}:{ref}",
-        broker=None, quote_broker=quotes, origin=ORIGIN_VISION, chart_exits=chart, exit_plan=step)
+        broker=broker, account_id=account_id, quote_broker=quotes, origin=ORIGIN_VISION, chart_exits=chart, exit_plan=step,
+        entry_limit=a.mode == LIVE)
     if not result.executed:
         return f"REFUSED {head}: " + ("; ".join(result.reasons) or "the structure was refused")
     filled = datetime.now(now.tzinfo) if now.tzinfo else now
@@ -418,8 +453,9 @@ async def exit_on_void(s: Any, user: Any, raw_settings: Any, why: str, *, new_pl
     """Owner order point 4: the plan void -> the open vision trade closes whole ("Exit now": sold legs first,
     `close_group`), when the owner setting `exit_on_void` is ON. `new_plan` given: only when that plan is against the
     trade's direction (`voids`, on the underlying direction). Returns the Telegram line, or None when nothing was open /
-    to do. Exits are never blocked (ADR-0004): no kill switch stops this. LIVE: Phase 0 places no broker exit order -
-    the line says so and the position monitor keeps its exits."""
+    to do. Exits are never blocked (ADR-0004): no kill switch stops this. LIVE: squared off at his broker (market, sold
+    legs first) through the position monitor's `close_group`; no usable session = the line says so and the monitor keeps
+    its exits."""
     a = parse_auto(raw_settings)
     legs = await open_legs(s, int(user.tenant_id))
     if not legs or not a.exit_on_void:
@@ -428,7 +464,8 @@ async def exit_on_void(s: Any, user: Any, raw_settings: Any, why: str, *, new_pl
         return None
     from app.execution.approval import exit_now
     try:
-        out = await exit_now(s, legs[0], user, via="vision")
+        out = (await _exit_live(s, legs, user, why) if any(leg.mode == LIVE for leg in legs)
+               else await exit_now(s, legs[0], user, via="vision"))
     except Exception as exc:                      # LIVE in Phase 0, or a close error: say it, the monitor keeps watching
         return f"EXIT vision trade FAILED ({why}): {exc} - the position monitor keeps its exits"
     await s.commit()
@@ -436,6 +473,20 @@ async def exit_on_void(s: Any, user: Any, raw_settings: Any, why: str, *, new_pl
     status = "CLOSED" if closed == len(out) else ("PARTIAL" if closed else "NOT CLOSED")
     pnl = await group_pnl(s, int(user.tenant_id), legs[0].leg_group_id)
     return f"EXIT vision trade ({why}): {status}" + (f", P&L {pnl:+.2f}" if pnl is not None else "")
+
+
+async def _exit_live(s: Any, legs: list, user: Any, why: str) -> list:
+    """The plan-void exit of a LIVE vision group: every open leg at its broker (`broker_for_trade`, the account it sits
+    in), priced as "Exit now" prices (never refused for a missing price). Raises ValueError when no usable session."""
+    from app.ai.worker_bridge import price_lookup_for_user
+    from app.execution.approval import exit_now_price
+    from app.trading.position_monitor import broker_for_trade, close_group
+    broker = await broker_for_trade(s, legs[0])
+    if broker is None:
+        raise ValueError("no usable broker session for the LIVE exit")
+    lookup = await price_lookup_for_user(s, user)
+    prices = {leg.id: (await exit_now_price(s, leg, lookup))[0] for leg in legs}
+    return await close_group(s, legs, prices, f"Vision plan void ({why})", broker=broker, user_id=user.id)
 
 
 async def group_pnl(s: Any, tenant_id: int, group: str | None) -> float | None:

@@ -65,6 +65,9 @@ from app.trading.persistence import build_trading_day_state, persist_trade
 
 logger = logging.getLogger(__name__)
 
+LIVE_LIMIT_NEEDS_SMART = ("LIVE LIMIT entries are sent by the smart-execution engine, which is off for your account - "
+                          "nothing was sent")
+
 
 @dataclass
 class StructureResult:
@@ -104,6 +107,7 @@ async def execute_structure(
     underlying_exit: bool = False, holding: str | None = None,
     origin: str = approval_gate.ORIGIN_AUTOMATIC, approval_action_id: int | None = None,
     chart_exits: dict[str, dict[str, Any]] | None = None, exit_plan: dict[str, Any] | None = None,
+    entry_limit: bool = False,
 ) -> StructureResult:
     """M55 T2: `origin` / `approval_action_id` as on `execute_signal_for_user` - "approval" with the id of an APPROVED
     entry proposal (app/execution/approval.py::execute_entry) is the only way a structure passes approval-only mode;
@@ -342,6 +346,12 @@ async def execute_structure(
     from app.platform.controls import flag_enabled
     smart = await flag_enabled(session, smart_execution.FLAG, user.tenant_id)
     run: Optional[LegsRun] = None
+    if entry_limit and execution_mode == ExecutionMode.LIVE and not smart:
+        # Vision auto-trade (owner order point 2): LIVE entry legs go as LIMIT orders - only the smart-execution engine
+        # sends them; the older path sends market orders, so nothing is sent.
+        reasons = notes + [LIVE_LIMIT_NEEDS_SMART]
+        await _reject_all(session, orders, reasons)
+        return StructureResult(executed=False, reasons=reasons, orders=orders, metrics=metrics)
     if smart:
         # SE-7: LIVE and PAPER on the smart-execution engine (one code path; PAPER through the PaperExecutionAdapter).
         if execution_mode == ExecutionMode.LIVE:
@@ -363,7 +373,7 @@ async def execute_structure(
         run = await place_legs(venue, entry_specs(structure, quantity), strategy_id=strategy_id, tenant=tenant,
                                band_pct=(await order_defaults.load(session, user)).price_protection_pct, prices=premiums,
                                live=execution_mode == ExecutionMode.LIVE,
-                               product=product)
+                               product=product, limit_only=entry_limit and execution_mode == ExecutionMode.LIVE)
         notes.extend(run.notes)
         if execution_mode == ExecutionMode.PAPER:
             notes.append("Paper fills at the quoted premiums")

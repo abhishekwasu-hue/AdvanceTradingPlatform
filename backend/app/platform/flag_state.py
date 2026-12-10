@@ -170,7 +170,7 @@ FLAG_STATUS: dict[str, FlagStatus] = {
     "mobile_push": _setup("Phone-notification key on the server and the Android app published", HOST),
     # Runner S8: S3-S7 in one stack and PAPER parity with the worker passes (docs/design/RUNNER_PARITY.md). Still OFF by
     # default (DEFAULT_OFF_FLAGS): the owner turns it on.
-    "user_runner": _ready("My runner page + the runner program; PAPER parity with ATP's worker checked (S8). Off until you turn it on"),
+    "user_runner": _ready("My runner page + the runner program; PAPER parity with AiAlgoDesk's worker checked (S8). Off until you turn it on"),
     "multi_account": _ready("PAPER fan-out; LIVE fan-out only with your LIVE switch"),
     "my_day_card": _ready(),
     "screener_legends": _ready(),

@@ -35,7 +35,7 @@ export async function saveCapital(amount: number, asDefault: boolean, io: {
 }
 
 /**
- * M68 PR-7 (owner decision D4, default M68Q-4): ATP chooses no starting capital. When his paper account has none, the
+ * M68 PR-7 (owner decision D4, default M68Q-4): AiAlgoDesk chooses no starting capital. When his paper account has none, the
  * first paper order ASKS for it here, the field focused, with "Save as my default" (his Trade settings value - a new
  * paper account starts with it). Empty until he types; nothing is filled in for him. The account takes the amount
  * (`PUT /paper/account`); with the paper account off, the Trade settings value is the only home, so it is saved there.

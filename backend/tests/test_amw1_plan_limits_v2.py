@@ -1,12 +1,12 @@
 """AMW-1 (docs/design/AMW_PORT.md §4.1): plan limits v2 behind the `plan_limits_v2` flag (off by default).
 
-Behaviour specifications ported from the AMW reference tests (re-written on ATP's plans and fixtures, no AMW code):
+Behaviour specifications ported from the AMW reference tests (re-written on AiAlgoDesk's plans and fixtures, no AMW code):
 - `test_saas_sched.py::test_plan_limits_enforced_in_backend`: 50 symbols per scan pass on the free plan and 51 are
   refused; a 5-minute schedule is refused on the free plan;
 - `test_decisions.py::test_q002_plans_are_provisional_and_config_driven`: changing a plan's value changes enforcement
   without code changes in the checks;
 - `test_decisions.py::test_q005_defaults_and_plan_aware_cleanup`: report retention days per plan (7 / 90 / 365).
-ATP-specific: the flag gates enforcement and the Billing payload; a refusal is the B2 402 with the upgrade hint; usage
+AiAlgoDesk-specific: the flag gates enforcement and the Billing payload; a refusal is the B2 402 with the upgrade hint; usage
 counts come from the slice that owns the rows and are the caller's own.
 """
 import asyncio
@@ -113,7 +113,7 @@ def test_defaults_are_the_free_values_so_a_forgotten_field_restricts():
 
 
 def test_report_retention_days_per_plan():
-    # AMW q005: free 7, pro 90, premium/enterprise 365 -> ATP Free / Pro / Business
+    # AMW q005: free 7, pro 90, premium/enterprise 365 -> AiAlgoDesk Free / Pro / Business
     assert [PLANS[p].report_retention_days for p in ("free", "pro", "business")] == [7, 90, 365]
     assert limits.report_retention_days(None) == 7
     assert limits.report_retention_days(Tenant(name="t", plan="pro")) == 90

@@ -8,7 +8,7 @@ decision PR-2, docs/PUBLIC_REPO_POLICY.md section 5); a re-capture's new sha256 
 backend/tests/private_fixtures_manifest.json in a reviewed change.
 
 Inputs are drawn from a fixed seed, so a re-run gives the same file. Labels are stored as Trade prints them; the test
-reads them with OISignal.parse / the class names, so the Marathi strings never reach ATP's code or UI.
+reads them with OISignal.parse / the class names, so the Marathi strings never reach AiAlgoDesk's code or UI.
 """
 import json
 import random

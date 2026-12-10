@@ -5,7 +5,7 @@
 is a read-only checkout on the import path (`PYTHONPATH=/opt/atp-private`, tag `ATP_PRIVATE_REF`; no pip install;
 docs/design/PRIVATE_PACKAGE.md section 6). When it is absent (public CI, a developer box, any host without it) or
 refused, `load()` returns None: the feature is unavailable, `reason()` says why in plain words (a module or an
-exception class name at most) and nothing else in ATP is affected. The loader logs the engine's name, version and
+exception class name at most) and nothing else in AiAlgoDesk is affected. The loader logs the engine's name, version and
 interface number only - never any of its content.
 
 The only module of this package that names `atp_private` (a public test checks it). Public tests use a synthetic
@@ -57,7 +57,7 @@ def _import() -> Optional[TradeEngineProvider]:
             return _refused(REASON_ABSENT)
         logger.warning("%s could not be imported (%s %s); the signal engine stays off", MODULE, exc.__class__.__name__, missing or "-")
         return _refused(f"the private package could not be imported ({exc.__class__.__name__}{': ' + missing if missing else ''})")
-    except Exception as exc:  # a broken private package must not break ATP
+    except Exception as exc:  # a broken private package must not break AiAlgoDesk
         logger.warning("%s failed while importing (%s); the signal engine stays off", MODULE, exc.__class__.__name__)
         return _refused(f"the private package failed while importing ({exc.__class__.__name__})")
     factory = getattr(module, "get_provider", None)
@@ -66,15 +66,15 @@ def _import() -> Optional[TradeEngineProvider]:
         return _refused("the private package has no get_provider()")
     try:
         provider = factory()
-    except Exception as exc:  # a broken private package must not break ATP
+    except Exception as exc:  # a broken private package must not break AiAlgoDesk
         logger.warning("%s failed to start (%s); the signal engine stays off", MODULE, exc.__class__.__name__)
         return _refused(f"the engine failed to start ({exc.__class__.__name__})")
     if not isinstance(provider, TradeEngineProvider):
         logger.warning("%s returned an object without the engine interface; the signal engine stays off", MODULE)
-        return _refused("the engine does not match ATP's engine interface")
+        return _refused("the engine does not match AiAlgoDesk's engine interface")
     interface = getattr(provider, "interface", None)
     if interface != INTERFACE_VERSION:
-        logger.warning("%s implements interface %s, ATP supports %s; the signal engine stays off", MODULE, _clean(interface), INTERFACE_VERSION)
+        logger.warning("%s implements interface %s, AiAlgoDesk supports %s; the signal engine stays off", MODULE, _clean(interface), INTERFACE_VERSION)
         return _refused(f"the engine implements interface {_clean(interface)}, this release supports {INTERFACE_VERSION}")
     _module_tag = _clean(getattr(module, "TAG", "") or getattr(module, "__version__", "") or "")
     logger.info("Signal engine loaded: %s %s (interface %s)", _clean(provider.name), _clean(provider.version), INTERFACE_VERSION)

@@ -278,7 +278,7 @@ html { font-size: calc(100% * var(--text-scale)); }
 :root[data-cvd="on"] [data-chart-theme="dark"] { --chart-up: 86 180 233; --chart-down: 249 115 22; }
 :root[data-cvd="on"] [data-chart-theme="light"] { --chart-up: 0 114 178; --chart-down: 194 65 12; }
 
-/* AMW-BOT B3: the AMW A1 strategy layer, one colour per concept (ATP's own values): wave, alternate count (wave-alt),
+/* AMW-BOT B3: the AMW A1 strategy layer, one colour per concept (AiAlgoDesk's own values): wave, alternate count (wave-alt),
    Fibonacci, channel, triangle thrust, setup, demand / supply areas, market structure, the trade lines (entry / stop /
    target) and the RSI divergence. Repeated for the chart's own Light / Dark choice; colour-blind mode moves the
    red / green pairs (demand / supply, target / stop) to blue / orange hues. AMW P13: the reading's invalidation line
@@ -373,7 +373,7 @@ html { font-size: calc(100% * var(--text-scale)); }
 :root[data-cvd="on"] [data-chart-theme="light"] { --chart-amw-zone-demand: 0 114 178; --chart-amw-zone-supply: 194 65 12; --chart-amw-trade-target: 0 120 90; --chart-amw-trade-stop: 166 60 0; }
 
 /* Chart + colour order, Part 3 (docs/design/CHART_COLOUR_REVIEW.md R5-R8; OPEN_QUESTIONS CC-1..CC-4): colour by meaning.
-   The brand accent stays ATP blue. New tokens only - nothing above changes value in the normal themes.
+   The brand accent stays AiAlgoDesk blue. New tokens only - nothing above changes value in the normal themes.
    - range / range-track: a range bar (52-week, day range, IV range). CC-4: a neutral track (--range-track) with a
      --range marker, the low / high as text. Amber-yellow like warn, but not an alias of it: a range is not a warning;
    - info-tint: the background of an information chip or tip, under --info text;
@@ -496,7 +496,7 @@ html { font-size: calc(100% * var(--text-scale)); }
 /* UI-H colour accents (owner order CA1-CA5, docs/owner-orders/ATP_ORDER_UI_H_CA.md; behind ui_v2 + colour_v2). Project
    wide: only the shared UI-H components (src/ui/accents.ts, PageHeader, SummaryCard, Button, NewBadge, the nav) read
    these; a page never picks a gradient, a section tint or a tone colour itself (src/ui/accentScope.test.ts). The base
-   and surfaces do not move (60 / 30 / 10): brand stays ATP blue, the accents are the 10 %.
+   and surfaces do not move (60 / 30 / 10): brand stays AiAlgoDesk blue, the accents are the 10 %.
    - accent-2 / soft-accent-2 (CA1): the ONE secondary accent, a violet (text / icon 4.5 : 1 on cards, accents.test.ts).
      Not the AI violet (--ai): that one stays for AI surfaces only;
    - grad-from / grad-to / --accent-gradient (CA1, CA2): the ONE blue -> violet gradient, from the brand fill to a deep
@@ -638,7 +638,7 @@ html { font-size: calc(100% * var(--text-scale)); }
 }
 
 /* UX-14 "Professional palette" (owner, 28 Oct; docs/owner-orders/ATP_ORDER_UX14.md), behind the `colour_v3` flag
-   (`data-palette="v3"` on <html>, set with colour v2 by the v2 shell). Neutral surfaces, ONE accent (ATP blue #2962FF for
+   (`data-palette="v3"` on <html>, set with colour v2 by the v2 shell). Neutral surfaces, ONE accent (AiAlgoDesk blue #2962FF for
    actions and links), semantic colours only for meaning, the AI violet only on the AI badge. Elevation by surface steps:
    page -> card -> raised; `border-subtle` is the quiet 1 px divider, `border` (inputs, chips, frames that carry meaning)
    meets 3 : 1. The extra accents (--accent-2, --ai-2, --signal, --armed, --info) map to brand / semantic colours - the

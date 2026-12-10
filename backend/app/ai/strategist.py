@@ -392,7 +392,7 @@ def _is_grammar_word(word: str) -> bool:
 def parse_request(text: str, *, default_symbol: str | None = None) -> dict:
     """A plain-words request - `banknifty long only scalping`, `RELIANCE intraday both sides` - into the strategist's
     inputs. Returns what was matched so the UI can show it; anything not said keeps the default (symbol as given - none
-    when none was given, M68 PR-8 - intraday, direction decided by the market). ATP is English only: the words are English, and `language` is always
+    when none was given, M68 PR-8 - intraday, direction decided by the market). AiAlgoDesk is English only: the words are English, and `language` is always
     "en" (a request in another script matches nothing and keeps the defaults)."""
     raw = (text or "").strip()
     norm = raw
@@ -476,7 +476,7 @@ def build(df_1m: pd.DataFrame, study: dict, lang: str = "en", *, style: str = "i
           real_data: bool = True) -> dict:
     """Shortlist, tune, validate and rank. `extra_configs` (name, config) - e.g. the AI's proposals -
     are validated the same way (no tuning: they are taken as written)."""
-    lang = "en"         # ATP is English only
+    lang = "en"         # AiAlgoDesk is English only
     risk = risk or RiskConfig()
     base, htf = STYLES.get(style, STYLES["intraday"])
     df = df_1m if base == "1min" else resample_ohlc(df_1m, base)
@@ -562,7 +562,7 @@ def parse_ai(text: str) -> List[Tuple[str, CustomStrategyConfig]]:
             # SB-UX SU4: the study measures in R, which needs the proposal's own stop and target - none is filled in
             continue
         name = (item.get("name") or cfg.name or "AI strategy")[:60]
-        if banned_terms(name):                 # ATP review 11: "Best breakout" is a claim, not a name
+        if banned_terms(name):                 # AiAlgoDesk review 11: "Best breakout" is a claim, not a name
             name = f"AI strategy {len(out) + 1}"
         out.append((name, cfg))
     return out

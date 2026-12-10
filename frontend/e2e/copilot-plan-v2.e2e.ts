@@ -24,7 +24,7 @@ function preview(body: Record<string, unknown>) {
     mode: "PAPER", practice: "Practice mode (PAPER): no real order is sent and no money moves.", contract: CONTRACT, label: CONTRACT.label,
     side: body.side, lots, lot_size: 75, units, order_type: body.order_type, product: body.product, price: 85, price_source: "live", fill_price: 84.5,
     fill_note: "Fills at the live price 84.50", stop_loss: body.stop_loss ?? null,
-    margin: { value: 120000, basis: "A sold option: ATP's estimate.", estimated: true },
+    margin: { value: 120000, basis: "A sold option: AiAlgoDesk's estimate.", estimated: true },
     max_loss: { value: 6000, basis: "At your stop-loss." }, charges: { total: 42.5, estimated: true },
     risk: { risk_per_trade: 50000, allowed_lots: 4 }, errors: [], refusals: [], warnings: [], can_place: true, confirm_label: null, as_of: "2026-10-19T05:30:00+00:00",
   };
@@ -49,7 +49,7 @@ function evaluation(legs: WireLeg[], spot: number) {
       greeks: { delta: -42.1, gamma: -0.004, theta: 610, vega: -1520, rho: -3 }, method: "black-scholes on the typed premiums", model: "bs" },
     legs: legs.map((l) => ({ ...l, iv: 0.13, iv_source: "solved", greeks: { delta: -0.28, gamma: 0, theta: 4, vega: -10, rho: 0 }, theoretical: l.premium })),
     disclaimer: "Model estimates, information only.", net_premium: credit, reward_to_risk: null,
-    margin: { value: null, estimated: true, basis: "Undefined risk: only the broker can say.", note: "ATP's estimate, never the broker's number." },
+    margin: { value: null, estimated: true, basis: "Undefined risk: only the broker can say.", note: "AiAlgoDesk's estimate, never the broker's number." },
     costs: { to_open: { stt: 6, exch: 7, sebi: 0, stamp: 0, brokerage: 0, tax: 1, total: 14, other: 8 }, round_trip: 30, brokerage_per_order: 0, orders: legs.length, as_of: "", note: "Statutory charges only." },
   };
 }
@@ -268,7 +268,7 @@ const W9_AREAS = [
 ];
 const W9_READING = {
   ...READING_WITH_AREAS,
-  annotations: { source: "atp", source_words: "Drawn from ATP's chart readers on this chart's closed bars.", timeframe: "15m", as_of: null, last_close: 24500,
+  annotations: { source: "atp", source_words: "Drawn from AiAlgoDesk's chart readers on this chart's closed bars.", timeframe: "15m", as_of: null, last_close: 24500,
     areas: W9_AREAS, swings: [], events: [], trend: [], next_areas: { above: W9_AREAS[0], below: W9_AREAS[1], inside: null }, divergence: null, level: null,
     summary: [], not_given: [] },
 };
@@ -361,7 +361,7 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
           const lift = body.iv_shift > 0 ? -1200 : 0;
           const min = Math.min(...(ev.at_expiry as number[]));
           return route.fulfill({ json: { ...ev, today: ev.today.map((v) => v + lift), extremes: { ...ev.extremes, max_loss: min, unbounded_loss: false },
-            margin: { value: 45000, estimated: true, basis: "Defined risk", note: "ATP's estimate, never the broker's number." } } });
+            margin: { value: 45000, estimated: true, basis: "Defined risk", note: "AiAlgoDesk's estimate, never the broker's number." } } });
         });
         await page.route(/\/api(?:\/v1)?\/positions\/greeks/, (r) => { greeks.push(r.request().url()); return r.fulfill({ json: BOOK }); });
         await page.route(/\/api(?:\/v1)?\/paper\/fno\/risk-budget/, (r) => r.fulfill({ json: { capital: 200000, per_trade: null, daily: null, source: "paper",
@@ -406,7 +406,7 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
 // edges of the reading's next areas; a scenario saved to his prefs (`what_if`) with his own name. Read-only.
 const AREA = (side: "buyer" | "seller", low: number, high: number) => ({ role: side === "buyer" ? "demand" : "supply", side, low, high,
   low_text: low.toLocaleString("en-IN"), high_text: high.toLocaleString("en-IN"), timeframe: "1H", state: "fresh", state_words: "fresh", tests: 0, words: "" });
-const WITH_NEXT = { ...READING_WITH_AREAS, annotations: { source: "atp", source_words: "Drawn from ATP's chart readers on this chart's closed bars.", timeframe: "1h",
+const WITH_NEXT = { ...READING_WITH_AREAS, annotations: { source: "atp", source_words: "Drawn from AiAlgoDesk's chart readers on this chart's closed bars.", timeframe: "1h",
   as_of: null, last_close: 24500, areas: [AREA("seller", 24620, 24680), AREA("buyer", 24350, 24400)], swings: [], events: [], trend: [],
   next_areas: { above: AREA("seller", 24620, 24680), below: AREA("buyer", 24350, 24400), inside: null }, divergence: null, level: null, summary: [], not_given: [] } };
 

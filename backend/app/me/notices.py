@@ -13,11 +13,11 @@ way is told once. It is due only when all of these hold:
   migration). Dismissing sets the mark; so does saving any risk limit (app/paper/ticket_routes.py), and that save also
   writes `_set`, so the row stops qualifying.
 
-M68 TS-6 (owner order M68): "no_presets_review" - "ATP no longer pre-sets trading values — review your Trade
+M68 TS-6 (owner order M68): "no_presets_review" - "AiAlgoDesk no longer pre-sets trading values — review your Trade
 settings", once, for an EXISTING user (M68's migrations kept exactly what he saved; every value he never saved is now
 "Not set"). Existing = his data holds a value from before M68 (no migration; read from what the M68 PRs left):
 - a PAPER account an earlier release made: its starting capital is stored but not marked as his own choice
-  (`capital_saved` off - the M68 PR-7 migration's mark: that capital was ATP's start value), or
+  (`capital_saved` off - the M68 PR-7 migration's mark: that capital was AiAlgoDesk's start value), or
 - a value he saved in the older store "My trading defaults" (prefs namespace `trading_defaults`, version > 0).
 A new user (no such footprint) never gets it. Behind `ui_v2` like the others. Seen = dismissed, or he saved his Trade
 settings (the Settings > Trade settings save route), mark `no_presets_review_seen_at`.
@@ -47,7 +47,7 @@ RISK_LIMITS_OFF = "risk_limits_off"
 NO_PRESETS_REVIEW = "no_presets_review"         # M68 TS-6
 TEXT = {LIMITS_NOT_SET: "Your risk limits are now OFF by default — set your own in Settings → Risk",
         RISK_LIMITS_OFF: "Risk limits are now off by default — turn on the ones you want",
-        NO_PRESETS_REVIEW: "ATP no longer pre-sets trading values — review your Trade settings"}
+        NO_PRESETS_REVIEW: "AiAlgoDesk no longer pre-sets trading values — review your Trade settings"}
 LINK = {LIMITS_NOT_SET: "/risk-management", RISK_LIMITS_OFF: "/settings/risk-limits",
         NO_PRESETS_REVIEW: "/settings/trade-settings"}
 # The words of the link; a notice without one keeps the shell's "Open Risk limits" (src/notices/OneTimeNoticesV2.tsx).

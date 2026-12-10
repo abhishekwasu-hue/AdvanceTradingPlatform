@@ -12,19 +12,19 @@ API key from Groww's Trade API page (API Keys) in `Authorization: Bearer <key>`:
   code is made from the TOTP secret the user stored, so the daily renew is one click.
 * Approval: the user approves the key on Groww's API Keys page each day; then `{"key_type": "approval", "checksum":
   sha256(secret + timestamp), "timestamp": <epoch seconds>}`.
-The answer's `token` is the day's access token; every later call sends it as `Authorization: Bearer <token>`. ATP keeps
+The answer's `token` is the day's access token; every later call sends it as `Authorization: Bearer <token>`. AiAlgoDesk keeps
 it in the encrypted credential row, never logged, never returned.
 
 No per-broker gate (BRK-1, owner 2 Nov 2026: TM-5 / TM-6 withdrawn): orders and market data go through this adapter
 like every other broker, under the same platform rules (phase0_paper_only, live_trading, broker_data_terms.json).
 
 TM-3 (market orders): SEBI's retail-algo framework and the exchanges ask that API orders be protected against an open
-market price; Groww does not state in a page ATP could read whether it takes a plain MARKET order from an API client
+market price; Groww does not state in a page AiAlgoDesk could read whether it takes a plain MARKET order from an API client
 (GW-4). Until it is confirmed the adapter declares `market_orders_allowed=False` and `stop_market=False`: a MARKET order
 goes as a marketable LIMIT a protection band past the reference (app/execution/marketable_limit.py), a stop as SL with
 its limit a band past the trigger. Bracket, cover and arbitrage products are not offered.
 
-TM-23: Groww's own "smart orders" (GTT, OCO: `/order-advance/...` in the SDK) are deliberately NOT used. ATP's own
+TM-23: Groww's own "smart orders" (GTT, OCO: `/order-advance/...` in the SDK) are deliberately NOT used. AiAlgoDesk's own
 trigger engine is the default (the kill switch and the order chokepoint apply when a trigger fires); a native GTT / OCO
 would be a later per-user opt-in.
 
@@ -34,7 +34,7 @@ data hub streams prices (app/market_data/groww_feed.py) instead of polling.
 
 Symbols: the platform speaks plain trading symbols. Groww's instrument file (one CSV for every exchange,
 `INSTRUMENT_CSV_URL`) gives each instrument its exchange, segment, trading symbol, Groww symbol and exchange token; F&O
-contracts map to ATP's instrument master by attributes (app/brokers/contract_symbols.py): the adapter reports each
+contracts map to AiAlgoDesk's instrument master by attributes (app/brokers/contract_symbols.py): the adapter reports each
 contract's underlying, expiry, strike and right.
 """
 from __future__ import annotations
@@ -100,7 +100,7 @@ OPTION_CHAIN_PATH = "/option-chain/exchange/{exchange}/underlying/{underlying}"
 GREEKS_PATH = "/live-data/greeks/exchange/{exchange}/underlying/{underlying}/trading_symbol/{symbol}/expiry/{expiry}"
 HISTORY_PATH = "/historical/candles"
 SOCKET_TOKEN_URL = "https://api.groww.in/v1/api/apex/v1/socket/token/create/"
-# The SDK's own smart-order paths, named here only so a test can prove ATP never calls them (TM-23).
+# The SDK's own smart-order paths, named here only so a test can prove AiAlgoDesk never calls them (TM-23).
 SMART_ORDER_PREFIX = "/order-advance/"
 
 API_VERSION = "1.0"                  # the SDK's `x-api-version`
@@ -109,7 +109,7 @@ ORDER_PAGE_SIZE = 25                 # the SDK's default page size for the order
 MAX_ORDER_PAGES = 20
 INSTRUMENT_CACHE_TTL_SECONDS = 6 * 60 * 60
 
-# ATP exchange -> Groww (exchange, segment). Groww names the exchange (NSE / BSE / MCX) and the segment (CASH / FNO /
+# AiAlgoDesk exchange -> Groww (exchange, segment). Groww names the exchange (NSE / BSE / MCX) and the segment (CASH / FNO /
 # COMMODITY) separately (SDK constants).
 EXCHANGE_SEGMENT: Dict[str, Tuple[str, str]] = {"NSE": ("NSE", "CASH"), "BSE": ("BSE", "CASH"), "NFO": ("NSE", "FNO"),
                                                 "BFO": ("BSE", "FNO"), "MCX": ("MCX", "COMMODITY")}
@@ -117,7 +117,7 @@ SEGMENT_EXCHANGE: Dict[Tuple[str, str], str] = {v: k for k, v in EXCHANGE_SEGMEN
 SEGMENTS = ("CASH", "FNO", "COMMODITY")
 ORDER_TYPE_MAP = {"MARKET": "MARKET", "LIMIT": "LIMIT", "SL": "SL", "SL-M": "SL_M"}
 ORDER_TYPE_BACK = {v: k for k, v in ORDER_TYPE_MAP.items()}
-PRODUCTS = ("CNC", "MIS", "NRML", "MTF")          # the SDK also lists BO, CO and ARB: not offered by ATP
+PRODUCTS = ("CNC", "MIS", "NRML", "MTF")          # the SDK also lists BO, CO and ARB: not offered by AiAlgoDesk
 VALIDITIES = ("DAY", "IOC")
 INTERVAL_MAP = {"1min": "1minute", "2min": "2minute", "3min": "3minute", "5min": "5minute", "10min": "10minute",
                 "15min": "15minute", "30min": "30minute", "60min": "1hour", "1hour": "1hour", "4hour": "4hour",
@@ -227,7 +227,7 @@ def instrument_from_row(row: Dict[str, Any]) -> Optional[Instrument]:
 
 
 def parse_instruments(text: str) -> Tuple[Dict[str, List[Instrument]], Dict[Tuple[str, str], Tuple[str, str, str, str]]]:
-    """The CSV -> ({ATP exchange: instruments}, {(ATP exchange, symbol): (groww exchange, segment, trading symbol,
+    """The CSV -> ({AiAlgoDesk exchange: instruments}, {(AiAlgoDesk exchange, symbol): (groww exchange, segment, trading symbol,
     exchange token)}), the symbol keyed by the trading symbol and by the Groww symbol."""
     reader = csv.DictReader(io.StringIO(text))
     by_exchange: Dict[str, List[Instrument]] = {}
@@ -256,7 +256,7 @@ class GrowwBroker(BrokerInterface):
     max_tag_length = 20                  # `order_reference_id`: the published limit is not in the SDK (GW-8); 20 is safe
     history_by_date = False
     daily_days_per_request = 90          # history per call is not published in figures (GW-6): conservative
-    native_intervals = frozenset(INTERVAL_MAP) - {"1hour", "4hour"}   # SCR-FIX A1: ATP names only (4 hours: from 60min)
+    native_intervals = frozenset(INTERVAL_MAP) - {"1hour", "4hour"}   # SCR-FIX A1: AiAlgoDesk names only (4 hours: from 60min)
     multi_quote = True
     quote_batch_max = LTP_BATCH     # M90 B4: instruments one multi-quote call serves
 
@@ -555,14 +555,14 @@ class GrowwBroker(BrokerInterface):
         return _num(value, 0.0) or None
 
     async def build_order_payload(self, order: BrokerOrderRequest) -> Tuple[Dict[str, Any], str]:
-        """(the `/order/create` body, a plain note). Raises BrokerOrderRejected for what ATP does not send to Groww."""
+        """(the `/order/create` body, a plain note). Raises BrokerOrderRejected for what AiAlgoDesk does not send to Groww."""
         from app.execution.marketable_limit import to_venue_order
         product = (order.product or "MIS").upper()
         if product not in PRODUCTS:
-            raise BrokerOrderRejected(f"ATP does not send {product} orders to Groww (only CNC, MIS, NRML, MTF)")
+            raise BrokerOrderRejected(f"AiAlgoDesk does not send {product} orders to Groww (only CNC, MIS, NRML, MTF)")
         validity = (order.validity or "DAY").upper()
         if validity not in VALIDITIES:
-            raise BrokerOrderRejected(f"ATP does not send validity {validity} to Groww (only DAY or IOC)")
+            raise BrokerOrderRejected(f"AiAlgoDesk does not send validity {validity} to Groww (only DAY or IOC)")
         g_exchange, segment, trading_symbol, _token = await self.resolve(order.symbol, order.exchange)
         note = ""
         order_type = (order.order_type or "MARKET").upper()
@@ -578,7 +578,7 @@ class GrowwBroker(BrokerInterface):
             order = order.model_copy(update={"order_type": kind, "price": limit})
             order_type = kind
         if order_type not in ORDER_TYPE_MAP:
-            raise BrokerOrderRejected(f"ATP does not send {order_type} orders to Groww")
+            raise BrokerOrderRejected(f"AiAlgoDesk does not send {order_type} orders to Groww")
         payload: Dict[str, Any] = {
             "trading_symbol": trading_symbol, "quantity": int(order.quantity),
             "price": round(float(order.price or 0), 2), "trigger_price": round(float(order.trigger_price), 2) if order.trigger_price else None,
@@ -611,7 +611,7 @@ class GrowwBroker(BrokerInterface):
             raise BrokerAPIError(f"Order {order_id} is not in the Groww order list")
         wanted = (order_type or ORDER_TYPE_BACK.get(str(current.get("order_type") or "LIMIT"), "LIMIT")).upper()
         if wanted in ("MARKET", "SL-M"):
-            raise BrokerOrderRejected("ATP changes a Groww order by its limit price; a market order is not sent")
+            raise BrokerOrderRejected("AiAlgoDesk changes a Groww order by its limit price; a market order is not sent")
         payload = {"quantity": int(quantity if quantity is not None else _num(current.get("quantity"))),
                    "price": round(float(price if price is not None else _num(current.get("price"))), 2),
                    "trigger_price": round(float(trigger_price), 2) if trigger_price is not None else (current.get("trigger_price") or None),
@@ -708,7 +708,7 @@ class GrowwBroker(BrokerInterface):
         out: List[BrokerHolding] = []
         for h in (body.get("holdings") if isinstance(body, dict) else None) or []:
             qty, avg = _num(h.get("quantity")), _num(h.get("average_price"))
-            # Groww's holdings carry no price (published reference): the mark comes from ATP's own data source.
+            # Groww's holdings carry no price (published reference): the mark comes from AiAlgoDesk's own data source.
             out.append(BrokerHolding(symbol=str(h.get("trading_symbol") or "").upper(), exchange="NSE", quantity=qty,
                                      average_price=avg, ltp=0.0, pnl=0.0))
         return out

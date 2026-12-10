@@ -56,7 +56,7 @@ def _count(model, **where) -> int:
 
 
 def _seed_journal(tenant_id: int, user_id: int, tag: str) -> int:
-    """A trade with its journal entry, a tag, an outside-ATP trade, an attached image and journal settings."""
+    """A trade with its journal entry, a tag, an outside-AiAlgoDesk trade, an attached image and journal settings."""
     async def go():
         async with _session_factory() as session:
             trade = TradeRecord(tenant_id=tenant_id, user_id=user_id, mode="PAPER", symbol="P34TEST", strategy_id="s",

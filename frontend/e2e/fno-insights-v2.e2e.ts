@@ -5,7 +5,7 @@ import { expectPhoneLayout } from "./phoneLayout";
 import { T, mockTrading } from "./tradingMocks";
 
 /**
- * F&O workspace 8b, slice 1: the ATP-only information features on the OC1 hand-made chain (e2e/fixtures/option_chain_v2.json)
+ * F&O workspace 8b, slice 1: the AiAlgoDesk-only information features on the OC1 hand-made chain (e2e/fixtures/option_chain_v2.json)
  * with `ui_v2` and the PAPER account on. Every /api/paper/fno answer is made up here (round numbers, not market data).
  * - The setup-aware chain (8b-a): opened from one of the user's own signals (`?signal=action:12`), the strikes his own
  *   settings land on are ringed and named; nothing is picked, opened or placed by it.
@@ -140,7 +140,7 @@ test.describe("F&O 8b slice 1 flows", () => {
     await expectPhoneLayout(page);
     const panel = page.locator("[data-setup-panel='ready']");
     await expect(panel.locator("[data-setup='from-settings']")).toHaveText("From your settings");
-    await expect(panel).toContainText("ATP does not pick strikes");
+    await expect(panel).toContainText("AiAlgoDesk does not pick strikes");
     await expect(panel.locator("[data-setup-item='7']")).toContainText("Main strike: 24,400 Put");
     expect(seen.gets.find((g) => g.includes("/setup-strikes"))).toMatch(/\/paper\/fno\/setup-strikes\?signal=action%3A12&spot=24480$/);
     await expect(page.locator("tr[data-strike='24400'] td[data-setup='put']").first()).toBeVisible();

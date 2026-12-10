@@ -3,7 +3,7 @@
 * Universe: the admin setting "Shared report symbols" (`settings.py`); an entry "<index name> constituents" is read
   from NSE's official constituent file of that index (`universe.py`, refreshed on each run, the last good list cached).
   An empty setting makes no report.
-* Input: end-of-day data only - the licensed NSE daily files in the shared store and ATP's own EOD reading (`inputs.py`).
+* Input: end-of-day data only - the licensed NSE daily files in the shared store and AiAlgoDesk's own EOD reading (`inputs.py`).
   Never a live or intraday bar, never a row any user's broker session fetched (M86).
 * One AI request per run on the admin's own AI key (Settings > AI), the output checked for recommendation words and
   asked again once (`check.py`, `build.py`); stored once per trading day; users read the stored report (no per-user AI

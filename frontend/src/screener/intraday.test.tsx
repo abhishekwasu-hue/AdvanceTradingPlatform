@@ -62,7 +62,7 @@ describe("Intraday pack chip (M94 PR-2)", () => {
     expect(breakouts).not.toContain(FOOTER);
   });
 
-  it("shows each scanner's settings: reference values, ATP defaults and Not set", () => {
+  it("shows each scanner's settings: reference values, AiAlgoDesk defaults and Not set", () => {
     const html = render(on, { pack: "intraday" });
     expect(html.match(/data-testid="scanner-settings"/g)).toHaveLength(13);
     const t = text(html);
@@ -79,7 +79,7 @@ describe("Intraday pack chip (M94 PR-2)", () => {
     const s1 = lib.scanners[0];
     expect(s1.footer).toBe(FOOTER);
     expect(s1.params.map(paramValueText)).toEqual(["2", "Not set", "Not set", "Not set"]);
-    expect(paramValueText({ name: "vwap", value: true, doc: "", ref: false, note: "ATP default" })).toBe("Yes");
+    expect(paramValueText({ name: "vwap", value: true, doc: "", ref: false, note: "AiAlgoDesk default" })).toBe("Yes");
     expect(unsetText(s1)).toBe("Not set: 3 of 4. The run asks for them.");
     expect(unsetText(lib.scanners.find((s) => s.id === "intraday.new_day_high")!)).toBe("Not set: 1 of 8. The run asks for it.");
     expect(unsetText(lib.scanners.find((s) => s.id === "intraday.vwap_break")!)).toBe("");

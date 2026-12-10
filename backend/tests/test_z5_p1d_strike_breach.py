@@ -46,7 +46,7 @@ def test_frozen_coefficients_are_trades(golden):
 
 
 def test_features_match_trade_daily_features_lagged_one_day(golden):
-    """Trade's row i holds the value through day i-1; ATP's series at i-1 is the same number."""
+    """Trade's row i holds the value through day i-1; AiAlgoDesk's series at i-1 is the same number."""
     bars = golden["bars"]
     series = sb.indicator_series(bars["high"], bars["low"], bars["close"])
     for key in ("sigma20", "atr14", "adx", "di_dir"):

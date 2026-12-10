@@ -6,7 +6,7 @@
     # goes into backend/tests/private_fixtures_manifest.json in a reviewed change.
 
 Records, on a synthetic daily series (no market data): the Trade feature table (`daily_features`, without the structure
-column ATP does not port), breach probabilities from the frozen NIFTY coefficients through Trade's own `design` +
+column AiAlgoDesk does not port), breach probabilities from the frozen NIFTY coefficients through Trade's own `design` +
 `predict_frozen`, `required_z` inversions, `regime_of` and `wilder`. tests/test_z5_p1d_strike_breach.py calls the ported
 functions with the same inputs and expects the same outputs.
 """

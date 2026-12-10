@@ -21,7 +21,7 @@ const fake = {
 };
 
 describe("MO2 key guides: the content", () => {
-  it("a guide per provider ATP takes, Google Gemini first and the only one recommended; the Vision card keeps its three", () => {
+  it("a guide per provider AiAlgoDesk takes, Google Gemini first and the only one recommended; the Vision card keeps its three", () => {
     expect(KEY_GUIDES.map((g) => g.provider)).toEqual(["gemini", "anthropic", "openai", "openrouter", "groq", "mistral", "zai", "cloudflare"]);
     expect(VISION_CARD_GUIDES.map((g) => g.provider)).toEqual(["gemini", "anthropic", "openai"]);
     expect([...VISION_CARD_GUIDES.map((g) => g.provider)].sort()).toEqual([...BYOK_PROVIDERS].sort());

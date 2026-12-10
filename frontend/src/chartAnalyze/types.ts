@@ -84,7 +84,7 @@ export interface AnalysisItem {
   cost_usd: number;
   created_at: string | null;
   analysed_at: string | null;
-  /** setup_status is null for an "Advanced analysis (code)" result (ATP's reading has no AI setup). */
+  /** setup_status is null for an "Advanced analysis (code)" result (AiAlgoDesk's reading has no AI setup). */
   summary: { setup_status: SetupStatus | null; trend: string; symbol: string | null } | null;
   result: AnalysisResult | null;
   /** M59 CR-4, hybrid items only: the reading once done, the user's pick, and the annotated chart's address. */
@@ -142,7 +142,7 @@ export interface StrikesAnswer {
   message: string | null;
 }
 
-/** M59 CR-4: "Advanced analysis (code + AI)" - ATP's own reading of the stored candles for the symbol / timeframe the
+/** M59 CR-4: "Advanced analysis (code + AI)" - AiAlgoDesk's own reading of the stored candles for the symbol / timeframe the
  * user picked (backend app/chart_analyze/hybrid.py). Every price comes from the stored candles, never the picture. */
 export interface HybridPick { symbol: string; timeframe: string }
 /** M84: the symbol / timeframe are read from what is printed on the chart; the user's value, when he types one, wins. */

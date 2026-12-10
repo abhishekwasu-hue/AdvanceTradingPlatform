@@ -3,11 +3,11 @@ workspace - opt-in information cards about his OWN watched areas, short strikes,
 in the app and (his choice) his own Telegram chat, each with "Open here" (the workspace opens in place, same tab).
 
 His choices live in his prefs (`workspace_watch`, app/me/prefs.py `WorkspaceWatchPrefs`): every type OFF and every number
-Not set until he saves one; a type with a number cannot be turned on without HIS number (ATP chooses none, M68).
+Not set until he saves one; a type with a number cannot be turned on without HIS number (AiAlgoDesk chooses none, M68).
 
 * `area_entry`       - the last price is inside one of his watched areas (the areas he picked from the workspace's
                        reading: its side, its edges, its chart's timeframe);
-* `area_rejection`   - a commitment candle at one of his watched areas on that area's own chart and timeframe: ATP's
+* `area_rejection`   - a commitment candle at one of his watched areas on that area's own chart and timeframe: AiAlgoDesk's
                        ported level gate, called unchanged through the reading's `commitment_part` (M75Q-4 default),
                        on closed bars after he started watching it (`since`; never a bar before, no look-ahead);
 * `strike_points`    - a short option of his whose underlying is within his N points of the strike (or past it);
@@ -78,7 +78,7 @@ def area_entry_cards(areas: Sequence[dict[str, Any]], prices: dict[str, float]) 
 
 
 def rejection_card(a: dict[str, Any], commitment: dict[str, Any] | None) -> Card | None:
-    """The reading's commitment candle at his watched area (ATP's level gate), once per candle."""
+    """The reading's commitment candle at his watched area (AiAlgoDesk's level gate), once per candle."""
     if not commitment or not commitment.get("bar_end"):
         return None
     form = str(commitment.get("form") or "commitment")

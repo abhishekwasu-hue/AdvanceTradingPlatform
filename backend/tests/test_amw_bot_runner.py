@@ -53,7 +53,7 @@ def at(day: date, hh: int, mm: int, ss: int = 0) -> datetime:
 
 
 class Double:
-    """A made-up AMW A1 engine: one buyer signal on NIFTY's read bar (generic tokens of ATP's signal language). No reading rule."""
+    """A made-up AMW A1 engine: one buyer signal on NIFTY's read bar (generic tokens of AiAlgoDesk's signal language). No reading rule."""
     name, version, interface, timeframes = "amw_a1", "0.0.0-test", c.INTERFACE_VERSION, ("5m",)
 
     def __init__(self, *, signal=True, invalidation=98.765):

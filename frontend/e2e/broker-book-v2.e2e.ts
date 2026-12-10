@@ -14,7 +14,7 @@ const PROOF = process.env.BB_PROOF_DIR;
 
 const ZERODHA = { broker: "zerodha", broker_label: "Zerodha (Kite)", account_label: null, age_seconds: 0 };
 const UPSTOX = { broker: "upstox", broker_label: "Upstox", account_label: null, age_seconds: 0 };
-const STATIC_IP = { rows: [], message: "Upstox needs your static IP for this list. Register ATP's static IP with Upstox (steps on the Broker page)." };
+const STATIC_IP = { rows: [], message: "Upstox needs your static IP for this list. Register AiAlgoDesk's static IP with Upstox (steps on the Broker page)." };
 const LISTS = {
   positions: { message: null, rows: [
     { symbol: "NIFTY26NOVFUT", exchange: "NFO", product: "NRML", quantity: -75, side: "Short", average_price: 24012.5, ltp: 23910.0, pnl: 7687.5 },

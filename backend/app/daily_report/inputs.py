@@ -4,7 +4,7 @@
   live tick, an intraday bar or a row a broker session fetched. Weekly bars are built from those Daily bars.
 * Per symbol: OHLC, % change, volume against its own recent average, delivery % (only where a stored file carries it),
   the position against the recent high / low and the last confirmed swing high / low, structure on the Daily and
-  Weekly chart (ATP's own reading, `price_action_layer.compute_layer` + `read_chart.structure_part`), the stored areas
+  Weekly chart (AiAlgoDesk's own reading, `price_action_layer.compute_layer` + `read_chart.structure_part`), the stored areas
   (the market-zones snapshot as of that close, platform scope) and the F&O open interest change and PCR from the stored
   F&O bhavcopy where it holds them.
 * Breadth (advances / declines, share at a new recent high / low) and sectors (NSE's industry from the index's own list).

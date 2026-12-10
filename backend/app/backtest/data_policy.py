@@ -1,7 +1,7 @@
 """Which data a search may touch - one place, so no optimisation run opens the sealed holdout by accident.
 
 Ported from Trade@0df3e09d0aa5942e3352327d5b998c5f6939ac61, elliott/data_policy.py. Trade hard-codes its own research
-periods (IS 2015-2021, VAL 2022-Mar 2024, holdout after); ATP is multi-tenant, so the boundary is a setting:
+periods (IS 2015-2021, VAL 2022-Mar 2024, holdout after); AiAlgoDesk is multi-tenant, so the boundary is a setting:
 `BACKTEST_HOLDOUT_START` (operator, env) or a per-run `holdout_start`. Bars at or after it are the sealed holdout - the
 optimizer drops them before splitting in-sample / out-of-sample and reports how many it dropped; a range that crosses it
 is refused by `check_range`. The holdout is for ONE final check of ONE chosen configuration, outside the optimizer.
@@ -87,7 +87,7 @@ def windows_reason(windows: Sequence[UseWindow], dropped: int) -> str | None:
 def holdout_start(override=None) -> Optional[pd.Timestamp]:
     """The holdout boundary: the EARLIER of the per-run override and BACKTEST_HOLDOUT_START (a run may seal more, never
     open the operator's holdout), or None when neither is set. A boundary without a timezone is read in the data's own
-    clock (ATP candles carry the exchange time)."""
+    clock (AiAlgoDesk candles carry the exchange time)."""
     env = os.environ.get("BACKTEST_HOLDOUT_START", "").strip() or None
     found = [_naive_ist(pd.Timestamp(x)) for x in (override, env) if x is not None]
     return min(found) if found else None
@@ -139,5 +139,5 @@ def filter_allowed(df: pd.DataFrame, boundary, windows: Sequence[UseWindow] = ()
 
 
 def final_holdout_mask(index, boundary) -> np.ndarray:
-    """The bars of the one final holdout check (the boundary's; the windows' sealed part is reached outside ATP)."""
+    """The bars of the one final holdout check (the boundary's; the windows' sealed part is reached outside AiAlgoDesk)."""
     return ~research_mask(index, boundary)

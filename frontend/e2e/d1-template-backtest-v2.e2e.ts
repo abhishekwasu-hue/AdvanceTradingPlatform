@@ -18,7 +18,7 @@ const FEATURES: Record<string, boolean> = { ui_v2: true, strategy_templates: tru
 const SHOTS = process.env.D1F_SHOTS;
 const S = JSON.parse(readFileSync(new URL("./fixtures/setup_v2.json", import.meta.url), "utf8")) as Record<string, unknown>;
 const IDEAS = JSON.parse(readFileSync(new URL("./fixtures/ideas_v2.json", import.meta.url), "utf8")) as { ideas: { id: string }[] };
-const STORED_LINE = "Prices from ATP's stored end-of-day history (NSE's daily files), 23 Oct 2025 to 22 Oct 2026.";
+const STORED_LINE = "Prices from AiAlgoDesk's stored end-of-day history (NSE's daily files), 23 Oct 2025 to 22 Oct 2026.";
 const TF = [{ value: "5m", label: "5-minute" }, { value: "15m", label: "15-minute" }, { value: "30m", label: "30-minute" },
   { value: "1h", label: "1-hour" }, { value: "1d", label: "Daily" }];
 const TEMPLATES = [{ id: "A5", version: 1, name: "Breakout and retest", family: "A", family_name: "Price action",
@@ -74,7 +74,7 @@ async function mockWorld(page: Page) {
     posts.push({ url: "/backtest/bars", body: b });
     const candles = walk(250);
     return route.fulfill({ json: { symbol: b.symbol, timeframe: b.timeframe, source: "lake:daily", kind: "stored",
-      words: "ATP's stored end-of-day history (NSE's daily files)", from_day: "23 Oct 2025", to_day: "22 Oct 2026", bars: candles.length, line: STORED_LINE, candles } });
+      words: "AiAlgoDesk's stored end-of-day history (NSE's daily files)", from_day: "23 Oct 2025", to_day: "22 Oct 2026", bars: candles.length, line: STORED_LINE, candles } });
   });
   await page.route(api("/backtest$"), (route) => {
     const b = body(route) as { strategy_id: string; symbol: string; base_timeframe: string; data_source?: string };
@@ -168,7 +168,7 @@ for (const size of [{ width: 390, height: 844, phone: true }, { width: 1440, hei
 
         // His own intraday pick says what it needs instead of failing later.
         await choose(page, panel.getByLabel("Chart timeframe"), "15m");
-        await expect(note).toContainText("15-minute bars need prices from your broker: log in on the Broker page, or pick Daily to test on ATP's stored history.");
+        await expect(note).toContainText("15-minute bars need prices from your broker: log in on the Broker page, or pick Daily to test on AiAlgoDesk's stored history.");
       });
     });
   }

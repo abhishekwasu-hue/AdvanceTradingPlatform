@@ -15,12 +15,12 @@ import { formatDateTimeIST } from "../ui/format";
  */
 export function plainPauseText(status: Pick<ReconciliationStatus, "broker_uncertain_since">): string {
   const since = status.broker_uncertain_since ? ` since ${formatDateTimeIST(status.broker_uncertain_since)}` : "";
-  return `New LIVE orders are paused${since}: an earlier LIVE order failed, so ATP checks your broker's positions first.`;
+  return `New LIVE orders are paused${since}: an earlier LIVE order failed, so AiAlgoDesk checks your broker's positions first.`;
 }
 
 export function reportText(report: ReconciliationReport): string {
   return report.mismatched_count === 0
-    ? "Your broker's positions match ATP's. LIVE orders are open again."
+    ? "Your broker's positions match AiAlgoDesk's. LIVE orders are open again."
     : `${report.mismatched_count} position(s) differ from your broker: close or record them, then check again.`;
 }
 

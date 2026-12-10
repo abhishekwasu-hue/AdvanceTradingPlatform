@@ -13,7 +13,7 @@ export interface StrategyRules {
   not_checked: string[];
 }
 
-/** Owner 18 Nov: the book read's levels drawn on ATP's chart of the stored candles (bands tagged L1, L2 ...). */
+/** Owner 18 Nov: the book read's levels drawn on AiAlgoDesk's chart of the stored candles (bands tagged L1, L2 ...). */
 export interface BookChart {
   png_base64: string;
   width: number;

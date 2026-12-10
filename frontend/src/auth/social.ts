@@ -22,7 +22,7 @@ export type SocialIntent = "signin" | "signup" | "invite";
 const LABELS: Record<string, string> = { google: "Google", facebook: "Facebook" };
 
 /** M74: a broker sign-in provider ("broker:upstox") - listed under one "Continue with your broker" entry, not as its own
- * button. The server lists a broker only when ATP's platform app for it is set and approved. */
+ * button. The server lists a broker only when AiAlgoDesk's platform app for it is set and approved. */
 export function isBrokerProvider(p: SignInProvider): boolean {
   return p.kind === "broker" || p.id.startsWith("broker:");
 }

@@ -31,7 +31,7 @@ async def engage(
     """Idempotent: engaging an already-engaged switch just updates its reason/timestamp rather
     than erroring, so a retried or overlapping "stop everything" call is always safe.
     M75 W-10 (TM-23 / M75Q-1): the broker GTTs of trigger plans in this switch's scope are cancelled FIRST - a GTT fires
-    at the broker, where no ATP switch can stop it. A failure there never stops the switch from engaging."""
+    at the broker, where no AiAlgoDesk switch can stop it. A failure there never stops the switch from engaging."""
     from app.execution import broker_gtt
     try:
         await broker_gtt.cancel_all(session, None if scope == KillSwitchScope.GLOBAL else tenant_id,

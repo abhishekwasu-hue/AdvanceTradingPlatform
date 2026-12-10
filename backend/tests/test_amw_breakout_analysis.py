@@ -1,4 +1,4 @@
-"""Integration checks against the actual ATP analysis primitives used by AMW."""
+"""Integration checks against the actual AiAlgoDesk analysis primitives used by AMW."""
 from dataclasses import replace
 
 import pandas as pd

@@ -60,7 +60,7 @@ describe("check-mobile-config", () => {
     const strings = (id: string) => `<string name="package_name">${id}</string>\n<string name="custom_url_scheme">${id}</string>`;
     expect(stringsProblems(strings("tech.aialgodesk.app"), "tech.aialgodesk.app")).toEqual([]);
     expect(stringsProblems(strings("dev.atp.unpublished"), "tech.aialgodesk.app").join()).toMatch(/package_name .* differs/);
-    expect(stringsProblems(`<string name="app_name">ATP</string>`, "tech.aialgodesk.app").join()).toMatch(/no package_name/);
+    expect(stringsProblems(`<string name="app_name">AiAlgoDesk</string>`, "tech.aialgodesk.app").join()).toMatch(/no package_name/);
     const good = { path: "tech/aialgodesk/app/MainActivity.java", text: "package tech.aialgodesk.app;\n" };
     expect(activityProblems([good], "tech.aialgodesk.app")).toEqual([]);
     expect(activityProblems([{ ...good, text: "package dev.atp.unpublished;\n" }], "tech.aialgodesk.app").join()).toMatch(/declares package/);

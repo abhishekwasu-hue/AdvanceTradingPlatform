@@ -1,5 +1,5 @@
 """M77 SX-6 (OPEN_QUESTIONS M77Q-6 default): the check card the ticket shows (M76 MP-2) is signed by the server when it
-returns it, so a saved study keeps a card only when it is ATP's own answer to this member - never a card a page made up.
+returns it, so a saved study keeps a card only when it is AiAlgoDesk's own answer to this member - never a card a page made up.
 
 The signature is an HMAC (as app/chart_analyze/share.py) over the member, the contract, the findings exactly as
 returned and the time they were checked. Read-only: signing and verifying never hold back, change or place an order.

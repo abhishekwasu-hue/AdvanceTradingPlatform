@@ -1,6 +1,6 @@
 """M68 PR-5 (owner order M68, TS1-041 / 056 / 057 / 058): the user's own Risk limits choices from Settings > Trade settings.
 
-The rule (M68, binding): ATP never pre-chooses, caps or silently changes a trading choice. These were ATP's own rules
+The rule (M68, binding): AiAlgoDesk never pre-chooses, caps or silently changes a trading choice. These were AiAlgoDesk's own rules
 or numbers until now; each is now the user's setting (app/me/trade_settings.py, section `risk_limits`), Not set = OFF:
 
 * `overnight_short_options` (TS1-041): a bot that carries forward may hold only a defined-risk (winged) credit

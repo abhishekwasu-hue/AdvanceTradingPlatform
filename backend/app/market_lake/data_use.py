@@ -200,7 +200,7 @@ def _compact(text: str) -> str:
 
 
 def _index_names() -> dict[str, str]:
-    """Every spelling of an index ATP knows -> its name: NIFTY / NIFTY 50 / NIFTY50 (and the lake code) -> NIFTY."""
+    """Every spelling of an index AiAlgoDesk knows -> its name: NIFTY / NIFTY 50 / NIFTY50 (and the lake code) -> NIFTY."""
     from app.instruments import master
     from app.market_lake import index_history as dh
     out: dict[str, str] = {}

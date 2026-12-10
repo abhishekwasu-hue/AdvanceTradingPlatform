@@ -345,7 +345,7 @@ def test_split_bonus_and_rights_adjust_from_the_exchanges_corporate_action_file(
     raw, _ = _closes("NSE:HBQS1", days[0], days[-1], adjusted=False)
     assert raw == unadjusted                                                       # unadjusted kept
 
-    # Rights 1:4 at 80 with the cum-rights close 105 (ATP's own CSV layout): TERP factor (4*105 + 80) / (5*105).
+    # Rights 1:4 at 80 with the cum-rights close 105 (AiAlgoDesk's own CSV layout): TERP factor (4*105 + 80) / (5*105).
     rights = f"symbol,ex_date,action,ratio_new,ratio_old,amount\nHBQS1,{days[7] + timedelta(days=1)},RIGHTS,1,4,80\n".encode()
     assert _run(load(rights)).inserted == 1
     adjusted_r, _ = _closes("NSE:HBQS1", days[0], days[-1])

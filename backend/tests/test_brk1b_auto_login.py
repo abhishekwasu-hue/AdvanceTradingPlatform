@@ -1,10 +1,10 @@
 """BRK-1 B (owner order BRK-1 B): the easiest official login for every broker.
 
-- TOTP brokers (Angel One, Shoonya, Kotak Neo, Groww, Dhan): ATP logs each active connection in by itself before the open
+- TOTP brokers (Angel One, Shoonya, Kotak Neo, Groww, Dhan): AiAlgoDesk logs each active connection in by itself before the open
   (app/brokers/auto_login.py) - NSE trading days only, idempotent, one attempt plus a bounded retry; a failure that uses
   them up marks the connection "Not working" with one plain sentence and sends ONE reminder; Renew stays the fallback;
 - Dhan: the official TOTP token API (client ID + PIN + TOTP) is the default way; the pasted 24-hour token the fallback;
-- Zerodha / Fyers: one Log in (the broker returns to ATP's callback); the pasted address only as the hidden fallback;
+- Zerodha / Fyers: one Log in (the broker returns to AiAlgoDesk's callback); the pasted address only as the hidden fallback;
 - every broker connection: one reminder before its session ends (login_reminder.send_connection_reminders);
 - the smoke test's quote step has no per-broker gate; the PIN and the TOTP code never reach a log line.
 
@@ -202,7 +202,7 @@ def test_an_active_totp_connection_is_logged_in_before_the_open_once(caplog):
     day = _past_monday()
     _ended_before(tenant_id, "angel_one", day)
     view = _view(tenant_id, "angel_one")
-    assert view["status"] == "needs_login" and "ATP logs in for you before the market opens" in view["message"]
+    assert view["status"] == "needs_login" and "AiAlgoDesk logs in for you before the market opens" in view["message"]
     assert _run_due(_at(day, -40)) >= 1
     row = p2a._row(tenant_id, "angel_one")
     assert row.token_status == "VALID" and load_credentials(row).access_token == p2a.ANGEL_SESSION
@@ -294,7 +294,7 @@ def test_disconnected_unproven_and_pasted_token_rows_are_left_alone():
     assert load_credentials(p2a._row(tenant_id, "dhan")).auto_login is None             # never attempted
     view = _view(tenant_id, "dhan")
     assert view["status"] == "needs_login" and "paste today's token" in view["message"]
-    # Its reminder names the paste, not ATP's own login.
+    # Its reminder names the paste, not AiAlgoDesk's own login.
     assert _remind(tenant_id, _at(day, -30)) == 1
     [sent] = [n for n in _reminders(tenant_id) if n.metadata_json]
     assert lr.HOW["manual"] in sent.message and "Dhan" in sent.title
@@ -363,12 +363,12 @@ def test_zerodha_and_fyers_log_in_through_atps_callback_with_nothing_to_paste():
         assert entry.method == cat.OAUTH_REDIRECT and entry.renew_keys() == () and entry.fallback_renew_keys() == ("request_token",)
         assert "redirect_uri" not in entry.field_keys()
     out = p2a._connect(headers, "zerodha", {"api_key": p2a.KITE_APP, "api_secret": p2a.KITE_S})
-    assert out["status"] == "needs_login" and "ATP finishes the login by itself" in out["message"]
+    assert out["status"] == "needs_login" and "AiAlgoDesk finishes the login by itself" in out["message"]
     out = p2a._connect(headers, "zerodha", {}, renew=True)
     assert out["status"] == "needs_login" and "press Log in" in out["message"].replace("Press", "press")
     [conn] = p2a._connections(headers)
-    assert conn["status"] == "needs_login" and conn["renew"] is True and "ATP finishes the login by itself" in conn["message"]
-    # The Log in button's route: ATP's own callback is the redirect; the state names the tenant and the account.
+    assert conn["status"] == "needs_login" and conn["renew"] is True and "AiAlgoDesk finishes the login by itself" in conn["message"]
+    # The Log in button's route: AiAlgoDesk's own callback is the redirect; the state names the tenant and the account.
     start = client.get("/api/broker/zerodha/oauth/start", headers=headers)
     assert start.status_code == 200, start.text
     assert start.json()["authorization_url"].startswith("https://kite.zerodha.com/connect/login?")

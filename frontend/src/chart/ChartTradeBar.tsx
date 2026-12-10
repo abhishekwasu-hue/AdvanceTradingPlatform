@@ -43,7 +43,7 @@ export interface ChartTradeBarProps {
  *   last price only; his own lots / product / order type come from his settings, or the ticket asks. Review, Place, the
  *   PAPER / LIVE choice and every check are the ticket's own, unchanged. Shown with the PAPER account on, as on the chain.
  * - Exit runs the existing "Exit now" of that position (its confirm, then the existing exit; PAPER). Never disabled here
- *   (ADR-0004). Follow-up 15 Nov (B1): a LIVE position gets Exit too when his organisation may go LIVE through ATP (the
+ *   (ADR-0004). Follow-up 15 Nov (B1): a LIVE position gets Exit too when his organisation may go LIVE through AiAlgoDesk (the
  *   Terminal's `live_allowed`) - all its lots through the existing LIVE exit ("Exit part", at the broker account that
  *   holds it); otherwise (or a leg of a structure) "Close a live position in your broker's app", as on My trades.
  * - Follow-up 15 Nov: an NSE share's chart (equity cash) gets Buy / Sell that open the existing equity ticket
@@ -95,7 +95,7 @@ export default function ChartTradeBar({ symbol, exchange, ltp = null, heldChip =
   const held = on && contract ? heldOnChart(chart, positions, facts) : [];
   const anyLive = held.some((p) => p.mode === "LIVE");
   useEffect(() => {
-    // B1: whether his organisation may go LIVE through ATP - read only while he holds a LIVE position here.
+    // B1: whether his organisation may go LIVE through AiAlgoDesk - read only while he holds a LIVE position here.
     if (!anyLive) { setLiveAllowed(false); return undefined; }
     let live = true;
     defaultTerminalApi.status().then((s) => { if (live) setLiveAllowed(s.mode?.live_allowed === true); }).catch(() => { if (live) setLiveAllowed(false); });
@@ -174,7 +174,7 @@ export default function ChartTradeBar({ symbol, exchange, ltp = null, heldChip =
 }
 
 /** The bar itself, without state (rendered directly by the tests): the held chip(s), Buy / Sell, Exit per position
- * it may close (`paperHeld`: PAPER, and LIVE where his organisation may go LIVE through ATP; never disabled, ADR-0004),
+ * it may close (`paperHeld`: PAPER, and LIVE where his organisation may go LIVE through AiAlgoDesk; never disabled, ADR-0004),
  * the LIVE line and the outcome of an exit. */
 export function ChartTradeButtons({ chart, name, entry, held, paperHeld, liveHeld, note, className, onSide, onExit, children }: {
   chart: string; name: string; entry: boolean; held: readonly TradeRecord[]; paperHeld: readonly TradeRecord[]; liveHeld: boolean;

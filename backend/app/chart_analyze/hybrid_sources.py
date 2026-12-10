@@ -1,6 +1,6 @@
 """ADV-2 (owner 4 Nov, docs/design/ADV2_SPEC.md A + B): where the hybrid reading's candles and areas come from.
 
-A - one candle source per timeframe. ATP's stored candles (`price_action_layer.load_frame`, unchanged) when they hold at
+A - one candle source per timeframe. AiAlgoDesk's stored candles (`price_action_layer.load_frame`, unchanged) when they hold at
 least MIN_BARS; else the user's OWN broker candles for the same window, read only, through the chart's own candle read
 (`candles_routes.candles`: the entitlement guard / the reader's own credential - never a teammate's, never another
 organisation's). Nothing read here is written anywhere: not to the shared lake, not to the user's own bars (licence).

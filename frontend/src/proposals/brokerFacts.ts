@@ -83,7 +83,7 @@ export const STOP_VALUE_KEY = "exits.stop_loss_value";
 
 /**
  * Owner 14 Nov (Route 3 SL reminder): HIS OWN saved Stop-loss from Trade settings, as text to copy into his broker app -
- * only when he saved a value; null otherwise (ATP never chooses a stop for him - CLAUDE.md §3). `copy` is the bare number.
+ * only when he saved a value; null otherwise (AiAlgoDesk never chooses a stop for him - CLAUDE.md §3). `copy` is the bare number.
  */
 export function ownStopSetting(view: TradeSettingsView | null | undefined): { text: string; copy: string } | null {
   const v = (key: string) => view?.sections.flatMap((s) => s.fields).find((f) => f.key === key && f.saved)?.value;

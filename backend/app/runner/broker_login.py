@@ -1,11 +1,11 @@
 """Runner S5: the daily broker login on the user's own runner (docs/design/USER_RUNNER.md section 5; RUN-Q3 Angel One).
 
 The login is the EXISTING Angel One adapter's own login (`AngelOneBroker.authenticate`: `loginByPassword` with the client
-code, the PIN and the TOTP code of the moment from `app.brokers.totp`), the same call ATP's server-side automatic login
+code, the PIN and the TOTP code of the moment from `app.brokers.totp`), the same call AiAlgoDesk's server-side automatic login
 runs (`app/brokers/auto_login.py` through `routes.run_authentication`). What the runner adds is where the details and the
-session live (the local keystore, never ATP) and where the call leaves from (this machine).
+session live (the local keystore, never AiAlgoDesk) and where the call leaves from (this machine).
 
-- When: on an NSE trading day (weekends; the holiday list once ATP syncs it, S4), from `broker_login_minutes_before_open`
+- When: on an NSE trading day (weekends; the holiday list once AiAlgoDesk syncs it, S4), from `broker_login_minutes_before_open`
   before the open until the close - the same window as the server's (`auto_login.in_window`). The minutes are an
   operational setting in the runner's `runner.json` (the S2 settings file; RunnerSettings ignores keys it does not
   own); without it, the rule set's `auto_login_minutes_before_open` (rule IN-SEBI.login.daily, today 45).
@@ -22,7 +22,7 @@ session live (the local keystore, never ATP) and where the call leaves from (thi
   logger gets only exception class names.
 - Egress: the adapter's client is built here with `trust_env=False`, so no HTTP(S)_PROXY variable on the machine can
   route the broker calls elsewhere; every Angel One call (login, orders, quotes, candles) goes straight from this
-  machine - from the static IP he registered (SmartAPI's static-IP rule from 1 Apr 2026). Nothing is proxied via ATP:
+  machine - from the static IP he registered (SmartAPI's static-IP rule from 1 Apr 2026). Nothing is proxied via AiAlgoDesk:
   the adapter only knows Angel One's own hosts (`BROKER_HOSTS`, checked by a test).
 
 A login only: no order, no deployment change, no LIVE switch, no kill switch (the kill switch is the user's alone).
@@ -59,7 +59,7 @@ LOG_FILE = "broker_login.log"
 SETTINGS_FILE = "runner.json"
 BROKERS: tuple[str, ...] = ("angel_one",)    # RUN-Q3: Angel One first
 NAMES = {"angel_one": "Angel One"}
-# Every host the Angel One adapter talks to: its API and its public scrip master. None is ATP's.
+# Every host the Angel One adapter talks to: its API and its public scrip master. None is AiAlgoDesk's.
 BROKER_HOSTS: frozenset[str] = frozenset({"apiconnect.angelone.in", "margincalculator.angelbroking.com"})
 
 LOGGED_IN, FAILED, RETRYING, NOT_SET_UP = "logged_in", "failed", "retrying", "not_set_up"

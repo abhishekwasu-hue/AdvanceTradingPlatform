@@ -14,7 +14,7 @@ import type { BrokerTokenInfo } from "../types";
 
 /** How "Log in to <Broker>" works for a broker today (§10 login method key). */
 export type BrokerLoginMethod =
-  | "oauth"          // BRK-1 B: Zerodha, Fyers - the broker's page returns to ATP's callback (GET /broker/{name}/oauth/start)
+  | "oauth"          // BRK-1 B: Zerodha, Fyers - the broker's page returns to AiAlgoDesk's callback (GET /broker/{name}/oauth/start)
   | "broker-page"    // BRK-1 B: Upstox - the Analytics Token is pasted on the Broker page (no Upstox OAuth flow)
   | "login-link"     // an older server: open the broker's login page, then paste the code it returns (login-url / login-code)
   | "authenticate";  // everyone else: the platform logs in with the stored keys (POST /broker/{name}/authenticate)
@@ -24,7 +24,7 @@ const DISPLAY_NAMES: Record<string, string> = {
   coindcx: "CoinDCX", kotak_neo: "Kotak Neo", groww: "Groww",
 };
 
-/** BRK-1 B: the brokers whose daily login returns to ATP's own callback. */
+/** BRK-1 B: the brokers whose daily login returns to AiAlgoDesk's own callback. */
 export const CALLBACK_BROKERS: ReadonlySet<string> = new Set(["zerodha", "fyers"]);
 
 /** The broker's name as a trader knows it: "angel_one" -> "Angel One". An unknown id is title-cased. */
@@ -37,7 +37,7 @@ export function brokerDisplayName(name: string): string {
 export const TOTP_BROKERS: ReadonlySet<string> = new Set(["angel_one", "shoonya", "kotak_neo", "groww", "dhan"]);
 
 /** The login method for a stored credential. BRK-1 B: Upstox goes to the Broker page (Analytics Token; no Upstox OAuth),
- * Zerodha / Fyers return to ATP's callback; the server's paste flag decides only for any other broker. */
+ * Zerodha / Fyers return to AiAlgoDesk's callback; the server's paste flag decides only for any other broker. */
 export function loginMethodFor(t: Pick<BrokerTokenInfo, "broker_name" | "oauth_supported" | "login_url_supported">): BrokerLoginMethod {
   if (t.broker_name === "upstox") return "broker-page";
   if (CALLBACK_BROKERS.has(t.broker_name)) return "oauth";
@@ -109,7 +109,7 @@ export function brokerGateState(input: BrokerGateInput): BrokerGateState {
 // --- Starting a login ----------------------------------------------------------------------------------------------
 
 export interface LoginDeps {
-  /** BRK-1 B: Zerodha / Fyers - the broker's page, which returns to ATP's callback. */
+  /** BRK-1 B: Zerodha / Fyers - the broker's page, which returns to AiAlgoDesk's callback. */
   brokerOAuthStart: (name: "zerodha" | "fyers", accountLabel: string) => Promise<{ authorization_url: string }>;
   brokerLoginUrl: (name: string, accountLabel: string) => Promise<{ authorization_url: string }>;
   authenticateBroker: (name: string, accountLabel: string) => Promise<unknown>;

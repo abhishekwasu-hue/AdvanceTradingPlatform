@@ -25,7 +25,7 @@ class BrokerCredentials(BaseModel):
     redirect_uri: Optional[str] = None
     # Kotak Neo: the mobile number registered with the account (with the country code), sent with the TOTP login.
     mobile_number: Optional[str] = None
-    # Upstox only: the optional, data-only Analytics Token (one year, read-only, GET-only) and what ATP knows about it
+    # Upstox only: the optional, data-only Analytics Token (one year, read-only, GET-only) and what AiAlgoDesk knows about it
     # (expiry, probe coverage) - both live inside the same encrypted payload; the token is never returned or logged.
     # `analytics_meta` is server-written only (app/brokers/upstox_analytics.py); a client-sent value is dropped.
     analytics_token: Optional[str] = Field(default=None, repr=False)

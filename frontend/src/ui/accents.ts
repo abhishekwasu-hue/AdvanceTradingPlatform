@@ -37,7 +37,7 @@ export const SECTION_TINT: Record<SectionId, SectionTint> = {
 };
 
 /**
- * Entries that keep their own colour whatever their section: Broker (ATP blue) and AI Copilot (the AI violet), and -
+ * Entries that keep their own colour whatever their section: Broker (AiAlgoDesk blue) and AI Copilot (the AI violet), and -
  * CA6-1 (owner, 25 Oct) - the four bottom-bar pages, so the bar shows four different hues (Today blue, Charts violet,
  * Signals amber, My trades pink; More is teal through its section). The sidebar, the More sheet and the PageHeader
  * read the same map, so a page has one colour everywhere.

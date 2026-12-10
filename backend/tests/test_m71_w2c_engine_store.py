@@ -1,4 +1,4 @@
-"""M71 W2-C: the signal engine reads ATP's own store and draws the DATA budget pool.
+"""M71 W2-C: the signal engine reads AiAlgoDesk's own store and draws the DATA budget pool.
 
 Covered: flag `market_store_reads` ON -> the engine adapter's 1-minute bars come through `market_store.read_bars`
 (rows as stored, `dh3=False`; the DH3 post-close flag stays a mark; END labels for `frames`); only the newest bars are

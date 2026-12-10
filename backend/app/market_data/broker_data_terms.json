@@ -13,14 +13,14 @@
       "status": "confirmed",
       "symbol_cap": null,
       "requires_user_data_subscription": true,
-      "note": "Live data needs the user's own Dhan Data API subscription; without it Dhan refuses the market-data call and ATP shows EOD."
+      "note": "Live data needs the user's own Dhan Data API subscription; without it Dhan refuses the market-data call and AiAlgoDesk shows EOD."
     },
     "zerodha": {
       "display_name": "Zerodha",
       "status": "execution-only",
       "symbol_cap": null,
       "requires_user_data_subscription": false,
-      "note": "Kite Connect terms forbid displaying its market data on third-party platforms: EOD data in ATP, live prices in the Kite app."
+      "note": "Kite Connect terms forbid displaying its market data on third-party platforms: EOD data in AiAlgoDesk, live prices in the Kite app."
     },
     "angel_one": {"display_name": "Angel One", "status": "pending", "symbol_cap": null, "requires_user_data_subscription": false,
                   "note": "Second wave: written confirmation pending."},

@@ -141,13 +141,13 @@ def test_session_vwap_restarts_on_the_ist_date():
 
 
 def test_wilder_seed_converges_to_the_sma_seed():
-    """ATP seeds Wilder smoothing with the first value (pandas ewm(adjust=False)); TA-Lib and TradingView seed with
+    """AiAlgoDesk seeds Wilder smoothing with the first value (pandas ewm(adjust=False)); TA-Lib and TradingView seed with
     the SMA of the first n. Early values differ; the difference decays by (1 - 1/n) a bar (OPEN_QUESTIONS Z10-2)."""
     f = synthetic_bars(800, tf="5m", seed=31)
     _, h, lo, c, _ = _cols(f)
     n = 14
     ours, theirs = ref.rsi(c, n), ref.rsi(c, n, smoother=ref.wilder_sma_seeded)
-    assert_matches(momentum.rsi(f["close"], n), ours, "RSI (ATP seed)")
+    assert_matches(momentum.rsi(f["close"], n), ours, "RSI (AiAlgoDesk seed)")
     diff = [abs(a - b) for a, b in zip(ours, theirs) if a is not None and b is not None]
     assert diff[0] > 0.1                                                    # they do differ at the start
     assert max(diff[10 * n:]) < 0.05 and max(diff[20 * n:]) < 1e-4          # and agree after 10 / 20 periods

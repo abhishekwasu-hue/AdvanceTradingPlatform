@@ -60,7 +60,7 @@ async def main() -> dict:
                                            mode="PAPER", status="ACTIVE", entry_mode="AUTO", order_style="MARKET", max_lots=1,
                                            created_by=user.id, **case["dep"])
             session.add(dep)
-            # the case's flags for his organisation, as the link writes ATP's answers into the local store (S4c)
+            # the case's flags for his organisation, as the link writes AiAlgoDesk's answers into the local store (S4c)
             await controls._set(session, controls.KEY_FEATURE_FLAGS,
                                 {"flags": {k: {"on": v, "tenants": []} for k, v in case.get("flags", {}).items()}}, None)
             await session.commit()

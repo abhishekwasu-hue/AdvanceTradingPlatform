@@ -13,7 +13,7 @@ import { saveBlob } from "./journalModel";
 import type { TradeChart } from "./types";
 
 /**
- * M88: "Show on chart" - an outside-ATP trade on its own chart, in place: the candles around it with his entry and exit
+ * M88: "Show on chart" - an outside-AiAlgoDesk trade on its own chart, in place: the candles around it with his entry and exit
  * marked at their own times and prices (and his own stop, only when he gave one). Daily candles from the end-of-day
  * files, labelled as such. "Save image" downloads the same chart drawn on the server. Read-only: nothing here can place
  * or change an order.

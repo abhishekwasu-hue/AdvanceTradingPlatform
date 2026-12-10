@@ -1,4 +1,4 @@
-"""AUD-T5 (owner audit 28 Oct, "Structure reading as a service"): "Read this chart" - the readers ATP already has, called
+"""AUD-T5 (owner audit 28 Oct, "Structure reading as a service"): "Read this chart" - the readers AiAlgoDesk already has, called
 unchanged on the chart the user has open, as of its last CLOSED bar, and put into plain structure words.
 
 GET /api/charts/read?instrument=NSE:BANKNIFTY&tf=15m
@@ -16,7 +16,7 @@ What is read (no new reading logic here - this module only calls the existing fu
     commitment candle it marked. Only the candle, its form and its area are returned - the gate's own levels and ratios
     are never part of this answer.
 No look-ahead: the window is bars whose END is at or before the request time (a forming bar is never read), and the
-pure part `read_closed` cuts again at `when`. The Trade reader port (P5-1) is not in ATP yet: its DECISIONS 76-77
+pure part `read_closed` cuts again at `when`. The Trade reader port (P5-1) is not in AiAlgoDesk yet: its DECISIONS 76-77
 lifecycle words and its owner answer key are therefore not shown (see docs/ROADMAP.md P5-1).
 Behind `ui_v2` + `read_chart` (404 while either is off). Self-scoped: the caller's organisation's zones and his own
 private bars only. Read-only: nothing here places, changes or blocks an order.
@@ -209,7 +209,7 @@ def read_closed(frame: pd.DataFrame, tf: str, when: datetime, *, bands: Sequence
     """The reading of `frame` (closed bars, ascending) as of `when`: structure, areas, pullback state, commitment candle
     and the plain lines. Pure: the caller's bars, the stored areas and the Daily context are its only inputs.
     M75 W-3: `mtf` (the top-down rows as of the same bar; given while `copilot_workspace` is on) adds `annotations` -
-    ATP's annotation set for the Copilot's chart workspace (app/charts/workspace_reading.py)."""
+    AiAlgoDesk's annotation set for the Copilot's chart workspace (app/charts/workspace_reading.py)."""
     frame = closed_only(frame.reset_index(drop=True), when)
     n = len(frame)
     out: Dict[str, Any] = {"tf": tf, "bars": n, "as_of": pal._iso(frame["bar_end"].iloc[-1]) if n else None,
@@ -263,7 +263,7 @@ async def _context(session: AsyncSession, key: str, last_end: datetime) -> Optio
 
 async def workspace_annotations(session: AsyncSession, user: User, key: str, tf: str, now: datetime) -> dict[str, Any] | None:
     """M76 MP-3: the workspace's annotations for `key` on `tf` as of the last closed bar - the same pieces the route below
-    reads (the signal engine's when it reads this chart for him, else ATP's readers on the same bars, stored areas and
+    reads (the signal engine's when it reads this chart for him, else AiAlgoDesk's readers on the same bars, stored areas and
     top-down rows), for the ticket's check card. None when there are no closed bars or the reading cannot be built now
     (busy, no data): the card then has no structure line. Read-only."""
     from app.charts import workspace_reading as WR
@@ -383,7 +383,7 @@ async def read_chart(instrument: str = Query(..., min_length=1, max_length=100),
     known = zones.get("as_of")
     known_at = datetime.fromisoformat(known) if isinstance(known, str) else None
     ctx = await _context(session, key, last_end)
-    # M75 W-3: the workspace's annotations - the signal engine's when it reads this chart for him, else ATP's (never mixed)
+    # M75 W-3: the workspace's annotations - the signal engine's when it reads this chart for him, else AiAlgoDesk's (never mixed)
     from app.charts import workspace_reading as WR
     from app.platform.controls import flag_enabled
     mtf: list[dict[str, Any]] | None = None

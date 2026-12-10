@@ -18,10 +18,10 @@ const renderOld = (reading: Partial<HybridReading> = {}) => {
 };
 
 describe("Advanced analysis: the result", () => {
-  it("shows your chart beside ATP's reading of the picked symbol and timeframe; the picture's note is positive, behind Details", () => {
+  it("shows your chart beside AiAlgoDesk's reading of the picked symbol and timeframe; the picture's note is positive, behind Details", () => {
     const html = render();
     expect(html).toContain("Your chart");
-    expect(html).toContain("ATP&#x27;s reading of DEMO · 1-hour");
+    expect(html).toContain("AiAlgoDesk&#x27;s reading of DEMO · 1-hour");
     expect(html).toContain('src="blob:yours"');
     expect(html).toContain('src="blob:atp"');
     expect(html).not.toContain("does not know");
@@ -36,7 +36,7 @@ describe("Advanced analysis: the result", () => {
     const html = render();
     const text = html.replace(/<[^>]+>/g, "");
     expect(html).toMatch(/data-testid="hybrid-state"[^>]*>Up · pullback running</);
-    expect(text).toContain("Close 106.20 · 480 1-hour candles read · from ATP&#x27;s stored and your broker&#x27;s candles");
+    expect(text).toContain("Close 106.20 · 480 1-hour candles read · from AiAlgoDesk&#x27;s stored and your broker&#x27;s candles");
     expect(text).toContain("SwingsLL 99.40→ HH 111.80→ HL 101.25→ HH 108.60");
     expect(text).toContain("Protected low101.25 −4.95 · 4.66% below");
     expect(text).toContain("Last breakSwing break ↑ 104.50");
@@ -163,9 +163,9 @@ describe("M84: the symbol and timeframe are read from the chart", () => {
     const { NeedsCard } = await import("./ChartReadV2");
     const html = renderToStaticMarkup(<NeedsCard timeframes={TF} running={false} onRun={noop}
       read={{ symbol: null, timeframe: "15m", symbol_text: "Made-up Holdings", timeframe_text: "15" }}
-      needs={[{ field: "symbol", reason: "“Made-up Holdings” from your chart is not in ATP's instrument list.", ask: "Type the chart's symbol to continue." }]} />);
+      needs={[{ field: "symbol", reason: "“Made-up Holdings” from your chart is not in AiAlgoDesk's instrument list.", ask: "Type the chart's symbol to continue." }]} />);
     expect(html).toContain("Type the chart&#x27;s symbol to continue.");
-    expect(html).toContain("not in ATP&#x27;s instrument list");
+    expect(html).toContain("not in AiAlgoDesk&#x27;s instrument list");
     expect(html).toContain("Read from your chart: 15m");
     expect(html).toContain("The chart&#x27;s symbol");
     expect(html).not.toContain("The chart&#x27;s timeframe");

@@ -3,7 +3,7 @@ import { formatNumber } from "../ui/format";
 
 /**
  * Item 5 (owner's handover), job 6: the Copilot's DRAFT paper strategy and its rules on the page. The server
- * (backend app/ai/strategy_builder.py) builds the draft from the trader's own words with ATP's building blocks; a value
+ * (backend app/ai/strategy_builder.py) builds the draft from the trader's own words with AiAlgoDesk's building blocks; a value
  * his words do not state comes as null and is listed in `asks`. The Trading bot page shows the draft in a review card: the
  * trader fills in every value himself, saves it as his own strategy (POST /custom-strategies, his click) and starts it
  * on paper with the page's existing "Start on paper". Nothing here fills in a number he did not give; nothing saves or
@@ -44,7 +44,7 @@ export interface StrategyDraft {
   ready_made: string[];
   complete: boolean;
   mode: "PAPER";
-  /** CH-3: present only on the answer that ran this draft on past data (ATP's backtest engine). */
+  /** CH-3: present only on the answer that ran this draft on past data (AiAlgoDesk's backtest engine). */
   tested?: DraftTest | null;
 }
 export interface DraftTest {

@@ -233,7 +233,7 @@ async def post(endpoint: SignedWebhook, notification: Any, *, event_id: str, cli
     body = build_body(notification, event_id=event_id, webhook_id=endpoint.id, now=now or datetime.now(timezone.utc), test=test)
     timestamp = str(json.loads(body)["timestamp"])
     host_header = tls_name if parts.port in (None, 443) else f"{tls_name}:{parts.port}"
-    headers = {"Host": host_header, "Content-Type": "application/json", "User-Agent": "ATP-Webhooks/2.0",
+    headers = {"Host": host_header, "Content-Type": "application/json", "User-Agent": "AiAlgoDesk-Webhooks/2.0",
                "X-ATP-Signature": sign(endpoint.secret, body), "X-ATP-Timestamp": timestamp, "X-ATP-Event-Id": event_id,
                "X-ATP-Event": notification.event_type, "X-ATP-Schema": SCHEMA, "Idempotency-Key": event_id}
     pinned = httpx.URL(scheme="https", host=address, port=parts.port, path=parts.path or "/",

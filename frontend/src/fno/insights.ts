@@ -1,5 +1,5 @@
 /**
- * F&O workspace 8b, slice 1 (owner order ATP_SESSION_FNO_WORKSPACE.md, section 8b): the pure parts of the ATP-only
+ * F&O workspace 8b, slice 1 (owner order ATP_SESSION_FNO_WORKSPACE.md, section 8b): the pure parts of the AiAlgoDesk-only
  * information features (tested in insights.test.tsx). Information and education only: nothing here places, blocks or
  * changes an order, and nothing here picks a strike or a trade for the user.
  *
@@ -226,7 +226,7 @@ export interface SetupStrikes {
 }
 
 export const FROM_YOUR_SETTINGS = "From your settings";
-export const NOT_PICKED = "ATP does not pick strikes. These are where your own deployment settings land; the choice is yours.";
+export const NOT_PICKED = "AiAlgoDesk does not pick strikes. These are where your own deployment settings land; the choice is yours.";
 
 /** The marks on the chain: "strike|CE" -> a short label ("Main", "Wing", "2nd"), only for the expiry on screen. */
 export function setupMarks(answer: SetupStrikes | null | undefined, expiry: string | null | undefined): Map<string, string> {
@@ -250,7 +250,7 @@ export function otherSetupExpiries(answer: SetupStrikes | null | undefined, expi
 
 const SPOT_TO_CHAIN: Record<string, string> = { "NIFTY 50": "NIFTY", "NIFTY BANK": "BANKNIFTY", "NIFTY FIN SERVICE": "FINNIFTY" };
 
-/** The option chain's symbol for a signal's symbol, or null when the symbol has no option chain in ATP's lists. */
+/** The option chain's symbol for a signal's symbol, or null when the symbol has no option chain in AiAlgoDesk's lists. */
 export function chainSymbolOf(symbol: string): string | null {
   const s = symbol.trim().toUpperCase();
   const name = SPOT_TO_CHAIN[s] ?? s;

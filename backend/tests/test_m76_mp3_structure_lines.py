@@ -1,7 +1,7 @@
 """M76 MP-3 (owner order M76 W-1 + amendment 1-5; OPEN_QUESTIONS M76Q-7 default): the check card's structure lines.
 
 * The order's direction (a plain fact of the ticket) beside the SAME reading the Copilot's workspace shows (M75 W-3): the
-  signal engine's when it reads the chart for him, else ATP's readers - each line labelled with its source, never mixed.
+  signal engine's when it reads the chart for him, else AiAlgoDesk's readers - each line labelled with its source, never mixed.
 * One reading per timeframe and every line names its timeframe: a line uses only that timeframe's trend, its own areas
   and its own last close (never merged). Timeframes: the workspace's open one (same underlying), else his own signal
   timeframe (only when saved) and the daily.
@@ -72,11 +72,11 @@ def test_the_orders_direction_is_a_plain_fact_of_the_ticket():
 def test_trend_conflict_and_counter_trend_one_line_per_fact():
     r = _reading(events=(("BOS", "down", "1d"),))
     lines = ps.lines_for(r, "1d", "bullish", side="BUY", right="CE", strike=24500.0)
-    assert [x["text"] for x in lines] == ["Daily trend: down · last structure event: BOS down at 24380.00 · your setup: bullish · ATP chart readers"]
+    assert [x["text"] for x in lines] == ["Daily trend: down · last structure event: BOS down at 24380.00 · your setup: bullish · AiAlgoDesk chart readers"]
     assert _ids(lines) == ["counter_trend"]
     # his counter-trend switch off: the trend line instead (never both for one fact)
     off = ps.lines_for(r, "1d", "bullish", side="BUY", right="CE", strike=24500.0, counter_on=False)
-    assert [x["text"] for x in off] == ["Daily trend: down · your setup: bullish · ATP chart readers"] and _ids(off) == ["trend_conflict"]
+    assert [x["text"] for x in off] == ["Daily trend: down · your setup: bullish · AiAlgoDesk chart readers"] and _ids(off) == ["trend_conflict"]
     # a CHoCH the order's way on that chart: no counter-trend line, the trend fact stays
     choch = _reading(events=(("BOS", "down", "1d"), ("CHOCH", "up", "1d")))
     assert _ids(ps.lines_for(choch, "1d", "bullish", side="BUY", right="CE", strike=None)) == ["trend_conflict"]
@@ -97,13 +97,13 @@ def test_area_conflict_room_and_strike_in_area():
     r = _reading(trend=(("1d", "up"),), areas=areas, close=24500.0)
     bull = ps.lines_for(r, "1d", "bullish", side="SELL", right="PE", strike=24350.0)
     assert [x["text"] for x in bull] == [
-        "Last close 24500.00 inside a seller area (daily, 24480.00 - 24560.00) · your setup: bullish · ATP chart readers",
-        "Next seller area (daily, 24700.00 - 24760.00): 200.00 points above the last close 24500.00 · ATP chart readers",
-        "Short 24350.00 PE inside a buyer area (daily, 24300.00 - 24400.00) · ATP chart readers"]
+        "Last close 24500.00 inside a seller area (daily, 24480.00 - 24560.00) · your setup: bullish · AiAlgoDesk chart readers",
+        "Next seller area (daily, 24700.00 - 24760.00): 200.00 points above the last close 24500.00 · AiAlgoDesk chart readers",
+        "Short 24350.00 PE inside a buyer area (daily, 24300.00 - 24400.00) · AiAlgoDesk chart readers"]
     assert _ids(bull) == ["area_conflict", "room", "strike_in_area"] and bull[1]["facts"]["points"] == 200.0
     bear = ps.lines_for(_reading(trend=(("1d", "down"),), areas=areas, close=24500.0), "1d", "bearish", side="BUY", right="PE", strike=24500.0)
     assert [x["text"] for x in bear] == [
-        "Next buyer area (daily, 24300.00 - 24400.00): 100.00 points below the last close 24500.00 · ATP chart readers"]   # bought: no strike line
+        "Next buyer area (daily, 24300.00 - 24400.00): 100.00 points below the last close 24500.00 · AiAlgoDesk chart readers"]   # bought: no strike line
 
 
 def test_timeframes_are_never_merged():
@@ -139,7 +139,7 @@ def test_lines_from_atp_readers_and_no_lookahead():
     for setup, side, right in (("bullish", "BUY", "CE"), ("bearish", "BUY", "PE")):
         a = ps.lines_for(before, "15m", setup, side=side, right=right, strike=None)
         assert a == ps.lines_for(after, "15m", setup, side=side, right=right, strike=None)
-        assert all(x["facts"]["source"] == "atp" and x["text"].endswith("· ATP chart readers") for x in a)
+        assert all(x["facts"]["source"] == "atp" and x["text"].endswith("· AiAlgoDesk chart readers") for x in a)
     # the fixture's 15m trend is "up" (MTF): a bearish order gets the trend fact, a bullish one does not
     assert {"counter_trend", "trend_conflict"} & set(_ids(ps.lines_for(before, "15m", "bearish", side="BUY", right="PE", strike=None)))
     assert not {"counter_trend", "trend_conflict"} & set(_ids(ps.lines_for(before, "15m", "bullish", side="BUY", right="CE", strike=None)))
@@ -239,7 +239,7 @@ def test_daily_by_default_the_lines_come_back_labelled_and_after_the_facts(on):
     assert asked[0][0] == ps.chart_key("NIFTY")
     lines = _structure(out)
     assert [f["id"] for f in lines] == ["counter_trend", "area_conflict"]
-    assert all(f["severity"] == "fact" and f["text"].endswith("· ATP chart readers") for f in lines)
+    assert all(f["severity"] == "fact" and f["text"].endswith("· AiAlgoDesk chart readers") for f in lines)
     assert set(out["switches"]) == set(pw.WARNING_IDS) and out["switches"]["room"] == {"on": True, "ask": False}
     # a sold PE: the strike line; a bearish order (buy PE): the room to the buyer area below
     assert "strike_in_area" in [f["id"] for f in _structure(_checks(t, _body(expiry, strike, right="PE", side="SELL")))]

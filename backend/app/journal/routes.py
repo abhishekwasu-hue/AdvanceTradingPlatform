@@ -78,7 +78,7 @@ async def journal_week(week: str | None = Query(default=None, pattern=WEEK_PATTE
         tags_by_trade.setdefault(tag.trade_id, []).append(tag)
     s: DisciplineSettings = data["settings"]
     # M62 JN-2: the trader's own layer (his tags, checklist, attachments, the plan as recorded) on every entry, and his
-    # manual (outside-ATP) trades of the week beside them - those never count in the discipline score (no detector
+    # manual (outside-AiAlgoDesk) trades of the week beside them - those never count in the discipline score (no detector
     # reads them).
     manual = await entries.manual_in(session, user, data["start"], data["end"])
     refs = [entries.Ref(trade=t) for t in data["trades"]] + [entries.Ref(manual=m) for m in manual]
@@ -203,7 +203,7 @@ async def decide_tag(tag_id: int, body: TagDecision, user: User = Depends(get_cu
     return service.tag_dict(row)
 
 
-# --- M62 JN-2: the trader's own layer of an entry (an ATP trade or a manual one) ---------------------------------------
+# --- M62 JN-2: the trader's own layer of an entry (an AiAlgoDesk trade or a manual one) ---------------------------------------
 # Every route below reads and writes only the logged-in trader's own entries: another user's or another organisation's
 # answers 404. None of them places, changes or blocks an order; a manual trade is journal data only.
 
@@ -295,7 +295,7 @@ async def _chart(kind: str, ref_id: int, at: str, user: User, session: AsyncSess
     from app.journal import snapshots
     ref = await _ref(session, user, kind, ref_id)
     try:
-        # P2-8 J1-2: an ATP trade's picture is stored on its first draw and read from the store after that
+        # P2-8 J1-2: an AiAlgoDesk trade's picture is stored on its first draw and read from the store after that
         png = await (snapshots.picture(session, user, ref.trade, at) if ref.trade is not None else entries.chart_png(session, user, ref, at))
     except entries.EntryError as exc:
         raise _http(exc) from exc
@@ -305,7 +305,7 @@ async def _chart(kind: str, ref_id: int, at: str, user: User, session: AsyncSess
 @router.patch("/trades/{trade_id}/notes")
 async def trade_notes(trade_id: int, body: NotesBody, user: User = Depends(get_current_user),
                       session: AsyncSession = Depends(get_session)) -> dict[str, Any]:
-    """The trader's notes on an ATP trade (empty text clears them); editable any time, open or closed."""
+    """The trader's notes on an AiAlgoDesk trade (empty text clears them); editable any time, open or closed."""
     return await _notes("trade", trade_id, body, user, session)
 
 
@@ -391,7 +391,7 @@ async def manual_chart(manual_id: int, at: str = Query(default="entry", pattern=
 
 
 class ManualTradeBody(BaseModel):
-    """A trade done outside ATP, as the trader records it. Only symbol, direction, quantity, entry time and entry price
+    """A trade done outside AiAlgoDesk, as the trader records it. Only symbol, direction, quantity, entry time and entry price
     are required; every other value is his own and stays empty when he leaves it out."""
     symbol: str = Field(min_length=1, max_length=50)
     exchange: str | None = Field(default=None, max_length=20)
@@ -415,7 +415,7 @@ class ManualTradeBody(BaseModel):
 @router.post("/manual", status_code=201)
 async def add_manual_trade(body: ManualTradeBody, user: User = Depends(get_current_user),
                            session: AsyncSession = Depends(get_session)) -> dict[str, Any]:
-    """Records a trade done OUTSIDE ATP in the trader's journal, marked as manual. Journal data only: it never creates
+    """Records a trade done OUTSIDE AiAlgoDesk in the trader's journal, marked as manual. Journal data only: it never creates
     an order or a position, never calls a broker and never enters the P&L books, risk counters or discipline score."""
     await _flag(session, user)
     try:
@@ -428,7 +428,7 @@ async def add_manual_trade(body: ManualTradeBody, user: User = Depends(get_curre
 @router.get("/manual")
 async def list_manual_trades(limit: int = Query(default=100, ge=1, le=500), user: User = Depends(get_current_user),
                              session: AsyncSession = Depends(get_session)) -> dict[str, Any]:
-    """The trader's manual (outside-ATP) trades, newest first."""
+    """The trader's manual (outside-AiAlgoDesk) trades, newest first."""
     await _flag(session, user)
     s = await journal_settings.load(session, user)
     rows = await entries.list_manual(session, user, limit=limit)
@@ -446,14 +446,14 @@ async def get_manual_trade(manual_id: int, user: User = Depends(get_current_user
 @router.delete("/manual/{manual_id}")
 async def delete_manual_trade(manual_id: int, user: User = Depends(get_current_user),
                               session: AsyncSession = Depends(get_session)) -> dict[str, Any]:
-    """Removes a manual entry the trader added (with its images). ATP trades cannot be removed from the journal."""
+    """Removes a manual entry the trader added (with its images). AiAlgoDesk trades cannot be removed from the journal."""
     ref = await _ref(session, user, "manual", manual_id)
     assert ref.manual is not None
     await entries.delete_manual(session, user, ref.manual)
     return {"deleted": manual_id}
 
 
-# --- M88: import outside-ATP trades from a file, and each one on its own chart -------------------------------------------
+# --- M88: import outside-AiAlgoDesk trades from a file, and each one on its own chart -------------------------------------------
 
 import_rate_limit = user_rate_limit("journal_import", limit=30, window_seconds=60)
 trade_chart_rate_limit = user_rate_limit("journal_trade_chart", limit=60, window_seconds=60)
@@ -500,7 +500,7 @@ async def import_preview(file: UploadFile | None = File(default=None), mapping: 
 @router.post("/import", dependencies=[Depends(import_rate_limit)])
 async def import_commit(file: UploadFile | None = File(default=None), mapping: str | None = Form(default=None, max_length=5000),
                         user: User = Depends(get_current_user), session: AsyncSession = Depends(get_session)) -> dict[str, Any]:
-    """M88: stores the file's new trades as his own manual (outside-ATP) journal entries; duplicates are skipped.
+    """M88: stores the file's new trades as his own manual (outside-AiAlgoDesk) journal entries; duplicates are skipped.
     Journal data only: no order, position, broker call, P&L book or risk counter is touched."""
     await _flag(session, user)
     name, data, chosen = await _import_file(file, mapping)
@@ -539,7 +539,7 @@ broker_sync_rate_limit = user_rate_limit("journal_broker_sync", limit=6, window_
 @router.post("/broker-sync", dependencies=[Depends(broker_sync_rate_limit)])
 async def broker_sync_now(user: User = Depends(get_current_user), session: AsyncSession = Depends(get_session)) -> dict[str, Any]:
     """Reads today's trade book of each of his own signed-in broker sessions (read-only) and journals the trades done
-    outside ATP; fills of orders ATP placed are matched to those trades, and nothing is journalled twice."""
+    outside AiAlgoDesk; fills of orders AiAlgoDesk placed are matched to those trades, and nothing is journalled twice."""
     await _flag(session, user)
     from app.journal import broker_sync
     return await broker_sync.sync_user(session, user)

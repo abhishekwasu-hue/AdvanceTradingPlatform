@@ -5,7 +5,7 @@ user's own Trade settings > Automation > New entries = "Ask me first" for his bo
 enters on its own. Every automatic entry signal - a deployment's signal in the trading worker, a TradingView webhook
 alert, a public-API signal - becomes an ENTRY proposal on the ordinary monitor state machine (`ai_actions`, ADR-0006):
 PROPOSED -> APPROVED -> EXECUTED, or REJECTED / EXPIRED / FAILED, with Snooze (PW5), Telegram buttons (PW4) and push
-(PW3) unchanged. Only an APPROVED entry proposal reaches the order pipeline, and only in PAPER (Phase 0: ATP places no
+(PW3) unchanged. Only an APPROVED entry proposal reaches the order pipeline, and only in PAPER (Phase 0: AiAlgoDesk places no
 order through a broker API).
 
 * **Gate (the backstop).** `execute_signal_for_user` and `execute_structure` ask `gate_refusal` on every call. Unless
@@ -549,7 +549,7 @@ async def _free_deployment_slot(session: AsyncSession, tenant_id: int, deploymen
 
 
 def ticket_time_stop_passed(evidence: Dict, now: datetime) -> Optional[str]:
-    """Z5 / P1-d: a PAPER ticket's proposal approved after its plan's time stop (M68 PR-3: no ATP lead - only later than now)
+    """Z5 / P1-d: a PAPER ticket's proposal approved after its plan's time stop (M68 PR-3: no AiAlgoDesk lead - only later than now)
     would open a position the time exit closes at once. Why it must not be placed, or None."""
     if not isinstance(evidence, dict) or not evidence.get("ticket") or not evidence.get("exit_rules"):
         return None
@@ -559,7 +559,7 @@ def ticket_time_stop_passed(evidence: Dict, now: datetime) -> Optional[str]:
         return None
     if not time_stop:
         return None
-    earliest = _utc(now).astimezone(IST).strftime("%H:%M")      # M68 PR-3 (TS1-033): later than now; no ATP lead
+    earliest = _utc(now).astimezone(IST).strftime("%H:%M")      # M68 PR-3 (TS1-033): later than now; no AiAlgoDesk lead
     if str(time_stop) <= earliest:
         return (f"The plan's time stop {time_stop} IST is no longer later than now ({earliest} IST) - the position would close at "
                 "once; nothing was placed (make a new plan)")
@@ -690,7 +690,7 @@ async def _close_unplaced(session: AsyncSession, action: AiActionRecord, user: U
         return action
     result = f"Not placed: {why}"
     owner_id = action.owner_user_id if action.owner_user_id is not None else user.id
-    # M68 PR-6 (TS1-062): how many new prices the owner wants offered; Not set = none (ATP raises no request it was not told to).
+    # M68 PR-6 (TS1-062): how many new prices the owner wants offered; Not set = none (AiAlgoDesk raises no request it was not told to).
     from app.execution import automation
     allowed = (await automation.load_for(session, owner_id)).max_requotes
     if verdict == "requote" and allowed is not None and requotes < allowed:
@@ -918,7 +918,7 @@ async def exit_now(session: AsyncSession, trade: TradeRecord, user: User, *, via
     from app.ai.worker_bridge import price_lookup_for_user
     from app.trading.position_monitor import close_group, close_position
     if trade.mode != "PAPER":
-        raise ValueError("LIVE positions are closed in the broker app - ATP places no broker order in Phase 0")
+        raise ValueError("LIVE positions are closed in the broker app - AiAlgoDesk places no broker order in Phase 0")
     lookup = await price_lookup_for_user(session, user)
 
     async def price_of(leg: TradeRecord) -> Tuple[float, str]:
@@ -929,7 +929,7 @@ async def exit_now(session: AsyncSession, trade: TradeRecord, user: User, *, via
         legs = list(await session.scalars(select(TradeRecord).where(TradeRecord.tenant_id == trade.tenant_id, TradeRecord.leg_group_id == trade.leg_group_id,
                                                                     TradeRecord.exit_time.is_(None)).order_by(TradeRecord.id)))
         if any(leg.mode != "PAPER" for leg in legs):
-            raise ValueError("LIVE positions are closed in the broker app - ATP places no broker order in Phase 0")
+            raise ValueError("LIVE positions are closed in the broker app - AiAlgoDesk places no broker order in Phase 0")
     prices: Dict[int, float] = {}
     sources: list[str] = []
     per_leg: dict[int, str] = {}

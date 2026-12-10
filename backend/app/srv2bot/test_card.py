@@ -9,7 +9,7 @@ dry_run, and NEVER creates a position (the private package's test_card checks th
 when the market is closed (the private package refuses 08:30-15:35 IST on a trading day).
 
 This process registers the same host adapters as the worker's loop (app/srv2bot/io.build: settings, token, candles, Telegram) on its
-own event loop, for the platform owner only, with the bot ON. Reads only on ATP's side: nothing here places, changes or closes an order.
+own event loop, for the platform owner only, with the bot ON. Reads only on AiAlgoDesk's side: nothing here places, changes or closes an order.
 """
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ async def _usable_adapter(session: Any, tenant_id: int, broker: str, user_id: in
 
 
 async def _ready(loop: asyncio.AbstractEventLoop) -> tuple[dict[str, Any] | None, Any, str]:
-    """(the host adapters, ATP's market calendar, "") for the owner with the bot ON, else (None, None, why). The calendar is the one the
+    """(the host adapters, AiAlgoDesk's market calendar, "") for the owner with the bot ON, else (None, None, why). The calendar is the one the
     worker's loop hands the engine (job.calendar_for): the TEST card's market-hours refusal reads it (owner VPS 25 Nov: a fresh process
     has no calendar of its own)."""
     from app.db.session import _session_factory

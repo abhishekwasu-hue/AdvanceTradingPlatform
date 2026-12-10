@@ -1,7 +1,7 @@
 """M62 JN-3: the journal list, its statistics and its export - over the trader's own entries only.
 
-`load` reads the logged-in trader's own ATP trades (tenant and user) and, unless the request leaves them out, his manual
-(outside-ATP) entries, filtered by setup, tag, outcome and an IST date range. `summary` / `breakdown` are pure maths over
+`load` reads the logged-in trader's own AiAlgoDesk trades (tenant and user) and, unless the request leaves them out, his manual
+(outside-AiAlgoDesk) entries, filtered by setup, tag, outcome and an IST date range. `summary` / `breakdown` are pure maths over
 the decisions (a multi-leg structure counts once, as in the weekly review and the discipline score).
 
 Numbers only: every figure is computed from the trader's own rows; nothing here describes what to do next, and nothing
@@ -53,7 +53,7 @@ class Filters:
 
 @dataclass
 class Decision:
-    """One decision for the statistics: a single ATP trade, every leg of one structure summed, or one manual entry."""
+    """One decision for the statistics: a single AiAlgoDesk trade, every leg of one structure summed, or one manual entry."""
     unit: str
     setup: str | None
     timeframe: str | None

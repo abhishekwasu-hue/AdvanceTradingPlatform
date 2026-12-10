@@ -6,10 +6,10 @@ Each tool wraps a read the platform already serves to the same user, so the Copi
 * `get_market_context`   - the market context panel (`GET /api/context/panel`, app/context_panel/service.py): the NIFTY 50
                            Dow structure on daily / weekly bars, breadth, India VIX with its rank, FII / DII, global cues
                            (US markets, the US 10-year yield, the dollar) and this week's events. Flag `context_panel`.
-* `get_chart_structure`  - ATP's price-action layer (`GET /api/charts/layers/price-action`, app/charts/price_action_layer.py):
+* `get_chart_structure`  - AiAlgoDesk's price-action layer (`GET /api/charts/layers/price-action`, app/charts/price_action_layer.py):
                            the structure state per timeframe (W / D / 1H / 15m), the protected level, the last BOS / CHoCH
                            and the nearest unbroken swing levels. Shared lake bars only. Flag `chart_price_action`.
-* `get_market_zones`     - ATP's market-zones layer (`GET /api/charts/layers/market-zones`, app/charts/zones_layer.py): the
+* `get_market_zones`     - AiAlgoDesk's market-zones layer (`GET /api/charts/layers/market-zones`, app/charts/zones_layer.py): the
                            stored demand / supply, order-block, S/R and gap zones nearest the price. Flag `market_zones`.
 * `get_sd_zones`         - M97 PR-5 (Z7, M97-Q5): the Supply & Demand zones (`GET /api/charts/layers/sd-zones`,
                            app/charts/sd_zones_layer.py) of one symbol and timeframe, computed on the server - only while
@@ -17,7 +17,7 @@ Each tool wraps a read the platform already serves to the same user, so the Copi
 * `get_option_chain_analyses` - the six built-in option chain analyses (`GET /api/option-chain/analyses`,
                            app/option_chain/analyses_routes.py) on the user's own broker chain. Flag `ui_v2`.
 
-Until the Trade reader is ported, the chart reading is "structure reading from ATP's zone layers" - the answer says so.
+Until the Trade reader is ported, the chart reading is "structure reading from AiAlgoDesk's zone layers" - the answer says so.
 All four are `read` tools: none writes, none places / blocks / changes an order (ADR-0006). The outputs stay small.
 """
 from __future__ import annotations
@@ -172,7 +172,7 @@ def summarise_structure(layer: Dict[str, Any]) -> Dict[str, Any]:
 
 
 async def get_chart_structure(ctx: ToolContext, args: _ChartArgs) -> ToolResult:
-    """ATP's price-action layer on shared lake bars (and the reader's own stored history): the structure per timeframe
+    """AiAlgoDesk's price-action layer on shared lake bars (and the reader's own stored history): the structure per timeframe
     (weekly, daily, 1-hour, 15-minute) with the protected level and the last break of structure, the nearest unbroken
     swing levels above and below, and the official last close with its date and source."""
     from app.ai.copilot_chat import CONTEXT_TIMEFRAME
@@ -204,13 +204,13 @@ async def get_chart_structure(ctx: ToolContext, args: _ChartArgs) -> ToolResult:
                       {"last_bar": data["as_of"]})
 
 
-# owner 15 Nov ("Copilot mnto 1 hr data nahi", a stock chart on 1H): ATP's server stores intraday bars only for indices
+# owner 15 Nov ("Copilot mnto 1 hr data nahi", a stock chart on 1H): AiAlgoDesk's server stores intraday bars only for indices
 # (the history owner's own index rows); a stock's 1-hour / 15-minute structure is read from the asker's OWN broker
 # session (Tier A, his own credential only - M71Q-2 / M86 D4), as the Charts page reads that chart: 1-minute bars over the
 # Charts page's intraday window, built into the timeframe with the lake's one resampler, CLOSED buckets only (nothing
 # after the read time - no look-ahead), every broker call inside the credential's API budget. Nothing is stored.
 INTRADAY_READS = ("1h", "15m")
-NO_BROKER_INTRADAY = ("{tf} bars of {symbol} are not stored on ATP's server (it stores intraday history for indices) and "
+NO_BROKER_INTRADAY = ("{tf} bars of {symbol} are not stored on AiAlgoDesk's server (it stores intraday history for indices) and "
                       "could not be read from your own broker: {reason}")
 READ_INSTEAD = "The daily and weekly structure is read from the stored daily bars"
 ASK_DAILY = "The daily chart can be read from the stored daily bars"
@@ -325,7 +325,7 @@ def summarise_zones(layer: Dict[str, Any]) -> Dict[str, Any]:
 
 
 async def get_market_zones(ctx: ToolContext, args: _ZoneArgs) -> ToolResult:
-    """ATP's stored market zones (demand / supply, order blocks, S/R, gaps) of one chart timeframe nearest the price (the
+    """AiAlgoDesk's stored market zones (demand / supply, order blocks, S/R, gaps) of one chart timeframe nearest the price (the
     live price while the market is open), with their state and touches; the nearest higher-timeframe zones come as
     labelled context (`context_bands`). Each zone's role (demand below the price, supply above) is read at that price."""
     from app.ai import chart_answer

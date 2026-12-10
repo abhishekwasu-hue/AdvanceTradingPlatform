@@ -8,7 +8,7 @@ import { openListPicker, screenerTool } from "./screenerTools";
 /**
  * Day-one fix 2 (docs/design/DAY_ONE_TRADER_TEST.md finding 2): before the day's broker login (his Upstox session has
  * ended), Find setups and Signals keep their Daily content under one line with the one-tap "Log in to Upstox" instead
- * of the full gate: a ready gallery scan runs on ATP's stored Daily history, and Signals shows the day-one card. Charts
+ * of the full gate: a ready gallery scan runs on AiAlgoDesk's stored Daily history, and Signals shows the day-one card. Charts
  * (not stored here) keeps the full gate. Flags: ui_v2 + screener_v2 + signals_day_one + signals_v2 and
  * `backtest_stored_history` ONLY in this mocked feature list. Every reply is made up; names only for public lists.
  * With D1F_SHOTS=<folder> each step is saved as `<step>-<width>-<theme>.png`; no baseline is stored.
@@ -198,7 +198,7 @@ for (const size of [{ width: 390, height: 844, phone: true }, { width: 1440, hei
         await go("/screener");
         const note = page.locator("[data-stored-daily='login-needed']");
         await expect(note).toContainText("Your Upstox session has ended for today. Log in for live prices.");
-        await expect(note).toContainText("Daily scans run on the closed Daily bars in ATP's stored end-of-day history");
+        await expect(note).toContainText("Daily scans run on the closed Daily bars in AiAlgoDesk's stored end-of-day history");
         await expect(note.getByRole("button", { name: "Log in to Upstox" })).toBeVisible();
         await expect(page.locator("[data-broker-gate]")).toHaveCount(0);
         await openListPicker(page);                                        // M49 U6: the pickers open on "Change"
@@ -213,7 +213,7 @@ for (const size of [{ width: 390, height: 844, phone: true }, { width: 1440, hei
         await shot("02-scan-on-stored-history");
 
         await go("/signals");
-        await expect(page.locator("[data-stored-daily='login-needed']")).toContainText("your Daily watch reads ATP's stored end-of-day history");
+        await expect(page.locator("[data-stored-daily='login-needed']")).toContainText("your Daily watch reads AiAlgoDesk's stored end-of-day history");
         await expect(page.locator("[data-day-one='setup']")).toBeVisible();
         await shot("03-signals-before-login");
 

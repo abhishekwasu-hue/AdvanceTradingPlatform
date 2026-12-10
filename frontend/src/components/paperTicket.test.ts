@@ -7,7 +7,7 @@ describe("plan-before-trade ticket helpers (Z5 / P1-d)", () => {
     expect(planFromForm(EMPTY_FORM)).toEqual({ plan: null, missing: ["symbol", "entry", "stop", "target"] });
     const { plan } = planFromForm({ ...EMPTY_FORM, symbol: " reliance ", entry: "100", stop_loss: "98", target: "104", quantity: "", time_stop: " ",
                                     checklist: { trend_aligned: true }, override: false, override_reason: "ignored" });
-    // M76-4 (owner-approved): the setup is his own words; an empty form sends "" (not given), never an ATP pick.
+    // M76-4 (owner-approved): the setup is his own words; an empty form sends "" (not given), never an AiAlgoDesk pick.
     expect(plan).toEqual({ symbol: "RELIANCE", direction: "LONG", setup: "", entry: 100, stop_loss: 98, target: 104, time_stop: null,
                            invalidation: null, checklist: { trend_aligned: true }, quantity: null, override: false, override_reason: null });
     expect(planFromForm({ ...EMPTY_FORM, symbol: "X", entry: "-1", stop_loss: "1", target: "2" }).missing).toEqual(["entry"]);

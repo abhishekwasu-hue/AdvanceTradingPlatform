@@ -1,4 +1,4 @@
-"""ATP review 11: the Copilot's banned words (the frontend's compliance lint) are checked on the server against what a
+"""AiAlgoDesk review 11: the Copilot's banned words (the frontend's compliance lint) are checked on the server against what a
 model wrote - English only (the owner's ruling removed the Marathi forms; text in another script is withheld by
 `output_filter`) - before any person reads it. A negated mention (a disclaimer) passes; a claim makes the model try once
 more, else the rule-based text answers."""

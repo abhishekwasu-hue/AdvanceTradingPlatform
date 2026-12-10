@@ -1,7 +1,7 @@
 """AMW-3 (docs/design/AMW_PORT.md section 4): ScreenQL functions for the AMW screener's predicates, flag
 `screenql_amw_functions` (off).
 
-The AMW tests are behaviour specifications, re-written here on ATP bars (AMW's code is never run): its candle v2 cases
+The AMW tests are behaviour specifications, re-written here on AiAlgoDesk bars (AMW's code is never run): its candle v2 cases
 (test_analysis_v2 / test_scanner_predicates: a gap up closing below the prior close is a bearish Gap Reversal, not a
 bullish one; next-bar confirmation), its RSI divergence case (a fast fall, a bounce, a slow grind to a slightly lower
 low: bullish, not bearish) and its "the predicate equals the analysis module" check (here: the series equals the rule
@@ -102,7 +102,7 @@ def test_stdev_is_the_population_standard_deviation():
 
 # -------------------------------------------------------------------------------------------------------- candle v2
 def test_a_gap_up_closing_below_the_prior_close_is_a_bearish_gap_reversal():
-    """AMW test_candle_pattern_and_gap_predicates, on ATP bars."""
+    """AMW test_candle_pattern_and_gap_predicates, on AiAlgoDesk bars."""
     df = _trend()
     prev = df["close"].iloc[-2]
     df.iloc[-1] = (prev + 3.0, prev + 3.3, prev - 1.5, prev - 1.2, 1e6)
@@ -226,7 +226,7 @@ def _divergence_from_pivots(f, side, lookback, degree=0):
 
 
 def test_rsi_divergence_series_equals_the_rule_on_every_prefix():
-    """AMW test_rsi_divergence_predicate_matches_analysis_module, on ATP's causal swings: the series' value on bar t is
+    """AMW test_rsi_divergence_predicate_matches_analysis_module, on AiAlgoDesk's causal swings: the series' value on bar t is
     the rule on the swings known at t (and, Z10-a, the same with or without later bars)."""
     rng = np.random.default_rng(3)
     f = _ohlc(100 + np.cumsum(rng.normal(0, 1, 300)), spread=1.0)

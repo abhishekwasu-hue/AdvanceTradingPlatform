@@ -1,7 +1,7 @@
 """The worker's step for the 15M SRv2 bot: when the flag `srv2_bot` is ON for the owner's organisation and the private package is
-installed, register ATP's IO (io.py) and run the bot's schedule once (the private runner's `tick`, in a thread: the copied code is
+installed, register AiAlgoDesk's IO (io.py) and run the bot's schedule once (the private runner's `tick`, in a thread: the copied code is
 synchronous). The schedule itself (engine at each 5M close, the bot every minute at :30, exits every 15 s / 5 s) is the bot's own,
-Trade's cron timing. Owner-only; PAPER; nothing here touches ATP's orders, positions or exits."""
+Trade's cron timing. Owner-only; PAPER; nothing here touches AiAlgoDesk's orders, positions or exits."""
 from __future__ import annotations
 
 import asyncio
@@ -34,7 +34,7 @@ IDLE_SECONDS = 30.0         # the bot is OFF / not installed / no owner: look ag
 
 
 async def calendar_for(session, now: datetime) -> Any:
-    """ATP's NSE calendar handed to the engine (as the signal engine runner does), read once a day."""
+    """AiAlgoDesk's NSE calendar handed to the engine (as the signal engine runner does), read once a day."""
     from app.engine_provider import sources
     from app.workers.engine_runner import calendar_last
     day = now.date()

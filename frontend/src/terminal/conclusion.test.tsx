@@ -10,7 +10,7 @@ import gridSource from "./TerminalGridV2.tsx?raw";
 
 const BODY: Conclusion = {
   symbol: "NIFTY", expiry: "2026-11-26", tf: "15m", as_of: "2026-11-20T05:00:00+00:00", fingerprint: "f1",
-  note: "Information only: what ATP's readings show, never a recommendation. The decision is yours.",
+  note: "Information only: what AiAlgoDesk's readings show, never a recommendation. The decision is yours.",
   readings: [
     { source: "chart", label: "15-minute structure", tf: "15m", direction: "up", as_of: null },
     { source: "oi", label: "OI", tf: null, direction: "up", as_of: null, stale: true },

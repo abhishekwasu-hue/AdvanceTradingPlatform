@@ -12,7 +12,7 @@ import {
 
 /**
  * SFC P5 (flag `strategy_chart`): the Strategy Builder drawer on the Charts page (right side; a full-height sheet on a
- * phone). Every block ATP computes on bars, AND / OR groups, a timeframe per condition, the entry window and limit, the
+ * phone). Every block AiAlgoDesk computes on bars, AND / OR groups, a timeframe per condition, the entry window and limit, the
  * exits and the options legs. DEF-0: nothing is pre-filled. Save / save as a copy / delete / export / import; "Show on
  * chart" draws it at once. Nothing is ordered: a saved strategy runs nowhere until he deploys it himself.
  */

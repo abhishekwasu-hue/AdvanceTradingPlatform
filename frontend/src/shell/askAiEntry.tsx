@@ -20,7 +20,7 @@ export interface AskAiPageContext {
   expiry?: string | null;
   /** Charts: the reading is offered (flag `read_chart` and a timeframe the server reads); `on` while it is drawn. */
   read?: { on: boolean; toggle: () => void };
-  /** AN-1: the chart on screen can be analysed (Analyze a chart, ATP's own chart of it): its symbol and, when Analyze
+  /** AN-1: the chart on screen can be analysed (Analyze a chart, AiAlgoDesk's own chart of it): its symbol and, when Analyze
    * reads it, its timeframe ("5m" / "15m" / "1h" / "1d"; else the trader picks one there). */
   analyze?: { symbol: string; timeframe?: string };
   /** The option chain page: what the chain's Ask AI needs. */
@@ -111,7 +111,7 @@ export function askAiOptions(ctx: AskAiPageContext | null, on: (flag: string) =>
   }
   if (ctx?.chain) out.push({ id: "chain", label: "Ask about this chain", hint: "From the live chain" });
   if (ctx?.analyze?.symbol && on("chart_analyze") && current !== "chart-analyze") {
-    out.push({ id: "analyze_this", label: "Analyze this chart", hint: `${ctx.analyze.symbol}: AI only or Advanced analysis, on ATP's own chart`,
+    out.push({ id: "analyze_this", label: "Analyze this chart", hint: `${ctx.analyze.symbol}: AI only or Advanced analysis, on AiAlgoDesk's own chart`,
       to: analyzePath(ctx.analyze.symbol, ctx.analyze.timeframe) });
   }
   if (on("chart_analyze") && current !== "chart-analyze") {

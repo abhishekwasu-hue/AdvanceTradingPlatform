@@ -6,7 +6,7 @@
   (`trading/trade_split.split_off`, TM-17's method; all M lots close the row itself). No kill switch, limit, approval-only
   rule or feature flag stops it. M55 S3 (A17): a LIVE position exits part the same way, at the session of the broker
   account that holds it; it is refused, before anything happens and in plain words, only where that cannot be done - no
-  usable broker session, or a broker-side stop for the whole position that ATP cannot resize (all lots still close). The
+  usable broker session, or a broker-side stop for the whole position that AiAlgoDesk cannot resize (all lots still close). The
   owner's LIVE switches are never read or written here.
 * Reverse - one action: the whole position closes (the same exit, never blocked), then the opposite side opens with the
   same lots through the ONE order ticket (`fno_ticket.place`: every entry check, the PAPER chokepoint, the kill switch).
@@ -37,13 +37,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.models import InstrumentRecord, OrderRecord, PaperRestingOrderRecord, TradeRecord, User
 
 PART_REF = "exit_part_ref"
-LIVE_REFUSED = "LIVE positions are closed in the broker app - ATP places no broker order in Phase 0"
-# M55 S3 (A17): the plain reasons a LIVE "Exit part" / "Reverse" is refused (only what the broker or ATP cannot do).
-LIVE_NO_SESSION = ("Your broker is not signed in for this live position, so ATP cannot send the exit. Sign in to your broker "
+LIVE_REFUSED = "LIVE positions are closed in the broker app - AiAlgoDesk places no broker order in Phase 0"
+# M55 S3 (A17): the plain reasons a LIVE "Exit part" / "Reverse" is refused (only what the broker or AiAlgoDesk cannot do).
+LIVE_NO_SESSION = ("Your broker is not signed in for this live position, so AiAlgoDesk cannot send the exit. Sign in to your broker "
                    "again, or close it in the broker app. Nothing was closed.")
-LIVE_STOP_COVERS_ALL = ("Your broker holds a stop for the whole position, and ATP cannot resize it from here. Exit all lots, "
+LIVE_STOP_COVERS_ALL = ("Your broker holds a stop for the whole position, and AiAlgoDesk cannot resize it from here. Exit all lots, "
                         "or close part of it in the broker app. Nothing was closed.")
-LIVE_NO_REVERSE = ("Reverse would open a new live position, and ATP places live entries only when live trading is switched "
+LIVE_NO_REVERSE = ("Reverse would open a new live position, and AiAlgoDesk places live entries only when live trading is switched "
                    "on for your account. Nothing was closed - use Exit part to close it.")
 
 

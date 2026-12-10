@@ -28,7 +28,7 @@ P_SIGN_IN_PROVIDERS = ("public: which sign-in provider buttons the sign-in page 
 P_SOCIAL_SIGN_IN = ("public: sign-in providers (M73: Google, Facebook) - the signed per-provider state cookie and the provider's "
                     "own exchange are the credential (rate limited as /login; 404 until the credentials are set)")
 P_BROKER_SIGN_IN = ("public: \"Continue with your broker\" (M74, broker:<id> providers) - the signed per-provider state cookie and "
-                    "the broker's own code exchange with ATP's platform app are the credential (rate limited as /login; 404 "
+                    "the broker's own code exchange with AiAlgoDesk's platform app are the credential (rate limited as /login; 404 "
                     "until that broker's platform app is set and approved)")
 P_SOCIAL_PENDING = ("public: a pending provider step (M73) - the signed, single-use step token in the body is the credential "
                     "(10 minutes; the mailed confirmation link 24 hours), and a link needs the account's own password and "
@@ -91,7 +91,7 @@ M_OWN_TAX = ("member: the caller's own closed trades only (tenant and user) - a 
              "the organisation owner sees only their own (BT1b; tests/test_tax_report_own.py)")
 S_END_VIEW = ("self: ends the read-only support view behind the caller's own token (the one write a view token may make); a "
               "normal sign-in has no view to end")
-M_OWN_SUPPORT_ACCESS = "member: the caller's own record of when ATP support viewed their account (their own rows only)"
+M_OWN_SUPPORT_ACCESS = "member: the caller's own record of when AiAlgoDesk support viewed their account (their own rows only)"
 M_OWN_CHAIN_HISTORY = ("member: TM 9.4 - the organisation's own recorded option chains only (tenant-private store, TM-7) and, within it, "
                        "only the rows read through the caller's own broker session (BT1b); another organisation reads nothing")
 S_OWN_LEGAL = "self: records the caller's own acceptance of the legal documents' current versions"
@@ -116,7 +116,7 @@ S_OWN_CHART_ANALYSES = ("self: the caller's own chart images and analyses (tenan
                         "item is a 404 (rate limited, plan limits)")
 S_OWN_PREFS = "self: the caller's own UI preferences (tenant and user); no route names another user"
 S_OWN_JOURNAL = "self: the caller's own journal settings and tags on their own trades"
-S_OWN_JOURNAL_LAYER = ("self: the caller's own journal entries only (notes, own tags, checklist, images, manual outside-ATP "
+S_OWN_JOURNAL_LAYER = ("self: the caller's own journal entries only (notes, own tags, checklist, images, manual outside-AiAlgoDesk "
                        "entries) - journal data; never an order, a position or a broker call")
 S_READ_MARKS = "self: read marks are per user"
 S_OWN_CHECKIN_READ = ("member: the caller's own check-in only (P2-8 J2, private: another member, an admin included, gets 404)")
@@ -482,7 +482,7 @@ ROUTE_TABLE: Dict[Tuple[str, str], str] = {
     ("POST", "/api/chart-analyze/items"): S_OWN_CHART_ANALYSES,
     ("GET", "/api/chart-analyze/items/{item_id}"): "member: the caller's own chart analysis only (tenant and user)",
     ("GET", "/api/chart-analyze/items/{item_id}/image"): "member: the caller's own chart image only (tenant and user)",
-    ("GET", "/api/chart-analyze/items/{item_id}/reading.png"): ("member: ATP's reading drawn on the candles stored with the caller's own "
+    ("GET", "/api/chart-analyze/items/{item_id}/reading.png"): ("member: AiAlgoDesk's reading drawn on the candles stored with the caller's own "
                                                              "hybrid analysis only (tenant and user; reads only)"),
     ("POST", "/api/chart-analyze/items/{item_id}/analyze"): S_OWN_CHART_ANALYSES,
     ("GET", "/api/charts/workspace/events"): "member: the instrument master's expiries, the shared events calendar plus the caller's own organisation's entries, and his own event list (prefs); read-only (M76 MP-7)",
@@ -492,7 +492,7 @@ ROUTE_TABLE: Dict[Tuple[str, str], str] = {
     ("POST", "/api/charts/workspace/entry-context"): "self: his own trades only (tenant and user; another's is 404); writes the area context on his own journal entries, never a trade or an order (M76 MP-14)",
     ("GET", "/api/charts/workspace/similar"): "member: his own closed trades and journal entries (tenant and user); read-only (M76 MP-14)",
     ("GET", "/api/chart-reader/strategies"): "member: the reader's strategy labels, the platform's model / effort / estimate and the caller's own cap and spend today (M86)",
-    ("POST", "/api/chart-reader/read"): ("self: one read of ATP's chart of the shared lake (or his own private bars) or of the caller's own uploaded "
+    ("POST", "/api/chart-reader/read"): ("self: one read of AiAlgoDesk's chart of the shared lake (or his own private bars) or of the caller's own uploaded "
                                          "chart item (tenant and user); writes only his own usage row and a cache entry; read-only (M86)"),
     ("GET", "/api/chart-reader/items/{item_id}/chat"): "member: the caller's own chat on his own analysis (tenant and user; 404 otherwise); read-only (CA-CHAT)",
     ("POST", "/api/chart-reader/items/{item_id}/chat"): "self: his conditions checked on his own analysis with his own key and cap; writes only the chat on his own item and his own usage row (CA-CHAT)",
@@ -694,7 +694,7 @@ ROUTE_TABLE: Dict[Tuple[str, str], str] = {
     ("GET", "/api/journal/trades/{trade_id}"): "member",
     ("POST", "/api/journal/trades/{trade_id}/tags"): S_OWN_JOURNAL,
     ("GET", "/api/journal/week"): "member",
-    # M62 JN-2: the caller's own journal layer - notes, own tags, checklist, images, manual (outside-ATP) entries and the
+    # M62 JN-2: the caller's own journal layer - notes, own tags, checklist, images, manual (outside-AiAlgoDesk) entries and the
     # chart snapshots of his own trades; journal data only (no order, position or broker is touched)
     ("PATCH", "/api/journal/trades/{trade_id}/notes"): S_OWN_JOURNAL_LAYER,
     ("PATCH", "/api/journal/trades/{trade_id}/user-tags"): S_OWN_JOURNAL_LAYER,
@@ -741,7 +741,7 @@ ROUTE_TABLE: Dict[Tuple[str, str], str] = {
     ("GET", "/api/journal/manual/{manual_id}/trade-chart.png"): "member: the chart image of the caller's own manual entry only",
     ("GET", "/api/journal/attachments/{attachment_id}"): "member: the caller's own journal image only",
     ("DELETE", "/api/journal/attachments/{attachment_id}"): S_OWN_JOURNAL_LAYER,
-    # M62 JN-3: the caller's own journal list, statistics and export (his ATP trades and his own outside-ATP entries)
+    # M62 JN-3: the caller's own journal list, statistics and export (his AiAlgoDesk trades and his own outside-AiAlgoDesk entries)
     ("GET", "/api/journal/entries"): "member: the caller's own journal entries only",
     ("GET", "/api/journal/stats"): "member: statistics over the caller's own journal entries only",
     ("GET", "/api/journal/export"): "member: a CSV / PDF of the caller's own journal entries only",

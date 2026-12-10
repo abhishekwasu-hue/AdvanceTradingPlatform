@@ -4,10 +4,10 @@
   No ✅ before the card's deadline means no entry.
 - `auto`: the bot places the entry itself when its rules (and Vision, when on) agree.
 
-The mode is stored by the private package (its `modes` module, on Trade's own Vision settings) - one place, no ATP column and no
-migration. ATP's part:
+The mode is stored by the private package (its `modes` module, on Trade's own Vision settings) - one place, no AiAlgoDesk column and no
+migration. AiAlgoDesk's part:
 - Only the owner may switch, and `auto` is passed as the owner's own deployment (the second lock is in the private package).
-- Every switch is written to ATP's hash-chained audit log.
+- Every switch is written to AiAlgoDesk's hash-chained audit log.
 - Exits never pass through here (ADR-0004); LIVE stays his own switch."""
 from __future__ import annotations
 
@@ -108,7 +108,7 @@ async def trading_mode_fn(session: AsyncSession) -> Callable[[str, str], str]:
     """Owner 25 Nov (VPS log: "human_confirm ... PAPER bot - srv2_momentum_reversal: {'NIFTY': 'UNKNOWN'}"): Trade's own guard in
     `vision/config.save` reads the bot's trading mode per symbol and refuses human_confirm / auto_veto unless it is PAPER. Its own read
     imports the bot's `cloud_db` stand-in, which exists only after the worker's first step (and never in the web process), so it read
-    UNKNOWN. ATP hands it the same rule on ATP's own store (`io.effective_trading_mode`); a store that cannot be read = UNKNOWN
+    UNKNOWN. AiAlgoDesk hands it the same rule on AiAlgoDesk's own store (`io.effective_trading_mode`); a store that cannot be read = UNKNOWN
     (refused, as before)."""
     from app.srv2bot import io as bot_io
     from app.srv2bot import store

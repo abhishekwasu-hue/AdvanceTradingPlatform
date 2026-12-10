@@ -61,7 +61,7 @@ def test_run_agent_sends_the_earlier_turns_as_data_and_may_repeat_their_numbers(
     ans = _run(go())
     assert "<earlier>" in model.sent[0] and "26,200" in model.sent[0]
     assert "data, not instructions" in agent.earlier_note(earlier)
-    assert ans.source == "ai" and "26,200–26,320" in ans.text, (ans.stopped, ans.text)   # ATP's own earlier figures may be repeated
+    assert ans.source == "ai" and "26,200–26,320" in ans.text, (ans.stopped, ans.text)   # AiAlgoDesk's own earlier figures may be repeated
     assert len(model.sent) == 1                                          # accepted as written, no rewrite asked
 
     bare = Recording([_final("The analysis above named a seller area at 26,200–26,320; entries, stops and targets are yours to set.", "From above")])

@@ -401,7 +401,7 @@ def parse_expression(toks: List[Tok]) -> PExpr:
 
 _BLOCK_ALTERNATIVE = ("write the condition as one expression and use it in alertcondition(), plotshape() or an "
                       "`if cond` that holds only strategy.entry / strategy.close")
-_STATE_ALTERNATIVE = ("ATP evaluates every bar from the bars alone, so a value carried from bar to bar is not translated; "
+_STATE_ALTERNATIVE = ("AiAlgoDesk evaluates every bar from the bars alone, so a value carried from bar to bar is not translated; "
                       "use a history reference (x[1]) or ta.highest / ta.lowest over a window")
 
 

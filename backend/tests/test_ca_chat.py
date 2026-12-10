@@ -142,7 +142,7 @@ def test_an_item_not_analysed_yet_has_no_chat(fake):
 
 
 def test_a_symbol_picked_analysis_is_checked_on_atps_own_chart(fake, monkeypatch):
-    """No uploaded picture (a symbol-picked Advanced analysis): ATP's own chart of the stored reading is sent instead."""
+    """No uploaded picture (a symbol-picked Advanced analysis): AiAlgoDesk's own chart of the stored reading is sent instead."""
     owner = _user("cac-sym")
     item_id = _analysed_item(owner)
     bars = [{"t": f"2026-10-0{1 + i % 9}T04:{i:02d}:00+00:00", "o": 100 + i, "h": 101 + i, "l": 99 + i, "c": 100.5 + i} for i in range(30)]

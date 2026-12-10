@@ -5,7 +5,7 @@ A reading is one source's direction AS IS (`up` / `down` / `range` / `mixed` / `
 * agrees: two or more readings with the same direction (up or down);
 * conflicts: up readings and down readings at the same time;
 * lean (TC-Q5): the majority of the up / down readings, always with its count ("3 of 4"); a tie, or fewer than two
-  up / down readings, is sideways. It is a count of ATP's readings, never a recommendation;
+  up / down readings, is sideways. It is a count of AiAlgoDesk's readings, never a recommendation;
 * meter: how many readings are up / down / range or mixed / without a direction;
 * line: one short sentence in structure words (it must pass the signal language, or it is left empty).
 """

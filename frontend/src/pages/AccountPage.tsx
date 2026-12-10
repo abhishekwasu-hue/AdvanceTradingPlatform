@@ -211,7 +211,7 @@ export default function AccountPage() {
   );
 }
 
-/** MO3-A1: when ATP support opened a read-only view of this account - the person's own record (the server keeps it
+/** MO3-A1: when AiAlgoDesk support opened a read-only view of this account - the person's own record (the server keeps it
  * whatever happens on this page). */
 export function SupportAccessCard() {
   const [views, setViews] = useState<SupportAccess[] | null>(null);

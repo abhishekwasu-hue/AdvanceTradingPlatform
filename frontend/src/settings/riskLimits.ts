@@ -31,7 +31,7 @@ export type StepResetPick = "wins" | "next_day";
 export interface RiskLimitsView {
   checks: RiskLimitCheck[];
   capital: number | null;
-  /** M68 PR-5 (TS1-051 / 052): null = Not set (ATP pre-picks neither). */
+  /** M68 PR-5 (TS1-051 / 052): null = Not set (AiAlgoDesk pre-picks neither). */
   loss_streak_pause: PausePick | null;
   opposite_positions?: OppositePick | null;
   /** M99 P7 (flag risk_options): the step-down's reset choice (null = Not set) and its choices; absent with the flag off. */

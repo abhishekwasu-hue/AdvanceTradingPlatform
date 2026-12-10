@@ -3,8 +3,8 @@
 
 - Pairing: the logged-in user creates a one-time code (shown once, stored hashed, PAIRING_CODE_MINUTES); the runner presents
   it with its new Ed25519 public key and a proof signature, and gets its device id. A code pairs one device, once.
-- Heartbeat / mirror: signed by the device (app/runner_link/signing.py). ATP stores only what the device reports; the kill
-  switch state is the device's own report and nothing in ATP sets it.
+- Heartbeat / mirror: signed by the device (app/runner_link/signing.py). AiAlgoDesk stores only what the device reports; the kill
+  switch state is the device's own report and nothing in AiAlgoDesk sets it.
 - Mirror: optional (the user's `runner` prefs, `mirror_upload`, ON by default), idempotent (one row per device and runner
   reference / audit sequence; a re-upload changes nothing unless the runner's row is newer), size-capped.
 - Offline: no heartbeat within the user's own `offline_after_minutes` -> OFFLINE and one alert (bell + his own Telegram);
@@ -12,8 +12,8 @@
 - S4: the runner pulls his own saved rules (`rules_snapshot`: his strategies, his deployments' own settings, his trading
   settings - never a signal, an evaluation or a platform control) and the day's reference data (`reference`: the F&O ban
   list, the derivative contracts of his deployments' symbols); his own kill switch button creates a command signed with
-  ATP's command key for his own device only (`create_kill_command`), delivered in the heartbeat answer and acked by the
-  runner. The runner applies it; nothing in ATP sets its kill switch.
+  AiAlgoDesk's command key for his own device only (`create_kill_command`), delivered in the heartbeat answer and acked by the
+  runner. The runner applies it; nothing in AiAlgoDesk sets its kill switch.
 Everything is the caller's own: every user route filters by his user id; there is no admin path.
 """
 from __future__ import annotations
@@ -69,7 +69,7 @@ MAX_INSTRUMENTS = 5000               # derivative contracts in one reference ans
 # order_defaults.py, risk_engine/own_risk.py) - his own values, synced as they are.
 SETTINGS_NAMESPACES: tuple[str, ...] = ("trade_settings", "trading_defaults", "smart_execution", "strategy_exits", "my_limits")
 # Deployment columns that are the server's run state (evaluations, signals seen, errors) or server ids - never synced
-# (rule R-2: ATP sends his saved rules and settings, never a signal or an evaluation).
+# (rule R-2: AiAlgoDesk sends his saved rules and settings, never a signal or an evaluation).
 DEPLOYMENT_NOT_SYNCED: frozenset[str] = frozenset({
     "tenant_id", "created_by", "last_evaluated_at", "last_signal_at", "last_error", "consecutive_failures", "wait_reason",
     "data_failures", "waiting_for_data_since", "last_route", "broker_account_id", "created_at", "updated_at"})
@@ -200,7 +200,7 @@ Version = Annotated[str, StringConstraints(min_length=1, max_length=40, pattern=
 
 
 class Heartbeat(BaseModel):
-    """What the runner reports. Its kill switch is its own (the user's): ATP only records the state."""
+    """What the runner reports. Its kill switch is its own (the user's): AiAlgoDesk only records the state."""
     model_config = ConfigDict(extra="forbid")
     run_state: Literal["running", "paused", "stopped"]
     version: Version
@@ -232,11 +232,11 @@ async def heartbeat(session: AsyncSession, device: RunnerDeviceRecord, beat: Hea
             "commands": commands, "rules_etag": etag, "state": await runner_state(session, device, now)}
 
 
-# --- S4c: ATP's state for his runner (signed) ---------------------------------------------------------------------------
+# --- S4c: AiAlgoDesk's state for his runner (signed) ---------------------------------------------------------------------------
 
 # The feature flags the runner's own pipeline reads (the runner loop's imported code, checked by a test that records every
-# flag the loop asks for): ATP sends his organisation's answer for each, the runner writes them into its local store so
-# the same code reads the same answer as on ATP's server. Nothing else of ATP's controls is sent (no admin kill switch,
+# flag the loop asks for): AiAlgoDesk sends his organisation's answer for each, the runner writes them into its local store so
+# the same code reads the same answer as on AiAlgoDesk's server. Nothing else of AiAlgoDesk's controls is sent (no admin kill switch,
 # no maintenance block - rule R-1).
 RUNNER_FLAGS: tuple[str, ...] = (
     "smart_execution",          # multi-leg: hedge legs first on the smart-execution engine (execution/smart_execution.py)
@@ -251,8 +251,8 @@ RUNNER_FLAGS: tuple[str, ...] = (
 
 
 async def runner_state(session: AsyncSession, device: RunnerDeviceRecord, now: datetime) -> dict[str, Any]:
-    """S4c: ATP's state for this device's user, signed with ATP's command key under its own scheme
-    (`signing.state_message`): `live_open` for HIS organisation by the one rule every ATP path uses
+    """S4c: AiAlgoDesk's state for this device's user, signed with AiAlgoDesk's command key under its own scheme
+    (`signing.state_message`): `live_open` for HIS organisation by the one rule every AiAlgoDesk path uses
     (`live_switch.live_allowed`: the live switch, and with B1 the owner's organisation only), its plain reason when
     closed, his organisation's answer for each of `RUNNER_FLAGS`, the server's F&O ban check setting and his plan's
     `runner` field (None while plans carry none). The runner applies it each tick while it is fresh; it decides no trade."""
@@ -277,7 +277,7 @@ async def runner_state(session: AsyncSession, device: RunnerDeviceRecord, now: d
 # --- S4: the user's own commands for his own runner (rule R-1) ---------------------------------------------------------
 
 def _command_key() -> Ed25519PrivateKey:
-    """ATP's command key: derived from the server's own secret (HKDF, its own label), never stored, never sent. Rotating
+    """AiAlgoDesk's command key: derived from the server's own secret (HKDF, its own label), never stored, never sent. Rotating
     that secret changes the key: the runner then refuses commands until it is paired again (it says so in its log)."""
     from app.core import config
     seed = HKDF(algorithm=hashes.SHA256(), length=32, salt=None, info=b"atp-runner-command-key-1").derive(
@@ -312,7 +312,7 @@ async def create_kill_command(session: AsyncSession, user: User, device_uid: str
 
 
 async def _commands_for(session: AsyncSession, device: RunnerDeviceRecord, acked: list[int], now: datetime) -> list[dict[str, Any]]:
-    """Marks the device's own acked commands, then returns its pending ones (oldest first) as signed by ATP."""
+    """Marks the device's own acked commands, then returns its pending ones (oldest first) as signed by AiAlgoDesk."""
     if acked:
         await session.execute(update(RunnerCommandRecord).where(
             RunnerCommandRecord.device_id == device.id, RunnerCommandRecord.id.in_(list(acked)),
@@ -363,8 +363,8 @@ async def rules_snapshot(session: AsyncSession, device: RunnerDeviceRecord) -> d
 
 
 async def reference(session: AsyncSession, device: RunnerDeviceRecord, now: datetime | None = None) -> dict[str, Any]:
-    """The day's reference data the runner's entry checks read: the exchange's F&O ban list as ATP last stored it (None
-    while ATP has none - the runner then keeps refusing LIVE F&O entries in plain words) and the live derivative contracts
+    """The day's reference data the runner's entry checks read: the exchange's F&O ban list as AiAlgoDesk last stored it (None
+    while AiAlgoDesk has none - the runner then keeps refusing LIVE F&O entries in plain words) and the live derivative contracts
     of the symbols in his own deployments. Market data is not sent (the runner reads his own broker)."""
     now = now or datetime.now(UTC)
     latest = await session.scalar(select(FoBanRecord.trade_date).order_by(FoBanRecord.trade_date.desc()).limit(1))

@@ -1,6 +1,6 @@
 """M68 PR-3 (owner order M68, TS1-026 to 034, TS1-097; owner decision D1 on its provisional default M68Q-1): Exits.
 
-ATP adds no intraday cut-off, no square-off, no incomplete-order timer and no ceiling of its own; each is the user's own
+AiAlgoDesk adds no intraday cut-off, no square-off, no incomplete-order timer and no ceiling of its own; each is the user's own
 Trade settings value (app/execution/exit_settings.py). Exits are never blocked (ADR-0004): every exit path - Exit now,
 the stop, the target, a group exit, the kill switch's emergency exit - still closes a position for a user who saved
 nothing at all. These tests read the real, empty settings (marker `real_exit_settings`).
@@ -160,7 +160,7 @@ def test_scan_auto_paper_window_is_the_owners_own(monkeypatch):
         async with _session_factory() as session:
             owner = await session.get(User, u["id"])
             return await AP.window_reason(session, at.astimezone(UTC), "NSE", owner)
-    assert _run(why(_ist(15, 20))) is None             # no 15:00 cut-off of ATP's own any more
+    assert _run(why(_ist(15, 20))) is None             # no 15:00 cut-off of AiAlgoDesk's own any more
     _save(u, {"automation.window_start": "09:45", "automation.window_end": "14:00"})
     assert "09:45" in _run(why(_ist(9, 30))) and "14:00" in _run(why(_ist(14, 0))) and _run(why(_ist(11, 0))) is None
 
@@ -242,7 +242,7 @@ def test_close_if_stop_rejected_is_off_unless_he_or_the_operator_turns_it_on(mon
     assert _run(on()) is True
 
 
-# --- TS1-033 / 034: no ATP lead and no ATP ceilings -------------------------------------------------------------------
+# --- TS1-033 / 034: no AiAlgoDesk lead and no AiAlgoDesk ceilings -------------------------------------------------------------------
 
 def test_no_atp_exit_ceilings():
     from app.deployments.routes import ExitRulesRequest

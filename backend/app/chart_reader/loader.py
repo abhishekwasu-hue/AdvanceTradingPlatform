@@ -25,7 +25,7 @@ TEXT_MAX = 80
 @runtime_checkable
 class Reader(Protocol):
     """What the private package implements (docs/design/M86_PLAN.md, "Contract"). `strategies()` gives labels only;
-    `read()` returns the reader's own result dict, which ATP passes through unchanged."""
+    `read()` returns the reader's own result dict, which AiAlgoDesk passes through unchanged."""
 
     name: str
     version: str
@@ -64,7 +64,7 @@ def _import() -> Optional[Reader]:
             return _refused(REASON_ABSENT)
         logger.warning("%s could not be imported (%s %s); the chart reader stays off", MODULE, exc.__class__.__name__, missing or "-")
         return _refused(f"the private package could not be imported ({exc.__class__.__name__}{': ' + missing if missing else ''})")
-    except Exception as exc:  # noqa: BLE001 - a broken private package must not break ATP
+    except Exception as exc:  # noqa: BLE001 - a broken private package must not break AiAlgoDesk
         logger.warning("%s failed while importing (%s); the chart reader stays off", MODULE, exc.__class__.__name__)
         return _refused(f"the private package failed while importing ({exc.__class__.__name__})")
     factory = getattr(module, "get_reader", None)
@@ -73,12 +73,12 @@ def _import() -> Optional[Reader]:
         return _refused("the private package has no get_reader()")
     try:
         reader = factory()
-    except Exception as exc:  # noqa: BLE001 - a broken private package must not break ATP
+    except Exception as exc:  # noqa: BLE001 - a broken private package must not break AiAlgoDesk
         logger.warning("%s failed to start (%s); the chart reader stays off", MODULE, exc.__class__.__name__)
         return _refused(f"the reader failed to start ({exc.__class__.__name__})")
     if not isinstance(reader, Reader):
         logger.warning("%s returned an object without the reader interface; the chart reader stays off", MODULE)
-        return _refused("the reader does not match ATP's reader interface")
+        return _refused("the reader does not match AiAlgoDesk's reader interface")
     logger.info("Chart reader loaded: %s %s", _clean(reader.name), _clean(reader.version))
     return reader
 

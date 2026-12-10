@@ -77,7 +77,7 @@ _SECRET_WORDS = ("password", "secret", "encrypted", "token", "hash")
 # Each dataset: (file name, model). Only the caller's own rows (user_id) inside their organisation.
 _DATASETS = (("preferences", UserPrefsRecord), ("orders", OrderRecord), ("trades", TradeRecord), ("journal_entries", JournalEntryRecord),
              ("journal_tags", JournalTagRecord),
-             # P2-8: his outside-ATP entries (typed, imported, synced from his broker), the broker fills read and the
+             # P2-8: his outside-AiAlgoDesk entries (typed, imported, synced from his broker), the broker fills read and the
              # stored chart pictures (their rows; the image files stay in the private store)
              ("journal_outside_trades", JournalManualTradeRecord), ("journal_broker_fills", JournalBrokerFillRecord),
              ("journal_snapshots", JournalSnapshotRecord),

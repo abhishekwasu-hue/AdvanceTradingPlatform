@@ -1,4 +1,4 @@
-"""Runner S3 (docs/design/USER_RUNNER.md section 4; flag `user_runner`, OFF): the ATP side of the user's own runner -
+"""Runner S3 (docs/design/USER_RUNNER.md section 4; flag `user_runner`, OFF): the AiAlgoDesk side of the user's own runner -
 pairing (expiry, single use, wrong code), the device signature (bad signature, replay window, replay), heartbeat -> one
 offline alert, mirror idempotency + size cap + the user's off switch, revoke, isolation between users and organisations,
 no admin / platform path to a runner's kill switch, and the migration."""

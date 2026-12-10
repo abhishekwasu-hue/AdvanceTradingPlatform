@@ -1,7 +1,7 @@
 /**
  * M94 PR-2: the intraday scanners as the server sends them (GET /api/screener/intraday - flags `intraday_pack` and
  * `screener_breakouts`, both off by default: the call then fails and the gallery shows no settings for them). Each
- * scanner's editable settings: a reference value (to edit before use), the ATP default, or Not set (the run asks for it).
+ * scanner's editable settings: a reference value (to edit before use), the AiAlgoDesk default, or Not set (the run asks for it).
  * Pure functions only, so the gallery's "Intraday" chip and settings are tested without a browser.
  *
  * Signals only: a scanner lists matches; it never says what to trade.
@@ -14,7 +14,7 @@ export interface IntradayParam {
   value: ParamValue | null;           // null = Not set
   doc: string;
   ref: boolean;
-  note: string;                       // "Not set" | "Reference value - edit before use" | "ATP default"
+  note: string;                       // "Not set" | "Reference value - edit before use" | "AiAlgoDesk default"
 }
 
 export interface IntradayScanner {

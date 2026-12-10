@@ -98,7 +98,7 @@ export default function PaperAccountCard({ canTrade }: { canTrade: boolean }) {
   return (
     <Card title="PAPER account" className="space-y-3">
       <div data-testid="paper-account" className="space-y-3">
-        {/* M68 PR-7 (D4): no starting capital chosen yet - ATP pre-fills none; he sets his own here (or at his first order). */}
+        {/* M68 PR-7 (D4): no starting capital chosen yet - AiAlgoDesk pre-fills none; he sets his own here (or at his first order). */}
         {account.capital_needed && canTrade && v2 && <CapitalAsk autoFocus={false} id="paper-account-capital" onSaved={() => load()} />}
         <div className={TILE_ROW} data-testid="paper-tiles">
           {account.balance === null ? <NumberTile label="Balance" value={NOT_SET} /> : <PaperBalanceTile balance={account.balance} v2={v2} />}

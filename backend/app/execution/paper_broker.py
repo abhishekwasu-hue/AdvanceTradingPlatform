@@ -15,7 +15,7 @@ class PaperBroker:
     Charges come from `app.execution.india_costs` (rates of the trade's own date); only brokerage per order and slippage
     are this broker's settings - the TRADER'S OWN (M68 PR-7, TS1-069: Settings > Trade settings > Paper account, read by
     app/paper/paper_settings.py, `PaperCharges.broker()`). Not set = 0 and 0: statutory charges only, no brokerage, no
-    slippage - ATP chooses neither. `stt_pct`, `exchange_pct` and `gst_pct` are kept for callers that pass them and are no
+    slippage - AiAlgoDesk chooses neither. `stt_pct`, `exchange_pct` and `gst_pct` are kept for callers that pass them and are no
     longer used. Only for paper P&L and backtests - never for order routing; a contract note replaces the estimate.
     """
 

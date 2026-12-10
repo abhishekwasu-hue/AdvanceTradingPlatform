@@ -4,7 +4,7 @@ import { formatNumber } from "../ui/format";
 /**
  * Runner S7 (docs/design/USER_RUNNER.md section 7): the data of the "My runner" page - the user's own runners on his own
  * VPS, read from the S3 API (`/api/runner/...`, flag `user_runner` + `ui_v2`) and his `runner` preferences
- * (`/api/me/prefs/runner`). The page only reads and relays HIS choices: ATP never starts, stops or changes a runner
+ * (`/api/me/prefs/runner`). The page only reads and relays HIS choices: AiAlgoDesk never starts, stops or changes a runner
  * (rule R-1); the kill switch stays his, and exits are never blocked (ADR-0004).
  */
 
@@ -27,7 +27,7 @@ export interface RunnerDevice {
   open_positions: number | null;
   broker_session: "valid" | "expired" | "none" | null;
   egress_ip: string | null;
-  /** Runner S4 (the link): true once ATP can relay HIS signed kill-switch command to this runner. Absent before S4. */
+  /** Runner S4 (the link): true once AiAlgoDesk can relay HIS signed kill-switch command to this runner. Absent before S4. */
   kill_relay?: boolean;
 }
 

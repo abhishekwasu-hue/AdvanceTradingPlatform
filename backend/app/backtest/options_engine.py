@@ -80,7 +80,7 @@ from app.trading.trigger_rules import ABOVE, BELOW, closed_beyond
 logger = logging.getLogger(__name__)
 
 ENGINE_VERSION = "10-options"   # M68 PR-3 (D1): the user's own entry window and square-off time, none by default (9: P1-2b: a single contract keeps the signal's reward:risk, so an organisation's own minimum filters it as live does (8: CP6-15: the losses-in-a-row pause ends at the next session or holds to the end (7: realism 1: closed HTF bars only (6: NIFTY expiries from NSE data too; 5: BANKNIFTY from NSE data; 4: P0.6 dated lots))
-# M68 PR-3 (TS1-027, D1): no ATP entry cut-off or square-off - OptionBacktestConfig carries the user's own (Not set: none).
+# M68 PR-3 (TS1-027, D1): no AiAlgoDesk entry cut-off or square-off - OptionBacktestConfig carries the user's own (Not set: none).
 SETTLEMENT_FROM = time(15, 15)        # a bar at/after this on expiry day settles the structure (the expiry, a fact)
 
 
@@ -289,7 +289,7 @@ def run_option_backtest(
         last.fallback = b76  # type: ignore[assignment]
     # DEF-0 / M68 PR-7 (TS1-066): a backtest's starting equity is the trader's own capital (the caller passes his capital,
     # else his paper account's - app/paper/paper_settings.py capital_of); none set: the run starts from 0 and every figure
-    # measured as a share of the capital is left out - never a capital ATP chose.
+    # measured as a share of the capital is left out - never a capital AiAlgoDesk chose.
     capital = float(risk_config.capital or 0.0)
     # M68 PR-2 (M68Q-PR2-1): a test on past prices places nothing; with no size of the trader's own it still tests one lot
     risk_manager = RiskManager(risk_config, one_lot_if_unsized=True)

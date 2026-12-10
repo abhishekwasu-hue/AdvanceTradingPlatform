@@ -1,4 +1,4 @@
-"""F&O workspace 8b, slice 1: the read-only ATP-only reads (app/paper/fno_insights.py). GET only; nothing here places,
+"""F&O workspace 8b, slice 1: the read-only AiAlgoDesk-only reads (app/paper/fno_insights.py). GET only; nothing here places,
 proposes, blocks or changes an order, and nothing picks a strike or a trade for the user.
 
 - `GET /api/paper/fno/risk-budget`    the caller's own capital, risk per trade and daily loss limit, for the risk line

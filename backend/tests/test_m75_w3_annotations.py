@@ -1,7 +1,7 @@
 """M75 W-3 (owner order M75 CW-2; M75Q-3 / M75Q-4 defaults confirmed 1 Nov): the Copilot workspace's annotations.
 
 * One reading = areas (side, state, tests, timeframe), swings HH / HL / LH / LL, trend per timeframe, BOS / CHoCH, next
-  areas, an RSI divergence when present and the structure level - from ATP's readers called unchanged, or from the
+  areas, an RSI divergence when present and the structure level - from AiAlgoDesk's readers called unchanged, or from the
   signal engine; one source per reading, labelled; never mixed.
 * No look-ahead: the annotations as of a bar never change when later bars (or the forming one) are handed in.
 * The engine path is the Copilot's engine read (the runner's own request builder - the worker's request for the same bar),
@@ -42,7 +42,7 @@ def _read(frame, *, mtf=MTF):
     return R.read_closed(frame, "15m", CUT, bands=_bands(cut), areas_known=known, ctx=CTX, mtf=mtf)
 
 
-# --- ATP's annotations (pure) ------------------------------------------------------------------------------------------
+# --- AiAlgoDesk's annotations (pure) ------------------------------------------------------------------------------------------
 
 def test_without_the_workspace_rows_the_reading_is_unchanged():
     cut = F[F["bar_end"] <= CUT]
@@ -66,7 +66,7 @@ def test_one_reading_from_atp_readers_with_every_part():
     # trend per timeframe: the top-down rows with bars (a row without bars is not shown), in the rows' order
     assert [t["timeframe"] for t in a["trend"]] == ["1w", "1d", "1h", "15m"]
     assert a["trend"][1]["words"] == "daily: down, weakening"
-    # areas: ATP's own states and touch counts, each with its own timeframe; never merged
+    # areas: AiAlgoDesk's own states and touch counts, each with its own timeframe; never merged
     assert [(x["side"], x["state"], x["tests"], x["timeframe"]) for x in a["areas"]] == [("buyer", "fresh", 1, "15m"), ("seller", "flipped", 1, "15m")]
     # next areas against the last close
     last = layer["last_close"]
@@ -239,7 +239,7 @@ def _engine_read(user_id, key="NSE:EEESTOCK", tf="15m"):
 def test_engine_reading_gate_and_one_read_per_closed_bar(engine_org):
     fake, built, tenant_id, a, b = engine_org
     _run(_flag("trade_engine", False))
-    assert _engine_read(a) is None and not fake.requests                     # flag off: ATP's readers answer
+    assert _engine_read(a) is None and not fake.requests                     # flag off: AiAlgoDesk's readers answer
     _run(_flag("trade_engine", False, [tenant_id]))
     assert _engine_read(b) is None                                            # not the runner's own user
     assert _engine_read(a, key="NSE:OTHER") is None                          # not one of his engine symbols

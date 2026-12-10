@@ -3,7 +3,7 @@
 callers and the cost lines import it; the user's saved values are read by app/paper/paper_settings.py.
 
 Not set = statutory charges only: no brokerage, no slippage, labelled so on the screen. "Statutory charges + my brokerage"
-adds his own brokerage per order; his own slippage (each side) moves a paper fill when he saved one. ATP chooses neither.
+adds his own brokerage per order; his own slippage (each side) moves a paper fill when he saved one. AiAlgoDesk chooses neither.
 """
 from __future__ import annotations
 

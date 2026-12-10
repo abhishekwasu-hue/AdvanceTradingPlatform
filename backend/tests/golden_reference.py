@@ -1,9 +1,9 @@
 """Z10-a (U3 G1): reference formulas for the shipped indicators, written as plain loops over Python floats - no pandas,
-no numpy - straight from each indicator's textbook definition and the convention ATP documents for it. The golden tests
+no numpy - straight from each indicator's textbook definition and the convention AiAlgoDesk documents for it. The golden tests
 (tests/test_z10a_indicator_golden.py) compare app.indicators, the Strategy Builder operands and the ScreenQL functions
 with these, value by value.
 
-Conventions (the ones ATP's code documents; OPEN_QUESTIONS Z10-2 for the Wilder seed):
+Conventions (the ones AiAlgoDesk's code documents; OPEN_QUESTIONS Z10-2 for the Wilder seed):
 * EMA: alpha = 2 / (n + 1), seeded with the first value, shown from the n-th value (pandas ewm(span, adjust=False)).
 * Wilder smoothing (RSI, ATR, ADX): alpha = 1 / n, seeded with the first value, shown from the n-th value. TA-Lib and
   TradingView seed with the SMA of the first n values instead (`wilder_sma_seeded`); the two converge (tested).
@@ -100,7 +100,7 @@ def atr(high, low, close, n: int, smoother=wilder) -> List[Num]:
 
 def adx(high, low, close, n: int) -> Dict[str, List[Num]]:
     """Wilder's directional system: +DM / -DM (the larger move, if positive), smoothed with TR; DX = |+DI - -DI| /
-    (+DI + -DI); ADX = smoothed DX. ATP counts the first bar with DM = 0 and TR = high - low."""
+    (+DI + -DI); ADX = smoothed DX. AiAlgoDesk counts the first bar with DM = 0 and TR = high - low."""
     plus_dm, minus_dm = [0.0], [0.0]
     for i in range(1, len(close)):
         up, down = high[i] - high[i - 1], low[i - 1] - low[i]
@@ -125,7 +125,7 @@ def adx(high, low, close, n: int) -> Dict[str, List[Num]]:
 
 def supertrend(high, low, close, n: int, mult: float) -> Dict[str, List[Num]]:
     """The band-flip Supertrend: basic bands hl2 +/- mult x ATR; the final upper band only moves down (and the lower
-    only up) unless the previous close broke it; the trend flips when the close crosses the active band. ATP starts at
+    only up) unless the previous close broke it; the trend flips when the close crosses the active band. AiAlgoDesk starts at
     bar n (one bar after the first ATR), long when that bar closes at or above the lower band."""
     a = atr(high, low, close, n)
     m = len(close)

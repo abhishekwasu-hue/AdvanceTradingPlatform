@@ -10,7 +10,7 @@ Two sources, merged into one in-process index (lower-cased, whitespace-collapsed
   (`refresh_if_stale`: a background task in the API, the worker's cycle); it never fails the caller.
 
 `prefix_len(words)` / `suffix_len(words)` say how many leading / trailing words of a phrase name an instrument (0 = none).
-The filter is synchronous and reads only this in-memory index. ATP is English only: text with Devanagari is withheld
+The filter is synchronous and reads only this in-memory index. AiAlgoDesk is English only: text with Devanagari is withheld
 before the filter reads it (`call_detect.SCRIPT_LABEL`).
 """
 from __future__ import annotations

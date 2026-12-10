@@ -470,7 +470,7 @@ def test_the_ai_rate_limit_answers_with_a_plain_sentence(monkeypatch):
 
 
 def test_a_users_own_vision_key_is_never_used(monkeypatch):
-    """BYOK in ATP is the Vision chart review only (docs/BYOK.md): Ask AI runs on the organisation's provider, never on
+    """BYOK in AiAlgoDesk is the Vision chart review only (docs/BYOK.md): Ask AI runs on the organisation's provider, never on
     a member's personal key."""
     from app.ai import byok
     from app.ai import providers as prov

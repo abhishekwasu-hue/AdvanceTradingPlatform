@@ -1,11 +1,11 @@
-"""M66 EN-1: the typed interface between ATP and the signal engine of the private package.
+"""M66 EN-1: the typed interface between AiAlgoDesk and the signal engine of the private package.
 
 Generic by design: the names say what a value IS (a bar, an area, a swing, a signal), never how the engine decides.
 The engine's rules, numbers and vocabulary stay in the private package (see loader.py); this file holds none of them.
 
 Direction of the data:
 
-    ATP  --EngineRequest-->  engine.read()  --EngineResult-->  ATP
+    AiAlgoDesk  --EngineRequest-->  engine.read()  --EngineResult-->  AiAlgoDesk
 
 Rules every value here follows (CLAUDE.md sections 3-5):
 - Closed bars only, oldest first; a bar that is still running is never handed in. Times are timezone-aware.
@@ -14,7 +14,7 @@ Rules every value here follows (CLAUDE.md sections 3-5):
 - No order field anywhere: no lots, quantity, order type, target or exit. Those come only from the user's own
   deployment settings. Nothing here places, blocks or changes an order (ADR-0004 / ADR-0006).
 - No free text from the engine reaches a screen: the card is token ids (`app.signals.language.SignalStructure`) that
-  ATP turns into words with `format_signal`; a token without a public phrase is refused there.
+  AiAlgoDesk turns into words with `format_signal`; a token without a public phrase is refused there.
 - A single price is never shown in signal text. `Signal.invalidation` is an internal reference only.
 """
 from __future__ import annotations
@@ -54,10 +54,10 @@ def _aware(value: datetime, what: str) -> None:
 class Bar:
     """One closed bar.
 
-    start / end: the bar's open time and close time (timezone-aware; ATP passes India time).
+    start / end: the bar's open time and close time (timezone-aware; AiAlgoDesk passes India time).
     open / high / low / close: the bar's prices.
     volume: the bar's own traded volume; None when the source has none (an index has none of its own).
-    closing_auction: True when the bar lies in the exchange's closing-auction stretch; None when ATP did not mark it
+    closing_auction: True when the bar lies in the exchange's closing-auction stretch; None when AiAlgoDesk did not mark it
         (the engine may then mark it itself from the bar times and the calendar).
     extended_session: for a daily bar - True when its range includes the closing-auction stretch; None = not marked.
     """
@@ -84,7 +84,7 @@ class Bar:
 class Frame:
     """The closed bars of one timeframe, oldest first.
 
-    timeframe: ATP's timeframe key ("5m", "15m", "1h", "1d", ...).
+    timeframe: AiAlgoDesk's timeframe key ("5m", "15m", "1h", "1d", ...).
     bars: the bars, oldest first, each starting after the previous one.
     futures_volume: for an index only - the near-month future's volume on the same bar times, one value per bar
         (None for a bar the source does not have; never filled with a guess). None = no futures volume was handed in.
@@ -128,7 +128,7 @@ class MarketCalendar:
 class EngineRequest:
     """One read of one instrument as of the close of its last closed bar.
 
-    symbol: ATP's instrument key; the engine never fetches data itself.
+    symbol: AiAlgoDesk's instrument key; the engine never fetches data itself.
     as_of: the close time of the last closed bar of the signal timeframe; no bar handed in ends after it.
     frames: {timeframe: Frame} for every timeframe the engine asks for (`TradeEngineProvider.timeframes`).
     calendar: the exchange calendar of the window.
@@ -168,7 +168,7 @@ class Area:
 
     area_id: a stable id of the area within one result (signals refer to it).
     side: "buyer" or "seller" (`app.chart_analyze.contract.AREA_SIDES`).
-    state: the area's state as a token id of the package (ATP shows only states it has a public phrase for).
+    state: the area's state as a token id of the package (AiAlgoDesk shows only states it has a public phrase for).
     band: the area's edges.
     timeframe: the timeframe the area belongs to.
     formed_at: the close time of the bar the area was formed on.
@@ -265,7 +265,7 @@ class Divergence:
 
 
 # AMW-BOT A3 (optional, interface 1 unchanged): what the engine draws on a chart. Generic shapes only; the concept key says
-# what a shape IS (ATP maps it to a colour token), never how the engine found it.
+# what a shape IS (AiAlgoDesk maps it to a colour token), never how the engine found it.
 DRAW_CONCEPTS = ("wave", "wave_alt", "fib", "channel", "triangle", "setup", "zone_demand", "zone_supply", "structure",
                  "trade_entry", "trade_stop", "trade_target", "divergence")
 DRAW_KINDS = ("polyline", "line", "box", "level", "label", "marker")
@@ -286,7 +286,7 @@ class DrawPoint:
 class Drawable:
     """Optional (AMW-BOT A3): one shape the engine draws on its own chart.
 
-    concept: one of DRAW_CONCEPTS (ATP's colour token per concept); kind: one of DRAW_KINDS - "polyline" / "line" join
+    concept: one of DRAW_CONCEPTS (AiAlgoDesk's colour token per concept); kind: one of DRAW_KINDS - "polyline" / "line" join
     the points, "box" spans points[0] (left, one price) to points[1] (right, the other price), "level" is a horizontal
     line from points[0] to points[-1] at points[0].price, "label" / "marker" sit on points[0].
     timeframe: the timeframe the shape belongs to. label: a short structure label (e.g. a wave number); a provisional
@@ -316,7 +316,7 @@ class Drawable:
 
 
 # AMW P13 (optional, interface 1 unchanged): the engine's reading of one timeframe's chart - the count it draws, the
-# levels that decide it and the important highs / lows. Plain values only; ATP draws them, it never computes its own.
+# levels that decide it and the important highs / lows. Plain values only; AiAlgoDesk draws them, it never computes its own.
 READING_STATUSES = ("PRIMARY", "AMBIGUOUS", "NONE", "UNVERIFIED")   # G0 round 3: a count drawn but not checked
 READING_TRENDS = ("up", "down")
 WAVE_STATES = ("forming", "complete", "complete_or_extending")
@@ -474,7 +474,7 @@ class Signal:
     invalidation: internal reference only - where the reading no longer holds. Used as a stop reference only when the
         user's own exit settings say so; never shown and never in signal text.
     evidence: the evidence list (present / absent).
-    card: the card's fields as token ids; ATP renders the words (`app.signals.language.format_signal`).
+    card: the card's fields as token ids; AiAlgoDesk renders the words (`app.signals.language.format_signal`).
     instance_id: a stable id of this signal, so a scan, a backtest and a live read can be compared.
     """
     model_id: str

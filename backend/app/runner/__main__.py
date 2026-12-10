@@ -4,7 +4,7 @@
   live on | off | status              HIS OWN LIVE switch for this runner (default off); only this command writes it
   kill | resume                       YOUR kill switch: no new entries while on; exits always run (only you set it)
   audit-verify                        checks the local audit log's hash chain
-  pair <code> --atp <address> [--name] S4: pairs this runner with your ATP account (the one-time code from My runner);
+  pair <code> --atp <address> [--name] S4: pairs this runner with your AiAlgoDesk account (the one-time code from My runner);
                                       the device key is made here and never leaves this machine
   keys ...                            S5: the keystore and the daily broker login (python -m app.runner keys --help)
   health                              exit 0 while a runner process holds this folder (the image's healthcheck, S6)
@@ -13,7 +13,7 @@ Runner mode, the local SQLite file and "no Redis" are set BEFORE any pipeline mo
 is created at import). Broker credentials: until the runner's keystore (step S5) they are read from `<home>/broker.json`,
 which must be readable by its owner only (mode 600); nothing from it is ever logged or written to the audit log.
 S4: with a keystore in the folder (`keys init` + `keys add angel_one`) the loop logs in daily and builds the adapter
-from it (broker.json is read only when no keystore exists). Once paired (`link.json`), the loop runs the link to ATP.
+from it (broker.json is read only when no keystore exists). Once paired (`link.json`), the loop runs the link to AiAlgoDesk.
 Without `--broker` the runner has no broker: PAPER only, with no market data (used by dry runs and tests).
 """
 from __future__ import annotations
@@ -67,7 +67,7 @@ def build_broker_session(settings: RunnerSettings, broker_name: str | None) -> A
 
 
 def build_link(settings: RunnerSettings, runner: Any) -> Any:
-    """S4: the link to ATP once this runner is paired (link.json), else None."""
+    """S4: the link to AiAlgoDesk once this runner is paired (link.json), else None."""
     from app.runner.link import Link, LinkClient, Pairing, load_key
     pairing = Pairing.load(settings.link_path)
     if pairing is None:
@@ -144,13 +144,13 @@ def main(argv: list[str] | None = None) -> int:
     if argv[:1] == ["keys"]:                                     # S5's keystore CLI, unchanged
         from app.runner import keys
         return int(keys.main(argv[1:]) or 0)
-    parser = argparse.ArgumentParser(prog="python -m app.runner", description="ATP runner (your own machine)")
+    parser = argparse.ArgumentParser(prog="python -m app.runner", description="AiAlgoDesk runner (your own machine)")
     parser.add_argument("command", choices=["run", "live", "kill", "resume", "audit-verify", "pair", "health"])
     parser.add_argument("value", nargs="?", help="live: on | off | status; pair: the one-time code from My runner")
     parser.add_argument("--home", default=os.environ.get("ATP_RUNNER_HOME", "~/.atp-runner"))
     parser.add_argument("--broker", default=None)
     parser.add_argument("--once", action="store_true")
-    parser.add_argument("--atp", default=os.environ.get("ATP_URL"), help="pair: ATP's address (https://...)")
+    parser.add_argument("--atp", default=os.environ.get("ATP_URL"), help="pair: AiAlgoDesk's address (https://...)")
     parser.add_argument("--name", default=None, help="pair: a name for this runner (default: the machine's name)")
     args = parser.parse_args(argv)
     settings = RunnerSettings.load(args.home)
@@ -158,7 +158,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "pair":
         from app.runner.link import LinkError, pair
         if not args.value or not args.atp:
-            parser.error("pair: python -m app.runner pair <code> --atp https://<ATP address>")
+            parser.error("pair: python -m app.runner pair <code> --atp https://<AiAlgoDesk address>")
         try:
             pairing = pair(settings.home, args.value, atp_url=args.atp, name=args.name,
                            key_path=settings.device_key_path, link_path=settings.link_path)

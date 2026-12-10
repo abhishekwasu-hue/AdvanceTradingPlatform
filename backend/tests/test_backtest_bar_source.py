@@ -302,7 +302,7 @@ def test_the_copilot_backtest_tools_run_on_stored_history_without_a_broker(store
     _run(account())
     res = call("run_backtest", {"strategy_id": "swing_ema_pullback_d", "symbol": SYM, "timeframe": "day", "days": 60})
     assert res.ok and res.source == "lake:daily" and res.data["prices"] == bar_source.STORED_WORDS
-    assert res.data["prices_line"].startswith("Prices from ATP's stored")
+    assert res.data["prices_line"].startswith("Prices from AiAlgoDesk's stored")
     idea = ("on the 15-minute chart, go long when the 20 EMA crosses above the 50 EMA on BSHTEST. Stop 1.5 x ATR 14, objective 2R.")
     cfg = sb.config_of(sb.build(idea, SYM, 1.5))
     assert cfg is not None

@@ -1,11 +1,11 @@
 """M62 JN-2: the trader's own layer of a journal entry - notes, his own tags, his rule checklist, attachments, manual
-(outside-ATP) trades and the chart snapshots at entry and exit.
+(outside-AiAlgoDesk) trades and the chart snapshots at entry and exit.
 
 Two kinds of entry:
-* an ATP trade (`trades` row; PAPER or LIVE): the auto-captured journal (`capture.py`) plus this layer. Its notes stay
+* an AiAlgoDesk trade (`trades` row; PAPER or LIVE): the auto-captured journal (`capture.py`) plus this layer. Its notes stay
   on `trades.notes` - the one place the trader's words for a trade already live (`PATCH /api/trades/{id}/journal`
   writes the same column) - and nothing else on the trade row is ever written here.
-* a manual trade (`journal_manual_trades`): a trade he did outside ATP, typed in by him. It is journal data only:
+* a manual trade (`journal_manual_trades`): a trade he did outside AiAlgoDesk, typed in by him. It is journal data only:
   no order, position, broker call, risk counter, P&L book or monitor reads it, and nothing here places, changes or
   blocks an order.
 
@@ -43,9 +43,9 @@ from app.journal import capture, service
 from app.journal.settings import DisciplineSettings, clean_label
 
 MANUAL_SOURCE = "OUTSIDE_ATP"          # how a manual entry is marked everywhere it is shown
-MANUAL_LABEL = "Manual - done outside ATP"
-IMPORTED_LABEL = "Imported - done outside ATP"   # M88: a manual entry that came from a file he imported
-BROKER_LABEL = "From your broker - done outside ATP"   # P2-8 J1-1: read from his own broker's trade book
+MANUAL_LABEL = "Manual - done outside AiAlgoDesk"
+IMPORTED_LABEL = "Imported - done outside AiAlgoDesk"   # M88: a manual entry that came from a file he imported
+BROKER_LABEL = "From your broker - done outside AiAlgoDesk"   # P2-8 J1-1: read from his own broker's trade book
 NOTES_MAX = 5000                       # the same limit as PATCH /api/trades/{id}/journal
 KINDS = ("UNDERLYING", "OPTION", "FUTURE")
 FUTURE_SLACK = timedelta(minutes=5)    # a manual trade cannot be entered in the future (clock skew allowed)
@@ -79,7 +79,7 @@ def _loads(raw: str | None, default: Any) -> Any:
 
 @dataclass
 class Ref:
-    """One journal entry of the trader: an ATP trade (`trade`) or a manual trade (`manual`)."""
+    """One journal entry of the trader: an AiAlgoDesk trade (`trade`) or a manual trade (`manual`)."""
     trade: TradeRecord | None = None
     manual: JournalManualTradeRecord | None = None
 
@@ -286,7 +286,7 @@ def read_attachment(row: JournalAttachmentRecord) -> bytes | None:
     return storage.read(row.image_path)
 
 
-# --- manual (outside-ATP) trades --------------------------------------------------------------------------------------
+# --- manual (outside-AiAlgoDesk) trades --------------------------------------------------------------------------------------
 
 def _price(name: str, value: Any, *, required: bool = False) -> float | None:
     if value is None:
@@ -452,7 +452,7 @@ def trade_payload(trade: TradeRecord, entry: JournalEntryRecord | None, tags: Se
 
 
 def source_label(row: JournalManualTradeRecord) -> str:
-    """How an outside-ATP entry is marked: synced from his broker (P2-8 J1-1), imported from a file, or typed by hand."""
+    """How an outside-AiAlgoDesk entry is marked: synced from his broker (P2-8 J1-1), imported from a file, or typed by hand."""
     if row.origin == "BROKER":
         return BROKER_LABEL
     return IMPORTED_LABEL if row.import_id is not None else MANUAL_LABEL
@@ -490,7 +490,7 @@ def manual_payload(row: JournalManualTradeRecord, s: DisciplineSettings, *, atta
 
 
 async def trade_entry(session: AsyncSession, user: User, trade: TradeRecord, s: DisciplineSettings) -> dict[str, Any]:
-    """One ATP trade's full journal entry (created from the trade row when missing)."""
+    """One AiAlgoDesk trade's full journal entry (created from the trade row when missing)."""
     from app.db.models import JournalSnapshotRecord
     from app.journal import plan_actual, snapshots, spread
     entry = await _journal_entry(session, trade)
@@ -529,7 +529,7 @@ async def entry_payload(session: AsyncSession, user: User, ref: Ref, s: Discipli
     return await manual_entry(session, user, ref.manual, s)
 
 
-# --- chart snapshots (server-rendered; ATP trades' pictures are stored by snapshots.py) -------------------------------------------------------------------
+# --- chart snapshots (server-rendered; AiAlgoDesk trades' pictures are stored by snapshots.py) -------------------------------------------------------------------
 
 @dataclass
 class ChartPlan:
@@ -573,7 +573,7 @@ def chart_plan(ref: Ref, at: str, *, timeframe: str | None, greeks: dict[str, An
     from app.paper.fno_contracts import parse_symbol
     contract = parse_symbol(m.symbol)
     if contract is not None:
-        # owner 19 Nov: an outside F&O trade (a broker's compact symbol) is drawn on its underlying, like an ATP option
+        # owner 19 Nov: an outside F&O trade (a broker's compact symbol) is drawn on its underlying, like an AiAlgoDesk option
         # trade - its prices are premiums, so none is drawn on the underlying's scale
         from app.instruments.master import INDEX_EXCHANGE
         return ChartPlan(INDEX_EXCHANGE.get(contract.underlying, "NSE"), contract.underlying, m.timeframe or "1m", when, {})

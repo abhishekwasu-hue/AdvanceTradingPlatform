@@ -100,7 +100,7 @@ CONCEPTS: List[Concept] = [
             "The platform enforces a cool-down after a stop, a daily loss limit and a losing-streak pause so the rules hold when emotions don't.", ("risk_per_trade", "drawdown")),
     Concept("regime", "Market regime", ("regime", "sideways", "range", "ranging", "choppy"),
             "The market's mood: trending up/down, ranging (sideways), volatile or quiet. Trend strategies lose in ranges and reversion strategies lose in trends, "
-            "so a strategy suits some regimes better than others. In ATP the indicator regime is a diagnostic only: it never blocks an entry.",
+            "so a strategy suits some regimes better than others. In AiAlgoDesk the indicator regime is a diagnostic only: it never blocks an entry.",
             ("trend", "adx", "bollinger")),
     Concept("demand_supply", "Demand and supply zones",
             ("demand zone", "supply zone", "demand", "supply", "rally base", "drop base", "base"),
@@ -318,7 +318,7 @@ def _global_answer(lang: str, question: str, memory: Optional[dict]) -> Optional
 def answer(question: str, lang: str = "en", memory: Optional[dict] = None) -> dict:
     """The library's answer: market memory first for a market or world-markets question, then the
     matching concepts."""
-    lang = "en"         # ATP is English only
+    lang = "en"         # AiAlgoDesk is English only
     concepts = find_concepts(question)
     market = " ".join(x for x in (_global_answer(lang, question, memory), _market_answer(lang, question, memory)) if x) or None
     parts: List[str] = []
@@ -385,7 +385,7 @@ async def ai_answer(provider, question: str, lang: str, memory: Optional[dict], 
     if ok:
         ok, bad = grounding.check_tickers(text, trusted)
     if ok:
-        ok, bad = wording.check_wording(text)      # ATP review 11: banned words -> the library answer
+        ok, bad = wording.check_wording(text)      # AiAlgoDesk review 11: banned words -> the library answer
     if not ok:
         base["note"] = f"AI answer failed the grounding check ({', '.join(bad[:5])}); answered from the concept library"
         return base

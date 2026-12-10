@@ -95,7 +95,7 @@ async def create_order(
 
     session.add(OrderEventRecord(order_id=order.id, from_status=None, to_status=OrderStatus.CREATED.value, detail=""))
     # Phase K1: every order attempt is one metered unit (usage dashboards, plan analytics). Runner S2: billing is a server
-    # feature - the user's runner meters nothing (its orders reach ATP as read-only copies, step S4).
+    # feature - the user's runner meters nothing (its orders reach AiAlgoDesk as read-only copies, step S4).
     if not runtime_mode.is_runner():
         from app.billing.service import meter
         await meter(session, tenant_id, "order", 1, source=mode.lower(), metadata={"strategy_id": strategy_id}, commit=False)

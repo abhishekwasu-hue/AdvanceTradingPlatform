@@ -18,7 +18,7 @@ const area = (role: "demand" | "supply", low: number, high: number, extra: Parti
 });
 
 const A: Annotations = {
-  source: "atp", source_words: "Drawn from ATP's chart readers on this chart's closed bars.", timeframe: "15m", as_of: "2026-10-20T10:00:00+00:00",
+  source: "atp", source_words: "Drawn from AiAlgoDesk's chart readers on this chart's closed bars.", timeframe: "15m", as_of: "2026-10-20T10:00:00+00:00",
   last_close: 100,
   areas: [area("demand", 95, 97), area("supply", 104, 106, { state: "flipped", tests: 0 })],
   swings: [{ label: "HL", kind: "L", time: 10, price: 96, price_text: "96.00", timeframe: "15m" },
@@ -69,7 +69,7 @@ describe("W-3: the analysis table", () => {
     expect(rows.find((r) => r.key === "above")).toMatchObject({ value: "seller area 104.00 - 106.00 (15m, flipped)", tone: "down" });
     expect(rows.find((r) => r.key === "divergence")).toMatchObject({ value: "bullish (15m)", tone: "up" });
   });
-  it("the engine's missing parts say so, never filled from ATP", () => {
+  it("the engine's missing parts say so, never filled from AiAlgoDesk", () => {
     const rows = annotationRows({ ...A, source: "engine", events: [], divergence: null, level: null, not_given: ["events", "divergence", "level"] });
     expect(rows.find((r) => r.key === "event")?.value).toBe("Not given by this source");
     expect(rows.find((r) => r.key === "divergence")?.value).toBe("Not given by this source");

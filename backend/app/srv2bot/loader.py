@@ -1,5 +1,5 @@
 """Load the 15M SRv2 bot from the private package (`atp_private.srv2`), the same way as the signal engine
-(app/engine_provider/loader.py). Absent or broken -> None with a plain reason; nothing else in ATP is affected. The only module of
+(app/engine_provider/loader.py). Absent or broken -> None with a plain reason; nothing else in AiAlgoDesk is affected. The only module of
 this package that names the private package."""
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ def load() -> Any | None:
         _reason = REASON_ABSENT if missing.startswith("atp_private") else f"could not be imported ({exc.__class__.__name__})"
         _cached = None
         return None
-    except Exception as exc:  # noqa: BLE001 - a broken private package must not break ATP
+    except Exception as exc:  # noqa: BLE001 - a broken private package must not break AiAlgoDesk
         logger.warning("%s could not be loaded (%s); the bot stays off", MODULE, exc.__class__.__name__)
         _reason, _cached = f"could not be loaded ({exc.__class__.__name__})", None
         return None

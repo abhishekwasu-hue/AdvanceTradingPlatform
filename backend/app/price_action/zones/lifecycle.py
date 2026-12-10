@@ -1,6 +1,6 @@
 """Zone lifecycle - states, events, the transition table and the bar-by-bar tracker (owner spec, deliberate change from Trade).
 
-Trade kills a zone (FILLED) the first time price comes back into it. ATP keeps it and tracks what happened:
+Trade kills a zone (FILLED) the first time price comes back into it. AiAlgoDesk keeps it and tracks what happened:
 
     fresh --TOUCH / GAP_THROUGH--> tested            price came back (or jumped across an edge) - Trade's "filled" moment
     fresh / tested --FLIP--> flipped                  closed through the zone and held on the other side (opposite role)

@@ -26,7 +26,7 @@ import { MAX_BARS, cropBars, snapshotGeometry, snapshotWindow } from "./snapshot
 
 /**
  * F&O workspace 8b, slice 4 (owner order sections 8b d, i, k and 9), from fixtures: the risk line's events / liquidity /
- * margin parts say only what ATP's own data says (and say so when it is missing), the desk layout of the cockpit reads
+ * margin parts say only what AiAlgoDesk's own data says (and say so when it is missing), the desk layout of the cockpit reads
  * and never trades, and the journal's chart snapshot is drawn from candles on the page (nothing stored). Made-up numbers.
  */
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/&quot;/g, "\"").replace(/&amp;/g, "&").replace(/\s+/g, " ");

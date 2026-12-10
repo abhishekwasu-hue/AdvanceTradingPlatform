@@ -4,7 +4,7 @@
 - every step on the broker's side links to an https page on that broker's own official domain;
 - every field the panel asks for is produced by a step (the panel says "From step N"); no step names a field the panel
   does not ask for;
-- a value to copy INTO the broker is only ATP's redirect address or its static IP;
+- a value to copy INTO the broker is only AiAlgoDesk's redirect address or its static IP;
 - the same one SEBI info line on every broker; warnings are one line each, and none says "practice".
 """
 from __future__ import annotations

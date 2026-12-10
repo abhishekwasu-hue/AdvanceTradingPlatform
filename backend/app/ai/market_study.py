@@ -123,7 +123,7 @@ def study(df_1m: pd.DataFrame, symbol: str, lang: str = "en", *, day: Optional[p
           memory: Optional[dict] = None, stock_detail: bool = False) -> dict:
     """`stock_detail` is the operator's `thesis_stock_targets` flag (P0.8-D): for a single stock, without it, the study
     shows no confidence % and no next reference level beyond the trigger - the same rule as the market thesis."""
-    lang = "en"         # ATP is English only
+    lang = "en"         # AiAlgoDesk is English only
     df_1m = df_1m.sort_index()
     if len(df_1m) < MIN_STUDY_BARS:
         raise ValueError(f"Need at least {MIN_STUDY_BARS} one-minute candles to study {symbol}; got {len(df_1m)}")

@@ -25,7 +25,7 @@ export const FRESHNESS_TICK_MS = 30e3;
 
 /** Day-one fix 2: where a run's bars came from, in plain words (stored history is not a developer label). */
 export function sourceWords(source: string): string {
-  if (source.startsWith("lake")) return "ATP's stored end-of-day history";
+  if (source.startsWith("lake")) return "AiAlgoDesk's stored end-of-day history";
   if (source.startsWith("broker:")) return "your broker";
   return source;
 }

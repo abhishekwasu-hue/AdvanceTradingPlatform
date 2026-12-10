@@ -1,6 +1,6 @@
 """M68 PR-4 (owner order M68, TS-1 rows TS1-035 to 040, 042 to 047, TS1-100): the user's own Options settings.
 
-The rule (M68, binding): ATP never pre-chooses an expiry, a strike, an in / out of the money distance, an option side, a
+The rule (M68, binding): AiAlgoDesk never pre-chooses an expiry, a strike, an in / out of the money distance, an option side, a
 spread width, a ratio, a delta tolerance, a strike search window, an expiry-day roll, a delivery warning or a risk-free
 rate. Each is the user's own value, in this order (the first one set wins):
 
@@ -9,7 +9,7 @@ rate. Each is the user's own value, in this order (the first one set wins):
 3. a value he saved earlier in an older store (TS-6, kept exactly): `trading_defaults` (My trading defaults: expiry,
    strike, distance, side, width), `option_chain.expiry_day_next` and `smart_execution.settlement_*` (only when stored).
 
-Not set at all: ATP does not choose. A form ASKS for the field (TS-3: a 422 at that field, `type: needs_setting`); an
+Not set at all: AiAlgoDesk does not choose. A form ASKS for the field (TS-3: a 422 at that field, `type: needs_setting`); an
 entry of a bot whose row lacks a value places nothing and records "Needs your setting: <field>". Exits never read this
 module (ADR-0004).
 

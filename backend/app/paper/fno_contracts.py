@@ -133,7 +133,7 @@ def _contract_dict(row: InstrumentRecord) -> Dict[str, Any]:
 
 
 def _prefer(rows: Iterable[InstrumentRecord]) -> Dict[str, InstrumentRecord]:
-    """One master row per trading symbol: Upstox's (ATP's own data connection) first, then any broker's."""
+    """One master row per trading symbol: Upstox's (AiAlgoDesk's own data connection) first, then any broker's."""
     out: Dict[str, InstrumentRecord] = {}
     for row in sorted(rows, key=lambda r: (r.broker != master.UPSTOX_BROKER, r.broker, r.id)):
         out.setdefault(row.tradingsymbol.upper(), row)
@@ -161,7 +161,7 @@ async def roll_target(session: AsyncSession, underlying: str, right: str, strike
 
 
 async def lookup(session: AsyncSession, items: Sequence[Tuple[str, str]], *, now: Optional[datetime] = None) -> List[Dict[str, Any]]:
-    """Each `(exchange, symbol)` as a contract row: `known` False for a symbol that is not an F&O contract ATP can read
+    """Each `(exchange, symbol)` as a contract row: `known` False for a symbol that is not an F&O contract AiAlgoDesk can read
     (it then shows as a plain row). In the order given."""
     now = now or datetime.now(timezone.utc)
     today = now.astimezone(IST).date()

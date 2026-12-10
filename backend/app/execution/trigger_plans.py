@@ -6,7 +6,7 @@
   no look-ahead), optionally only inside HIS own time window (an operational setting, C.4).
 * Method conditions (M75 W-9, app/execution/plan_conditions.py): the price inside HIS chosen area + a closed candle of
   HIS timeframe with the reader's rejection there, or a BOS / CHoCH (up / down) on HIS timeframe - from the same ONE
-  source as the workspace's reading (the engine when it reads this chart for him, else ATP's readers; never both); the
+  source as the workspace's reading (the engine when it reads this chart for him, else AiAlgoDesk's readers; never both); the
   trigger note says which source met it. Same armed-after rule, same fire.
 * Orders: each one his own contract, side, lots, order type, product and price - nothing is pre-chosen (M68). At fire
   time each order goes through the order ticket's OWN `place` (app/paper/fno_ticket.py): the kill switches, the order
@@ -490,7 +490,7 @@ async def run(session: AsyncSession, tenant_id: int, prices: PriceFn, *, candles
                     await session.commit()
                 continue
             if row.status == TRIGGERED:
-                if broker_gtt.fired(row) or broker_gtt.active(row):        # W-10: the broker fired it; ATP never places it
+                if broker_gtt.fired(row) or broker_gtt.active(row):        # W-10: the broker fired it; AiAlgoDesk never places it
                     await broker_gtt.handle(session, row, prices, now)
                     report["done"] += int(row.status == DONE)
                 elif await fire(session, row, prices, now):

@@ -23,7 +23,7 @@ from app.screener import idea as reader
 MAX_EDITS = 20
 MAX_EDIT_CHARS = 300
 
-NOT_UNDERSTOOD = ("ATP could not tell what to change. Try “drop the volume condition”, “also RSI above 50” "
+NOT_UNDERSTOOD = ("AiAlgoDesk could not tell what to change. Try “drop the volume condition”, “also RSI above 50” "
                   "or “weekly instead of daily”.")
 
 # Words that name a part of the scan -> the idea reader's rules they name.
@@ -225,7 +225,7 @@ def apply(parts: List[reader.Part], op: Op, base_tf: str, tf_before: str) -> Tup
         return parts, Feedback(op.edit, "timeframe", f"The scan now reads the {_tf_words(op.tf)} chart. Parts that named their own chart keep it.", True)
     if op.kind == "remove":
         if not op.rules:
-            return parts, Feedback(op.edit, "unchanged", f"ATP could not tell which part “{op.phrase}” means. Name it, for example "
+            return parts, Feedback(op.edit, "unchanged", f"AiAlgoDesk could not tell which part “{op.phrase}” means. Name it, for example "
                                    "“drop the volume condition”.", False)
         gone = [p for p in parts if _matches(p, op, base_tf)]
         if not gone:
@@ -237,7 +237,7 @@ def apply(parts: List[reader.Part], op: Op, base_tf: str, tf_before: str) -> Tup
         return left, Feedback(op.edit, "removed", message, True, removed=[p.reads for p in gone])
     if op.kind == "replace":
         if not op.rules:
-            return parts, Feedback(op.edit, "unchanged", f"ATP could not tell which part “{op.why}” means, so nothing changed.", False)
+            return parts, Feedback(op.edit, "unchanged", f"AiAlgoDesk could not tell which part “{op.why}” means, so nothing changed.", False)
         gone = [p for p in parts if _matches(p, op, base_tf)]
         if not gone:
             return parts, Feedback(op.edit, "unchanged", f"Your scan has no “{op.why}” part, so nothing changed.", False)

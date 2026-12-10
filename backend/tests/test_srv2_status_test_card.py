@@ -203,7 +203,7 @@ def test_the_command_registers_the_adapters_and_runs_the_private_card(monkeypatc
     monkeypatch.setattr(dbs, "_session_factory", _session_factory)
     assert TC.main(["--symbol", "NIFTY"]) == 0
     assert seen["argv"] == ["--symbol", "NIFTY"] and {"candles", "send", "settings", "token"} <= set(seen["names"])
-    assert seen["calendar"] == "atp-calendar"          # owner VPS 25 Nov: the card reads market hours under ATP's calendar
+    assert seen["calendar"] == "atp-calendar"          # owner VPS 25 Nov: the card reads market hours under AiAlgoDesk's calendar
 
 
 def test_an_older_private_card_without_a_calendar_is_called_as_before():
@@ -252,9 +252,9 @@ def test_the_bots_own_button_press_is_handed_to_the_bot_only_for_the_owner_with_
     upd = {"update_id": 1, "callback_query": {"data": "v1|sid|A|sig"}}
     assert inbox.is_bot_callback("v1|sid|A|sig") and not inbox.is_bot_callback("p:nonce")
     assert asyncio.run(inbox.forward(None, 1, upd)) is True and seen == [upd]
-    assert asyncio.run(inbox.forward(None, 2, upd)) is False                 # another organisation: ATP answers as before
+    assert asyncio.run(inbox.forward(None, 2, upd)) is False                 # another organisation: AiAlgoDesk answers as before
     _flag(monkeypatch, on=False)
-    assert asyncio.run(inbox.forward(None, 1, upd)) is False                 # the bot OFF: ATP answers as before
+    assert asyncio.run(inbox.forward(None, 1, upd)) is False                 # the bot OFF: AiAlgoDesk answers as before
     _flag(monkeypatch)
     loader.set_for_tests(NS(host=None, runner=NS(enqueue_update=lambda u: (_ for _ in ()).throw(OSError("disk")))))
     assert asyncio.run(inbox.forward(None, 1, upd)) is False                 # a failed hand-over falls back
@@ -271,6 +271,6 @@ def test_a_typed_reply_goes_to_the_bot_only_while_it_waits_for_one(monkeypatch):
     _flag(monkeypatch)
     upd = {"update_id": 2, "message": {"text": "entry 25950", "from": {"id": 42}}}
     assert asyncio.run(inbox.forward_text(None, 1, upd, "42")) is True and seen == [upd]
-    assert asyncio.run(inbox.forward_text(None, 1, upd, "7")) is False          # not waiting for this user: ATP answers
+    assert asyncio.run(inbox.forward_text(None, 1, upd, "7")) is False          # not waiting for this user: AiAlgoDesk answers
     loader.set_for_tests(NS(host=None, runner=NS(enqueue_update=lambda u: True)))  # an older package without wants_text
     assert asyncio.run(inbox.forward_text(None, 1, upd, "42")) is False

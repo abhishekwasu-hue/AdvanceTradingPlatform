@@ -33,20 +33,20 @@ export const DATA_PAGES: readonly DataPage[] = [
 ];
 
 /**
- * Owner order 23 Oct (flag `backtest_stored_history`): the backtest pages run Daily backtests on ATP's stored history when
+ * Owner order 23 Oct (flag `backtest_stored_history`): the backtest pages run Daily backtests on AiAlgoDesk's stored history when
  * no broker is connected, so with the flag on they show the broker state themselves (the data bar: "No broker
- * connected: Daily backtests use ATP's stored end-of-day history ...") instead of the gate.
+ * connected: Daily backtests use AiAlgoDesk's stored end-of-day history ...") instead of the gate.
  */
 export const STORED_HISTORY_PATHS: readonly string[] = ["/backtest", "/strategies/test"];
 
 /**
- * Day-one fix 2 (README row 19, flag `backtest_stored_history`): pages whose Daily parts run on ATP's stored end-of-day
+ * Day-one fix 2 (README row 19, flag `backtest_stored_history`): pages whose Daily parts run on AiAlgoDesk's stored end-of-day
  * history before the day's broker login. While only the login (or the broker) is missing they show their content under
  * one line with the one-tap login (`StoredDailyNote`) instead of the full gate; the sentence says what still works.
  */
 export const STORED_DAILY_PAGES: Readonly<Record<string, string>> = {
-  "/screener": "Until then, Daily scans run on the closed Daily bars in ATP's stored end-of-day history; intraday scans need the login.",
-  "/signals": "Until then, your Daily watch reads ATP's stored end-of-day history; your signals and approvals are all here.",
+  "/screener": "Until then, Daily scans run on the closed Daily bars in AiAlgoDesk's stored end-of-day history; intraday scans need the login.",
+  "/signals": "Until then, your Daily watch reads AiAlgoDesk's stored end-of-day history; your signals and approvals are all here.",
 };
 
 /**

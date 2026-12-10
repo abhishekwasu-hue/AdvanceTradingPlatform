@@ -52,7 +52,7 @@ class Plan:
     lab_strategies: int = 3                # Strategy Lab strategies per user (AMW-19)
     lab_cpu_seconds_per_day: int = 300     # sandbox CPU seconds per user per day (AMW-21)
     # Route 3 (BIZ-1 B6): Pro may pair the user's own runner (Route 1, docs/design/USER_RUNNER.md). Runner S4c reads it:
-    # ATP's signed state carries it (`plan_runner`); False pauses the runner's new entries, exits continue. False on
+    # AiAlgoDesk's signed state carries it (`plan_runner`); False pauses the runner's new entries, exits continue. False on
     # every other plan (restricted by default).
     runner: bool = False
 

@@ -1,6 +1,6 @@
 """M68 PR-1 (owner order M68, TS-1 rows TS1-001 to 016): the user's own Order defaults, read for every order path.
 
-The rule (M68, binding): ATP never pre-chooses a product, an order type, a holding, a price-protection band, a stop-limit
+The rule (M68, binding): AiAlgoDesk never pre-chooses a product, an order type, a holding, a price-protection band, a stop-limit
 gap or a trigger. Each is the user's own value, in this order (the first one set wins):
 
 1. the order's own value (a ticket field, a request body);
@@ -9,7 +9,7 @@ gap or a trigger. Each is the user's own value, in this order (the first one set
 4. a value he saved earlier in an older store (TS-6, kept exactly): `trading_defaults.ticket.product` / `.order_type`
    (the chain ticket's own defaults) and `smart_execution.protection_band_pct` (only when stored).
 
-Not set at all: ATP does not choose. A ticket ASKS for the field (TS-3: a field error the ticket shows at that field); a
+Not set at all: AiAlgoDesk does not choose. A ticket ASKS for the field (TS-3: a field error the ticket shows at that field); a
 bot / webhook / API / scan / approval entry places nothing and records "Needs your setting: <field>" (the order trail,
 the bot card's wait reason and the notification bell show it).
 

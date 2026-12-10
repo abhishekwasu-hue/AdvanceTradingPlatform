@@ -2,14 +2,14 @@
 the user's own Exits and entry-window settings, read by the worker, the backtests, the scan Auto PAPER window, the
 incomplete multi-leg rule, the combined exits and the stop guard.
 
-The rule (M68, binding): ATP never pre-chooses an exit. Each value below is the user's own (Settings > Trade settings,
-prefs namespace `trade_settings`); Not set (None) means ATP does nothing by itself:
+The rule (M68, binding): AiAlgoDesk never pre-chooses an exit. Each value below is the user's own (Settings > Trade settings,
+prefs namespace `trade_settings`); Not set (None) means AiAlgoDesk does nothing by itself:
 
-* `square_off_time` (Exits > Square-off time, D1): Not set - ATP squares off nothing at a clock time. The broker's own
+* `square_off_time` (Exits > Square-off time, D1): Not set - AiAlgoDesk squares off nothing at a clock time. The broker's own
   intraday (MIS) square-off near the close is a broker fact (shown as "Your broker's intraday close"). A user who sets a
   time gets it for every intraday position of his (every bot); a bot's own / an order's own "Close at a time"
   (`exit_rules.time_exit_at`, the ticket's time stop) closes that position earlier.
-* `window_start` / `window_end` (Automation > New entries from / until): Not set - no ATP cut-off for new entries (the
+* `window_start` / `window_end` (Automation > New entries from / until): Not set - no AiAlgoDesk cut-off for new entries (the
   venue's open / close and holidays stay facts, app/market_data/calendar.py).
 * `incomplete_legs_action` / `incomplete_legs_answer_minutes` (TS1-030): Not set - an incomplete multi-leg order waits
   for his answer; nothing is closed or kept by a timer.
@@ -19,7 +19,7 @@ prefs namespace `trade_settings`); Not set (None) means ATP does nothing by itse
   LIVE position whose broker stop is clearly refused is closed at once.
 
 Exits are never blocked (ADR-0004): nothing here holds back a stop, a target, Exit now, a group exit or the kill
-switch. A missing setting only means ATP adds no exit of its own.
+switch. A missing setting only means AiAlgoDesk adds no exit of its own.
 """
 from __future__ import annotations
 

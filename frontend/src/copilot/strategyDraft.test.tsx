@@ -125,7 +125,7 @@ describe("job 6: the draft's rules", () => {
 
 describe("job 6: the chat answer and the review card", () => {
   const answer: ChatAnswer = {
-    job: "strategy", job_number: 6, title: "Strategy builder", summary: ["Your idea as a draft paper strategy, built only from ATP's own building blocks."],
+    job: "strategy", job_number: 6, title: "Strategy builder", summary: ["Your idea as a draft paper strategy, built only from AiAlgoDesk's own building blocks."],
     answer: "", sections: [{ title: "Long side: all of these hold on the 15-minute chart", lines: ["The 20 EMA crosses above the 50 EMA."] }],
     blocks: [], unknowns: ["I don't know how this idea did in the past: a test on past data is not part of this draft yet."], worked: [],
     action: { label: "Review it on the Trading bot page", to: "/deployments" }, refused: null, starters: [], concepts: [], notes: [],

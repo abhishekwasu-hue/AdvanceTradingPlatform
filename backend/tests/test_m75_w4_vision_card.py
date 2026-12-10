@@ -1,6 +1,6 @@
 """M75 W-4 (owner order M75 CW-1 / CW-2; M75Q-5 default confirmed 1 Nov): the Copilot workspace's AI card.
 
-* Analyze a chart's hybrid run reused on ATP's own rendered chart (no upload): an item of the user (source "workspace"),
+* Analyze a chart's hybrid run reused on AiAlgoDesk's own rendered chart (no upload): an item of the user (source "workspace"),
   so his plan's analysis counts, the cost cap and his AI key apply as on Analyze a chart.
 * Once per (user, symbol, timeframe, last closed bar): a later open of the same bar reuses the card (no second model call).
 * Every number on the card is one of the facts' numbers; a line with any other number is withheld.
@@ -69,7 +69,7 @@ def test_one_model_call_per_closed_bar_and_the_plan_counts_it(monkeypatch):
     assert first.status_code == 200, first.text
     body = first.json()
     assert body["status"] == "ready" and body["card"] and not body["cached"] and body["as_of"]
-    assert len(calls) == 1 and "hybrid" in calls[0]["user"]                # ATP's rendered chart + facts, the hybrid entry point
+    assert len(calls) == 1 and "hybrid" in calls[0]["user"]                # AiAlgoDesk's rendered chart + facts, the hybrid entry point
     again = _post(who).json()
     assert again["cached"] and again["card"] == body["card"] and len(calls) == 1      # the same bar: reused, no second call
     rows = _items(who)

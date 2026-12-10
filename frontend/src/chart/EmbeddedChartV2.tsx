@@ -93,17 +93,17 @@ export interface EmbeddedChartV2Props {
    * chart that is not a window of its own (a chat answer's preview, a reading figure). Without the control bar
    * (`toolbar={false}`, the lower chart of a CE / PE pair) the phone's Draw menu sits over this chart itself. */
   drawing?: boolean;
-  /** Owner 15 Nov: ATP's own reading of a Copilot answer (its protected levels, last breaks, areas and trends), drawn
-   * read-only on the chart's level / band / marker layers - never on the user's drawings - with one "ATP reading"
+  /** Owner 15 Nov: AiAlgoDesk's own reading of a Copilot answer (its protected levels, last breaks, areas and trends), drawn
+   * read-only on the chart's level / band / marker layers - never on the user's drawings - with one "AiAlgoDesk reading"
    * toggle (on by default) and a small trend legend. */
   reading?: AtpReading | null;
-  /** BOT-VISION V2: the reading layer's name on its toggle and legend ("ATP reading" unless the host names it, e.g. "Bot view"). */
+  /** BOT-VISION V2: the reading layer's name on its toggle and legend ("AiAlgoDesk reading" unless the host names it, e.g. "Bot view"). */
   readingLabel?: string;
 }
 
 export default function EmbeddedChartV2({
   symbol, exchange = "NSE", levels, areas, timeframe: given, onTimeframe, openLink = true, className = "h-64", live: hostLive, onSymbol, symbolUniverse,
-  onEngine, emptyNote, screenId = null, drawing = true, toolbar = true, overlays: hostOverlays, onOverlays, onCandles, onRead, reading = null, readingLabel = "ATP reading",
+  onEngine, emptyNote, screenId = null, drawing = true, toolbar = true, overlays: hostOverlays, onOverlays, onCandles, onRead, reading = null, readingLabel = "AiAlgoDesk reading",
 }: EmbeddedChartV2Props) {
   const { user } = useAuth();
   const [ownOverlays, setOwnOverlays] = useState<OverlayId[]>([]);

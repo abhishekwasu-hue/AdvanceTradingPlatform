@@ -59,13 +59,13 @@ import { Combobox } from "../ui/Combobox";
  *   spread width, lots and stop from their options settings, else a neutral start the panel names (the server says which).
  * - The numbers from the Options Builder's engine: the payoff at expiry and today (T+0) - drag a strike on the chart to
  *   move a leg - the payoff in plain words, max profit and loss, breakevens, PoP, the net premium, the basket's Greeks and
- *   the margin WITH the hedge beside the short legs alone (ATP's estimate, labelled; never the broker's number).
+ *   the margin WITH the hedge beside the short legs alone (AiAlgoDesk's estimate, labelled; never the broker's number).
  * - "Execute basket": a confirm step with every leg checked (hedge legs first), the total margin and the max loss; then
  *   every leg one PAPER order through the same ticket, hedge legs first. The result shows each leg plainly (filled,
  *   refused, not placed) and what the user can do; nothing is retried by itself, and "Place the remaining legs" is the
  *   user's own tap. Exits stay on Positions / the chain ("Exit now", never blocked).
  * - Save / load baskets (the user's own preferences), "Open in Options Builder", "Trade in your broker app" (pre-filled
- *   in the user's own broker app; ATP places nothing there).
+ *   in the user's own broker app; AiAlgoDesk places nothing there).
  * - 8b-j "Compare": two baskets side by side (his basket, a ready strategy from his settings, a saved basket) - the
  *   payoff at expiry on one scale, max profit / loss, breakevens, margin (estimate) and PoP. Information only.
  * The AI never opens this with legs (ADR-0006). `BasketBody`, `ConfirmView` and `ResultView` hold no state (tests render them).
@@ -431,7 +431,7 @@ export default function BasketPanelV2({ open, onClose, chain, store = defaultBas
       if (!form && brokerInfo) { setFactsOpen(true); return; }      // Route 3: his legs to copy, his broker's own home
       if (!form) { setNote({ tone: "warn", text: link.available ? "This basket cannot be pre-filled in your broker app." : link.why }); return; }
       openBrokerAppLink(form);
-      setNote({ tone: "done", text: `Opened in ${form.brokerLabel}: ${form.summary}. Review and place it there; ATP placed nothing.` });
+      setNote({ tone: "done", text: `Opened in ${form.brokerLabel}: ${form.summary}. Review and place it there; AiAlgoDesk placed nothing.` });
     } catch (e) {
       setNote({ tone: "warn", text: e instanceof Error ? e.message : String(e) });
     }

@@ -4,7 +4,7 @@ import InterviewLanguageSwitch from "./components/InterviewLanguageSwitch";
 import { SECONDARY_LOCALES } from "./languagePrefs";
 
 /**
- * The owner's ruling (Oct 2026): ATP is English only; the strategy interview is the one trilingual screen. Outside the
+ * The owner's ruling (Oct 2026): AiAlgoDesk is English only; the strategy interview is the one trilingual screen. Outside the
  * interview nothing offers Marathi / Hindi: no "Read in Marathi" on the Copilot's first-use notice, the AI
  * acknowledgement or the data-sharing consent, no language toggle in Settings; the interview's second line is switched
  * on the interview screen. (The repo-wide Devanagari check is scripts/check_english_only.py.)

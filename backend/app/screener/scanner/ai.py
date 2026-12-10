@@ -458,7 +458,7 @@ async def read_scan(session: AsyncSession, tenant: Tenant, user: User, request: 
             if why:
                 raise ValueError(f"the read failed the grounding check ({why})")
             bad = banned_terms(" ".join([read.summary, *(f"{r.thesis} {r.risks} {r.next_step}" for r in read.ranked)]))
-            if bad:                                        # ATP review 11: advice / promise wording -> the deterministic read
+            if bad:                                        # AiAlgoDesk review 11: advice / promise wording -> the deterministic read
                 raise ValueError(f"wording check failed ({', '.join(bad[:5])})")
             read.provider, read.model = provider.name, provider.model
             await ai_resolve.mark_used(session, tenant.id, provider)

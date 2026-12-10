@@ -4,7 +4,7 @@ Fyers OAuth callbacks, and Shoonya's TOTP code.
 - spec coverage: every broker in the registry has a spec; every field an adapter reads is in its spec; no spec field is
   unused; the map agrees with the login sets in token_lifecycle and with the registered callback routes;
 - GET /api/broker/specs: login required, read-only, never a stored value, the Redirect URL from the setting;
-- POST /api/broker/{name}/credentials: unknown fields, values ATP fills in itself, bad formats and missing required
+- POST /api/broker/{name}/credentials: unknown fields, values AiAlgoDesk fills in itself, bad formats and missing required
   fields are refused in English without echoing a value; partial saves of a complete connection keep working;
 - the callbacks: the real adapters' code exchange against a mocked broker HTTP transport, the session stored as the
   paste-the-code login stores it, and a state that works once, for the user who started it, within ten minutes;
@@ -318,7 +318,7 @@ def test_missing_required_field_is_refused():
 def test_a_token_atp_fills_in_itself_is_refused_where_nothing_ever_pasted_it():
     headers, _me = _owner(_email("filled"))
     text = _errors(_store(headers, "coindcx", fake_credentials("coindcx", access_token=_fake("session"))))
-    assert "is filled in by ATP; it is never typed" in text
+    assert "is filled in by AiAlgoDesk; it is never typed" in text
 
 
 def test_a_six_digit_code_is_not_a_totp_secret_and_a_spaced_lowercase_secret_is_normalised():

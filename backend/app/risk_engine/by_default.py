@@ -16,7 +16,7 @@ Behind the flag `risk_by_default` (off by default). With it off nothing here run
 * **Trades per day.** At most `max_trades_per_day` new PAPER entries per IST day (0 = no limit).
 * **Minimum reward:risk.** A plan's reward:risk must be at least `min_rr` (0 = no minimum).
 * **Cost line.** Every ticket shows the round trip's estimated charges (brokerage, STT, exchange, SEBI, stamp duty, GST
-  from ATP's dated India cost model), a slippage estimate, the break-even move and the reward:risk after costs.
+  from AiAlgoDesk's dated India cost model), a slippage estimate, the break-even move and the reward:risk after costs.
 
 TT-12 (owner decision, 24 Oct): every limit starts OFF for every user until he sets his own value - no risk per trade
 cap, no daily loss lockout, no entries-per-day cap and no minimum reward:risk (a minimum nobody stated is a hidden
@@ -54,7 +54,7 @@ MODE = "PAPER"
 KIND_DAILY_LOSS = "DAILY_LOSS"
 
 # The bounds a user may set their own values within (a ceiling an admin set clamps further at runtime). M68 PR-5 (TS1-049):
-# only "a real number of the right sign" - a % at most 100, a count or an amount finite; ATP's own caps (5 % risk per
+# only "a real number of the right sign" - a % at most 100, a count or an amount finite; AiAlgoDesk's own caps (5 % risk per
 # trade, 20 % daily loss, 500 entries, 10 x reward:risk) are gone. The two % limits must be above 0 (`POSITIVE`).
 BIG = 1_000_000_000
 BOUNDS: Dict[str, Tuple[float, float]] = {
@@ -369,7 +369,7 @@ def _leg_items(cost: Dict[str, float]) -> Dict[str, float]:
 
 def cost_line(*, direction: str, entry: float, stop: float, target: float, quantity: float, day: date, instrument_kind: str = "UNDERLYING",
               delivery: bool = False, slippage_pct: Optional[float] = None, brokerage_per_order: Optional[float] = None) -> Dict[str, Any]:
-    """Estimated costs of the round trip (ATP's dated India cost model, the rates of `day`) and what they do to the plan:
+    """Estimated costs of the round trip (AiAlgoDesk's dated India cost model, the rates of `day`) and what they do to the plan:
     the charges and slippage if it exits at the target (the line shown), the same at the stop, the break-even move
     (the price move that pays the round trip's costs), and the reward:risk after costs. Pure."""
     from app.execution.paper_broker import PaperBroker
@@ -439,7 +439,7 @@ async def user_settings(session: AsyncSession, user: User, now: Optional[datetim
 async def capital_basis(session: AsyncSession, user: User, now: datetime | None = None) -> float | None:
     """The PAPER starting capital plus the realised net P&L of this user's PAPER trades closed before today (IST).
     M68 PR-7 (TS1-065): his own capital (the account's, else his saved Trade settings value); None = Not set - never a
-    capital ATP chose."""
+    capital AiAlgoDesk chose."""
     from app.paper import paper_settings
     starting = await paper_settings.capital_of(session, user)
     if starting is None:

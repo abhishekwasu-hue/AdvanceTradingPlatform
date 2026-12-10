@@ -36,7 +36,7 @@ export function istToday(now: Date = new Date()): string {
 
 /**
  * M62 JN-3 / JN-4 (`ui_v2`): the Journal page - the list first (with its filters and the CSV / PDF export), the entry
- * editor as a sheet, "Add a trade done outside ATP", the statistics and the weekly review. No page-top help: the (?)
+ * editor as a sheet, "Add a trade done outside AiAlgoDesk", the statistics and the weekly review. No page-top help: the (?)
  * on a figure says how it is worked out. Behind `discipline_engine` like the rest of the journal (503 while it is off).
  */
 
@@ -46,13 +46,13 @@ const OFF_TEXT = "The journal is not turned on for your account yet.";
 
 const isOff = (e: unknown) => e instanceof ApiError && e.status === 503;
 
-/** "2 trades added, 1 closed. 3 fills matched your ATP trades." - or "No new trades from your broker." */
+/** "2 trades added, 1 closed. 3 fills matched your AiAlgoDesk trades." - or "No new trades from your broker." */
 export function syncText(added: number, closed: number, matched: number): string {
   const parts: string[] = [];
   if (added > 0) parts.push(`${added} ${added === 1 ? "trade" : "trades"} added`);
   if (closed > 0) parts.push(`${closed} closed`);
   const head = parts.length > 0 ? `${parts.join(", ")}.` : "No new trades from your broker.";
-  return matched > 0 ? `${head} ${matched} matched your ATP trades.` : head;
+  return matched > 0 ? `${head} ${matched} matched your AiAlgoDesk trades.` : head;
 }
 
 export default function JournalPageV2({ api = defaultApi, shareCard = false, recallOn = false, acceptedOn = false, studiesOn = false, settings }: {

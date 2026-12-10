@@ -1,4 +1,4 @@
-"""Z7a-2 zone lifecycle (ATP rule, deliberate change from Trade) and the snapshot with level memory - pure, no database.
+"""Z7a-2 zone lifecycle (AiAlgoDesk rule, deliberate change from Trade) and the snapshot with level memory - pure, no database.
 
 Lifecycle over real bar sequences: a touch is not a death; closed through and held = flipped; invalidated only beyond
 the structural swing; tested by gap; tracking starts at confirmation (not at formation, where Trade's first touch looks).
@@ -135,7 +135,7 @@ def test_tracking_starts_at_confirmation_not_formation():
     r = rows[0]
     assert pd.Timestamp(r["formed_at"]) == df["timestamp"].iloc[25] and pd.Timestamp(r["confirmed_at"]) == df["timestamp"].iloc[28]
     assert r["first_touch"] is not None and r["first_touch"]["bar"] == 27       # Trade's rule: FILLED before it was even confirmed
-    assert r["state"] == "fresh" and r["touches"] == 0                          # ATP: tracked from confirmation only
+    assert r["state"] == "fresh" and r["touches"] == 0                          # AiAlgoDesk: tracked from confirmation only
 
 
 def test_line_levels_get_a_lifecycle_band_and_origin_side_by_price():

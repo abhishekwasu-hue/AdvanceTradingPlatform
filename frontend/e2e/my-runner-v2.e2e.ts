@@ -117,7 +117,7 @@ test.describe("My runner 1440 desktop", () => {
     const mirror = page.locator("[data-card='runner-mirror']").first();
     await expect(mirror).toContainText("From your runner");
     await expect(mirror.locator("[data-mirror-positions]")).toContainText("MADEUP");
-    await expect(page.getByRole("switch", { name: "Send copies to ATP" })).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByRole("switch", { name: "Send copies to AiAlgoDesk" })).toHaveAttribute("aria-checked", "true");
     await proof(page, "1440-paired");
     await online.getByRole("button", { name: "Remove runner" }).click();
     const dialog = page.getByRole("dialog");

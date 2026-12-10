@@ -11,7 +11,7 @@
  *   symbols the store lacks, paced by the screener's own batch queue (`runInBatches`).
  * - W4 an alert when a stock newly enters the matches: OFF until he turns it on (in the app; Telegram optional).
  * - C2 the rows and the chart read ONE server evaluation (app/screener/watch_screen.py `screen_marks`).
- * No default screen, no default parameter, no rule of ATP's own: the screen, its timeframe and its numbers are his.
+ * No default screen, no default parameter, no rule of AiAlgoDesk's own: the screen, its timeframe and its numbers are his.
  */
 import { request } from "../api/client";
 import type { RunResponse, RunResult } from "../screener/api";

@@ -1,7 +1,7 @@
 """M89 (owner order M89, addendum to M88-R): the stored daily report on Telegram.
 
 * TG1: one short HTML message (the NIFTY read, breadth, the conclusion and the information line, inside Telegram's
-  4096-character limit), the full report as a PDF document, and a button that opens the report in ATP.
+  4096-character limit), the full report as a PDF document, and a button that opens the report in AiAlgoDesk.
 * TG2: ON by default for every user who connected Telegram (the chat `rhythm.deliver.destination` finds as his own);
   he turns it off in Settings > Alerts ("Daily market report on Telegram", prefs namespace `daily_report`) or with the
   Stop button under the message (a signed link: a page with one button, so a link preview stops nothing). A report goes

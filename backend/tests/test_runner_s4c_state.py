@@ -1,12 +1,12 @@
-"""Runner S4c (docs/design/USER_RUNNER.md, "S4c results"): ATP's state for the runner, in the signed heartbeat answer.
+"""Runner S4c (docs/design/USER_RUNNER.md, "S4c results"): AiAlgoDesk's state for the runner, in the signed heartbeat answer.
 
-1. ATP's side: the heartbeat answer carries a state signed with ATP's command key under its own scheme - `live_open` for
+1. AiAlgoDesk's side: the heartbeat answer carries a state signed with AiAlgoDesk's command key under its own scheme - `live_open` for
    HIS organisation by the one rule (`live_switch.live_allowed`, B1 when merged), its plain reason when closed, his
    organisation's answer for each flag the runner's pipeline reads, the F&O ban check setting and his plan's `runner`
    field (None: plans carry none today);
-2. the runner verifies it (ATP's pinned key, this device, this user, newer than the last; a command signature or a forged
-   / tampered / replayed state is refused) and writes the flags into its local store, so the pipeline reads ATP's answer;
-3. LIVE on the runner: open only when ATP's fresh state says so for his organisation AND his local LIVE file AND the
+2. the runner verifies it (AiAlgoDesk's pinned key, this device, this user, newer than the last; a command signature or a forged
+   / tampered / replayed state is refused) and writes the flags into its local store, so the pipeline reads AiAlgoDesk's answer;
+3. LIVE on the runner: open only when AiAlgoDesk's fresh state says so for his organisation AND his local LIVE file AND the
    deployment's own LIVE choice; stale past his grace, closed, another organisation or never received -> a plain reason;
    the PAPER-only lock the pipeline and the broker chokepoint read follows the same state; PAPER and exits never read it;
 4. the flag list: every flag the runner loop's own code asks for (recorded while the S4b loop job runs) is either sent
@@ -35,17 +35,17 @@ from tests.test_runner_s4_link import NOW, _flags_on, _run, _runner, _saved_rule
 
 BACKEND = Path(__file__).resolve().parents[1]
 
-# Flags the runner loop's code reads that ATP does not send, each with its reason (test 4 keeps this list honest).
+# Flags the runner loop's code reads that AiAlgoDesk does not send, each with its reason (test 4 keeps this list honest).
 NOT_SENT = {
-    "phase0_paper_only": "derived from ATP's live_open (the PAPER-only lock follows ATP's signed state on the runner)",
-    "alerts_reliable_outbox": "ATP's alert delivery outbox; the runner's notifications stay in its own store",
+    "phase0_paper_only": "derived from AiAlgoDesk's live_open (the PAPER-only lock follows AiAlgoDesk's signed state on the runner)",
+    "alerts_reliable_outbox": "AiAlgoDesk's alert delivery outbox; the runner's notifications stay in its own store",
 }
 
 
 @pytest.fixture()
 def atp_live(monkeypatch):
-    """ATP's server half answers LIVE open for the given organisations (the real rule is live_switch.live_allowed; in this
-    one-process test the runner half's lock seam is on, so ATP's half is pinned here)."""
+    """AiAlgoDesk's server half answers LIVE open for the given organisations (the real rule is live_switch.live_allowed; in this
+    one-process test the runner half's lock seam is on, so AiAlgoDesk's half is pinned here)."""
     open_for: set[int] = set()
 
     async def allowed(session, tenant_id=None):                 # type: ignore[no-untyped-def]
@@ -62,7 +62,7 @@ def _state(runner) -> dict:
     return runner.link.atp_state
 
 
-# --- 1. ATP's side ----------------------------------------------------------------------------------------------------
+# --- 1. AiAlgoDesk's side ----------------------------------------------------------------------------------------------------
 
 def test_the_heartbeat_answer_carries_a_signed_state_for_his_organisation(tmp_path, atp_live):
     headers, me, settings, store, pairing, runner, _ = _runner(tmp_path, "rs4c-state@example.com")
@@ -75,7 +75,7 @@ def test_the_heartbeat_answer_carries_a_signed_state_for_his_organisation(tmp_pa
     assert set(state["flags"]) == set(service.RUNNER_FLAGS)
     assert state["flags"]["smart_execution"] is True and state["flags"]["risk_options"] is False
     assert state["fo_ban_check"] is config.FO_BAN_CHECK_ENABLED and state["plan_runner"] is True   # Route 3: Pro
-    # The same answer, read straight from ATP: signed under the state scheme with ATP's command key (not as a command).
+    # The same answer, read straight from AiAlgoDesk: signed under the state scheme with AiAlgoDesk's command key (not as a command).
     async def answer():
         from tests.test_auth_api import _session_factory
         async with _session_factory() as session:
@@ -128,14 +128,14 @@ def test_his_organisations_flags_land_in_the_local_store_and_the_pipeline_reads_
         async with store.sessions() as session:
             return await controls.flag_enabled(session, name, me["tenant_id"])
     assert _run(local("smart_execution")) is True and _run(local("approval_only_entries")) is False
-    _set_flags(smart_execution=False)                                     # the owner changes it in ATP
+    _set_flags(smart_execution=False)                                     # the owner changes it in AiAlgoDesk
     _run(runner.run_cycle(now=NOW + timedelta(seconds=61)))
     assert _run(local("smart_execution")) is False                        # the next answer brings it
 
 
 def test_the_fo_ban_check_follows_atps_setting(tmp_path, atp_live, monkeypatch):
     _, _, _, _, _, runner, _ = _runner(tmp_path, "rs4c-ban@example.com")
-    monkeypatch.setattr(config, "FO_BAN_CHECK_ENABLED", True)             # ATP's setting (one process: the same module)
+    monkeypatch.setattr(config, "FO_BAN_CHECK_ENABLED", True)             # AiAlgoDesk's setting (one process: the same module)
     _run(runner.run_cycle(now=NOW))
     assert _state(runner)["fo_ban_check"] is True
     monkeypatch.setattr(config, "FO_BAN_CHECK_ENABLED", False)
@@ -159,7 +159,7 @@ def test_live_needs_atps_fresh_state_for_his_organisation_his_live_file_and_the_
     _, me, settings, store, _, runner, _ = _runner(tmp_path, "rs4c-live@example.com")
     tenant = me["tenant_id"]
     dep_id = _saved_rules(tenant, me["id"], mode="LIVE")
-    first = _run(runner.run_cycle(now=NOW))                               # ATP: LIVE closed (the switch is off)
+    first = _run(runner.run_cycle(now=NOW))                               # AiAlgoDesk: LIVE closed (the switch is off)
     assert first.entries_placed == 0 and not _run(store.all(TradeRecord))
     dep = next(d for d in _run(store.all(StrategyDeploymentRecord)) if d.id == dep_id)
     assert dep.last_error == runner_link.STATE_CLOSED.format(reason=live_switch.LIVE_OFF.rstrip(". "))
@@ -169,7 +169,7 @@ def test_live_needs_atps_fresh_state_for_his_organisation_his_live_file_and_the_
     atp_live.add(tenant)                                                  # the owner opens LIVE for his organisation
     t2 = NOW + timedelta(seconds=61)
     _run(runner.run_cycle(now=t2))
-    assert runner._atp_live_refusal(t2, tenant) is None                   # ATP's side: open, fresh
+    assert runner._atp_live_refusal(t2, tenant) is None                   # AiAlgoDesk's side: open, fresh
     assert runtime_mode.live_open() == frozenset({tenant}) and not phase0_lock.locked(tenant)
     assert phase0_lock.locked(tenant + 1) and phase0_lock.locked(None)     # another organisation / unknown: locked
 
@@ -185,7 +185,7 @@ def test_live_needs_atps_fresh_state_for_his_organisation_his_live_file_and_the_
     assert runner._atp_live_refusal(stale, tenant) == runner_link.STATE_STALE.format(minutes=settings.link_grace_minutes)
     assert runtime_mode.live_open() == frozenset() and phase0_lock.locked(tenant)
     assert phase0_lock.ENTRY_REASON in _run(blocks("LIVE")) and phase0_lock.ENTRY_REASON not in _run(blocks("PAPER"))
-    assert runner._atp_live_refusal(t2, tenant + 1).startswith("LIVE is not open for your organisation in ATP")
+    assert runner._atp_live_refusal(t2, tenant + 1).startswith("LIVE is not open for your organisation in AiAlgoDesk")
 
 
 def test_a_restart_starts_with_live_closed_until_atp_answers(tmp_path):
@@ -195,7 +195,7 @@ def test_a_restart_starts_with_live_closed_until_atp_answers(tmp_path):
 
 
 def test_exits_never_read_atps_state(tmp_path, atp_live):
-    """A PAPER position's own stop closes it while ATP's LIVE state is closed and stale (ADR-0004)."""
+    """A PAPER position's own stop closes it while AiAlgoDesk's LIVE state is closed and stale (ADR-0004)."""
     _, me, settings, store, _, runner, feed = _runner(tmp_path, "rs4c-exit@example.com")
     _saved_rules(me["tenant_id"], me["id"])
     assert _run(runner.run_cycle(now=NOW)).entries_placed == 1

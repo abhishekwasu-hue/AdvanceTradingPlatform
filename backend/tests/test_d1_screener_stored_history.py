@@ -1,6 +1,6 @@
 """Day-one fix 2 (README row 19): Find setups before the day's broker login (app/screener/stored_history.py).
 
-A Daily (or coarser) screen with no usable broker session runs on ATP's stored end-of-day history when the flag
+A Daily (or coarser) screen with no usable broker session runs on AiAlgoDesk's stored end-of-day history when the flag
 `backtest_stored_history` is on; intraday screens, other exchanges and the flag off keep the broker path's 409 exactly.
 Equal bars give equal matches (the stored frame is the broker's Daily frame). Fake lake data only, no network.
 """

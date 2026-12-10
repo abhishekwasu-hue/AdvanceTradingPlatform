@@ -48,7 +48,7 @@ export default function CopilotDraftV2({ draft, onSaved, onDiscard, save = api.c
       setProblem(e instanceof ApiError && (e.status === 402 || e.status === 403)
         ? "Your plan or your role cannot save another strategy. Remove one you no longer use, or ask your organisation's owner."
         : e instanceof ApiError && e.status === 400
-          ? "ATP could not use one of the values. Check them and try again."
+          ? "AiAlgoDesk could not use one of the values. Check them and try again."
           : "The strategy could not be saved just now. Try again in a moment.");
     } finally {
       setBusy(false);

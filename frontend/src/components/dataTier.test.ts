@@ -8,7 +8,7 @@ const live: DataTierBadgeInfo = {
 };
 const eod: DataTierBadgeInfo = {
   tier: "C", label: "EOD · 2026-10-09", source: "eod", broker: null, display_name: null, as_of: null, eod_date: "2026-10-09",
-  stale: false, stale_reason: null, alerts_suppressed: false, reason: "Zerodha is execution-only in ATP.",
+  stale: false, stale_reason: null, alerts_suppressed: false, reason: "Zerodha is execution-only in AiAlgoDesk.",
 };
 
 describe("data-tier badge helpers (BT1)", () => {

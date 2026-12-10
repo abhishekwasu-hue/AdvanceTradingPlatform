@@ -1,6 +1,6 @@
 """N1 X1: the gate's reason codes, ported from Trade `bots_common/level_gate_bot.py` (`STATUS`, `ARMED_WHY`, `status_of`)
 at the pinned revision - the codes the Trade bots write on their signal log ("SKIPPED_GATE_*"), here on the scan Then
-template's status and the intent's evidence. Pure; `GATE_CONFIRMED` is ATP's code for a live entry (Trade enters there)."""
+template's status and the intent's evidence. Pure; `GATE_CONFIRMED` is AiAlgoDesk's code for a live entry (Trade enters there)."""
 from typing import Any, Dict, Mapping
 
 from app.price_action.level_gate import gate as LR

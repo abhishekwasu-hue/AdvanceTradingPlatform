@@ -1,4 +1,4 @@
-"""M68 TS-6 (owner order M68): the one-time notice "ATP no longer pre-sets trading values — review your Trade settings"
+"""M68 TS-6 (owner order M68): the one-time notice "AiAlgoDesk no longer pre-sets trading values — review your Trade settings"
 (app/me/notices.py `no_presets_review`). Due once for an EXISTING user - one whose data holds a value from before
 M68: a PAPER account an earlier release made (its capital stored, not marked as his own choice - the M68 PR-7 migration's
 mark) or a value he saved in the older "My trading defaults" store. Never for a new user. Behind `ui_v2`. Dismissing it,
@@ -11,7 +11,7 @@ from tests.test_auth_api import _session_factory, client
 from tests.test_z5_p1d_risk_by_default import _flag, _run, _tenant_t
 
 ID = "no_presets_review"
-TEXT = "ATP no longer pre-sets trading values — review your Trade settings"
+TEXT = "AiAlgoDesk no longer pre-sets trading values — review your Trade settings"
 NOTICE = {"id": ID, "text": TEXT, "link": "/settings/trade-settings", "label": "Open Trade settings"}
 
 
@@ -43,7 +43,7 @@ def _mine(t: dict) -> list:
 
 def test_an_existing_paper_account_gets_the_notice_once_until_dismissed():
     t = _org("old")
-    _account(t, 1_000_000.0, saved=False)                      # made by an earlier release with ATP's start capital
+    _account(t, 1_000_000.0, saved=False)                      # made by an earlier release with AiAlgoDesk's start capital
     assert _mine(t) == [NOTICE]
     assert notices.TEXT[notices.NO_PRESETS_REVIEW] == TEXT
     assert _mine(t) == _mine(t)                                  # reading does not mark it

@@ -26,7 +26,7 @@ function words(t: Pick<StrategyTemplate, "timeframes">, value: string): string {
  * The timeframe a template test runs on, and what to tell the trader about it.
  * - `chosen`: the trader's own pick on the page (wins when the template offers it);
  * - `linked`: the timeframe from the address (an idea's, or his pick on a template card);
- * - `storedOnly`: no broker prices today, so only ATP's stored Daily history can be read.
+ * - `storedOnly`: no broker prices today, so only AiAlgoDesk's stored Daily history can be read.
  * DEF-0 (owner: "trader select karel"): with neither, nothing is picked for him - the value stays "" and the note asks.
  * Without broker prices an intraday idea is tested on Daily when the template offers Daily, and the note says so.
  */
@@ -36,7 +36,7 @@ export function templateTimeframeFor(t: Pick<StrategyTemplate, "timeframes">,
   const hasDaily = offered(DAILY);
   if (offered(o.chosen)) {
     if (o.storedOnly && o.chosen !== DAILY) {
-      return { value: o.chosen, note: `${words(t, o.chosen)} need prices from your broker: log in on the Broker page, or pick Daily to test on ATP's stored history.` };
+      return { value: o.chosen, note: `${words(t, o.chosen)} need prices from your broker: log in on the Broker page, or pick Daily to test on AiAlgoDesk's stored history.` };
     }
     return { value: o.chosen, note: null };
   }

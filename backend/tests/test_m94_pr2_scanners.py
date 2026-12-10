@@ -211,7 +211,7 @@ def test_circuit_watch_is_refused_where_bars_are_read_back_in_time():
 
 def test_reference_values_carry_over_and_other_market_units_are_not_set():
     """M94-Q2 / Q3: the study's unit-free values are reference values; share counts, rupee amounts and prices are Not set;
-    a value the study gives no number for is the ATP default (the breakout parameters') or Not set."""
+    a value the study gives no number for is the AiAlgoDesk default (the breakout parameters') or Not set."""
     def by(sc):
         return {p.name: p for p in sc.params}
     s1, s2, s10, s12 = by(itd.S1), by(itd.S2), by(itd.S10), by(itd.S12)
@@ -224,7 +224,7 @@ def test_reference_values_carry_over_and_other_market_units_are_not_set():
     assert [s12[n].value for n in ("sma_a", "sma_b", "ema_a", "ema_b")] == [50, 200, 9, 20]
     for sc in itd.SCANNERS:
         for p in sc.params:
-            assert p.as_dict()["note"] == ("Not set" if p.value is None else itd.REF_LABEL if p.ref else "ATP default")
+            assert p.as_dict()["note"] == ("Not set" if p.value is None else itd.REF_LABEL if p.ref else "AiAlgoDesk default")
 
 
 def test_a_zero_volume_setting_means_no_volume_condition():
@@ -315,7 +315,7 @@ def test_no_advice_words_book_names_or_tickers():
         for text in (sc.name, sc.definition, *(p.doc for p in sc.params)):
             assert tx.advice_words(text) == [], (sc.id, text)
             assert not re.search(r"\b(stop|target|buy|sell)", text, re.IGNORECASE), (sc.id, text)
-            assert text.isascii() and not re.search(r"\b[A-Z]{3,}\b(?<!ATR)(?<!RSI)(?<!VWAP)(?<!ATP)(?<!NSE)", text), (sc.id, text)
+            assert text.isascii() and not re.search(r"\b[A-Z]{3,}\b(?<!ATR)(?<!RSI)(?<!VWAP)(?<!AiAlgoDesk)(?<!NSE)", text), (sc.id, text)
 
 
 def test_the_resolved_texts_validate_with_his_values():

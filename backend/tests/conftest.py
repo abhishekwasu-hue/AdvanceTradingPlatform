@@ -116,7 +116,7 @@ def _no_instrument_master_download(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _saved_order_defaults(request):
-    """M68 PR-1: ATP pre-chooses no holding, product, order type, band or trigger - each comes from the user's own Trade
+    """M68 PR-1: AiAlgoDesk pre-chooses no holding, product, order type, band or trigger - each comes from the user's own Trade
     settings > Order defaults (app/execution/order_defaults.py). The tests written before M68 run as a user who SAVED
     Intraday / MIS / Market / 0.5 % / touch / the option's own price there (the values they were written against); a value
     he really saved still wins. Tests of the M68 behaviour itself (Not set => ask / skip) carry the marker
@@ -141,7 +141,7 @@ def _saved_order_defaults(request):
 
 @pytest.fixture(autouse=True)
 def _saved_exit_settings(request):
-    """M68 PR-3 (D1): ATP squares off nothing, has no entry cut-off and no incomplete-order timer of its own - each comes
+    """M68 PR-3 (D1): AiAlgoDesk squares off nothing, has no entry cut-off and no incomplete-order timer of its own - each comes
     from the user's own Trade settings > Exits / Automation (app/execution/exit_settings.py). The tests written before
     M68 run as a user who SAVED the values they were written against: square-off at the venue's old time (NSE 15:15, MCX
     23:15, CDS 16:45), no new entries from the venue's old cut-off (15:00 / 23:00 / 16:30), "close the filled legs" after
@@ -183,7 +183,7 @@ def _saved_exit_settings(request):
 
 @pytest.fixture(autouse=True)
 def _saved_paper_capital(request):
-    """M68 PR-7: ATP pre-chooses no paper starting capital - a new paper account starts with the user's own Trade settings
+    """M68 PR-7: AiAlgoDesk pre-chooses no paper starting capital - a new paper account starts with the user's own Trade settings
     > Paper account > Starting capital, else Not set (app/paper/paper_settings.py). The tests written before M68 run as a
     user who SAVED the capital they were written against (the former platform start value, 10,00,000); a value he really
     saved still wins. Tests of the M68 behaviour itself carry the marker `real_paper_account` (tests/test_m68_paper_account.py)."""
@@ -203,7 +203,7 @@ def _saved_paper_capital(request):
 
 @pytest.fixture(autouse=True)
 def _saved_option_defaults(request):
-    """M68 PR-4: ATP pre-chooses no expiry, strike, distance, side, width, ratio, delta tolerance, strike window,
+    """M68 PR-4: AiAlgoDesk pre-chooses no expiry, strike, distance, side, width, ratio, delta tolerance, strike window,
     expiry-day roll or delivery warning - each comes from the user's own Trade settings > Options
     (app/instruments/option_defaults.py). The tests written before M68 run as a user who SAVED the values they were
     written against (nearest expiry, ATM, 1 strike away, bought, width 2, ratio 1:2, tolerance 0.10, 5 strikes searched,
@@ -231,7 +231,7 @@ def _saved_option_defaults(request):
 
 @pytest.fixture(autouse=True)
 def _saved_position_size(request):
-    """M68 PR-2: ATP pre-chooses no size - a new entry is sized from the order's / the bot's own size, else the user's
+    """M68 PR-2: AiAlgoDesk pre-chooses no size - a new entry is sized from the order's / the bot's own size, else the user's
     Trade settings > Position size (app/execution/position_size.py); nothing of his own and no risk per trade = nothing is
     placed. The tests written before M68 run as a user whose Position size is one lot when nothing else sizes the entry
     (the value they were written against); a size the order, the bot or he himself set still wins. Tests of the M68
@@ -254,7 +254,7 @@ def _saved_position_size(request):
 
 @pytest.fixture(autouse=True)
 def _saved_automation(request):
-    """M68 PR-6: ATP pre-chooses no entry mode, request waiting time, re-quote limit or scanner limit - each comes from the
+    """M68 PR-6: AiAlgoDesk pre-chooses no entry mode, request waiting time, re-quote limit or scanner limit - each comes from the
     user's own Trade settings > Automation (app/execution/automation.py). The tests written before M68 run as a user who
     SAVED "Placed automatically" and the operator values they were written against (read at call time, so a test that
     patches app.core.config still gets its value); a value he really saved still wins. Tests of the M68 behaviour itself
@@ -374,7 +374,7 @@ def owner_switched_live_on(monkeypatch):
         return registry.get_plan(tenant.plan).live_trading
 
     monkeypatch.setattr(limits, "_live_granted", plan_grants)
-    # B1 (owner 14 Nov): LIVE through ATP's server is for the owner's organisation only. In this posture every test
+    # B1 (owner 14 Nov): LIVE through AiAlgoDesk's server is for the owner's organisation only. In this posture every test
     # organisation counts as the owner's, so the LIVE code path stays under test; the rule itself (owner's organisation
     # only, resolved from LIVE_OWNER_USER_ID) is pinned in tests/test_b1_live_owner_only.py.
     from app.platform import phase0_lock

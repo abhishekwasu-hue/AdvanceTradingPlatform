@@ -31,7 +31,7 @@
     "id": "chart",
     "number": 2,
     "title": "Chart reader",
-    "line": "Reads a chart's structure per timeframe and its key areas from ATP's zone layers.",
+    "line": "Reads a chart's structure per timeframe and its key areas from AiAlgoDesk's zone layers.",
     "starter": "Read the NIFTY chart",
     "built": true,
     "page": null
@@ -306,7 +306,7 @@
    "starters": [],
    "concepts": [],
    "notes": [
-    "Structure reading from ATP's zone layers (the full Price Action reader is not in ATP yet)."
+    "Structure reading from AiAlgoDesk's zone layers (the full Price Action reader is not in AiAlgoDesk yet)."
    ],
    "disclaimer": "Information and education only, not advice. Every trading decision is yours.",
    "source": "rules",
@@ -1584,7 +1584,7 @@
     {
      "title": "Area",
      "lines": [
-      "The price 24,850.5 is not inside any of ATP's stored areas.",
+      "The price 24,850.5 is not inside any of AiAlgoDesk's stored areas.",
       "Nearby: the supply area 25,080 - 25,160 (fresh).",
       "Nearby: the demand area 24,520 - 24,610 (tested)."
      ]
@@ -1614,7 +1614,7 @@
     {
      "title": "How I check",
      "lines": [
-      "I compare your idea only with the chart's structure, ATP's stored areas and your own settings; I don't add rules of my own, and the decision is yours."
+      "I compare your idea only with the chart's structure, AiAlgoDesk's stored areas and your own settings; I don't add rules of my own, and the decision is yours."
      ]
     }
    ],
@@ -1723,7 +1723,7 @@
    "starters": [],
    "concepts": [],
    "notes": [
-    "Structure reading from ATP's zone layers (the full Price Action reader is not in ATP yet)."
+    "Structure reading from AiAlgoDesk's zone layers (the full Price Action reader is not in AiAlgoDesk yet)."
    ],
    "disclaimer": "Information and education only, not advice. Every trading decision is yours.",
    "source": "rules",
@@ -1770,7 +1770,7 @@
     {
      "title": "How I build it",
      "lines": [
-      "I use only ATP's own building blocks (the same ones as Build a strategy). I don't add a stop, an objective, a size or any rule you did not state: every number is your setting. Nothing is saved or started until you do it yourself."
+      "I use only AiAlgoDesk's own building blocks (the same ones as Build a strategy). I don't add a stop, an objective, a size or any rule you did not state: every number is your setting. Nothing is saved or started until you do it yourself."
      ]
     }
    ],
@@ -1794,7 +1794,7 @@
     },
     {
      "tool": "strategy_blocks",
-     "label": "ATP's strategy building blocks (the same as Build a strategy)",
+     "label": "AiAlgoDesk's strategy building blocks (the same as Build a strategy)",
      "ok": true,
      "as_of": null,
      "source": "building blocks",
@@ -1829,10 +1829,10 @@
    "job_number": 6,
    "title": "Strategy builder",
    "summary": [
-    "Your idea as a draft paper strategy, built only from ATP's own building blocks.",
+    "Your idea as a draft paper strategy, built only from AiAlgoDesk's own building blocks.",
     "Some values are still yours to decide before you can save it: they are listed below."
    ],
-   "answer": "Your idea as a draft paper strategy, built only from ATP's own building blocks.\nSome values are still yours to decide before you can save it: they are listed below.",
+   "answer": "Your idea as a draft paper strategy, built only from AiAlgoDesk's own building blocks.\nSome values are still yours to decide before you can save it: they are listed below.",
    "sections": [
     {
      "title": "Long side: all of these hold on the 15-minute chart",
@@ -1860,7 +1860,7 @@
     {
      "title": "How I build it",
      "lines": [
-      "I use only ATP's own building blocks (the same ones as Build a strategy). I don't add a stop, an objective, a size or any rule you did not state: every number is your setting. Nothing is saved or started until you do it yourself."
+      "I use only AiAlgoDesk's own building blocks (the same ones as Build a strategy). I don't add a stop, an objective, a size or any rule you did not state: every number is your setting. Nothing is saved or started until you do it yourself."
      ]
     }
    ],
@@ -1886,7 +1886,7 @@
     },
     {
      "tool": "strategy_blocks",
-     "label": "ATP's strategy building blocks (the same as Build a strategy)",
+     "label": "AiAlgoDesk's strategy building blocks (the same as Build a strategy)",
      "ok": true,
      "as_of": null,
      "source": "building blocks",
@@ -2004,10 +2004,10 @@
    "job_number": 6,
    "title": "Strategy builder",
    "summary": [
-    "Your idea as a draft paper strategy, built only from ATP's own building blocks.",
+    "Your idea as a draft paper strategy, built only from AiAlgoDesk's own building blocks.",
     "Every value comes from your words. Review it on the Trading bot page, then save it and start it on paper yourself."
    ],
-   "answer": "Your idea as a draft paper strategy, built only from ATP's own building blocks.\nEvery value comes from your words. Review it on the Trading bot page, then save it and start it on paper yourself.",
+   "answer": "Your idea as a draft paper strategy, built only from AiAlgoDesk's own building blocks.\nEvery value comes from your words. Review it on the Trading bot page, then save it and start it on paper yourself.",
    "sections": [
     {
      "title": "Long side: all of these hold on the 15-minute chart",
@@ -2033,13 +2033,13 @@
     {
      "title": "How I build it",
      "lines": [
-      "I use only ATP's own building blocks (the same ones as Build a strategy). I don't add a stop, an objective, a size or any rule you did not state: every number is your setting. Nothing is saved or started until you do it yourself."
+      "I use only AiAlgoDesk's own building blocks (the same ones as Build a strategy). I don't add a stop, an objective, a size or any rule you did not state: every number is your setting. Nothing is saved or started until you do it yourself."
      ]
     }
    ],
    "blocks": [],
    "unknowns": [
-    "I don't know how this idea did in the past: I have not tested it yet. Press \"Test it on past data\" and I will run it through ATP's backtest engine."
+    "I don't know how this idea did in the past: I have not tested it yet. Press \"Test it on past data\" and I will run it through AiAlgoDesk's backtest engine."
    ],
    "worked": [
     {
@@ -2059,7 +2059,7 @@
     },
     {
      "tool": "strategy_blocks",
-     "label": "ATP's strategy building blocks (the same as Build a strategy)",
+     "label": "AiAlgoDesk's strategy building blocks (the same as Build a strategy)",
      "ok": true,
      "as_of": null,
      "source": "building blocks",
@@ -2168,10 +2168,10 @@
    "job_number": 6,
    "title": "Strategy builder",
    "summary": [
-    "Your idea as a draft paper strategy, built only from ATP's own building blocks.",
+    "Your idea as a draft paper strategy, built only from AiAlgoDesk's own building blocks.",
     "Every value comes from your words. Review it on the Trading bot page, then save it and start it on paper yourself."
    ],
-   "answer": "Your idea as a draft paper strategy, built only from ATP's own building blocks.\nEvery value comes from your words. Review it on the Trading bot page, then save it and start it on paper yourself.",
+   "answer": "Your idea as a draft paper strategy, built only from AiAlgoDesk's own building blocks.\nEvery value comes from your words. Review it on the Trading bot page, then save it and start it on paper yourself.",
    "sections": [
     {
      "title": "Long side: all of these hold on the 15-minute chart",
@@ -2197,7 +2197,7 @@
     {
      "title": "How I build it",
      "lines": [
-      "I use only ATP's own building blocks (the same ones as Build a strategy). I don't add a stop, an objective, a size or any rule you did not state: every number is your setting. Nothing is saved or started until you do it yourself."
+      "I use only AiAlgoDesk's own building blocks (the same ones as Build a strategy). I don't add a stop, an objective, a size or any rule you did not state: every number is your setting. Nothing is saved or started until you do it yourself."
      ]
     },
     {
@@ -2214,7 +2214,7 @@
     {
      "title": "Is it enough to judge?",
      "lines": [
-      "51 trades: enough for a first reading (ATP asks for at least 30), still not proof."
+      "51 trades: enough for a first reading (AiAlgoDesk asks for at least 30), still not proof."
      ]
     },
     {
@@ -2230,7 +2230,7 @@
     {
      "title": "How I tested it",
      "lines": [
-      "I ran your draft, exactly as it is above, through ATP's own backtest engine (the same one as the Backtesting page) on the server's candles, with your risk limits applied as on paper (they can stop new trades in the test too). Nothing was saved or started."
+      "I ran your draft, exactly as it is above, through AiAlgoDesk's own backtest engine (the same one as the Backtesting page) on the server's candles, with your risk limits applied as on paper (they can stop new trades in the test too). Nothing was saved or started."
      ]
     }
    ],
@@ -2257,7 +2257,7 @@
     },
     {
      "tool": "strategy_blocks",
-     "label": "ATP's strategy building blocks (the same as Build a strategy)",
+     "label": "AiAlgoDesk's strategy building blocks (the same as Build a strategy)",
      "ok": true,
      "as_of": null,
      "source": "building blocks",
@@ -2267,7 +2267,7 @@
     },
     {
      "tool": "backtest_draft",
-     "label": "Your draft on past data (ATP's backtest engine)",
+     "label": "Your draft on past data (AiAlgoDesk's backtest engine)",
      "ok": true,
      "as_of": "2026-10-21T03:30:00+00:00",
      "source": "broker:paper",
@@ -2644,7 +2644,7 @@
    "starters": [],
    "concepts": [],
    "notes": [
-    "Structure reading from ATP's zone layers (the full Price Action reader is not in ATP yet)."
+    "Structure reading from AiAlgoDesk's zone layers (the full Price Action reader is not in AiAlgoDesk yet)."
    ],
    "disclaimer": "Information and education only, not advice. Every trading decision is yours.",
    "source": "rules",

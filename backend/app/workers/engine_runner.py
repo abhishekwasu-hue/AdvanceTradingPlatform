@@ -19,12 +19,12 @@ private engine is installed (`loader.load()` is not None; otherwise a no-op, nev
 3. The input is EN-2's `build_request` at that bar's close (`now` = the bar's END, so no bar that closes later is ever
    handed in - no look-ahead). Any data problem - a gap the adapter found, or one the engine reports - means no signal
    for that bar, and the run record says why (the gap lines in plain words, for the admin).
-4. Each signal on the read bar goes into ATP's EXISTING signals table (`signal_history`) through the existing ingest
+4. Each signal on the read bar goes into AiAlgoDesk's EXISTING signals table (`signal_history`) through the existing ingest
    path (`app.trading.persistence.persist_signal_history`). Idempotent: one dedupe row per (organisation, symbol,
    timeframe, bar END, engine model) in `runtime_counters` (its unique key), so the same bar never gives a second row,
    also after a restart or a replay.
-5. The shown text is written by ATP from the card's token ids (`app.signals.language.format_signal`, the user's own
-   surface: his symbol, the area as a price range; structure words only). It must pass `language.check`; a card ATP
+5. The shown text is written by AiAlgoDesk from the card's token ids (`app.signals.language.format_signal`, the user's own
+   surface: his symbol, the area as a price range; structure words only). It must pass `language.check`; a card AiAlgoDesk
    has no phrase for, or one that fails the check, is stored without a text line (never rewritten). No entry, stop,
    target or ratio is stored on the row. The internal references (model, entry zone, invalidation, evidence) stay in
    the dedupe row, which no user surface reads.
@@ -35,7 +35,7 @@ M71 W2-C (data budget and own store):
   never waits while holding the budget's lock (`RateBudget.acquire_spare`, as the history backfill and the chain
   recorder do) - never the exits' own `acquire()` at full priority. A data call that gets no token in time is a gap of
   this bar (retried on a later cycle), and its outcome never reaches the order circuit breaker.
-- Flag `market_store_reads` ON: the 1-minute bars come through ATP's own store (`sources.StoreRead`; the signals'
+- Flag `market_store_reads` ON: the 1-minute bars come through AiAlgoDesk's own store (`sources.StoreRead`; the signals'
   user's own rows, the newest bars through his own broker session only - M71Q-2). OFF: exactly the broker path.
 
 AMW-BOT B2a (owner 2 Dec): engine selection. The runner reads one engine per `Engine` spec: `TRADE_ENGINE` (the default
@@ -241,7 +241,7 @@ async def store_on(session: AsyncSession, tenant_id: int) -> bool:
 
 @dataclass(frozen=True)
 class Watch:
-    """One symbol the runner reads: ATP's lake key, its exchange, the broker's name of it and the name shown."""
+    """One symbol the runner reads: AiAlgoDesk's lake key, its exchange, the broker's name of it and the name shown."""
     key: str
     exchange: str = "NSE"
     broker_symbol: str | None = None
@@ -297,7 +297,7 @@ def parse_settings(tenant_id: int, raw: Any) -> RunnerSettings:
         raise SettingsProblem("a symbol is listed twice")
     tf = str(raw.get("signal_timeframe") or DEFAULTS["signal_timeframe"])
     if tf not in SIGNAL_TIMEFRAMES:
-        raise SettingsProblem(f"the signal timeframe {tf!r} is not one ATP builds")
+        raise SettingsProblem(f"the signal timeframe {tf!r} is not one AiAlgoDesk builds")
     numbers: dict[str, Any] = {}
     for name, (low, high) in LIMITS.items():
         value = raw.get(name, DEFAULTS[name])
@@ -320,7 +320,7 @@ def parse_windows(raw: Any) -> dict[str, dict[str, int]]:
     out: dict[str, dict[str, int]] = {}
     for tf, w in raw.items():
         if tf not in SIGNAL_TIMEFRAMES:
-            raise SettingsProblem(f"the data window's timeframe {tf!r} is not one ATP builds")
+            raise SettingsProblem(f"the data window's timeframe {tf!r} is not one AiAlgoDesk builds")
         if not isinstance(w, Mapping) or set(w) - {"days", "history_days"}:
             raise SettingsProblem(f"the {tf} data window takes only days and history_days")
         for name, value in w.items():
@@ -445,7 +445,7 @@ def day_log_key(tenant_id: int, timeframe: str, day: date, symbol_key: str) -> s
 
 async def _log_final(session: AsyncSession, base: Mapping[str, Any], record: Mapping[str, Any], name: str = DAY_LOG) -> None:
     """M79 W10: keep a bar's FINAL run record in its day's log (one entry per bar END, the newest wins), so the daily
-    shadow comparison can give ATP's reason for any bar of the day (the state row keeps only the last RUNS_KEPT)."""
+    shadow comparison can give AiAlgoDesk's reason for any bar of the day (the state row keeps only the last RUNS_KEPT)."""
     end = record.get("bar_end")
     if not end:
         return
@@ -532,7 +532,7 @@ async def _unlock(name: str, holder: str) -> None:
 # --- the card text -------------------------------------------------------------------------------------------------------------
 
 def card_line(signal: EngineSignal, result: EngineResult, shown: str) -> tuple[str | None, str | None]:
-    """(the text shown on the user's own signal, or None; a note for the admin when no text is shown). ATP writes the
+    """(the text shown on the user's own signal, or None; a note for the admin when no text is shown). AiAlgoDesk writes the
     words from the card's token ids; the area range is the card's own, else the band of the area the signal refers to;
     the invalidation is never part of it."""
     card = signal.card
@@ -672,7 +672,7 @@ async def _attempt(session: AsyncSession, cfg: RunnerSettings, watch: Watch, eng
         logger.warning("Signal engine read failed for %s (%s)", watch.shown, exc.__class__.__name__)
         return Outcome(FAILED, f"the engine read failed ({exc.__class__.__name__})", (), gaps, notes)
     if not isinstance(result, EngineResult) or result.interface != INTERFACE_VERSION:
-        return Outcome(FAILED, "the engine's answer does not follow ATP's engine interface", (), gaps, notes)
+        return Outcome(FAILED, "the engine's answer does not follow AiAlgoDesk's engine interface", (), gaps, notes)
     merged = F.merge_problems(result, blocking)
     if merged.data_problems:
         return Outcome(DATA_GAP, "the engine reported data problems: no signal on this bar", merged.data_problems, gaps, notes,

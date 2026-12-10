@@ -357,7 +357,7 @@ def review_trades(trades: Sequence[TradeRecord]) -> List[Any]:
 
 
 def manual_review_trades(rows: Sequence[Any]) -> List[Any]:
-    """M88: his outside-ATP entries of the week as review decisions - P&L, charges and holding time from what he
+    """M88: his outside-AiAlgoDesk entries of the week as review decisions - P&L, charges and holding time from what he
     recorded, and the risk from his own stop only (no stop: no R). They count in the totals and setups, never in the
     discipline score (no detector reads them)."""
     from app.journal import entries
@@ -399,7 +399,7 @@ async def weekly_review(session: AsyncSession, user: User, label: Optional[str] 
         history.append({"week": week, "score": past["score"]["score"], "trades": stats["trades"], "net_pnl": stats["net_pnl"],
                         "avg_r": stats["avg_r"], "win_rate": stats["win_rate"]})
     trades = review_trades(data["trades"])
-    trades += manual_review_trades(await entries.manual_in(session, user, data["start"], data["end"]))   # M88: outside ATP too
+    trades += manual_review_trades(await entries.manual_in(session, user, data["start"], data["end"]))   # M88: outside AiAlgoDesk too
     review = build_review(data["week"], trades, [(t.trade_id, t.tag) for t in live], data["score"], history, s,
                           accepted=accepted_of(trades, data["entries"]))
     review.update(start=data["start"].isoformat(), end=data["end"].isoformat())

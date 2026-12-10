@@ -15,8 +15,8 @@ The rule, per family and timeframe (Trade's, unchanged):
 `tol` = memory_atr_mult x ATR(memory_atr_period) of that timeframe's bars, bounded to [memory_tol_min_pct,
 memory_tol_max_pct] % of the price.
 
-ATP differences, all deliberate: the knobs come from ZoneSettings (Trade hard-codes them; the defaults are Trade's); the
-retire days per timeframe use ATP labels ("1h" for Trade's "60M"); `apply_memory` works on ATP zone rows (lists of dicts,
+AiAlgoDesk differences, all deliberate: the knobs come from ZoneSettings (Trade hard-codes them; the defaults are Trade's); the
+retire days per timeframe use AiAlgoDesk labels ("1h" for Trade's "60M"); `apply_memory` works on AiAlgoDesk zone rows (lists of dicts,
 `timeframe` column) and also covers classical S/R (Trade remembers only dynamic S/R); roles are by price unless the
 caller asks otherwise (Trade's NIFTY bots kept the stored role - `role_by_price=False` is kept for that parity).
 """
@@ -27,7 +27,7 @@ import pandas as pd
 from app.price_action.zones.settings import ZoneSettings
 
 SUPPORT, RESISTANCE = "SUPPORT", "RESISTANCE"
-# Families of line levels that memory applies to: zone_type prefix -> ATP families. "" = classical S/R (SUPPORT/RESISTANCE).
+# Families of line levels that memory applies to: zone_type prefix -> AiAlgoDesk families. "" = classical S/R (SUPPORT/RESISTANCE).
 DYNAMIC_PREFIX, CLASSIC_PREFIX = "DYNAMIC_SR_", ""
 
 
@@ -163,7 +163,7 @@ def existing_from_zones(rows: Optional[Iterable[Mapping[str, Any]]], timeframe: 
 def remember_dyn_sr(dyn_sr: Optional[Mapping[str, Any]], rows: Optional[Iterable[Mapping[str, Any]]], timeframe: str, df: Optional[pd.DataFrame],
                     now: Any, settings: Optional[ZoneSettings] = None, role_by_price: bool = True) -> Optional[Mapping[str, Any]]:
     """compute_dynamic_sr() output + the stored levels -> the same {"support": [...], "resistance": [...]} with memory
-    (Trade remember_dyn_sr; Trade fixes the role there, ATP takes it from the price unless role_by_price=False)."""
+    (Trade remember_dyn_sr; Trade fixes the role there, AiAlgoDesk takes it from the price unless role_by_price=False)."""
     if df is None or not len(df):
         return dyn_sr
     fresh = [{"level": z["level"], "touches": z["touches"], "role": role}

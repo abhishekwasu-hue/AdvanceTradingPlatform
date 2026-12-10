@@ -1,5 +1,5 @@
 """AN-1 (owner 5 Nov, "Default yes, but 1. Give Both options as it is"): Analyze a chart from a symbol and timeframe
-picked by search, with no picture - ATP draws its own plain candle chart of the stored candles and both modes run on it
+picked by search, with no picture - AiAlgoDesk draws its own plain candle chart of the stored candles and both modes run on it
 (AI only reads that picture; Advanced analysis reads the candles). Reuses the hybrid tests' lake and fakes."""
 from __future__ import annotations
 

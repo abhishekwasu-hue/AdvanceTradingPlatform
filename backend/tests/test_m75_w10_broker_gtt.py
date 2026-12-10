@@ -2,9 +2,9 @@
 on a fake broker (the PR plan's W-10 row: create / cancel / fill / reject; the kill switch cancels first; the Phase 0
 lock refuses the create).
 
-Also proven: ATP's engine stays the default (flag off, his setting Not set, "ask me first", a time window, a plan on the
+Also proven: AiAlgoDesk's engine stays the default (flag off, his setting Not set, "ask me first", a time window, a plan on the
 underlying, and - until the LIVE manual path records a fill with its exits - every plan); a plan waiting at the broker
-is never fired by ATP's engine as well (one path, once); a GTT the broker ends returns the plan to ATP's engine; pause /
+is never fired by AiAlgoDesk's engine as well (one path, once); a GTT the broker ends returns the plan to AiAlgoDesk's engine; pause /
 cancel take the GTT down; a broker GTT is a new entry at the order chokepoint (the wrapper refuses it under the lock).
 """
 import asyncio
@@ -141,14 +141,14 @@ def _reasons(plan_id):
     return _run(go())
 
 
-# --- ATP's engine stays the default --------------------------------------------------------------------------------------
+# --- AiAlgoDesk's engine stays the default --------------------------------------------------------------------------------------
 
 def test_atp_engine_is_the_default_and_each_reason_is_named(setup, monkeypatch):
     t, expiry, strike, symbol = setup
     plan = _create(t, _body(expiry, strike))
     reasons = _reasons(plan["id"])
     assert any("not switched on" in r for r in reasons)                       # the flag
-    assert any("keep simple price plans in ATP" in r for r in reasons)       # his setting Not set = ATP
+    assert any("keep simple price plans in AiAlgoDesk" in r for r in reasons)       # his setting Not set = AiAlgoDesk
     assert any("watches NIFTY 50" in r for r in reasons)                     # a plan on the underlying (M75Q-8)
     assert any("cannot be recorded" in r for r in reasons)                   # no fill recording until TT-1 (M75Q-9)
     ready = _ready(t, expiry, strike, symbol, monkeypatch)
@@ -180,7 +180,7 @@ def test_create_once_then_the_broker_fill_ends_the_plan_without_a_second_order(s
     assert g.symbol == symbol and g.trigger_price == 110.0 and g.order.intent == "ENTRY" and g.order.client_ref == f"plan-{plan['id']}-0"
     row = _plan(plan["id"])
     assert row.status == "ARMED" and broker_gtt.gtts(row)[0]["status"] == "ACTIVE" and row.note == "Waiting at your broker as a GTT."
-    # the price crosses his level: the broker watches it; ATP's engine does not fire it as well
+    # the price crosses his level: the broker watches it; AiAlgoDesk's engine does not fire it as well
     _pass(t["tenant_id"], {SPOT[0]: 24650.0, symbol: 120.0})
     assert _plan(plan["id"]).status == "ARMED" and _orders(t["user_id"], plan["id"]) == [] and len(broker.calls) == 1
     broker.fire("G1")
@@ -189,7 +189,7 @@ def test_create_once_then_the_broker_fill_ends_the_plan_without_a_second_order(s
     assert report["triggered"] == 1 and row.status == "DONE"
     r = json.loads(row.results_json)["0"]
     assert r["broker_order_id"] == "B1" and r["average_price"] == 101.5 and r["settled"] is True and r["gtt"]["status"] == "TRIGGERED"
-    assert _orders(t["user_id"], plan["id"]) == []                         # ATP placed nothing: the broker's order only
+    assert _orders(t["user_id"], plan["id"]) == []                         # AiAlgoDesk placed nothing: the broker's order only
     _pass(t["tenant_id"], {SPOT[0]: 24650.0, symbol: 120.0})
     assert [c[0] for c in broker.calls] == ["place"]                         # no second GTT after a restart / pass
 
@@ -200,10 +200,10 @@ def test_a_rejected_gtt_leaves_the_plan_in_atps_engine(setup, broker, monkeypatc
     plan = _ready(t, expiry, strike, symbol, monkeypatch)
     _pass(t["tenant_id"], {SPOT[0]: 24650.0, symbol: 100.0})
     row = _plan(plan["id"])
-    assert row.status == "ARMED" and broker_gtt.gtts(row)[0]["status"] == "REJECTED" and "ATP's trigger engine" in row.note
+    assert row.status == "ARMED" and broker_gtt.gtts(row)[0]["status"] == "REJECTED" and "AiAlgoDesk's trigger engine" in row.note
     _pass(t["tenant_id"], {SPOT[0]: 24650.0, symbol: 100.0})
     assert len(broker.calls) == 1                                            # refused once: not asked again each pass
-    report = _pass(t["tenant_id"], {SPOT[0]: 24650.0, symbol: 111.0})       # ATP's engine reads his level and fires
+    report = _pass(t["tenant_id"], {SPOT[0]: 24650.0, symbol: 111.0})       # AiAlgoDesk's engine reads his level and fires
     assert report["triggered"] == 1 and len(_orders(t["user_id"], plan["id"])) == 1
 
 
@@ -214,7 +214,7 @@ def test_a_gtt_the_broker_ended_returns_the_plan_to_atps_engine(setup, broker, m
     broker.gtts["G1"]["status"] = "EXPIRED"
     _pass(t["tenant_id"], {SPOT[0]: 24650.0, symbol: 100.0})
     row = _plan(plan["id"])
-    assert row.status == "ARMED" and "ATP's trigger engine again" in row.note and broker_gtt.active(row) == {}
+    assert row.status == "ARMED" and "AiAlgoDesk's trigger engine again" in row.note and broker_gtt.active(row) == {}
 
 
 # --- the chokepoints: Phase 0 lock and the kill switch --------------------------------------------------------------------
@@ -224,7 +224,7 @@ def test_the_phase0_lock_refuses_the_create(setup, broker, monkeypatch):
     plan = _ready(t, expiry, strike, symbol, monkeypatch)
     set_live(False)                        # LIVE-1: the lock follows live_trading
     _pass(t["tenant_id"], {SPOT[0]: 24650.0, symbol: 100.0})
-    assert broker.calls == [] and "waits in ATP's trigger engine" in _plan(plan["id"]).note
+    assert broker.calls == [] and "waits in AiAlgoDesk's trigger engine" in _plan(plan["id"]).note
     # the wrapper refuses it as well (a GTT's order is always a new entry)
     phase0_lock.remember(True, ())
     try:
@@ -334,13 +334,13 @@ def test_a_triggered_plan_with_only_an_ended_gtt_is_fired_by_atps_engine_after_a
     t, expiry, strike, symbol = setup
     broker.reject = True
     plan = _ready(t, expiry, strike, symbol, monkeypatch)
-    _pass(t["tenant_id"], {SPOT[0]: 24650.0, symbol: 100.0})                 # refused at the broker: ATP's engine watches
+    _pass(t["tenant_id"], {SPOT[0]: 24650.0, symbol: 100.0})                 # refused at the broker: AiAlgoDesk's engine watches
 
     async def triggered_then_restart():
         from sqlalchemy import update
-        async with _session_factory() as session:                            # ATP's engine moved it, then the worker stopped
+        async with _session_factory() as session:                            # AiAlgoDesk's engine moved it, then the worker stopped
             await session.execute(update(TriggerPlanRecord).where(TriggerPlanRecord.id == plan["id"]).values(status="TRIGGERED"))
             await session.commit()
     _run(triggered_then_restart())
     _pass(t["tenant_id"], {SPOT[0]: 24650.0, symbol: 111.0})
-    assert _plan(plan["id"]).status == "DONE" and len(_orders(t["user_id"], plan["id"])) == 1   # placed once, by ATP
+    assert _plan(plan["id"]).status == "DONE" and len(_orders(t["user_id"], plan["id"])) == 1   # placed once, by AiAlgoDesk

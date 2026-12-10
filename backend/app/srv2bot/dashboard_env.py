@@ -1,10 +1,10 @@
 """Owner 24 Nov ("he sarv info dashbord warun set keli aahech"): the 15M SRv2 bot's Telegram ✅ cards and its Vision take what the
-owner set in ATP's dashboard, so nothing has to be typed into the server's .env:
+owner set in AiAlgoDesk's dashboard, so nothing has to be typed into the server's .env:
 
 * Telegram: the organisation's own Telegram bot (Settings > Alerts, its token) and the owner's chat linked to it - the chat that
-  gets the cards and the only one whose ✅ counts. ATP only SENDS with that bot (it never reads its updates), so the bot's
+  gets the cards and the only one whose ✅ counts. AiAlgoDesk only SENDS with that bot (it never reads its updates), so the bot's
   Telegram service may read the taps. A chat linked only through the platform bot ("Connect Telegram") cannot carry buttons:
-  the platform bot's updates go to ATP's webhook.
+  the platform bot's updates go to AiAlgoDesk's webhook.
 * The buttons' signing secret: made by this worker process (Trade's own service drops the cards still pending at a restart).
 * Vision: the owner's own Anthropic key in Settings > AI and the model he picked there.
 

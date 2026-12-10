@@ -271,7 +271,7 @@ describe("8b-g: the position now vs with the change he built", () => {
       { label: "Max loss", values: ["₹4,875.00", "₹2,812.50"] },
       { label: "Breakevens", values: ["24,935", "25,037.5"] },
       { label: "Net premium", values: ["₹2,625.00 received", "₹3,375.00 paid"] },
-      { label: "Margin", values: ["₹4,875.00", "–"], sub: "ATP's estimate, not your broker's number" },
+      { label: "Margin", values: ["₹4,875.00", "–"], sub: "AiAlgoDesk's estimate, not your broker's number" },
       { label: "Booked now by closing", values: ["–", "₹562.50"] },
     ]);
     const html = text(renderToStaticMarkup(<CompareView columns={columns} underlying="NIFTY" spot={24850} testId="t" />));

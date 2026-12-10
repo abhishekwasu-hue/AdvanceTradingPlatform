@@ -12,10 +12,10 @@ site). A plan or channel with no row is "not stated" - the caller keeps the user
 
 What is NOT modelled, on purpose:
 * Kotak Neo Bracket Order square-off leg charges: the current official SDK (kotakneoapi 3.0.9, 15 Oct 2026) says Bracket
-  and Cover orders are no longer supported and accepts only CNC / MIS / NRML / MTF, so ATP never places a BO there.
-* Kotak Neo Trade Free plan app / web orders (not API): ATP places API orders only.
+  and Cover orders are no longer supported and accepts only CNC / MIS / NRML / MTF, so AiAlgoDesk never places a BO there.
+* Kotak Neo Trade Free plan app / web orders (not API): AiAlgoDesk places API orders only.
 * Groww's auto square-off charge for an open intraday position (Rs 50 per position, Groww pricing page, search extract):
-  ATP's own positions are closed by the user's settings; it is not an order brokerage.
+  AiAlgoDesk's own positions are closed by the user's settings; it is not an order brokerage.
 
 Part 1B (Groww): a row may also be a percentage of the order value with a cap and a minimum (Groww's stock brokerage),
 and may apply to some cost segments only (`segments`, the names of app/execution/india_costs.py: EQUITY_INTRADAY,
@@ -40,7 +40,7 @@ class BrokerageRow:
     since: dt.date               # the date the broker says the rate applies from
     per_order: float             # rupees per executed order
     source: str                  # URL of the broker's own page
-    read_on: dt.date             # when ATP read it
+    read_on: dt.date             # when AiAlgoDesk read it
     verified: bool               # True: read on the broker's page; False: a search extract of that page only
     note: str = ""
     segments: Tuple[str, ...] = ()           # india_costs segments this row applies to; () = every segment

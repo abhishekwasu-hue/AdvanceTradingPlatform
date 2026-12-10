@@ -16,7 +16,7 @@ import { openListPicker, screenerTool } from "./screenerTools";
  *   3 Find setups: NIFTY 50, a ready gallery scan in one tap, its matches
  *   4 Copilot: a "Find setups" question, the answer lists the tools it used
  *   5 Ideas: an idea with "Try as a scan" and "Adopt as a paper strategy"; the adopt link opens the Trading bot form
- *   6 The next morning before his broker login: Find setups shows the login gate; Test a strategy runs on ATP's stored
+ *   6 The next morning before his broker login: Find setups shows the login gate; Test a strategy runs on AiAlgoDesk's stored
  *     Daily history (the "Prices from ..." line)
  *   7 Adopt the idea's template as a PAPER bot whose every entry waits for his Approve (his trading default)
  *   8 Logged in again: Signals' day-one card - pick, see every setting, adopt on paper, his watch per symbol
@@ -50,8 +50,8 @@ const taxonomy = JSON.parse(readFileSync(new URL("../src/screener/taxonomySample
 const FIFTY = [...(/NIFTY50_FALLBACK: readonly string\[\] = \[([\s\S]*?)\];/.exec(
   readFileSync(new URL("../src/screener/universe.ts", import.meta.url), "utf8"))?.[1] ?? "").matchAll(/"([^"]+)"/g)].map((m) => m[1]);
 const QUESTION = "Find stocks in a daily uptrend near a demand zone";
-const STORED_LINE = "Prices from ATP's stored end-of-day history (NSE's daily files), 23 Oct 2025 to 22 Oct 2026.";
-const STORED_NOTE = /Daily backtests use ATP's stored end-of-day history\. Intraday backtests need (your broker|today's login)\./;
+const STORED_LINE = "Prices from AiAlgoDesk's stored end-of-day history (NSE's daily files), 23 Oct 2025 to 22 Oct 2026.";
+const STORED_NOTE = /Daily backtests use AiAlgoDesk's stored end-of-day history\. Intraday backtests need (your broker|today's login)\./;
 
 // --- the system lists (names only) --------------------------------------------------------------------------------
 const named = (symbols: string[], exchange = "NSE") => symbols.map((symbol) => ({ symbol, exchange, name: symbol }));
@@ -291,7 +291,7 @@ async function mockWorld(page: Page): Promise<World> {
     world.posts.push({ url: "/backtest/bars", body: b });
     const candles = walk(250);
     return route.fulfill({ json: { symbol: b.symbol, timeframe: b.timeframe, source: "lake:daily", kind: "stored",
-      words: "ATP's stored end-of-day history (NSE's daily files)", from_day: "23 Oct 2025", to_day: "22 Oct 2026", bars: candles.length,
+      words: "AiAlgoDesk's stored end-of-day history (NSE's daily files)", from_day: "23 Oct 2025", to_day: "22 Oct 2026", bars: candles.length,
       line: STORED_LINE, candles } });
   });
   await page.route(api("/backtest$"), (route) => {

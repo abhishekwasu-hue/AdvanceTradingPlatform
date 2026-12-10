@@ -57,7 +57,7 @@ export interface ScreenLines { margin?: RiskLine | null; event?: RiskLine | null
 
 const warnText = (l: RiskLine | null | undefined) => (l && l.tone === "warn" ? l.text : null);
 
-/** His own liquidity limits only (amendment 1, M76Q-3 default): a line when a leg is outside them; never ATP's comparison. */
+/** His own liquidity limits only (amendment 1, M76Q-3 default): a line when a leg is outside them; never AiAlgoDesk's comparison. */
 export function liquidityCheck(items: readonly LegLiquidity[], limits: LiquidityLimits | null): CheckLine | null {
   const own = limits && limits.on && (limits.max_spread_pct !== null || limits.min_oi !== null) ? limits : null;
   if (!own || !items.length) return null;

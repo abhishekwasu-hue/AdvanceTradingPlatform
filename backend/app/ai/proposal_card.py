@@ -6,8 +6,8 @@
 * `ticket` - only with the `broker_app_links` flag on (off by default) and only for an EXIT_POSITION whose position is
   still open: the instrument, the closing side and the quantity, plus the broker the position belongs to. The browser
   turns it into a "Trade in your broker app" link (frontend/src/proposals/brokerLinks.ts) for brokers whose link
-  format is documented in docs/BROKER_DATA_TERMS.md; the user confirms the order in the broker's own app. ATP sends
-  nothing to any broker API here (Phase 0: no order from ATP through a broker API).
+  format is documented in docs/BROKER_DATA_TERMS.md; the user confirms the order in the broker's own app. AiAlgoDesk sends
+  nothing to any broker API here (Phase 0: no order from AiAlgoDesk through a broker API).
 
 * `risk_check` - Z5 / P1-d, only with the `risk_by_default` flag on, only for a waiting ENTRY proposal and only for its
   owner (whose PAPER account the approved order goes to; others see none): what the owner's risk by default makes of it (`app/paper/ticket.py::assess`) - the quantity their cap allows at the
@@ -70,7 +70,7 @@ async def _broker_of(session: AsyncSession, tenant_id: int, trade: TradeRecord, 
 async def broker_app_info(session: AsyncSession, user: User) -> dict:
     """Route 3 (BIZ-1 B2-B4): what the browser needs to show "Trade in your broker app" on the ticket, the basket,
     Reverse, signal cards, scan matches and paper-bot signals - whether the flag is on, the organisation's broker (a name,
-    never a secret) and, for Zerodha only, the public Kite Publisher key. Reads only; ATP sends nothing to any broker."""
+    never a secret) and, for Zerodha only, the public Kite Publisher key. Reads only; AiAlgoDesk sends nothing to any broker."""
     if not await flag_enabled(session, FLAG, user.tenant_id):
         return {"on": False, "broker": None, "publisher_api_key": None}
     broker = (await _tenant_broker(session, user.tenant_id) or "").lower() or None

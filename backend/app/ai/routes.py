@@ -148,7 +148,7 @@ class AcknowledgementBody(BaseModel):
 ENGLISH_ONLY = [{"code": "en", "label": "English"}]
 
 
-# The language the AI answers in: English, always (the owner's ruling - ATP is English only; only the strategy interview
+# The language the AI answers in: English, always (the owner's ruling - AiAlgoDesk is English only; only the strategy interview
 # is trilingual, on its own screen). There is no per-user choice any more (EO-4: the `ai_language` column of `users` was
 # dropped); a `language` a client still sends ("mr") is accepted and ignored.
 AI_LANGUAGE = "en"
@@ -166,7 +166,7 @@ def _preferences() -> dict:
 
 @router.get("/preferences")
 async def get_preferences(user: User = Depends(get_current_user)) -> dict:
-    """The user's AI preferences. ATP is English only: the AI answers in English (no per-user choice is stored)."""
+    """The user's AI preferences. AiAlgoDesk is English only: the AI answers in English (no per-user choice is stored)."""
     return _preferences()
 
 

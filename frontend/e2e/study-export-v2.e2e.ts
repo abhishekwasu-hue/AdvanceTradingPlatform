@@ -17,7 +17,7 @@ const CONNECTED = [{ broker_name: "upstox", account_label: "primary", token_stat
   needs_login: false, oauth_supported: true, oauth_callback_url: null, login_url_supported: false, code_param: null }];
 const STUDY = { id: 7, title: "Bank look", symbol: "NIFTY 50", exchange: "NSE", instrument_kind: "Index", timeframes: ["1d", "15m"],
   sections: ["cover", "charts", "structure", "areas", "notes"], created_at: "2026-10-19T05:20:00+00:00", fingerprint: "abc123abc123",
-  size_bytes: 120000, reading_source: "ATP structure readers" };
+  size_bytes: 120000, reading_source: "AiAlgoDesk structure readers" };
 
 interface Seen { saves: unknown[]; files: string[]; deletes: number[] }
 

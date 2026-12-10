@@ -1,6 +1,6 @@
 """Master Order 4 slice 1 (docs/owner-orders/ATP_SESSION_GROWTH_MASTER.md part 1): the daily rhythm.
 
-Four short digests built from the user's OWN data and the market data ATP already holds, never from sample data:
+Four short digests built from the user's OWN data and the market data AiAlgoDesk already holds, never from sample data:
 
 * `pre_market`  - before the open: the market mood (global cues, India VIX, FII / DII when a source is set), today's
                   events, the structure of NIFTY 50 and NIFTY BANK in words, setups from the user's own strategies and

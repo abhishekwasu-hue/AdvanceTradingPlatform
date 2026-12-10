@@ -33,7 +33,7 @@ export function sheetTitle(e: JournalEntryFull): string {
 
 function manualChip(e: JournalEntryFull): string {
   if (e.origin === "BROKER") return "From your broker";
-  return e.imported ? "Imported" : "Outside ATP";
+  return e.imported ? "Imported" : "Outside AiAlgoDesk";
 }
 
 /** P2-8 J1-3: the structure as one entry - combined P&L, what the entry took in or paid, max loss planned vs taken. */

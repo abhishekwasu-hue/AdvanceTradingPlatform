@@ -1,6 +1,6 @@
 """Builds `evals/sets/copilot_tools.json`: the recorded tool results the Copilot chat evals run on (no network, no model).
 
-Every value is synthetic and hand-made (no broker, vendor or Trade data): a made-up option chain is passed through ATP's
+Every value is synthetic and hand-made (no broker, vendor or Trade data): a made-up option chain is passed through AiAlgoDesk's
 real option chain analyses (app/option_chain/analyses.py) and the summaries of app/ai/tools/copilot.py, made-up open
 trades through `copilot_trades.group_rows`, and a made-up journal week through the discipline engine's own score and
 review (app/journal/score.py, review.py), so the shapes are exactly what the tools return. Regenerate after a change to those shapes, then pin the new sha256 in
@@ -117,7 +117,7 @@ def _weekly_review() -> Dict[str, Any]:
     return json.loads(json.dumps(data, default=str))
 
 
-# CP6-2: the draft test's recorded results come from ATP's real backtest engine (app/ai/draft_backtest.py) on made-up,
+# CP6-2: the draft test's recorded results come from AiAlgoDesk's real backtest engine (app/ai/draft_backtest.py) on made-up,
 # deterministic candles: a wave the draft's averages follow (enough trades) and a choppy one (too few trades).
 DRAFT_IDEA = ("on the 15-minute chart, go long when the 20 EMA crosses above the 50 EMA, go short when the 20 EMA crosses below the 50 EMA. "
               "Stop 1.5 x ATR 14, objective 2R.")

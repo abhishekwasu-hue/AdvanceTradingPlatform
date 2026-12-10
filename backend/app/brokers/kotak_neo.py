@@ -8,7 +8,7 @@ Login (TOTP, once a day): the consumer key from the NEO app (More -> Trade API -
 `Authorization` header of every call. `POST <login host>/login/1.0/tradeApiLogin` with the registered mobile number, the
 UCC and the current six-digit TOTP gives a view token and a session id; `POST /login/1.0/tradeApiValidate` with the MPIN
 (headers `sid` + `Auth` = the view token) gives the trade token, the trade session id and the account's own base URL.
-Every later call goes to that base URL with `Auth` (trade token) + `Sid` (trade session id). ATP keeps those three in
+Every later call goes to that base URL with `Auth` (trade token) + `Sid` (trade session id). AiAlgoDesk keeps those three in
 the encrypted credential row as one session string (`encode_session`), never logged, never returned.
 
 No per-broker gate (BRK-1, owner 2 Nov 2026: TM-5 / TM-6 withdrawn): orders and market data go through this adapter
@@ -22,7 +22,7 @@ CNC / MIS / NRML / MTF).
 
 Symbols: the platform speaks plain trading symbols. Kotak names cash equities `RELIANCE-EQ`, and every quote needs the
 instrument token (`pSymbol`) from the day's scrip master (CSV files listed by `script-details/1.0/masterscrip/file-paths`).
-F&O contracts map to ATP's instrument master by attributes (app/brokers/contract_symbols.py): the adapter reports each
+F&O contracts map to AiAlgoDesk's instrument master by attributes (app/brokers/contract_symbols.py): the adapter reports each
 contract's underlying (`pSymbolName`), expiry, strike and right.
 """
 from __future__ import annotations
@@ -260,7 +260,7 @@ class KotakNeoBroker(BrokerInterface):
     display_name = DISPLAY_NAME
     # TM-3: no MARKET or SL-M orders from an API client (Kotak Neo's retail-algo rule); everything else as usual.
     capabilities = BrokerCapabilities(stop_market=False, stop_market_on_options=False, market_orders_allowed=False)
-    max_tag_length = 20                  # the SDK checks only "non-blank"; 20 keeps ATP's algo tag as on Kite
+    max_tag_length = 20                  # the SDK checks only "non-blank"; 20 keeps AiAlgoDesk's algo tag as on Kite
     history_by_date = True               # fromdate / todate are dates (YYYY-MM-DD)
     daily_days_per_request = 365         # the per-interval range limits are not published in figures: conservative
     native_intervals = frozenset(INTERVAL_MAP)           # SCR-FIX A1: 1 / 3 / 5 / 10 / 15 / 30 / 60 min, day, week

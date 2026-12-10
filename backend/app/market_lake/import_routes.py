@@ -8,7 +8,7 @@ HB1: /api/admin/history-backfill/...
 - GET  progress           per segment (cm / index / fo): files by status, first / last day done; files needing attention
 - POST upload             the manual-upload fallback: one day's file for one segment (the archive blocked it, or a
                           correction) - same checks as the job; `force` skips only the short-file gate
-- POST corporate-actions  a corporate-actions CSV (ATP layout or the exchange's export) for the B4 adjusted view
+- POST corporate-actions  a corporate-actions CSV (AiAlgoDesk layout or the exchange's export) for the B4 adjusted view
 - POST holidays           a PAST holiday list CSV (market_holidays) so the daily gap check can run for that year; dates
                           from today on are refused unless `allow_future`; the form's exchange is the only one loaded
 - POST holidays/remove    undo: the same CSV removes exactly the dates it lists

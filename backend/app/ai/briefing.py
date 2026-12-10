@@ -341,7 +341,7 @@ async def read_state(session: AsyncSession, user: User, now: datetime, is_open: 
 async def build(session: AsyncSession, user: User, lang: str = "en", now: Optional[datetime] = None) -> dict:
     from app.ai import advisor
     from app.risk_engine.routes import get_tenant_risk_config
-    lang = "en"         # ATP is English only
+    lang = "en"         # AiAlgoDesk is English only
     now = now or datetime.now(timezone.utc)
     now_ist = now.astimezone(IST)
     memory = await market_memory.latest(session, user.tenant_id, now=now)

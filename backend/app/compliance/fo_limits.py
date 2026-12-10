@@ -6,7 +6,7 @@ multi-leg structure) on such an underlying is refused - PAPER too, so paper resu
 would not have allowed. Exits are never refused (ADR-0004). No lake row for the day (an index has no MWPL; or the data
 is not loaded yet) means no refusal - the reason is returned as a note instead, never silently.
 
-Runner S2 (docs/design/USER_RUNNER.md): the user's runner has no data lake. It reads the ban list ATP sends it
+Runner S2 (docs/design/USER_RUNNER.md): the user's runner has no data lake. It reads the ban list AiAlgoDesk sends it
 (`core.runtime_mode.ban_list`, the link in step S4). While no list has arrived it is unknown: a PAPER entry goes ahead
 with a note; a LIVE F&O entry is refused with a plain reason. Exits never come here (ADR-0004).
 """
@@ -19,7 +19,7 @@ from app.core import config, runtime_mode
 from app.market_data.calendar import IST
 
 RULE = "IN-SEBI.risk.futeq_mwpl"
-UNKNOWN_LIVE = ("The F&O ban list has not reached your runner from ATP yet - new LIVE F&O entries wait for it; "
+UNKNOWN_LIVE = ("The F&O ban list has not reached your runner from AiAlgoDesk yet - new LIVE F&O entries wait for it; "
                 "exits are not affected")
 
 
@@ -40,12 +40,12 @@ async def ban_status(session: AsyncSession, underlying: str, when: datetime, *,
 
 
 def runner_ban_status(underlying: str, mode: str | None) -> tuple[str | None, str | None]:
-    """Runner S2: (refusal, note) from the ban list ATP sent the runner. Unknown list: LIVE refused, PAPER a note."""
+    """Runner S2: (refusal, note) from the ban list AiAlgoDesk sent the runner. Unknown list: LIVE refused, PAPER a note."""
     names = runtime_mode.ban_list()
     if names is None:
         if (mode or "").upper() == "LIVE":
             return UNKNOWN_LIVE, None
-        return None, f"F&O ban list not received from ATP yet - {underlying} not checked (PAPER)"
+        return None, f"F&O ban list not received from AiAlgoDesk yet - {underlying} not checked (PAPER)"
     if config.FO_BAN_CHECK_ENABLED and underlying.upper() in names:
         return f"{underlying} is in the F&O ban period - new F&O entries refused; exits allowed", None
     return None, None
@@ -54,7 +54,7 @@ def runner_ban_status(underlying: str, mode: str | None) -> tuple[str | None, st
 async def entry_refusal(session: AsyncSession, underlying: str | None, when: datetime, *,
                         as_of: datetime | None = None, mode: str | None = None) -> tuple[str | None, str | None]:
     """The check the execution paths call: nothing unless the flag is on and the trade is a derivative on `underlying`.
-    In the runner (S2) the list ATP sent is read instead; `mode` decides what an unknown list means there."""
+    In the runner (S2) the list AiAlgoDesk sent is read instead; `mode` decides what an unknown list means there."""
     if not underlying:
         return None, None
     if runtime_mode.is_runner():

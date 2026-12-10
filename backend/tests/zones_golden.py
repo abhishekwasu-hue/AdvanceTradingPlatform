@@ -1,15 +1,15 @@
 """Golden parity harness for the market-zones port (Z7a-1): the same calls run through Trade (read-only checkout) and
-through ATP, both normalised to one JSON shape.
+through AiAlgoDesk, both normalised to one JSON shape.
 
   * `trade_outputs(T)` - Trade@eafc872 functions on the fixtures (T = the imported Trade modules, see `import_trade`).
-  * `atp_outputs()`    - the ATP port on the same fixtures with the equivalent settings.
+  * `atp_outputs()`    - the AiAlgoDesk port on the same fixtures with the equivalent settings.
   * GOLDEN             - the frozen `trade_outputs` (tests/fixtures/zones/golden_trade_eafc872.json.gz in the private
-                         fixtures store, tests/private_fixtures.py), so ATP == Trade is checked without the Trade
+                         fixtures store, tests/private_fixtures.py), so AiAlgoDesk == Trade is checked without the Trade
                          repository on disk; the public CI skips that check with the reason.
 
-Normalisation only absorbs the deliberate, documented differences: ATP timeframe labels ("15m" for Trade's "15M" /
+Normalisation only absorbs the deliberate, documented differences: AiAlgoDesk timeframe labels ("15m" for Trade's "15M" /
 "15minute", "1h" for "60M" / "1hour" / "1H" frames), ASCII tags in sr_v3, zone status FILLED/ACTIVE -> state
-tested/fresh (compared on ATP's `first_touch` event - its `state` is the ATP lifecycle since Z7a-2), and a dynamic S/R
+tested/fresh (compared on AiAlgoDesk's `first_touch` event - its `state` is the AiAlgoDesk lifecycle since Z7a-2), and a dynamic S/R
 row's formed time (not compared). Regenerate the golden file (after a deliberate Trade
 re-sync) from backend/ with:  ATP_PRIVATE_FIXTURES=<store> python -m tests.zones_golden --write
 The golden file is Trade output, so it lives only in the private fixtures store (owner decision PR-2,
@@ -68,7 +68,7 @@ def frames() -> Dict[str, pd.DataFrame]:
     }
 
 
-# Parameter variants run through both sides (Trade keyword names -> ATP ZoneSettings fields).
+# Parameter variants run through both sides (Trade keyword names -> AiAlgoDesk ZoneSettings fields).
 ZONE_FRAMES = ("bn", "m5", "w1", "s15", "s1h")
 ZONE_VARIANTS = {"default": {}, "fast": {"impulse_mult": 1.2, "avg_window": 10}, "wide_base": {"base_lookback": 2, "base_tightness_mult": 0.9}}
 SR_CALLS = [("bn", 3, 0.3, 3), ("bn", 5, 1.0, 5), ("s15", 3, 0.3, 10), ("s1h", 3, 0.3, 5), ("m15", 3, 0.3, 10), ("w1", 4, 0.05, 6)]
@@ -120,8 +120,8 @@ def _rows_sorted(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
 
 TRADE_SUFFIX_TF = {"1M": "1m", "5M": "5m", "15M": "15m", "30M": "30m", "60M": "1h"}
-# The reference implementation (Trade) writes these reasons in Marathi; ATP is English only, so they are mapped to English.
-# The Marathi side is written with \u escapes (no Devanagari in ATP source - scripts/check_english_only.py).
+# The reference implementation (Trade) writes these reasons in Marathi; AiAlgoDesk is English only, so they are mapped to English.
+# The Marathi side is written with \u escapes (no Devanagari in AiAlgoDesk source - scripts/check_english_only.py).
 TRADE_TAGS = {"GAP↑": "GAP_UP", "GAP↓": "GAP_DOWN", "FLIP✓": "FLIP_RETESTED", "\u0926\u094b\u0928\u094d\u0939\u0940-\u092c\u093e\u091c\u0942": "BOTH_SIDES"}
 
 
@@ -143,7 +143,7 @@ def _atp_row(r: Dict[str, Any]) -> Dict[str, Any]:
     dyn = r["zone_type"].startswith("DYNAMIC_SR_")
     return {"zone_type": r["zone_type"], "timeframe": r["timeframe"], "zone_low": _num(r["zone_low"]), "zone_high": _num(r["zone_high"]),
             "strength": None if r["strength"] is None else int(r["strength"]), "formed": None if dyn else _iso(r["formed_at"]),
-            # Trade's ACTIVE / FILLED is ATP's first-touch event (Z7a-2: `state` is the ATP lifecycle, tracked from confirmation)
+            # Trade's ACTIVE / FILLED is AiAlgoDesk's first-touch event (Z7a-2: `state` is the AiAlgoDesk lifecycle, tracked from confirmation)
             "state": "tested" if r["first_touch"] is not None else "fresh"}
 
 
@@ -318,7 +318,7 @@ def flip_grid(df: pd.DataFrame) -> List[Any]:
     return [(round(float(q), 2), origin) for q in df["close"].quantile([0.1, 0.3, 0.5, 0.7, 0.9]) for origin in ("R", "S")]
 
 
-# --- ATP side -----------------------------------------------------------------------------------------------------------
+# --- AiAlgoDesk side -----------------------------------------------------------------------------------------------------------
 def atp_outputs() -> Dict[str, Any]:
     from app.price_action.swings import swing_indices
     from app.price_action.zones import compute as C
@@ -440,7 +440,7 @@ def diff(expected: Any, actual: Any, path: str = "", rel: float = 1e-9, out: Opt
                 diff(expected[k], actual[k], f"{path}/{k}", rel, out, stats)
     elif isinstance(expected, list) and isinstance(actual, list):
         if len(expected) != len(actual):
-            out.append(f"{path}: length {len(expected)} (Trade) != {len(actual)} (ATP)")
+            out.append(f"{path}: length {len(expected)} (Trade) != {len(actual)} (AiAlgoDesk)")
         for i, (a, b) in enumerate(zip(expected, actual)):
             diff(a, b, f"{path}[{i}]", rel, out, stats)
     elif isinstance(expected, float) or isinstance(actual, float):

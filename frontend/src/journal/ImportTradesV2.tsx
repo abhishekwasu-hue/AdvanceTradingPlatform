@@ -13,7 +13,7 @@ import { PnlV2 } from "./JournalPartsV2";
 import type { ImportMapping, ImportPreview, ImportResult, ImportTrade } from "./types";
 
 /**
- * M88: "Import from a file" - trades done outside ATP from a CSV or Excel file (a broker tradebook or his own sheet).
+ * M88: "Import from a file" - trades done outside AiAlgoDesk from a CSV or Excel file (a broker tradebook or his own sheet).
  * A preview first: the rows read, the rows with a problem (and why), the trades and the ones already in his journal,
  * with every column choice his to change. Nothing is saved until he presses Import. Journal data only: no order, no
  * position, no broker call.

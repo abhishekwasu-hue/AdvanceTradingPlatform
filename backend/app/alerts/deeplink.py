@@ -102,10 +102,10 @@ def open_in_app_row(notification) -> Optional[list]:
     return [{"text": "Open in app", "url": url}] if url else None
 
 
-# --- Route 3 (BIZ-1 B5): one line that points to "Trade in your broker app" on the signal in ATP ---------------------
+# --- Route 3 (BIZ-1 B5): one line that points to "Trade in your broker app" on the signal in AiAlgoDesk ---------------------
 
 BROKER_APP_FLAG = "broker_app_links"
-BROKER_APP_TEXT = "Trade in your broker app: open this signal in ATP."
+BROKER_APP_TEXT = "Trade in your broker app: open this signal in AiAlgoDesk."
 
 
 def signal_path(notification) -> str:
@@ -115,7 +115,7 @@ def signal_path(notification) -> str:
 
 
 def broker_app_line(notification, html_link: bool = False) -> str:
-    """The one line an entry-signal alert adds (flag broker_app_links): the button's name and the signal in ATP - no
+    """The one line an entry-signal alert adds (flag broker_app_links): the button's name and the signal in AiAlgoDesk - no
     price, side or level beyond what the alert already says. With `html_link` (Telegram) the line links to the signal
     when the app's absolute address is known; a push opens the signal itself, so its line carries no address."""
     if not html_link:

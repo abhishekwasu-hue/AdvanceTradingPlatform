@@ -5,7 +5,7 @@ Reproduced: every Daily state the fold produces (trend, protected origin, band, 
 extreme, maturity, targets, parent, counter, leg start, correction bars, origin risk, sharp zone, evidence, correction
 zone, leg origin, target passed, wave A, alt count, pivots) for the default settings and setting variants; `state_at`;
 the pivots and sigma_D; the leg reader (classify, read_counter, structure, reductions, unfolded 1-2-3, leg points, C
-class); the wave rules; `prepare` / `prepare_daily`; the settings defaults. The free-text `why` is English in ATP and
+class); the wave rules; `prepare` / `prepare_daily`; the settings defaults. The free-text `why` is English in AiAlgoDesk and
 only its presence is compared.
 
 The golden file is Trade output, read from the private fixtures store (tests/private_fixtures.py): the public CI skips

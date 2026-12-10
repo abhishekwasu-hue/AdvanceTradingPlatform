@@ -1,12 +1,12 @@
 """BT1: the broker data-terms registry the code reads (docs/BROKER_DATA_TERMS.md, beta spec §2 and §4a).
 
-A broker's market data is shown to its own user inside ATP (Tier A, bring your own broker) only when its status here is
+A broker's market data is shown to its own user inside AiAlgoDesk (Tier A, bring your own broker) only when its status here is
 "confirmed". "execution-only" (the broker's API terms forbid display on third-party platforms - Zerodha Kite Connect)
 and "pending" (written confirmation not yet received) both mean Tier C (EOD) for that user. A broker missing from the
 registry is treated as pending: nothing is shown live without a recorded confirmation.
 
 `symbol_cap` is the broker's own per-connection instrument limit, from its documentation or written confirmation;
-None means "to confirm" and the ATP per-session budget (`BYOB_SESSION_SYMBOL_CAP`, beta spec §4 capacity model) is the
+None means "to confirm" and the AiAlgoDesk per-session budget (`BYOB_SESSION_SYMBOL_CAP`, beta spec §4 capacity model) is the
 only cap applied. A number is never guessed here.
 
 The values live in `broker_data_terms.json` next to this module; a test keeps that file and the Markdown table in step.

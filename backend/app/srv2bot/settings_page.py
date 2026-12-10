@@ -3,7 +3,7 @@ positions shown read-only.
 
 - Settings: Trade's own fields for the bot, per symbol, plus the signal symbols.
   - The field list, the labels, the bounds and the defaults come from the private package (its `settings` module: FIELDS, DEFAULTS,
-    validate). ATP only renders them and stores what he saves (store.py, Trade's `strategy_settings` rows).
+    validate). AiAlgoDesk only renders them and stores what he saves (store.py, Trade's `strategy_settings` rows).
   - Nothing is filled in for him: a key he did not send keeps its stored value, or Trade's default when none is stored.
   - Fields Trade shows in strikes are shown in strikes and stored in points (strikes x the symbol's strike step), as Trade's page does.
   - Every save is audited: who, which symbol, which keys.

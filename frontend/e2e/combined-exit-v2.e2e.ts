@@ -161,7 +161,7 @@ const STATUS = {
   today: { mtm: 1650, booked: 1900, note: "Booked today plus your open positions' profit or loss since entry, at their last price." },
   open: { count: 3, priced: 3, mtm: -400, as_of: "2026-10-27T05:00:00Z" },
   funds: { balance: 1_001_900, available: 993_300, source: "practice", note: "Your practice balance minus the margin estimate." },
-  margin: { used: 8600, estimated: true, not_estimated: 0, note: "ATP's estimate, not your broker's number." },
+  margin: { used: 8600, estimated: true, not_estimated: 0, note: "AiAlgoDesk's estimate, not your broker's number." },
   mode: { mode: "PAPER", live_allowed: false, message: "Practice mode: no real order is sent and no money moves." },
   feed: { state: "live", message: "Live prices from Upstox.", broker_name: "Upstox" },
   kill_switch: { engaged: false, scope: null, message: "New orders are allowed." },

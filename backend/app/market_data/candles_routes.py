@@ -91,7 +91,7 @@ INTRADAY_MAX_LOOKBACK_DAYS = 30      # brokers serve one-minute history about a 
 # the reader's own rows, else the shared index scope while the data tier is off); the broker's own bars stay first.
 LAKE_EXTEND_TIMEFRAMES = ("15min", "30min", "60min")
 LAKE_ROWS_PER_DAY = 400              # 1-minute rows per calendar day at most (an NSE / BSE session is 375)
-STORED_HISTORY_NOTE = "older bars from ATP's stored index history"
+STORED_HISTORY_NOTE = "older bars from AiAlgoDesk's stored index history"
 DAILY_MAX_LOOKBACK_DAYS = 730
 WEEKLY_MAX_LOOKBACK_DAYS = periods.WEEKLY_MAX      # weekly and monthly only: their daily bars come in chunks
 MONTHLY_MAX_LOOKBACK_DAYS = periods.MONTHLY_MAX
@@ -134,9 +134,9 @@ def _source(record: BrokerCredentialRecord, byob: bool = False) -> dict:
     out = {"broker": record.broker_name, "account_label": record.account_label, "token_status": record.token_status,
            "token_expires_at": record.token_expires_at.isoformat() if record.token_expires_at else None, "usable": data_is_usable(record)}
     if byob:
-        # BT1: whether this broker's data may be shown in ATP at all (docs/BROKER_DATA_TERMS.md).
+        # BT1: whether this broker's data may be shown in AiAlgoDesk at all (docs/BROKER_DATA_TERMS.md).
         terms = terms_for(record.broker_name)
-        # BT1b: "usable" means usable *for data in ATP*: a valid token at a broker whose terms allow display.
+        # BT1b: "usable" means usable *for data in AiAlgoDesk*: a valid token at a broker whose terms allow display.
         out.update({"data_status": terms.status.value, "tier_a": terms.tier_a_allowed and out["usable"], "token_usable": out["usable"]})
         out["usable"] = out["tier_a"]
     return out

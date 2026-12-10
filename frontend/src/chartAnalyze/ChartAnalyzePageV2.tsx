@@ -37,7 +37,7 @@ export const MODE_LABELS: Record<Mode, string> = { image_only: "AI only", hybrid
  * link, choose a mode, press Analyze, read "what the method sees and the conditions". Behind the `chart_analyze` flag
  * (hidden while off). Modes: "AI only" (the picture alone) and, behind `chart_analyze_hybrid` (M59 CR-4), "Advanced
  * analysis (code + AI)": M84 - the symbol and timeframe are read from what is printed on the chart (the user may change
- * them, optional), ATP reads its own stored candles and draws its reading beside his picture (HybridResultV2). While that flag is off the choice is shown disabled with one plain line
+ * them, optional), AiAlgoDesk reads its own stored candles and draws its reading beside his picture (HybridResultV2). While that flag is off the choice is shown disabled with one plain line
  * (the admin also reads the flag and where to switch it). Educational: no buy / sell call and no order button anywhere
  * on this page; the disclaimer closes every result.
  */
@@ -133,7 +133,7 @@ export default function ChartAnalyzePageV2() {
   const [params, setParams] = useSearchParams();
   const sharedToken = params.get("shared");
   const auth = useOptionalAuth();
-  // AN-1 (owner 5 Nov): a symbol and timeframe picked by search - ATP draws its own chart (no picture). Charts and the
+  // AN-1 (owner 5 Nov): a symbol and timeframe picked by search - AiAlgoDesk draws its own chart (no picture). Charts and the
   // Terminal open this page with ?symbol=&tf= filled; the trader still picks the mode and presses Analyze.
   const [atpSymbol, setAtpSymbol] = useState(() => (params.get("symbol") ?? "").trim().toUpperCase().slice(0, 40));
   const [atpTf, setAtpTf] = useState(() => params.get("tf") ?? "");
@@ -213,7 +213,7 @@ export default function ChartAnalyzePageV2() {
     return () => window.removeEventListener("paste", onPaste);
   }, [on, pick]);
 
-  // M59 CR-4: a done hybrid item's annotated chart of ATP's reading (a Blob: an <img> cannot send the token).
+  // M59 CR-4: a done hybrid item's annotated chart of AiAlgoDesk's reading (a Blob: an <img> cannot send the token).
   const loadReading = useCallback(async (item: AnalysisItem) => {
     if (readingUrlRef.current) URL.revokeObjectURL(readingUrlRef.current);
     readingUrlRef.current = null;
@@ -336,7 +336,7 @@ export default function ChartAnalyzePageV2() {
     try {
       const blob = await chartAnalyzeApi.readingPng(current.id);
       const r = current.hybrid.reading;
-      const how = await shareOrDownload(blob, `atp-reading-${r.symbol.replace(/[^A-Za-z0-9]/g, "")}-${r.timeframe}-${current.id}.png`);
+      const how = await shareOrDownload(blob, `aialgodesk-reading-${r.symbol.replace(/[^A-Za-z0-9]/g, "")}-${r.timeframe}-${current.id}.png`);
       setNotice(how === "shared" ? "Image shared." : "Image downloaded.");
     } catch (e) {
       setProblem(problemFrom(e));
@@ -478,7 +478,7 @@ export default function ChartAnalyzePageV2() {
               <Combobox id={`${linkId}-atp-tf`} label="Timeframe" placeholder="Choose timeframe" value={atpTf} onChange={setAtpTf} className="w-full"
                 options={timeframes.map((t) => ({ value: t.id, label: t.label }))} />
             </div>
-            {atpSymbol && <p className="mt-space-1 text-t12 text-fg-muted" data-testid="atp-pick-note">ATP draws its own chart of {atpSymbol} for this analysis.</p>}
+            {atpSymbol && <p className="mt-space-1 text-t12 text-fg-muted" data-testid="atp-pick-note">AiAlgoDesk draws its own chart of {atpSymbol} for this analysis.</p>}
           </div>
         )}
 
@@ -494,7 +494,7 @@ export default function ChartAnalyzePageV2() {
               aria-disabled={!hybridOn || undefined} data-testid="mode-hybrid">
               <input type="radio" name="ca-mode" value="hybrid" disabled={!hybridOn} checked={hybridOn && mode === "hybrid"} onChange={() => setMode("hybrid")} className="mt-1" />
               <span className="min-w-0"><span className="block text-t14 font-semibold text-fg">{labels.hybrid}</span>
-                <span className="block text-t12 text-fg-muted">Reads ATP&apos;s stored candles for this chart.</span>
+                <span className="block text-t12 text-fg-muted">Reads AiAlgoDesk&apos;s stored candles for this chart.</span>
                 {!hybridOn && status && (
                   <span className="mt-space-1 block text-t12 text-fg" data-testid="hybrid-off">{status.hybrid?.message ?? status.hybrid_note}</span>
                 )}

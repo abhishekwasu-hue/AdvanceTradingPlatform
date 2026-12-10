@@ -223,12 +223,12 @@ function evaluation(maxLoss: number): Evaluation {
     costs: { to_open: { stt: 1, exch: 1, sebi: 0, stamp: 0, brokerage: 40, tax: 7, total: 49, other: 8 }, round_trip: 98, brokerage_per_order: 20, orders: 2, as_of: "", note: "" },
   };
 }
-const PAIR: MarginPair = { source: "estimate", estimate: true, label: "ATP's estimate, not your broker's number", required: 22500, without_hedge: null,
+const PAIR: MarginPair = { source: "estimate", estimate: true, label: "AiAlgoDesk's estimate, not your broker's number", required: 22500, without_hedge: null,
   benefit: null, available: 977500, available_note: "Your practice balance minus the margin estimate.", free_after: 955000, notes: [] };
 function numbers(over: { whatif?: WhatIf; margin_pair?: MarginPair } = {}): BasketNumbers {
   return { ...evaluation(-7500), ok: true, errors: [], lot_sizes: [75], labels: [], order: [0],
     margin: { ...evaluation(-7500).margin, hedge: { with_hedge: { value: 7500, estimated: true, basis: "Defined risk." }, without_hedge: null, benefit: null,
-      hedged: false, source: "estimate", note: "ATP's estimate." } }, ...over };
+      hedged: false, source: "estimate", note: "AiAlgoDesk's estimate." } }, ...over };
 }
 const WHATIF: WhatIf = { ...evaluation(-21000), ok: true, errors: [], open: [{ trade_id: 7, label: "NIFTY 03 NOV 24400 PE", side: "SELL", lots: 1, price: 80 }],
   open_legs: [{ id: "open-7", direction: "SELL", option_type: "PE", strike: 24400, premium: 80, lots: 1, lot_size: 75, expiry: EXPIRY, iv: null }] };
@@ -283,7 +283,7 @@ describe("R4 margin pair: required and available on every lot change", () => {
   it("required is labelled an estimate unless the broker answered; available is the status funds", () => {
     const words = text(body(numbers({ margin_pair: PAIR })).html);
     expect(words).toContain("Margin required (estimate)");
-    expect(words).toContain("ATP's estimate, not your broker's number");
+    expect(words).toContain("AiAlgoDesk's estimate, not your broker's number");
     expect(words).toContain("Available");
     expect(words).toContain("Your practice balance minus the margin estimate.");
     expect(words).toContain("Left after");

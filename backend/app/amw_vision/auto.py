@@ -6,7 +6,11 @@ Owner rules (binding):
   independent of the account LIVE switch. This module never reads the account switch to choose its mode: it hands its own
   mode to the order path (`execute_structure(mode=...)`), so with the account LIVE switch ON a vision trade still goes to
   PAPER. LIVE only when the owner sets Vision mode = LIVE himself and the plan is owner-APPROVED (setting
-  `live_needs_approved_plan`, default ON); the LIVE leg placement (LIMIT entries) is not built yet, so LIVE refuses.
+  `live_needs_approved_plan`, default ON). LIVE (owner "Live cha part bandhun ghe"): the SAME order path with his own
+  broker session (`live_broker`), entry legs as LIMIT orders at his own price-protection band (`entry_limit`), exits at
+  market by the position monitor; every LIVE gate first - the account LIVE switch and the owner-organisation rule
+  (`live_switch.live_refusal`), a usable broker session of his own, the broker not switched off by the platform, the
+  account ACTIVE; the broker-uncertain flag, kill switch and risk caps are `execute_structure`'s.
 - ONE trade (AT answers): the plan is read from NIFTY; the code chooses ONE instrument and expiry by the real exchange
   expiry dates (operational rule, setting `expiry_cutoff`, default 14:00 IST) - `choose_expiry`. SENSEX: the levels are
   mapped by the NIFTY / SENSEX LTP ratio and the strikes come from the SENSEX chain (option_fit's panel). At most ONE open
@@ -46,7 +50,7 @@ EXIT_PLANS = (T1_HALF, T2_FULL)
 DEFAULT_PROFIT_CAP_PCT = 90.0             # owner: "full exit at % of credit" - all lots close at 90 % of the credit captured
 SETTINGS_TEXT = ("Vision mode PAPER: a CHECK TRADE_NOW is entered automatically. Vision mode LIVE: entered automatically "
                  "only on a plan you APPROVED. Your account \"Ask me first\" setting applies to your other bots, not to "
-                 "the vision bot.")
+                 "the vision bot. LIVE entries go as LIMIT orders; exits at market.")
 
 
 @dataclass(frozen=True)
@@ -154,7 +158,32 @@ def mode_refusal(a: AutoSettings, plan_status: str) -> str | None:
         return None
     if a.live_needs_approved_plan and plan_status != "APPROVED":
         return "Vision mode LIVE trades only an APPROVED plan - this plan is not approved"
-    return "Vision mode LIVE: LIVE vision orders are not built yet (PAPER first) - nothing was placed"
+    return None
+
+
+async def live_broker(s: Any, user: Any, now: datetime) -> tuple[Any, int | None, str | None]:
+    """(broker adapter, broker account id, refusal) for a LIVE vision entry, read fresh just before the order: the account
+    LIVE switch and the owner-organisation rule (B1), his OWN usable broker session (the owner's, as the vision reads
+    use), the broker not switched off by the platform operator, its account ACTIVE. Any refusal = nothing is sent."""
+    from app.accounts.service import ensure_account_for_credential
+    from app.brokers.token_lifecycle import build_adapter
+    from app.market_lake.intraday_history import owner_session
+    from app.platform import controls as platform_controls
+    from app.platform import live_switch
+    tid = int(user.tenant_id)
+    why = await live_switch.live_refusal(s, tid)
+    if why:
+        return None, None, why
+    got = await owner_session(s, tid, now, user_id=getattr(user, "id", None))
+    if got is None:
+        return None, None, "no usable broker session of yours - log in again on the Broker page"
+    record = got[1]
+    if (record.broker_name or "").lower() in (await platform_controls.status(s))["disabled_brokers"]:
+        return None, None, f"broker {record.broker_name} is switched off by the platform operator"
+    account = await ensure_account_for_credential(s, record)
+    if account.status != "ACTIVE":
+        return None, account.id, f"broker account {account.display_name} is {account.status}"
+    return build_adapter(record), account.id, None
 
 
 def _legs(option: Mapping[str, Any]) -> list[Mapping[str, Any]]:
@@ -352,15 +381,25 @@ async def place(s: Any, user: Any, *, choice: tuple[str, date], answer: Mapping[
     if not hasattr(structure, "legs"):
         return f"REFUSED {head}: one-leg trades are not vision credit structures"
     ref = str(((answer.get("decision") or {}).get("plan_ref")) or idx)
+    broker, account_id = None, None
+    if a.mode == LIVE:                            # read fresh right before the order: the switch may have changed
+        broker, account_id, why = await live_broker(s, user, now)
+        if why:
+            return f"REFUSED {head}: {why}"
     chart, step = book_exits(vplan, direction, a.exit_plan, k=_ratio(vplan, got.levels), cap_pct=a.profit_cap_pct)
     signal = Signal(symbol=structure.underlying_symbol, strategy_id=STRATEGY_ID, strategy_name="AMW vision", direction=side,
                     timestamp=now, reasons=[f"Vision CHECK TRADE_NOW, plan {ref}: {row.get('structure')}"])
     result = await execute_structure(
         s, user, mode=a.mode,                     # the vision bot's OWN mode - never the account LIVE switch
         strategy_id=STRATEGY_ID, signal=signal, structure=structure, rules=O.structure_rules(max_lots=lots),
-        target_credit_pct=a.premium_target_pct, stop_credit_pct=a.premium_stop_pct, idempotency_key=f"vision:{plan.get('id')}:{ref}",
-        broker=None, quote_broker=quotes, origin=ORIGIN_VISION, chart_exits=chart, exit_plan=step)
+        target_credit_pct=a.premium_target_pct, stop_credit_pct=a.premium_stop_pct, idempotency_key=f"vision:{plan.get('id')}:{ref}:{job_key or now.isoformat()}",   # one per CHECK read
+        broker=broker, account_id=account_id, quote_broker=quotes, origin=ORIGIN_VISION, chart_exits=chart, exit_plan=step,
+        entry_limit=a.mode == LIVE)
     if not result.executed:
+        if result.trades:                         # SE-7 INCOMPLETE: some legs filled - real positions, never "refused"
+            got_legs = ", ".join(f"{_side(x)} {x.symbol} @ {float(x.entry_price):g}" for x in result.trades)
+            return (f"PARTIAL ENTRY {head}: {len(result.trades)} of {len(structure.legs)} legs filled ({got_legs}) - "
+                    + ("; ".join(result.reasons[-1:]) or "the rest was not filled"))
         return f"REFUSED {head}: " + ("; ".join(result.reasons) or "the structure was refused")
     filled = datetime.now(now.tzinfo) if now.tzinfo else now
     t = timing((pattern or {}).get("bar"), answered, filled)
@@ -368,12 +407,63 @@ async def place(s: Any, user: Any, *, choice: tuple[str, date], answer: Mapping[
         await S.count_entry(s, ist(now).date(), t)
         logger.info("vision auto-trade timing: pattern bar close -> CHECK answer %.0f s, -> fill %.0f s",
                     t["to_answer_s"], t["to_fill_s"])
-    m = row.get("metrics") or {}
-    legs = ", ".join(f"{'Sell' if g.side == 'SHORT' else 'Buy'} {g.contract.tradingsymbol}" for g in structure.legs)
-    lv = got.levels
-    return (f"ENTRY placed {head}: {row.get('structure')} - {legs}; lots {lots or 'per your risk'}; credit "
-            f"{m.get('net_per_lot')} a lot (vision {vision_credit(option)}); max loss {m.get('max_loss_per_lot')} a lot; "
-            f"SL {getattr(lv, 'invalidation', None)} · T1 {getattr(lv, 'projection', None)} ({inst})")
+    return entry_line(head, str(row.get("structure")), result.trades, row.get("metrics") or {}, vision_credit(option),
+                      levels_line(vplan, _ratio(vplan, got.levels)), await entry_margin(quotes, result.trades), inst)
+
+
+def _side(trade: Any) -> str:
+    return "Sell" if str(getattr(trade, "leg_role", "") or "").upper() == "SHORT" else "Buy"
+
+
+def entry_line(head: str, structure: str, trades: Sequence[Any], metrics: Mapping[str, Any], vision: float | None,
+               levels: str, margin: float | None, inst: str) -> str:
+    """Order point 5: ENTRY placed (mode, structure, strikes with their fills, lots, credit, margin, SL, T1-T3)."""
+    import json
+    meta: dict = {}
+    if trades:
+        try:
+            meta = json.loads(trades[0].group_meta or "{}")
+        except ValueError:
+            meta = {}
+    lots = meta.get("lots")
+    credit = sum((1 if _side(x) == "Sell" else -1) * float(x.entry_price) * float(x.quantity) for x in trades)
+    fills = ", ".join(f"{_side(x)} {x.symbol} @ {float(x.entry_price):g}" for x in trades)
+    per_lot = f"{credit / float(lots):,.2f}" if isinstance(lots, (int, float)) and lots else "n/a"
+    return (f"ENTRY placed {head}: {structure} - {fills}; lots {lots if lots else 'n/a'}; credit at fills {credit:,.2f} "
+            f"({per_lot} a lot; quoted {metrics.get('net_per_lot')} a lot, vision {vision}); max loss "
+            f"{metrics.get('max_loss_per_lot')} a lot; margin {f'{margin:,.0f}' if margin is not None else 'n/a'}; "
+            f"{levels} ({inst})")
+
+
+def levels_line(vplan: Mapping[str, Any] | None, k: float) -> str:
+    """SL and T1-T3 of the vision plan on the trade instrument (levels x `k`)."""
+    from app.option_fit.vision import price_of
+    sl = book_levels(vplan)[0]
+    proj = [x for x in (price_of(v) for v in ((vplan or {}).get("projections") or [])) if x is not None][:3]
+    parts = [f"SL {sl * k:g}" if sl is not None else "SL n/a"]
+    parts += [f"T{i + 1} {v * k:g}" for i, v in enumerate(proj)] or ["T1 n/a"]
+    return " · ".join(parts)
+
+
+async def entry_margin(adapter: Any, trades: Sequence[Any]) -> float | None:
+    """The broker's basket margin of the filled legs (information only; None when the broker cannot say)."""
+    from app.brokers.models import BrokerOrderRequest
+    from app.core.enums import OrderSide
+    if adapter is None or not trades or not hasattr(adapter, "get_basket_margin"):
+        return None
+    orders = [BrokerOrderRequest(symbol=x.symbol, exchange=getattr(x, "exchange", None) or "NFO",
+                                 transaction_type=OrderSide.SELL if _side(x) == "Sell" else OrderSide.BUY,
+                                 quantity=float(x.quantity), product="NRML") for x in trades]
+    try:
+        got = await adapter.get_basket_margin(orders)
+    except Exception as exc:  # noqa: BLE001 - margin is information only
+        logger.info("vision entry margin not available (%s)", exc.__class__.__name__)
+        return None
+    for key in ("final", "required", "total"):
+        v = got.get(key) if isinstance(got, Mapping) else getattr(got, key, None)
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            return float(v)
+    return None
 
 
 async def on_check(s: Any, user: Any, *, answer: Any, plan: Mapping[str, Any] | None, raw_settings: Any,
@@ -418,8 +508,9 @@ async def exit_on_void(s: Any, user: Any, raw_settings: Any, why: str, *, new_pl
     """Owner order point 4: the plan void -> the open vision trade closes whole ("Exit now": sold legs first,
     `close_group`), when the owner setting `exit_on_void` is ON. `new_plan` given: only when that plan is against the
     trade's direction (`voids`, on the underlying direction). Returns the Telegram line, or None when nothing was open /
-    to do. Exits are never blocked (ADR-0004): no kill switch stops this. LIVE: Phase 0 places no broker exit order -
-    the line says so and the position monitor keeps its exits."""
+    to do. Exits are never blocked (ADR-0004): no kill switch stops this. LIVE: squared off at his broker (market, sold
+    legs first) through the position monitor's `close_group`; no usable session = the line says so and the monitor keeps
+    its exits."""
     a = parse_auto(raw_settings)
     legs = await open_legs(s, int(user.tenant_id))
     if not legs or not a.exit_on_void:
@@ -428,7 +519,8 @@ async def exit_on_void(s: Any, user: Any, raw_settings: Any, why: str, *, new_pl
         return None
     from app.execution.approval import exit_now
     try:
-        out = await exit_now(s, legs[0], user, via="vision")
+        out = (await _exit_live(s, legs, user, why) if any(leg.mode == LIVE for leg in legs)
+               else await exit_now(s, legs[0], user, via="vision"))
     except Exception as exc:                      # LIVE in Phase 0, or a close error: say it, the monitor keeps watching
         return f"EXIT vision trade FAILED ({why}): {exc} - the position monitor keeps its exits"
     await s.commit()
@@ -436,6 +528,20 @@ async def exit_on_void(s: Any, user: Any, raw_settings: Any, why: str, *, new_pl
     status = "CLOSED" if closed == len(out) else ("PARTIAL" if closed else "NOT CLOSED")
     pnl = await group_pnl(s, int(user.tenant_id), legs[0].leg_group_id)
     return f"EXIT vision trade ({why}): {status}" + (f", P&L {pnl:+.2f}" if pnl is not None else "")
+
+
+async def _exit_live(s: Any, legs: list, user: Any, why: str) -> list:
+    """The plan-void exit of a LIVE vision group: every open leg at its broker (`broker_for_trade`, the account it sits
+    in), priced as "Exit now" prices (never refused for a missing price). Raises ValueError when no usable session."""
+    from app.ai.worker_bridge import price_lookup_for_user
+    from app.execution.approval import exit_now_price
+    from app.trading.position_monitor import broker_for_trade, close_group
+    broker = await broker_for_trade(s, legs[0])
+    if broker is None:
+        raise ValueError("no usable broker session for the LIVE exit")
+    lookup = await price_lookup_for_user(s, user)
+    prices = {leg.id: (await exit_now_price(s, leg, lookup))[0] for leg in legs}
+    return await close_group(s, legs, prices, f"Vision plan void ({why})", broker=broker, user_id=user.id)
 
 
 async def group_pnl(s: Any, tenant_id: int, group: str | None) -> float | None:
@@ -458,6 +564,11 @@ async def pause(s: Any, user: Any) -> str:
     return "Vision bot paused: no new vision entries. Open positions keep their exits. Resume in the web app (Kill switch)."
 
 
+def base_group(r: Any) -> str:
+    """The vision trade a leg belongs to: its group id without the T1-half suffix (`vision_exit_plan`: "<group>:t1")."""
+    return str(r.leg_group_id or r.id).split(":")[0]
+
+
 async def day_summary(s: Any, tenant_id: int, d: date) -> str | None:
     """The day's vision trades for the daily line: entries, closed P&L, open positions (None when no vision trade)."""
     from sqlalchemy import select
@@ -467,10 +578,10 @@ async def day_summary(s: Any, tenant_id: int, d: date) -> str | None:
     rows = list(await s.scalars(select(TradeRecord).where(TradeRecord.tenant_id == tenant_id, TradeRecord.strategy_id == STRATEGY_ID)))
     today = [r for r in rows if r.entry_time is not None and ist(r.entry_time).date() == d]
     closed = [r for r in rows if r.exit_time is not None and ist(r.exit_time).date() == d and r.pnl is not None]
-    still = {r.leg_group_id or r.id for r in rows if r.exit_time is None}
+    still = {base_group(r) for r in rows if r.exit_time is None}
     if not today and not closed and not still:
         return None
-    entries = len({r.leg_group_id or r.id for r in today})
+    entries = len({base_group(r) for r in today})
     mode = (today or rows)[0].mode
     return (f"Vision trades today ({mode}): {entries} entered · closed P&L {sum(r.pnl for r in closed):+.2f} · "
             f"{len(still)} open")
@@ -486,7 +597,7 @@ async def track_closed(s: Any, tenant_id: int) -> int:
     rows = list(await s.scalars(select(TradeRecord).where(TradeRecord.tenant_id == tenant_id, TradeRecord.strategy_id == STRATEGY_ID)))
     groups: dict[str, list] = {}
     for r in rows:
-        groups.setdefault(r.leg_group_id or str(r.id), []).append(r)
+        groups.setdefault(base_group(r), []).append(r)      # the T1 half is part of its trade, never a trade of its own
     have = {str(x.get("key")) for x in await D.track_items(s, READ)}
     n = 0
     for g, legs in groups.items():
@@ -498,7 +609,7 @@ async def track_closed(s: Any, tenant_id: int) -> int:
                                    "legs": [r.symbol for r in legs], "entry": min(r.entry_time for r in legs),
                                    "exit": max(r.exit_time for r in legs), "pnl": pnl, "option_pnl": pnl,
                                    "outcome": "WIN" if pnl > 0 else ("LOSS" if pnl < 0 else "FLAT"),
-                                   "exit_reason": legs[0].exit_reason})
+                                   "exit_reason": max(legs, key=lambda r: r.exit_time).exit_reason})
         n += 1
     return n
 

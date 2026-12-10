@@ -317,11 +317,12 @@ def test_every_order_entry_point_is_reviewed_for_approval():
     # Owner order "automatic trading on the vision decision" + AT-Q1 answer: a CHECK TRADE_NOW places the plan's structure
     # with origin "vision" (his approval-only / "Ask me first" setting is for his other bots, not this path; LIVE only on
     # an APPROVED plan, checked in auto.py), in the vision bot's OWN mode (default PAPER, never the account LIVE switch)
-    # and with no broker session (LIVE vision orders are not built; mode LIVE refuses). The executor honours "vision"
-    # only for the vision strategy id without a deployment.
+    # Owner "Live cha part bandhun ghe": Vision mode LIVE uses his own broker session (auto.live_broker) only after the
+    # account LIVE switch + owner-organisation rule (live_switch.live_refusal) and an APPROVED plan. The executor honours
+    # "vision" only for the vision strategy id without a deployment.
     auto = (BACKEND / "app" / "amw_vision" / "auto.py").read_text()
-    assert "origin=ORIGIN_VISION" in auto and "approval_action_id" not in auto and "broker=None" in auto
-    assert "mode=a.mode" in auto and "live_switch" not in auto and "live_allowed" not in auto
+    assert "origin=ORIGIN_VISION" in auto and "approval_action_id" not in auto and "broker=broker" in auto
+    assert "mode=a.mode" in auto and "live_switch.live_refusal" in auto and "live_allowed" not in auto
     ml = (BACKEND / "app" / "execution" / "multileg.py").read_text()
     assert "strategy_id == approval_gate.VISION_STRATEGY and deployment_id is None" in ml
     # Runner S2 / S4b: the user's own runner calls the same two pipelines with their default (refusing) origin - it never

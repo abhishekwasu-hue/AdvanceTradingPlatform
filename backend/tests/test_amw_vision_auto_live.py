@@ -15,7 +15,7 @@ from app.amw_vision import auto as A
 from app.amw_vision import live_store as S
 from app.core.enums import OrderSide
 from app.db.models import OrderRecord, TradeRecord, User
-from app.execution import multileg, order_defaults
+from app.execution import order_defaults
 from app.execution import smart_execution as se
 from app.execution.marketable_limit import marketable_limit_price
 from app.execution.multileg_smart import LegSpec, place_legs
@@ -146,17 +146,40 @@ def test_live_refuses_without_a_broker_session_of_his_own(monkeypatch):
     assert trades == [] and orders == []
 
 
-def test_live_limit_entry_needs_the_smart_execution_engine(monkeypatch):
+@pytest.mark.parametrize("smart", [True, False])
+def test_live_entry_legs_are_limit_orders_on_either_engine(monkeypatch, smart):
     _load_master()
     _fakes(monkeypatch, live_switch_on=True)
     _band(monkeypatch)
-    t = _tenant("vision-live-no-smart@example.com", with_credentials=False)
+    t = _tenant(f"vision-live-engine-{smart}@example.com", with_credentials=False)
+    if smart:
+        _flag(se.FLAG, t["tenant_id"])
+    broker = _OptionBroker()
+    _broker_is(monkeypatch, broker)
+    lines, trades, _ = _place(t)
+    assert lines[0].startswith("ENTRY placed vision trade NIFTY 2026-10-01 (LIVE)"), lines
+    assert [o.transaction_type.value for o in broker.placed] == ["BUY", "SELL"]              # the wing first
+    assert [o.order_type for o in broker.placed] == ["LIMIT", "LIMIT"]                      # never a market entry
+    prem = {o.symbol: broker.prices.get(next(k for k in broker.prices if k in o.symbol), 30.0) for o in broker.placed}
+    assert [o.price for o in broker.placed] == [marketable_limit_price(prem[o.symbol], o.transaction_type, BAND)
+                                                for o in broker.placed]
+    assert {x.mode for x in trades} == {"LIVE"}
+
+
+@pytest.mark.parametrize("smart", [True, False])
+def test_live_limit_entry_without_his_price_protection_band_sends_nothing(monkeypatch, smart):
+    _load_master()
+    _fakes(monkeypatch, live_switch_on=True)
+    _band(monkeypatch, None)
+    t = _tenant(f"vision-live-noband-{smart}@example.com", with_credentials=False)
+    if smart:
+        _flag(se.FLAG, t["tenant_id"])
     broker = _OptionBroker()
     _broker_is(monkeypatch, broker)
     lines, trades, _ = _place(t)
     (line,) = lines
-    assert line.startswith("REFUSED vision trade NIFTY 2026-10-01 (LIVE): ") and multileg.LIVE_LIMIT_NEEDS_SMART in line
-    assert trades == [] and broker.placed == []                                         # never a market entry instead
+    assert line.startswith("REFUSED vision trade NIFTY 2026-10-01 (LIVE): ") and "Price protection" in line, line
+    assert trades == [] and broker.placed == []
 
 
 def test_paper_stays_paper_with_no_broker_and_market_free_fills(monkeypatch):
@@ -266,3 +289,45 @@ def test_plan_a_live_t1_half_closes_half_the_lots_at_his_broker_the_rest_stays(m
     still = [r for r in rows if r.exit_time is None]
     assert {r.symbol: r.quantity for r in still} == {s: q * (lots - half) / lots for s, q in qty.items()}
     assert all(r.mode == "LIVE" for r in rows)
+
+
+# ------------------------------------------------------------------ the Telegram lines (order point 5)
+def test_the_entry_line_carries_fills_lots_credit_margin_sl_and_t1_to_t3():
+    from types import SimpleNamespace as NS
+    meta = json.dumps({"lots": 2})
+    trades = [NS(symbol="NIFTY 24500 PE", leg_role="SHORT", entry_price=120.0, quantity=150.0, group_meta=meta, exchange="NFO"),
+              NS(symbol="NIFTY 24400 PE", leg_role="LONG", entry_price=80.0, quantity=150.0, group_meta=meta, exchange="NFO")]
+    plan = {"stop": {"price": 24250}, "projections": [{"price": 24900}, {"price": 25100}, {"price": 25400}, {"price": 26000}]}
+    line = A.entry_line("vision trade NIFTY 2026-10-01 (LIVE)", "Bull Put Spread", trades, {"net_per_lot": 30.0,
+                        "max_loss_per_lot": 70.0}, 30.0, A.levels_line(plan, 1.0), 61234.4, "NIFTY")
+    assert line == ("ENTRY placed vision trade NIFTY 2026-10-01 (LIVE): Bull Put Spread - Sell NIFTY 24500 PE @ 120, Buy "
+                    "NIFTY 24400 PE @ 80; lots 2; credit at fills 6,000.00 (3,000.00 a lot; quoted 30.0 a lot, vision 30.0); "
+                    "max loss 70.0 a lot; margin 61,234; SL 24250 · T1 24900 · T2 25100 · T3 25400 (NIFTY)")
+    assert A.levels_line({"invalidation": 24200}, 2.0) == "SL 48400 · T1 n/a"                 # SENSEX: x the LTP ratio
+
+    class Margin:
+        async def get_basket_margin(self, orders):
+            assert [(o.transaction_type, o.quantity, o.product) for o in orders] == [
+                (OrderSide.SELL, 150.0, "NRML"), (OrderSide.BUY, 150.0, "NRML")]
+            return NS(required=61234.4, without_hedge=None)
+
+    class NoMargin:
+        async def get_basket_margin(self, orders):
+            raise TimeoutError("broker slow")
+    assert _run(A.entry_margin(Margin(), trades)) == 61234.4
+    assert _run(A.entry_margin(NoMargin(), trades)) is None and _run(A.entry_margin(object(), trades)) is None
+
+
+def test_a_live_entry_whose_sold_leg_is_rejected_says_partial_entry_never_refused(monkeypatch):
+    from tests.test_se7_live_multileg import _RejectingBroker
+    _load_master()
+    _fakes(monkeypatch, live_switch_on=True)
+    _band(monkeypatch)
+    t = _tenant("vision-live-partial@example.com", with_credentials=False)
+    _flag(se.FLAG, t["tenant_id"])
+    broker = _RejectingBroker("24500 PE")
+    _broker_is(monkeypatch, broker)
+    lines, trades, _ = _place(t)
+    (line,) = lines
+    assert line.startswith("PARTIAL ENTRY vision trade NIFTY 2026-10-01 (LIVE): 1 of 2 legs filled (Buy "), line
+    assert len(trades) == 1 and trades[0].leg_role == "LONG" and trades[0].exit_time is None    # a real position, kept

@@ -65,8 +65,6 @@ from app.trading.persistence import build_trading_day_state, persist_trade
 
 logger = logging.getLogger(__name__)
 
-LIVE_LIMIT_NEEDS_SMART = ("LIVE LIMIT entries are sent by the smart-execution engine, which is off for your account - "
-                          "nothing was sent")
 
 
 @dataclass
@@ -346,12 +344,15 @@ async def execute_structure(
     from app.platform.controls import flag_enabled
     smart = await flag_enabled(session, smart_execution.FLAG, user.tenant_id)
     run: Optional[LegsRun] = None
-    if entry_limit and execution_mode == ExecutionMode.LIVE and not smart:
-        # Vision auto-trade (owner order point 2): LIVE entry legs go as LIMIT orders - only the smart-execution engine
-        # sends them; the older path sends market orders, so nothing is sent.
-        reasons = notes + [LIVE_LIMIT_NEEDS_SMART]
-        await _reject_all(session, orders, reasons)
-        return StructureResult(executed=False, reasons=reasons, orders=orders, metrics=metrics)
+    limit_band: float | None = None
+    if entry_limit and execution_mode == ExecutionMode.LIVE:
+        # Vision auto-trade (owner order point 2 / OF-Q5): LIVE entry legs go as LIMIT orders at his own price-protection
+        # band past the quoted premium, on either engine; the band not set = nothing is sent (never a made-up band).
+        limit_band = (await order_defaults.load(session, user)).price_protection_pct
+        if limit_band is None:
+            reasons = notes + [f"LIVE LIMIT entry: {order_defaults.needs_setting('price_protection_pct')} - nothing was sent"]
+            await _reject_all(session, orders, reasons)
+            return StructureResult(executed=False, reasons=reasons, orders=orders, metrics=metrics)
     if smart:
         # SE-7: LIVE and PAPER on the smart-execution engine (one code path; PAPER through the PaperExecutionAdapter).
         if execution_mode == ExecutionMode.LIVE:
@@ -406,7 +407,8 @@ async def execute_structure(
                 order.algo_tag = tag
         await session.commit()
         placed_ok, failure = await _place_live_legs(broker, structure, quantity, strategy_id, tenant, fills, notes,
-                                                    leg_tags=leg_tags, product=product)
+                                                    leg_tags=leg_tags, product=product,
+                                                    limits=_limit_prices(structure, premiums, limit_band))
         if not placed_ok:
             reasons = notes + [failure]
             await _reject_all(session, orders, reasons, failed=True)
@@ -739,12 +741,13 @@ def leg_entry_tag(broker: BrokerInterface, tenant: Tenant | None, strategy_id: s
 async def _place_live_legs(
     broker: BrokerInterface, structure: ResolvedStructure, quantity: float, strategy_id: str, tenant: Optional[Tenant],
     fills: dict[str, tuple[float, str | None]], notes: list[str], leg_tags: dict[str, str] | None = None, *,
-    product: str,
+    product: str, limits: dict[str, float] | None = None,
 ) -> Tuple[bool, str]:
     """Wings first, then shorts - and a short is sent only once every wing's fill is *confirmed* in the broker's
     book (P0.5 / T3), so the account is never short without its protection. A leg that does not fill inside the
     poll window is cancelled and the structure fails; every confirmed leg is unwound. A fill price is recorded only
-    when the book reports one, never as 0.0. Returns (ok, failure_text)."""
+    when the book reports one, never as 0.0. Returns (ok, failure_text). `limits` (vision auto-trade LIVE): each leg's
+    LIMIT price by tradingsymbol instead of a market order."""
     algo_id = order_algo_id(tenant.algo_id if tenant is not None else None, broker.name)   # D1: registered, else generic
     max_tag = getattr(broker, "max_tag_length", None) or 20
     router = OrderRouter(mode=ExecutionMode.LIVE, risk_config=RiskConfig(), broker=broker)
@@ -770,7 +773,8 @@ async def _place_live_legs(
         for leg in legs:
             request = BrokerOrderRequest(
                 symbol=leg.contract.tradingsymbol, exchange=leg.contract.exchange, transaction_type=leg.side,
-                quantity=quantity * leg.ratio, order_type="MARKET", product=product,
+                quantity=quantity * leg.ratio, order_type="LIMIT" if limits else "MARKET", product=product,
+                price=(limits or {}).get(leg.contract.tradingsymbol),
                 tag=(leg_tags or {}).get(leg.contract.tradingsymbol)
                 or build_order_tag(strategy_id=strategy_id, leg=LEG_ENTRY, algo_id=algo_id, max_length=max_tag, broker=broker.name,
                                    client_id=new_client_order_id()),
@@ -794,6 +798,15 @@ async def _place_live_legs(
             fills[leg.contract.tradingsymbol] = (round(price, 2), response.order_id)
             notes.append(f"Live {leg.side.value} {leg.contract.tradingsymbol} via {broker.name}: {response.order_id} filled @ {price:g}")
     return True, ""
+
+
+def _limit_prices(structure: ResolvedStructure, premiums: dict[str, float], band: float | None) -> dict[str, float] | None:
+    """Each leg's marketable LIMIT price at the user's band past its quoted premium (None = market orders)."""
+    if band is None:
+        return None
+    from app.execution.marketable_limit import marketable_limit_price
+    return {leg.contract.tradingsymbol: marketable_limit_price(premiums[leg.contract.tradingsymbol], leg.side, band)
+            for leg in structure.legs}
 
 
 async def _unwind(broker: BrokerInterface, placed: List, quantity: float, strategy_id: str, algo_id: Optional[str], max_tag: int,

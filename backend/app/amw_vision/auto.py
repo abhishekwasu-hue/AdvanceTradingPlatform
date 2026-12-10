@@ -392,10 +392,14 @@ async def place(s: Any, user: Any, *, choice: tuple[str, date], answer: Mapping[
     result = await execute_structure(
         s, user, mode=a.mode,                     # the vision bot's OWN mode - never the account LIVE switch
         strategy_id=STRATEGY_ID, signal=signal, structure=structure, rules=O.structure_rules(max_lots=lots),
-        target_credit_pct=a.premium_target_pct, stop_credit_pct=a.premium_stop_pct, idempotency_key=f"vision:{plan.get('id')}:{ref}",
+        target_credit_pct=a.premium_target_pct, stop_credit_pct=a.premium_stop_pct, idempotency_key=f"vision:{plan.get('id')}:{ref}:{job_key or now.isoformat()}",   # one per CHECK read
         broker=broker, account_id=account_id, quote_broker=quotes, origin=ORIGIN_VISION, chart_exits=chart, exit_plan=step,
         entry_limit=a.mode == LIVE)
     if not result.executed:
+        if result.trades:                         # SE-7 INCOMPLETE: some legs filled - real positions, never "refused"
+            got_legs = ", ".join(f"{_side(x)} {x.symbol} @ {float(x.entry_price):g}" for x in result.trades)
+            return (f"PARTIAL ENTRY {head}: {len(result.trades)} of {len(structure.legs)} legs filled ({got_legs}) - "
+                    + ("; ".join(result.reasons[-1:]) or "the rest was not filled"))
         return f"REFUSED {head}: " + ("; ".join(result.reasons) or "the structure was refused")
     filled = datetime.now(now.tzinfo) if now.tzinfo else now
     t = timing((pattern or {}).get("bar"), answered, filled)
@@ -403,12 +407,63 @@ async def place(s: Any, user: Any, *, choice: tuple[str, date], answer: Mapping[
         await S.count_entry(s, ist(now).date(), t)
         logger.info("vision auto-trade timing: pattern bar close -> CHECK answer %.0f s, -> fill %.0f s",
                     t["to_answer_s"], t["to_fill_s"])
-    m = row.get("metrics") or {}
-    legs = ", ".join(f"{'Sell' if g.side == 'SHORT' else 'Buy'} {g.contract.tradingsymbol}" for g in structure.legs)
-    lv = got.levels
-    return (f"ENTRY placed {head}: {row.get('structure')} - {legs}; lots {lots or 'per your risk'}; credit "
-            f"{m.get('net_per_lot')} a lot (vision {vision_credit(option)}); max loss {m.get('max_loss_per_lot')} a lot; "
-            f"SL {getattr(lv, 'invalidation', None)} · T1 {getattr(lv, 'projection', None)} ({inst})")
+    return entry_line(head, str(row.get("structure")), result.trades, row.get("metrics") or {}, vision_credit(option),
+                      levels_line(vplan, _ratio(vplan, got.levels)), await entry_margin(quotes, result.trades), inst)
+
+
+def _side(trade: Any) -> str:
+    return "Sell" if str(getattr(trade, "leg_role", "") or "").upper() == "SHORT" else "Buy"
+
+
+def entry_line(head: str, structure: str, trades: Sequence[Any], metrics: Mapping[str, Any], vision: float | None,
+               levels: str, margin: float | None, inst: str) -> str:
+    """Order point 5: ENTRY placed (mode, structure, strikes with their fills, lots, credit, margin, SL, T1-T3)."""
+    import json
+    meta: dict = {}
+    if trades:
+        try:
+            meta = json.loads(trades[0].group_meta or "{}")
+        except ValueError:
+            meta = {}
+    lots = meta.get("lots")
+    credit = sum((1 if _side(x) == "Sell" else -1) * float(x.entry_price) * float(x.quantity) for x in trades)
+    fills = ", ".join(f"{_side(x)} {x.symbol} @ {float(x.entry_price):g}" for x in trades)
+    per_lot = f"{credit / float(lots):,.2f}" if isinstance(lots, (int, float)) and lots else "n/a"
+    return (f"ENTRY placed {head}: {structure} - {fills}; lots {lots if lots else 'n/a'}; credit at fills {credit:,.2f} "
+            f"({per_lot} a lot; quoted {metrics.get('net_per_lot')} a lot, vision {vision}); max loss "
+            f"{metrics.get('max_loss_per_lot')} a lot; margin {f'{margin:,.0f}' if margin is not None else 'n/a'}; "
+            f"{levels} ({inst})")
+
+
+def levels_line(vplan: Mapping[str, Any] | None, k: float) -> str:
+    """SL and T1-T3 of the vision plan on the trade instrument (levels x `k`)."""
+    from app.option_fit.vision import price_of
+    sl = book_levels(vplan)[0]
+    proj = [x for x in (price_of(v) for v in ((vplan or {}).get("projections") or [])) if x is not None][:3]
+    parts = [f"SL {sl * k:g}" if sl is not None else "SL n/a"]
+    parts += [f"T{i + 1} {v * k:g}" for i, v in enumerate(proj)] or ["T1 n/a"]
+    return " · ".join(parts)
+
+
+async def entry_margin(adapter: Any, trades: Sequence[Any]) -> float | None:
+    """The broker's basket margin of the filled legs (information only; None when the broker cannot say)."""
+    from app.brokers.models import BrokerOrderRequest
+    from app.core.enums import OrderSide
+    if adapter is None or not trades or not hasattr(adapter, "get_basket_margin"):
+        return None
+    orders = [BrokerOrderRequest(symbol=x.symbol, exchange=getattr(x, "exchange", None) or "NFO",
+                                 transaction_type=OrderSide.SELL if _side(x) == "Sell" else OrderSide.BUY,
+                                 quantity=float(x.quantity), product="NRML") for x in trades]
+    try:
+        got = await adapter.get_basket_margin(orders)
+    except Exception as exc:  # noqa: BLE001 - margin is information only
+        logger.info("vision entry margin not available (%s)", exc.__class__.__name__)
+        return None
+    for key in ("final", "required", "total"):
+        v = got.get(key) if isinstance(got, Mapping) else getattr(got, key, None)
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            return float(v)
+    return None
 
 
 async def on_check(s: Any, user: Any, *, answer: Any, plan: Mapping[str, Any] | None, raw_settings: Any,
@@ -509,6 +564,11 @@ async def pause(s: Any, user: Any) -> str:
     return "Vision bot paused: no new vision entries. Open positions keep their exits. Resume in the web app (Kill switch)."
 
 
+def base_group(r: Any) -> str:
+    """The vision trade a leg belongs to: its group id without the T1-half suffix (`vision_exit_plan`: "<group>:t1")."""
+    return str(r.leg_group_id or r.id).split(":")[0]
+
+
 async def day_summary(s: Any, tenant_id: int, d: date) -> str | None:
     """The day's vision trades for the daily line: entries, closed P&L, open positions (None when no vision trade)."""
     from sqlalchemy import select
@@ -518,10 +578,10 @@ async def day_summary(s: Any, tenant_id: int, d: date) -> str | None:
     rows = list(await s.scalars(select(TradeRecord).where(TradeRecord.tenant_id == tenant_id, TradeRecord.strategy_id == STRATEGY_ID)))
     today = [r for r in rows if r.entry_time is not None and ist(r.entry_time).date() == d]
     closed = [r for r in rows if r.exit_time is not None and ist(r.exit_time).date() == d and r.pnl is not None]
-    still = {r.leg_group_id or r.id for r in rows if r.exit_time is None}
+    still = {base_group(r) for r in rows if r.exit_time is None}
     if not today and not closed and not still:
         return None
-    entries = len({r.leg_group_id or r.id for r in today})
+    entries = len({base_group(r) for r in today})
     mode = (today or rows)[0].mode
     return (f"Vision trades today ({mode}): {entries} entered · closed P&L {sum(r.pnl for r in closed):+.2f} · "
             f"{len(still)} open")
@@ -537,7 +597,7 @@ async def track_closed(s: Any, tenant_id: int) -> int:
     rows = list(await s.scalars(select(TradeRecord).where(TradeRecord.tenant_id == tenant_id, TradeRecord.strategy_id == STRATEGY_ID)))
     groups: dict[str, list] = {}
     for r in rows:
-        groups.setdefault(r.leg_group_id or str(r.id), []).append(r)
+        groups.setdefault(base_group(r), []).append(r)      # the T1 half is part of its trade, never a trade of its own
     have = {str(x.get("key")) for x in await D.track_items(s, READ)}
     n = 0
     for g, legs in groups.items():
@@ -549,7 +609,7 @@ async def track_closed(s: Any, tenant_id: int) -> int:
                                    "legs": [r.symbol for r in legs], "entry": min(r.entry_time for r in legs),
                                    "exit": max(r.exit_time for r in legs), "pnl": pnl, "option_pnl": pnl,
                                    "outcome": "WIN" if pnl > 0 else ("LOSS" if pnl < 0 else "FLAT"),
-                                   "exit_reason": legs[0].exit_reason})
+                                   "exit_reason": max(legs, key=lambda r: r.exit_time).exit_reason})
         n += 1
     return n
 

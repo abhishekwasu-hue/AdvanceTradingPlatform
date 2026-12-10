@@ -41,12 +41,25 @@ def _fast(monkeypatch):
     monkeypatch.setattr("app.execution.router.OrderRouter.fill_poll_delay_seconds", 0)
 
 
+_OD: list = []
+
+
+@pytest.fixture(autouse=True)
+def _own_order_defaults_patch():
+    """The band patch on order_defaults.load lives in its own context, undone BEFORE conftest's _saved_order_defaults
+    restores the real loader (a plain monkeypatch would put conftest's test defaults back after it - a leak)."""
+    with pytest.MonkeyPatch.context() as mp:
+        _OD.append(mp)
+        yield
+        _OD.pop()
+
+
 def _band(monkeypatch, pct=BAND):
     real = order_defaults.load
 
     async def load(session, user):
         return replace(await real(session, user), price_protection_pct=pct)
-    monkeypatch.setattr(order_defaults, "load", load)
+    _OD[-1].setattr(order_defaults, "load", load)
 
 
 def _place(t, *, approved=True, raw=LIVE_RAW, answer=ANSWER, lots=1):

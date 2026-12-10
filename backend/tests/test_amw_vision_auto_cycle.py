@@ -43,6 +43,19 @@ LOTS = 5
 OPPOSITE = {"q": {"plans": [{"type": "A", "side": "sell", "invalidation": 25200, "projections": [{"price": 24000}]}]}}
 
 
+
+_OD: list = []
+
+
+@pytest.fixture(autouse=True)
+def _own_order_defaults_patch():
+    """The band patch on order_defaults.load lives in its own context, undone BEFORE conftest's _saved_order_defaults
+    restores the real loader (a plain monkeypatch would put conftest's test defaults back after it - a leak)."""
+    with pytest.MonkeyPatch.context() as mp:
+        _OD.append(mp)
+        yield
+        _OD.pop()
+
 def _run(coro):
     return asyncio.run(coro)
 
@@ -148,7 +161,7 @@ def _cycle(monkeypatch, mode: str, smart: bool):
     monkeypatch.setattr(L, "build_data", data)
     monkeypatch.setattr(L, "_meter", nothing)
     monkeypatch.setattr(L, "margins_for", nothing)
-    monkeypatch.setattr(order_defaults, "load", band)
+    _OD[-1].setattr(order_defaults, "load", band)
     if mode == "LIVE":                            # the real live_broker gates, with his own stored credential
         async def owner_session(s, tid, now, user_id=None):
             rec = await s.scalar(select(BrokerCredentialRecord).where(BrokerCredentialRecord.tenant_id == tid))

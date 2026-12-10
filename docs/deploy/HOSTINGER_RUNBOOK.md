@@ -137,6 +137,15 @@ The script reads these optional settings too, but only to report on them (it nev
   authorised redirect URI `https://aialgodesk.tech/api/auth/google/callback`. The button appears after the next deploy.
   Google sign-in signs in an existing, active account whose e-mail equals the Google account's verified e-mail; while
   the `self_signup` flag is off it never creates an account, and two-factor authentication is still asked for.
+  Owner order 10 Dec (launch under Northbound Technologies Private Limited): create the Google Cloud project with the
+  company's Google account. OAuth consent screen: user type External; app name AiAlgoDesk; user support e-mail and
+  developer contact = the company's support mailbox; app home page `https://aialgodesk.tech`; privacy policy
+  `https://aialgodesk.tech/legal/privacy`; terms `https://aialgodesk.tech/legal/terms`; authorised domain
+  `aialgodesk.tech` (verify it in Google Search Console with the same Google account); scopes `openid`, `email`,
+  `profile` only (non-sensitive: brand verification only, no security assessment); then "Publish app" and submit for
+  brand verification. The legal pages must be ON (`legal_pages`) before submitting, or the two links answer 404; the
+  home page shows the Privacy / Terms links and the company copyright once they are on. New users get an account from
+  Google sign-in only while `self_signup` is on.
 - `ATP_TELEGRAM_BOT_TOKEN` (UX2 fix 5, "Connect Telegram" in one tap): optional. Empty = the Connect Telegram button
   says Telegram alerts are not set up yet (never a failure). To turn it on: in Telegram, open @BotFather, send
   `/newbot`, name it (for example "AiAlgoDesk alerts") and give it a username ending in `bot`; put the token it gives

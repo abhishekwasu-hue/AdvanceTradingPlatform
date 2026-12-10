@@ -140,9 +140,11 @@ def test_privacy_notice_covers_the_dpdp_items_with_the_platforms_own_settings():
     # P3-4-B15: DPDP Rule 7(1) - the user is told "without delay" (no hour count), and the Board is told too.
     assert "we will tell you without delay" in body and "Data Protection Board of India without delay" in body
     assert "{{" not in body and "hours from the time" not in body
-    # No invented company facts: the company, its address and the grievance officer are placeholders until registration.
-    assert {"COMPANY NAME", "REGISTERED ADDRESS", "GRIEVANCE OFFICER NAME", "GRIEVANCE OFFICER EMAIL"} <= set(
-        client.get("/api/legal/documents/privacy").json()["open_placeholders"])
+    # Owner 10 Dec: the company is registered - its name, CIN and registered office are filled in; the grievance officer
+    # stays a placeholder until the owner names one (no invented facts).
+    assert "Northbound Technologies Private Limited (CIN U62013ME2026PTC477968)" in body
+    opened = set(client.get("/api/legal/documents/privacy").json()["open_placeholders"])
+    assert {"GRIEVANCE OFFICER NAME", "GRIEVANCE OFFICER EMAIL"} <= opened and not {"COMPANY NAME", "REGISTERED ADDRESS"} & opened
 
 
 def test_retention_settings_flow_into_the_page_but_not_into_the_acceptance_hash(monkeypatch):
@@ -391,10 +393,10 @@ def test_legal_flag_on_for_one_organisation_only():
 def test_switching_the_flag_on_is_refused_while_placeholders_are_open_unless_overridden():
     from tests.test_admin_api import _admin
     admin, _ = _admin("z10f-flag-admin@example.com")
-    assert controls.legal_open_placeholders()            # the drafts still have [COMPANY NAME] etc.
+    assert controls.legal_open_placeholders()            # the drafts still have [GRIEVANCE OFFICER NAME] etc.
     url = "/api/admin/controls/flags/legal_pages"
     refused = client.put(url, headers=admin, json={"on": True})
-    assert refused.status_code == 400 and "open placeholders" in refused.json()["detail"] and "COMPANY NAME" in refused.json()["detail"]
+    assert refused.status_code == 400 and "open placeholders" in refused.json()["detail"] and "GRIEVANCE OFFICER NAME" in refused.json()["detail"]
     assert client.put(url, headers=admin, json={"on": False, "tenants": [1]}).status_code == 400   # a staged rollout too
     assert client.put(url, headers=admin, json={"on": False}).status_code == 200                    # turning it off is always fine
     assert client.get("/api/legal/documents").status_code == 404

@@ -205,7 +205,7 @@ Order: FN0 first (audit, no code), then FN1 -> FN7 as listed; max 3 in progress;
 |---|---|
 | P5-1 | Chart reader port from Trade — only after the Trade reader passes the owner's answer key |
 | P5-2 | Payments (Razorpay), plans, Journal as a paid plan |
-| P5-3 | Self-signup / invite cohort ON; Google sign-in (owner's OAuth credentials) |
+| P5-3 | Self-signup / invite cohort ON; Google sign-in (owner's OAuth credentials; 10 Dec: company identity on the legal pages + footer, consent-screen steps in HOSTINGER_RUNBOOK, OPEN_QUESTIONS CO-Q1..Q5) |
 | P5-4 | Mobile app (Play Console) + push |
 | P5-5 | Marketplace + public API (the last phase, about six months out) |
 

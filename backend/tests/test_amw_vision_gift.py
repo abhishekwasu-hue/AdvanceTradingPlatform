@@ -23,6 +23,17 @@ def test_gift_input_gap_and_implied_open():
     assert D.gift_input(5.0, None, {"price": 1.0}, None) == {"note": "no previous NIFTY close"}
 
 
+def test_gift_without_a_snapshot_still_reaches_the_read():
+    # owner 10 Dec ("Gift Niftycha data ha Vision kade gela pahije"): no snapshot at the previous NIFTY close -> the quote and its
+    # change against GIFT's own broker previous close still go (no implied open)
+    g = D.gift_input(26000.0, None, None, 25900.0, 26100.0)
+    assert g == {"note": "no GIFT snapshot at the previous NIFTY close", "last": 26000.0, "quote_at": None,
+                 "broker_prev_close": 26100.0, "change_points": -100.0, "change_pct": -0.38, "prev_close": 25900.0}
+    assert "implied_open" not in g
+    assert D.gift_input(5.0, None, None, 2.0, None) == {"note": "no GIFT snapshot at the previous NIFTY close"}
+    assert D.gift_input(5.0, None, {"price": 4.0}, 2.0, 9.0)["implied_open"] == 3.0          # a snapshot wins: unchanged
+
+
 def test_gift_price_reuses_the_today_gift_quote(monkeypatch):
     from app.market_data import strip_routes
     seen = []

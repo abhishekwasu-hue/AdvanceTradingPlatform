@@ -607,7 +607,7 @@ async def build_data(s: Any, user: Any, adapter: Any, vs: Any, candles: dict, mo
     if mode == "FULL" and W.ist(now).time() < MARKET_OPEN:        # addendum 4: the pre-open read gets GIFT Nifty
         price, at, bprev = await D.gift_price(s, user)
         snap = await S.gift_before(s, W.ist(now).date())
-        data["gift"] = D.gift_input(price, at, snap, last)
+        data["gift"] = D.gift_input(price, at, snap, last, bprev)
         # owner VL-Q20 choice C: which session is the broker's GIFT "previous close"? Keep it beside the 15:30 snapshot
         # (data only; the read uses the snapshot gap, choice A)
         check = {"at": now.isoformat(), "last": price, "broker_prev_close": bprev, "snapshot": (snap or {}).get("price"),

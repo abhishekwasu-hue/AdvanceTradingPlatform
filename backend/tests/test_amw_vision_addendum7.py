@@ -56,7 +56,7 @@ def test_a_local_read_keeps_the_daily_and_1h_degree_and_counts_as_a_break_read(m
     (r,) = reads
     assert r["mode"] == "LOCAL" and r["plan"] == {"old": True} and r["effort"] == "medium" and r["status"] == S.NOT_REVIEWED
     assert r["break_event"]["item"] == "zone:demand:112"
-    assert cur["id"] != old["id"] and cur["mode"] == "LOCAL"
+    assert cur["id"] == old["id"] and cur["mode"] == "LOCAL"                 # owner 10 Dec: LOCAL updates the same plan
     assert cur["levels"]["invalidation"] == 90.0 and cur["levels"]["deciding"] == 141.0     # old daily level kept, 15m new
     assert layer["tfs"]["1d"] == OLD_LAYER["1d"] and layer["tfs"]["15m"]["waves"] == ["new"] and "5m" in layer["tfs"]
     assert day["used"]["LOCAL"] == 1 and day["used"]["BREAK"] == 0

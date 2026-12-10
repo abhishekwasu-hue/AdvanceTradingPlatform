@@ -348,6 +348,12 @@ async def _watch(s: Any, tid: int, now: datetime, w: dict) -> str:
             if await S.mark_fired(s, plan["id"], "a"):
                 await s.commit()
                 await _tell(s, tid, REZ_LINE)
+        elif ev["event"] == "t":                                   # owner 10 Dec: the read's own 5m trigger closed
+            if ev["item"] not in (plan.get("fired") or []) and \
+                    await S.enqueue(s, "CHECK", trigger=ev["text"], event="t", plan_id=plan["id"], now=now) is not None:
+                await S.mark_fired(s, plan["id"], ev["item"])
+                await s.commit()
+                await _tell(s, tid, f"Trigger: {ev['text'][3:]} - checking trigger")
         elif await S.mark_fired(s, plan["id"], ev["event"]):
             await S.enqueue(s, "CHECK", trigger=ev["text"], event=ev["event"], plan_id=plan["id"], now=now)
     judged = await _judge(s, tid, plan["id"], bars, now)
@@ -820,6 +826,9 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
             await s.commit()
             await send(P.tg.send_check, token, chat, res, plan_status=S.check_status(plan), trigger=trigger,
                        cost_line=cost_line, label=lab, keyboard=kb, margins=margins)
+            if hasattr(P.live, "trigger_of"):              # owner 10 Dec: the CHECK's trigger_level is the one watched now
+                await S.set_trigger(s, plan["id"], P.live.trigger_of(res.get("json")), now)
+                await s.commit()
             # owner order "automatic trading on the vision decision": TRADE_NOW -> the plan's trade, in the vision bot's
             # OWN mode (default PAPER, never the account LIVE switch); every action is one Telegram line
             from app.amw_vision import auto as A

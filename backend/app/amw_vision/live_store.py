@@ -287,6 +287,17 @@ async def mark_fired(session: AsyncSession, plan_id: str, event: str) -> bool:
     return await cas(session, "plan", change) is not None
 
 
+async def set_trigger(session: AsyncSession, plan_id: str, trigger: Mapping[str, Any] | None, now: datetime) -> bool:
+    """Owner 10 Dec ("Ho"): a CHECK read's trigger_level replaces the plan's watched trigger (None = nothing to watch);
+    `set_at` = from when closed 5m bars count. False when the plan changed."""
+    def change(p):
+        if not isinstance(p, dict) or p.get("id") != plan_id:
+            return None
+        t = {**trigger, "set_at": _iso(now)} if trigger else None
+        return {**p, "levels": {**(p.get("levels") or {}), "trigger": t}}
+    return await cas(session, "plan", change) is not None
+
+
 async def set_pending(session: AsyncSession, plan_id: str, item: str, data: Mapping[str, Any]) -> bool:
     """Owner (confirmed breaks): a SUSPECTED break waits on the plan for its confirmation. False when the item was already
     pending or fired, or the plan changed."""

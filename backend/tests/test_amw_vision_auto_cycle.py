@@ -1,4 +1,4 @@
-"""VISION AUTO-TRADE - the whole cycle, end to end (owner 10 Dec: "सर्व सायकल आपली नीट चालते का याची टेस्ट"), on the
+"""VISION AUTO-TRADE - the whole cycle, end to end (owner 10 Dec: "test that the whole cycle runs properly"), on the
 real code path of the host: the read queue (`drain` -> `run_job`), the CHECK TRADE_NOW entry, the worker's position monitor
 (`monitor_open_positions`) for the exits, the plan-void exit of a new FULL read, the day's summary line and the track
 record. PAPER and LIVE (both order engines). Only the outside world is faked: the private package (the vision answer and

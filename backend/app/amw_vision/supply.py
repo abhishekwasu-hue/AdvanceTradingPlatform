@@ -1,4 +1,4 @@
-"""AMW vision round 2 (owner order 15): the DATA the vision read gets, gathered from ATP's own sources. Nothing here
+"""AMW vision round 2 (owner order 15): the DATA the vision read gets, gathered from AiAlgoDesk's own sources. Nothing here
 decides, ranks or changes the model's answer; nothing places, blocks or changes an order (ADR-0004 / ADR-0006). The
 margin call is a read-only broker quote.
 
@@ -6,10 +6,10 @@ margin call is a read-only broker quote.
   exactly the closed bars the engine sees; the Daily window is the runner's `daily_days` (>= 400 days -> >= 250 closed
   daily bars).
 - Option chain: the owner's own broker session, the trading expiry of each instrument (per-instrument rule in the vision
-  settings, NEAREST by default), lot size from the instrument master (never assumed), sessions to expiry from ATP's
+  settings, NEAREST by default), lot size from the instrument master (never assumed), sessions to expiry from AiAlgoDesk's
   calendar.
 - Owner settings: his saved Trade settings and the AMW bot settings, read as stored; an unreadable / unset value is None
-  ("not given" for the model). There is no risk:reward setting in ATP, so it is always "not given".
+  ("not given" for the model). There is no risk:reward setting in AiAlgoDesk, so it is always "not given".
 - Trade horizon: vision setting `horizon_sessions` (default 2) as bars of the trading timeframe.
 - Track record: JSON rows in `runtime_counters` (name `amw_vision_track`), graded mechanically by atp_private.
 - Order 16 (overseer corrections): the read is NIFTY only (owner: cost); SENSEX trades come from the NIFTY read - its last
@@ -17,7 +17,7 @@ margin call is a read-only broker quote.
   given"): ATM IV (the shared IV reader), ATM IV percentile against the day's last recorded ATM IV of up to
   IV_HISTORY_SESSIONS past sessions (the chain recorder's own rows; quoted IVs on both sides), HV over HV_SESSIONS closed
   daily bars (close-to-close, annualised), IV - HV, skew (mean OTM put IV - OTM call IV over the near-ATM strike pairs,
-  as the Option chain page measures it), India VIX (the broker's last price). Events before expiry: ATP has no event
+  as the Option chain page measures it), India VIX (the broker's last price). Events before expiry: AiAlgoDesk has no event
   calendar -> None. The owner's method settings (IV-high threshold, strike rule, allowed structures per DTE bucket) are
   read from the vision settings as stored; unset = None.
 """
@@ -92,7 +92,7 @@ def _join(parts: Sequence[str]) -> str | None:
 
 def owner_settings(trade: Mapping[str, Any], bot: Mapping[str, Any], method: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """The model's settings block from the saved Trade settings (read by the caller) and the AMW bot settings.
-    Only stored values; nothing is filled in. risk_reward: ATP has no such setting -> None ("not given")."""
+    Only stored values; nothing is filled in. risk_reward: AiAlgoDesk has no such setting -> None ("not given")."""
     def g(k):
         v = trade.get(k)
         return None if v in (None, "") else v

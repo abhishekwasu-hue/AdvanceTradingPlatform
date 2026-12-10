@@ -2,7 +2,7 @@
 
 Allowed: Python names (a constant like ``ATP``), an exact stored value ``"ATP"`` (settings / sources kept for old rows),
 the X-ATP-* webhook header names and ATP-* tags / signing schemes (renamed later with compatibility - OPEN_QUESTIONS BR-Q2).
-Files still owned by open pull requests are listed in PENDING and drop out once renamed.
+Files still owned by open pull requests can be listed in PENDING; none are now.
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from pathlib import Path
 APP = Path(__file__).resolve().parents[1] / "app"
 WORD = re.compile(r"\bATP\b")
 ALLOWED = (re.compile(r"""(["'])ATP\1"""), re.compile(r"X-ATP-[A-Za-z-]+"), re.compile(r"\bATP-[A-Z]"))
-PENDING = {"amw_vision/live.py", "amw_vision/supply.py", "execution/multileg.py", "execution/multileg_smart.py"}
+PENDING: set[str] = set()
 
 
 def hits(src: str) -> list[str]:

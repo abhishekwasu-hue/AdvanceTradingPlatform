@@ -615,7 +615,7 @@ async def _held_margin_blocked(session: AsyncSession, user: User) -> float:
 async def _hold_margin_refusal(session: AsyncSession, user: User, structure: ResolvedStructure, premiums: dict[str, float],
                                lots: int, *, metrics: StructureMetrics, price_source: BrokerInterface | None,
                                advisory: bool = False) -> tuple[str | None, str, float | None]:
-    """M55 T1: a PAPER spread held for days blocks its margin overnight, so it is checked at entry: ATP's labelled
+    """M55 T1: a PAPER spread held for days blocks its margin overnight, so it is checked at entry: AiAlgoDesk's labelled
     estimate (`fno_basket.hedge_margin`, the defined max loss) against his practice balance less what his other held
     spreads block. M68 PR-5 (TS1-041): a written straddle / strangle held by his switch has no defined max loss, so its
     margin is the option backtest's span_like rule (`option_structure_margin`: the short legs' underlying notional x the

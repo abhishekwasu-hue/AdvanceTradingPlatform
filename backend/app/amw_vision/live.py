@@ -4,7 +4,7 @@ vision decision" lets a CHECK TRADE_NOW place the plan's trade through app/amw_v
 (default PAPER, never the account LIVE switch). Nothing here blocks or changes an order; exits are never blocked (ADR-0004).
 
 The worker runs `loop_forever` (one task): every TICK_SECONDS
-- in market hours (ATP's NSE calendar): the watcher (app/amw_vision/watcher.py, code only) on the current plan:
+- in market hours (AiAlgoDesk's NSE calendar): the watcher (app/amw_vision/watcher.py, code only) on the current plan:
   a / c -> a CHECK read is queued (the entry; a REZ touch alone: one line "Price in REZ - watching 5m candles"); b (and a
   gap d beyond the plan void) -> the plan is BROKEN and a break FULL read is queued at once; another gap d -> BROKEN + a
   note; z / l / v (zone, REZ, line, 15m-degree invalidation / deciding level) -> SUSPECTED ("BREAK? ..."), then CONFIRMED

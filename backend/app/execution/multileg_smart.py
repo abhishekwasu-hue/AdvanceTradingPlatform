@@ -6,7 +6,7 @@ PaperExecutionAdapter at the quoted premiums (PAPER, TM-1). Without the flag the
 
 What changes against the old LIVE path (`multileg._place_live_legs`):
 * the order is the engine's (`smart_execution.run`): every hedge (BUY) leg first, then the sold legs - the same order as
-  before for every structure ATP builds (wings, then shorts);
+  before for every structure AiAlgoDesk builds (wings, then shorts);
 * TM-11: a sold leg is sent only after every hedge is CONFIRMED filled in full in the broker's book (not just accepted);
   a partly filled leg counts as not filled;
 * the first leg that does not fill stops the run, and **nothing is undone by itself**: the filled legs (a partial fill

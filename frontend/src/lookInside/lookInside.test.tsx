@@ -151,7 +151,7 @@ describe("the wiring", () => {
   });
 
   it("the sign-in screen links it in one line, only while the guest view answers", () => {
-    expect(signInSource).toContain("<StatusLink /><SiteLinks /><LookInsideLink /></footer>");
+    expect(signInSource).toContain("<StatusLink /><SiteLinks /><LegalLinks /><LookInsideLink /></footer>");
     expect(linkSource).toContain("Look inside without signing in");
     expect(linkSource).toContain("if (!on) return null;");
   });

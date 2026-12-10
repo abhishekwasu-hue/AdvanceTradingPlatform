@@ -1,17 +1,17 @@
 ---
 slug: privacy
 title: Privacy notice
-version: 2026-11-06
+version: 2026-12-10
 ---
-> **Draft — to be reviewed by a lawyer before launch.** Text in [SQUARE BRACKETS] is a placeholder that the company fills in once it is registered.
+> **Draft — to be reviewed by a lawyer before launch.** Text in [SQUARE BRACKETS] is a placeholder still to be filled in.
 
 # Privacy notice
 
-This notice explains what personal data the Advance Trading Platform ("the platform") holds about you, why it holds it, how long it keeps it and what rights you have. It is written for the Digital Personal Data Protection Act, 2023 (the "DPDP Act").
+This notice explains what personal data AiAlgoDesk ("the platform"), a product of Northbound Technologies Private Limited, holds about you, why it holds it, how long it keeps it and what rights you have. It is written for the Digital Personal Data Protection Act, 2023 (the "DPDP Act").
 
 ## Who is responsible for your data
 
-The data fiduciary is [COMPANY NAME], [REGISTERED ADDRESS]. Questions about this notice go to the grievance officer named at the end of this page.
+The data fiduciary is Northbound Technologies Private Limited (CIN U62013ME2026PTC477968), registered office at Paratwada, Amravati 444805, Maharashtra, India. Questions about this notice go to the grievance officer named at the end of this page.
 
 ## Why we process your data (purpose)
 
@@ -85,8 +85,8 @@ The platform is not meant for anyone under 18. Do not create an account if you a
 
 - Name: [GRIEVANCE OFFICER NAME]
 - Email: [GRIEVANCE OFFICER EMAIL]
-- Address: [REGISTERED ADDRESS]
-- We answer a grievance within [GRIEVANCE RESPONSE TIME].
+- Address: Northbound Technologies Private Limited, Paratwada, Amravati 444805, Maharashtra, India
+- We answer a grievance within one month of receiving it.
 
 ## Changes to this notice
 

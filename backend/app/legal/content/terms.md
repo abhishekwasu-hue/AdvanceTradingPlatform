@@ -1,13 +1,13 @@
 ---
 slug: terms
 title: Terms of use
-version: 2026-10-11
+version: 2026-12-10
 ---
-> **Draft — to be reviewed by a lawyer before launch.** Text in [SQUARE BRACKETS] is a placeholder that the company fills in once it is registered.
+> **Draft — to be reviewed by a lawyer before launch.** Text in [SQUARE BRACKETS] is a placeholder still to be filled in.
 
 # Terms of use
 
-These terms are an agreement between you and [COMPANY NAME], [REGISTERED ADDRESS] ("we"), for the use of the Advance Trading Platform ("the platform"). By creating an account or using the platform you accept them, together with the Privacy notice and the Risk disclosure.
+These terms are an agreement between you and Northbound Technologies Private Limited (CIN U62013ME2026PTC477968), registered office at Paratwada, Amravati 444805, Maharashtra, India ("we"), for the use of AiAlgoDesk ("the platform"), a product of Northbound Technologies Private Limited,. By creating an account or using the platform you accept them, together with the Privacy notice and the Risk disclosure.
 
 ## What the platform is
 
@@ -65,7 +65,7 @@ You may stop using the platform at any time and ask for your personal data to be
 
 ## Law and disputes
 
-These terms are governed by the laws of India. Courts at [JURISDICTION CITY] have jurisdiction. For a complaint, first write to the grievance officer named in the Privacy notice.
+These terms are governed by the laws of India. Courts at Amravati, Maharashtra have jurisdiction. For a complaint, first write to the grievance officer named in the Privacy notice.
 
 ## Changes to these terms
 

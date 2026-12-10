@@ -190,12 +190,12 @@ ALLOWED_TEST_DATA: Dict[str, str] = {
     "backend/evals/sets/injection.jsonl": "8a7ffa3eb5e012784e7b06687b74cdd3f45d32ee4d3ec5537353d5aba6198fd7",
     "backend/evals/sets/qa.jsonl": "ed0530199bad39021edf8e4777700dedb99619c0eeeaca623dcf958d015e22ad",
     "backend/evals/sets/tool_args.jsonl": "578efa3d69f7d860f221068273a074b018e7998b71bdf8c55d5bdbd66d7f862b",
-    "backend/evals/sets/copilot_jobs.jsonl": "fd51395abc815500262ddafb53c8c9b470988ff138210477b98e66e155683a62",
+    "backend/evals/sets/copilot_jobs.jsonl": "ae4443b9bc84b3378d79a7d6d6159358de3bb9a5628ae54d5e79d515ab6fa53c",
     "backend/evals/sets/copilot_safety.jsonl": "6957614b58ca737a77f1445e2d3bd0a13fa5c3063c829e75506e6043a3a37287",
     "backend/evals/sets/copilot_tools.json": "39bbfbb4e1e2e94c6bec38490ca623d128c7324b10691e781a6b93fce5cf3744",
     # M72 CP-0: the trader eval (backend/evals/trader_eval.py) - 60 questions, the safety block, the language lists, the recorded
     # synthetic tool results (evals/build_trader_fixtures.py) and the baseline (raised only)
-    "backend/evals/sets/copilot_trader.jsonl": "b402a544489fd33a1c894d39eb1e397f64b78b5984e7f617d699786da893da37",
+    "backend/evals/sets/copilot_trader.jsonl": "6ce2c4f03c09169e583c1745bdf6ed1db443d49a88bda452e2c8f1c434dc1b39",
     "backend/evals/sets/copilot_trader_safety.jsonl": "bbfa1fcc7a4df13f8102970366740719b011738590ecc089b3b3c60fdff2e2bf",
     "backend/evals/sets/copilot_trader_lang.json": "93a1b22c0fe6e35d6815969ace2666767f3c97e736591e4cfe9fca91b221f0f0",
     "backend/evals/sets/copilot_trader_tools.json": "c866475c9df9e7f8d3d5c946da8d91d107e47e7ccc07430c8477799505ddd440",

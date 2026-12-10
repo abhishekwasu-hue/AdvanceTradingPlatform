@@ -209,7 +209,14 @@ def mapped_labels(tfs: Mapping[str, Any], tf: str) -> list[dict[str, Any]]:
                 lab = _label(x, start, end, tf=htf)                     # before the read's lower-timeframe table
             if lab:
                 out.append(lab)
-    return out[:MAX_LABELS]
+    seen: set = set()                              # owner 10 Dec ("repeated marking"): the same text on the same candle
+    once = []                                      # from two timeframes is drawn once (this timeframe's own first)
+    for lab in out:
+        key = (lab["time"], lab.get("end"), lab["at"], lab["text"])
+        if key not in seen:
+            seen.add(key)
+            once.append(lab)
+    return once[:MAX_LABELS]
 
 
 def _tag(x: Mapping[str, Any]) -> str | None:

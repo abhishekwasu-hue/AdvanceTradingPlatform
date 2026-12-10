@@ -162,7 +162,7 @@ const DRAW: VisionDraw = {
     { time: iso(4), end: iso(8), at: "high", text: "(3)", degree: "larger", price: 1060, tf: "1h" },     // held by bar 6
     { time: iso(8), at: "low", text: "iv", degree: "forming", price: 1070 },
   ],
-  lines: [{ t1: iso(2), p1: 1000, t2: iso(6), p2: 1040, extend: true, kind: "wave_line", value_at_last_bar: 1090 }],
+  lines: [{ t1: iso(2), p1: 1000, t2: iso(6), p2: 1040, extend: true, kind: "wave_line", value_at_last_bar: 1070 }],   // the read ended 2 bars back
   zones: [{ kind: "demand", proximal: 1030, distal: 1020, from_time: iso(3), role: "demand" },
           { kind: "plan_area", proximal: 1012, distal: 1005, from_time: null, role: "demand" }],
   levels: [{ kind: "sl", price: 1000 }, { kind: "t1", price: 1150 }, { kind: "decides", price: 1080 }, { kind: "exp_open", price: 1105 }],
@@ -193,6 +193,7 @@ describe("Vision plan layer: the read's drawing (terminal waves)", () => {
     const wave = plan.lines[0];
     expect(wave).toMatchObject({ t1: sec(2), p1: 1000, t2: sec(11) + EXTEND_BARS * 900, p2: 1000 + 10 * (11 - 2 + EXTEND_BARS) });
     const tags = plan.labels.filter((l) => l.kind === "edge").map((l) => l.text);
+    // owner 10 Dec: the line tag is where the line is at this chart's last candle (1,090), not at the read (1,070)
     expect(tags).toEqual(["D 1,020-1,030", "Area 1,005-1,012", "Line 1,090", "SL 1,000", "T1 1,150", "Decides 1,080", "Exp. open ~1,105"]);
   });
 

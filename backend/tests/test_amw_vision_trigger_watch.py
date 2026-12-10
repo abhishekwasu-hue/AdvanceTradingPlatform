@@ -93,3 +93,62 @@ def test_a_check_read_replaces_the_watched_trigger(monkeypatch):
             return (await S.current_plan(s))["levels"]["trigger"]
     t = _run(go())
     assert {k: t[k] for k in ("price", "close")} == {"price": 25777.3, "close": "above"} and t["set_at"]
+
+
+def test_trigger_met_reads_the_plan_trigger():
+    plan = {"levels": {"trigger": {"price": 100.0, "close": "above"}}}
+    assert L.trigger_met(plan, 100.5) and not L.trigger_met(plan, 100.0) and not L.trigger_met(plan, 99.0)
+    assert L.trigger_met({"levels": {"trigger": {"price": 100.0, "close": "below"}}}, 99.5)
+    assert L.trigger_met({"levels": {"trigger": None}}, 1.0) and L.trigger_met({}, 1.0)
+
+
+def test_a_pattern_whose_close_does_not_meet_the_trigger_starts_no_read(monkeypatch):
+    """Owner 10 Dec: the hammer closes 113.4, the read waits for a close below 113 - no AI read, no line."""
+    from tests import test_amw_vision_addendum7 as A7
+    monkeypatch.setattr(A7, "REZ", {**A7.REZ, "trigger": {"price": 113.0, "close": "below"}})
+    P, did, cur, queue = A7._ticks(monkeypatch, [(9, 41), (9, 42)])
+    assert [c[1][2] for c in P.tg.calls] == ["Price in REZ - watching 5m candles"]
+    assert queue == [] and f"pat:{ist(9, 35, day=8).isoformat()}" in cur["fired"]
+
+
+def test_a_check_on_a_plan_not_approved_still_offers_approve(monkeypatch):
+    P = fake_private()
+    P.run.read = lambda *a, **kw: {"ok": True, "json": {"decision": {"action": "WAIT"}}, "calls": 1, "cost_usd": 0.3,
+                                   "charts": []}
+    _runner(monkeypatch, P)
+
+    async def go():
+        now = datetime.now(UTC)
+        async with _session_factory() as s:
+            p = await S.save_plan(s, obj={}, mode="FULL", levels={}, ref_close=125.0, now=now - timedelta(minutes=30))
+            await S.enqueue(s, "CHECK", trigger="a: price entered plan area", event="a", plan_id=p["id"], now=now)
+            await s.commit()
+        await L.drain(_session_factory)
+    _run(go())
+    kw = next(c[2] for c in P.tg.calls if c[0] == "send_check")
+    assert [b["text"] for b in kw["keyboard"]["inline_keyboard"][0]] == [L.BUTTONS[k] for k in ("approve", "correct", "vision")]
+
+
+def test_a_check_drawing_replaces_that_timeframe_on_the_terminal(monkeypatch):
+    """Owner 10 Dec ("trend line update keli nahi"): the CHECK's 5m drawing replaces the 5m layer; the 1h stays; a timeframe
+    the CHECK drew nothing on keeps its drawing."""
+    P = fake_private()
+    new5 = {"bars": [["t", 2, 1]], "labels": [], "lines": [{"from_bar": 0, "to_bar": 0, "p0": 2, "p1": 2}], "zones": [],
+            "levels": []}
+    empty15 = {"bars": [["t", 2, 1]], "labels": [], "lines": [], "zones": [], "levels": []}
+    P.run.read = lambda *a, **kw: {"ok": True, "json": {"decision": {"action": "WAIT"}}, "calls": 1, "cost_usd": 0.3,
+                                   "charts": [], "layer": {"5m": new5, "15m": empty15}}
+    _runner(monkeypatch, P)
+
+    async def go():
+        now = datetime.now(UTC)
+        async with _session_factory() as s:
+            p = await S.save_plan(s, obj={}, mode="FULL", levels={}, ref_close=125.0, now=now - timedelta(minutes=30))
+            await S.save_layer(s, p["id"], {"1h": {"old": 1}, "15m": {"old": 15}, "5m": {"old": 5}}, now)
+            await S.enqueue(s, "CHECK", trigger="a: price entered plan area", event="a", plan_id=p["id"], now=now)
+            await s.commit()
+        await L.drain(_session_factory)
+        async with _session_factory() as s:
+            return (await S.layer_of(s, p["id"]))["tfs"]
+    tfs = _run(go())
+    assert tfs == {"1h": {"old": 1}, "15m": {"old": 15}, "5m": new5}

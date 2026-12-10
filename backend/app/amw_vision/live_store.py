@@ -246,7 +246,8 @@ async def save_plan(session: AsyncSession, *, obj: Any, mode: str, levels: Mappi
 
 async def save_layer(session: AsyncSession, plan_id: str, layer: Mapping[str, Any], now: datetime) -> None:
     """Order "terminal waves": the read's drawing (per timeframe its bar times and the elements its Telegram charts draw),
-    kept beside the plan it belongs to (one row; the next FULL / REVISE read replaces it) - display only."""
+    kept beside the plan it belongs to (one row; the next FULL / REVISE read replaces it, a CHECK replaces the timeframes it
+    drew on) - display only."""
     await put(session, "layer", {"plan_id": plan_id, "at": _iso(now), "tfs": dict(layer)})
 
 

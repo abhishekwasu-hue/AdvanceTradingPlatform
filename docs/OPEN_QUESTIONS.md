@@ -276,12 +276,13 @@ RUN-Q2, RUN-Q3, RUN-Q4 answered by the owner on 14 Nov: moved to docs/archive/OP
 | AT-Q6 | Where the Vision settings are shown | ANSWERED (owner): the "Vision auto-trade" card on the AMW bot page (owner only; Live needs the authenticator code) | owner | answered |
 
 ## BR: product name AiAlgoDesk (owner 10 Dec: the word ATP is not used anywhere; `claude/brand-aialgodesk`)
+Closed by the owner (DECISIONS 2026-12-10 "Internal names stay ATP"): only the dashboard / user-visible text says AiAlgoDesk; every internal name below keeps ATP; no phase 2 rename.
 | ID | Question | Default | Where | Status |
 |---|---|---|---|---|
-| BR-Q1 | Browser cookie / storage names (`atp_refresh`, `atp_google_flow`, `atp_legal_later` ...) and token salts | keep the old names for now (renaming them signs every user out); rename later with a read-both fallback | auth, frontend storage | default |
-| BR-Q2 | Names other systems read: webhook headers `X-ATP-*`, broker order tags `ATP-*`, runner signing schemes, stored values "ATP" | keep; later send `X-AiAlgoDesk-*` beside `X-ATP-*`, and new tags only after the journal matches both | alerts, brokers, runner | default |
-| BR-Q3 | Server and repository names (`/opt/atp`, the `atp` user, `atp.sh`, `ATP_*` settings, the repository names) | the owner's actions; env settings get AiAlgoDesk aliases first; nothing is renamed on the server without his command | deploy | open (owner) |
-| BR-Q4 | Docs (about 2,300 lines) and the owner order files | INBOX / DECISIONS stay verbatim (append-only); other docs in a docs PR; OWNER_RULES.md changes only together in all repos | docs | default |
+| BR-Q1 | Browser cookie / storage names (`atp_refresh`, `atp_google_flow`, `atp_legal_later` ...) and token salts | keep the old names for now (renaming them signs every user out); rename later with a read-both fallback | auth, frontend storage | answered: keep ATP (internal) |
+| BR-Q2 | Names other systems read: webhook headers `X-ATP-*`, broker order tags `ATP-*`, runner signing schemes, stored values "ATP" | keep; later send `X-AiAlgoDesk-*` beside `X-ATP-*`, and new tags only after the journal matches both | alerts, brokers, runner | answered: keep ATP (internal) |
+| BR-Q3 | Server and repository names (`/opt/atp`, the `atp` user, `atp.sh`, `ATP_*` settings, the repository names) | the owner's actions; env settings get AiAlgoDesk aliases first; nothing is renamed on the server without his command | deploy | answered: keep ATP (internal) |
+| BR-Q4 | Docs (about 2,300 lines) and the owner order files | INBOX / DECISIONS stay verbatim (append-only); other docs in a docs PR; OWNER_RULES.md changes only together in all repos | docs | answered: keep ATP (internal) |
 
 ## CH-EW: Elliott wave drawing tools + chart screenshot (owner 8 Dec, `claude/chart-ew-tools`)
 | ID | Question | Default (provisional, built) | Where | Status |

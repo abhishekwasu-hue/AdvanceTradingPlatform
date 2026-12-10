@@ -435,7 +435,7 @@ def diff(expected: Any, actual: Any, path: str = "", rel: float = 1e-9, out: Opt
     if isinstance(expected, dict) and isinstance(actual, dict):
         for k in sorted(set(expected) | set(actual)):
             if k not in expected or k not in actual:
-                out.append(f"{path}/{k}: missing on {'ATP' if k not in actual else 'Trade'} side")
+                out.append(f"{path}/{k}: missing on {'AiAlgoDesk' if k not in actual else 'Trade'} side")
             else:
                 diff(expected[k], actual[k], f"{path}/{k}", rel, out, stats)
     elif isinstance(expected, list) and isinstance(actual, list):

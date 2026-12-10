@@ -215,7 +215,7 @@ def test_live_and_derived_deployments_are_not_proposed_in_phase_0(monkeypatch):
     worker = _worker(monkeypatch, _FakeBroker(ltp=100.0))
     _run(worker.run_cycle(now=OPEN_NOW))
     assert _trades(t["tenant_id"]) == [] and _actions(t["tenant_id"], "ENTRY") == []
-    assert "ATP places no LIVE entry" in (_get(StrategyDeploymentRecord, dep_id).last_error or "")
+    assert "AiAlgoDesk places no LIVE entry" in (_get(StrategyDeploymentRecord, dep_id).last_error or "")
 
 
 def test_deployment_entry_mode_approval_binds_without_the_flag(monkeypatch):

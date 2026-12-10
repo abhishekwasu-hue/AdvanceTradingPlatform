@@ -205,6 +205,14 @@ def test_a_period_the_lower_table_covers_without_that_high_is_left_out():
     assert "(3)" not in texts and "(2)" in texts
 
 
+def test_the_same_label_from_two_timeframes_on_one_candle_is_drawn_once():
+    """Owner 10 Dec ("repeated marking"): the 15m and the 1h both mark (3) on the 15m candle holding 120 - one label."""
+    m15 = {**M15, "labels": [*M15["labels"], {"bar": 1, "at": "high", "text": "(3)", "degree": "current", "price": 120.0}]}
+    labs = V.mapped_labels({"1h": H1, "15m": m15}, "15m")
+    assert [x["text"] for x in labs] == ["iv", "(3)", "(2)"]
+    assert "tf" not in labs[1]                                       # this timeframe's own label is the one kept
+
+
 def test_lower_timeframe_labels_never_on_a_higher_one_and_unknown_timeframe():
     d = V.draw_of({"1h": H1, "15m": M15}, "1h")
     assert [x["text"] for x in d["labels"]] == ["(3)", "(2)"]

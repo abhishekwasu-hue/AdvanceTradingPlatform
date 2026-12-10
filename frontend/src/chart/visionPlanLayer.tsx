@@ -266,7 +266,8 @@ export function visionPlan(d: VisionDraw | null | undefined, candles: readonly B
     const slope = (ln.p2 - ln.p1) / (i2 - i1);                          // per bar, as the read drew it
     const atLast = ln.p1 + slope * (last - i1);
     lines.push({ t1: bars[i1].t, p1: ln.p1, t2: bars[last].t + EXTEND_BARS * step, p2: atLast + slope * EXTEND_BARS, color, width: 1.5, dash: "solid" });
-    labels.push({ text: `Line ${price(ln.value_at_last_bar ?? atLast)}`, tier: TIER.core, kind: "edge", time: 0, price: atLast,
+    // owner 10 Dec: the tag names the price where the line is now on this chart (not where it was at the read)
+    labels.push({ text: `Line ${price(atLast)}`, tier: TIER.core, kind: "edge", time: 0, price: atLast,
                   position: "above", color, scale: 1, bold: false });
   }
   const lastClose = candles.length ? Number((candles[candles.length - 1] as Partial<ChartBar>).close ?? NaN) : NaN;

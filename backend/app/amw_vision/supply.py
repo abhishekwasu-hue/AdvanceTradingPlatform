@@ -150,7 +150,34 @@ async def candles(session: AsyncSession, user: Any, broker: Any, instrument: str
     if built.request is None:
         return {}, None, notes + ["no closed bar of the trading timeframe"]
     out = {tf: bars_of(fr) for tf, fr in built.request.frames.items() if tf in TIMEFRAMES}
-    return out, built.request.as_of, notes
+    return same_last_close(out), built.request.as_of, notes
+
+
+TF_MINUTES = {"1h": 60, "15m": 15, "5m": 5}
+
+
+def same_last_close(frames: dict[str, list[dict[str, Any]]]) -> dict[str, list[dict[str, Any]]]:
+    """Owner 10 Dec: every chart ends on the SAME last close - the lower timeframe's last price. The exchange's closing
+    session makes the daily candle's close differ from the last traded price; the larger frame's bar that holds the
+    trading timeframe's last bar takes that bar's close (its high / low widened to hold it, never narrowed)."""
+    from app.amw_vision.watcher import ist
+    low = frames.get(TRADING_TF) or []
+    if not low:
+        return frames
+    last = low[-1]
+    out = dict(frames)
+    for tf, bars in frames.items():
+        if tf == TRADING_TF or not bars:
+            continue
+        b = bars[-1]
+        if tf in TF_MINUTES:
+            holds = b["t"] <= last["t"] < b["t"] + timedelta(minutes=TF_MINUTES[tf])
+        else:
+            holds = ist(b["t"]).date() == ist(last["t"]).date()
+        if holds and b["close"] != last["close"]:
+            px = last["close"]
+            out[tf] = [*bars[:-1], {**b, "close": px, "high": max(b["high"], px), "low": min(b["low"], px)}]
+    return out
 
 
 # ------------------------------------------------------------------ option chain (the owner's own broker session)
@@ -409,7 +436,7 @@ async def save_item(session: AsyncSession, key: str, item: Mapping[str, Any]) ->
 
 
 __all__ = ["TIMEFRAMES", "TRADING_TF", "VISION_KEY", "TRACK", "VisionSettings", "parse_vision", "horizon", "owner_settings",
-           "bars_of", "candles", "chain_dict", "chain", "margin", "track_items", "save_item", "hv", "vol_facts",
+           "bars_of", "candles", "same_last_close", "chain_dict", "chain", "margin", "track_items", "save_item", "hv", "vol_facts",
            "atm_iv_history", "india_vix", "with_vol", "DEFAULT_TRADES"]
 
 
@@ -439,13 +466,22 @@ def _ist_text(v: Any) -> str | None:
         return str(v)
 
 
-def gift_input(last: float | None, quote_at: Any, snap: Mapping[str, Any] | None, prev_close: float | None) -> dict:
+def gift_input(last: float | None, quote_at: Any, snap: Mapping[str, Any] | None, prev_close: float | None,
+               broker_prev: float | None = None) -> dict:
     """The model's GIFT Nifty block: the gap = GIFT now - GIFT at the previous NIFTY close (same instrument); implied open =
-    previous NIFTY close + gap. Anything missing -> {"note": why} ("GIFT not available")."""
+    previous NIFTY close + gap. Anything missing -> {"note": why} ("GIFT not available"). Owner 10 Dec ("Gift Niftycha data
+    ha Vision kade gela pahije"): with no snapshot the quote still goes, with its change against GIFT's own broker previous
+    close (`broker_prev`; no implied open)."""
     if last is None:
         return {"note": "no GIFT NIFTY quote"}
     if not snap or not isinstance(snap.get("price"), (int, float)):
-        return {"note": "no GIFT snapshot at the previous NIFTY close"}
+        note = "no GIFT snapshot at the previous NIFTY close"
+        if broker_prev is None or not broker_prev > 0:
+            return {"note": note}
+        change = round(last - float(broker_prev), 2)
+        return {"note": note, "last": round(last, 2), "quote_at": _ist_text(quote_at), "broker_prev_close": round(float(broker_prev), 2),
+                "change_points": change, "change_pct": round(change / float(broker_prev) * 100.0, 2),
+                "prev_close": round(float(prev_close), 2) if prev_close is not None else None}
     if prev_close is None:
         return {"note": "no previous NIFTY close"}
     gap = round(last - float(snap["price"]), 2)

@@ -769,6 +769,8 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
             kw["plan"] = trim_plan(plan.get("json")) if mode == "CHECK" else plan.get("json")
         if mode in ("CHECK", S.LOCAL):
             kw["plan_status"] = S.check_status(plan)
+        if mode == S.LOCAL and _takes(P.run.read, "previous_layer"):   # owner 10 Dec: the earlier marking is kept
+            kw["previous_layer"] = ((await S.layer_of(s, plan["id"])) or {}).get("tfs") or {}
         if pat is not None and _takes(P.run.read, "break_event"):   # addendum 7: the candle-pattern event in the CHECK
             kw["break_event"] = pat
         if mode == "REVISE":
@@ -822,15 +824,17 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
             old_layer = await S.layer_of(s, plan["id"]) if mode == S.LOCAL and plan else None
             if mode == S.LOCAL:                            # the daily / 1h degree was not re-read: its levels stay watched
                 levels = {**(plan.get("levels") or {}), **levels}
-            plan = await S.save_plan(s, obj=res["json"], mode=mode, levels=levels,
-                                     ref_close=float(last) if last is not None else None, now=now)
+            plan = await S.save_plan(s, obj=res["json"], mode=mode, levels=levels,     # owner 10 Dec: LOCAL updates the plan
+                                     ref_close=float(last) if last is not None else None, now=now,
+                                     update=plan if mode == S.LOCAL else None)
             if isinstance(res.get("layer"), dict):         # order "terminal waves": the chart layer draws what Telegram drew
                 tfs = {**((old_layer or {}).get("tfs") or {}), **res["layer"]}   # LOCAL: the 1D / 1h drawing stays
                 await S.save_layer(s, plan["id"], tfs, now)
-            kb = await keyboard(s, tid, plan["id"], chat, ("details", "approve", "correct"), now)   # owner fix 1 (6)
+            names = ("details", "correct") if plan.get("approved") else ("details", "approve", "correct")
+            kb = await keyboard(s, tid, plan["id"], chat, names, now)   # owner fix 1 (6); 10 Dec: no Approve on an approved plan
             await S.finish(s, key, "done")
             await s.commit()
-            await send(P.tg.send_read, token, chat, res, mode=mode, plan_status=S.NOT_REVIEWED, cost_line=cost_line,
+            await send(P.tg.send_read, token, chat, res, mode=mode, plan_status=S.check_status(plan), cost_line=cost_line,
                        label=lab, keyboard=kb)
             await _void_exit(s, tid, f"new {mode} plan against the trade", new_plan=res["json"])
         else:

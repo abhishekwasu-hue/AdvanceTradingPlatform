@@ -236,12 +236,28 @@ async def current_plan(session: AsyncSession) -> dict | None:
 
 
 async def save_plan(session: AsyncSession, *, obj: Any, mode: str, levels: Mapping[str, Any] | None, ref_close: float | None,
-                    now: datetime) -> dict:
-    """A new FULL / REVISE plan replaces the current one: NOT_REVIEWED until the owner approves (approval is optional)."""
+                    now: datetime, update: Mapping[str, Any] | None = None) -> dict:
+    """A new FULL / REVISE plan replaces the current one: NOT_REVIEWED until the owner approves (approval is optional).
+    `update` (owner 10 Dec, a LOCAL read keeps the plan): the current plan it updates - its id and the events already sent
+    stay, and its approval stays unless the trade side changed (side_changed)."""
     plan = {"id": secrets.token_hex(6), "json": obj, "mode": mode, "status": NOT_REVIEWED, "approved": False,
             "created_at": _iso(now), "ref_close": ref_close, "levels": dict(levels or {}), "broken": None, "fired": []}
+    if isinstance(update, Mapping) and update.get("id"):
+        plan.update(id=update["id"], fired=list(update.get("fired") or []))
+        if update.get("approved") and not side_changed(update.get("levels"), levels):
+            plan.update(status=APPROVED, approved=True, approved_at=update.get("approved_at"))
     await put(session, "plan", plan)
     return plan
+
+
+def _sides(levels: Mapping[str, Any] | None) -> set[str]:
+    return {str(a.get("side")).lower() for a in (levels or {}).get("areas") or [] if isinstance(a, Mapping) and a.get("side")}
+
+
+def side_changed(old: Mapping[str, Any] | None, new: Mapping[str, Any] | None) -> bool:
+    """Owner 10 Dec: the trade side of the plan (its areas' buy / sell) is not the same any more - approval is asked again."""
+    a, b = _sides(old), _sides(new)
+    return bool(a and b and a != b)
 
 
 async def save_layer(session: AsyncSession, plan_id: str, layer: Mapping[str, Any], now: datetime) -> None:

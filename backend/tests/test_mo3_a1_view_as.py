@@ -9,7 +9,7 @@ app/admin/view_as_routes.py).
   broker sign-in, the webhook credential, the admin console), before any route runs; ending the view is the one write.
 - It expires, ends with the admin's own login session, ends when a new view starts, and is a 401 afterwards.
 - Every request is recorded; start and end are on both accounts' audit trails; the person sees the view in their own
-  Settings record, as "ATP support", never the admin.
+  Settings record, as "AiAlgoDesk support", never the admin.
 - Nothing outside the person's organisation is reachable (every GET route swept against another organisation's planted
   rows), secrets are masked in every answer, and no AI call is made.
 """
@@ -335,7 +335,7 @@ def test_the_person_sees_when_support_viewed_their_account(world):
     mine = client.get("/api/me/support-access", headers=world["target"])
     assert mine.status_code == 200
     views = mine.json()["views"]
-    assert views and views[0]["by"] == "ATP support" and views[0]["reason"] == "The person asked about the risk limits"
+    assert views and views[0]["by"] == "AiAlgoDesk support" and views[0]["reason"] == "The person asked about the risk limits"
     assert views[0]["read_only"] is True and views[0]["started_at"]
     text = mine.text
     assert "admin" not in text.lower() and "mo3a1-admin" not in text

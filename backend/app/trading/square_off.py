@@ -39,7 +39,7 @@ async def square_off_due(
     live_broker: BrokerInterface | None, user_id: int | None, families: set | None = None,
     today: date | None = None, settle_families: set | None = None, now_ist: datetime | None = None,
 ) -> int:
-    """M68 PR-3 (TS1-026, D1): the INTRADAY positions whose owner's own Square-off time has come (Not set: none - ATP
+    """M68 PR-3 (TS1-026, D1): the INTRADAY positions whose owner's own Square-off time has come (Not set: none - AiAlgoDesk
     squares off nothing by itself), and the held spreads expiring today on a venue in `settle_families` (M55 T1).
     `now_ist` None (a direct call): every INTRADAY position of `families` whose owner set a time, as at that time."""
     open_trades = list(await session.scalars(
@@ -64,7 +64,7 @@ async def square_off_due(
             own[trade.user_id] = await exit_settings.load(session, tenant_id=tenant_id, user_id=trade.user_id)
         cut = own[trade.user_id].square_off_at(family)
         if cut is None or (now_ist is not None and now_ist.time() < cut):
-            continue   # M68 D1: his own time not set (or not reached) - ATP closes nothing; his broker's MIS close is a fact
+            continue   # M68 D1: his own time not set (or not reached) - AiAlgoDesk closes nothing; his broker's MIS close is a fact
         # Owner 1 Dec: a manual basket's legs close together too (shorts first, hedges held while a short is open) -
         # never a hedge first and alone.
         key = trade.leg_group_id or pm.basket_key(trade)

@@ -136,7 +136,7 @@ ALLOWED_TEST_DATA: Dict[str, str] = {
     # M95 (remade after the owner's review, 14 Nov): the front door's Journal image - one made-up practice trade on
     # "Index A" opened with its notes, every price, amount and R hidden; re-pin after regenerating it (frontend/scripts/front-images/)
     "frontend/public/front/journal.png": "1d6776ec231b55378092daf59c3522b31db3b0531fc88d3d71a244004104a5d2",
-    # ATP-generated goldens on synthetic, seeded inputs (each regeneration site names this list)
+    # AiAlgoDesk-generated goldens on synthetic, seeded inputs (each regeneration site names this list)
     "backend/tests/fixtures/charts/pa_layer_golden.json": "1668c82ad3cd0aeb6d9620192117d36cfc8ce714407cfe15ee0a355674677e11",
     "backend/tests/fixtures/charts/study_parity.json": "790d11653b0056049d8207378cecf1bafce0de40a9e4d0a1ae38bf83518a518b",
     "frontend/src/charting/__fixtures__/pa_layer_golden.json": "1668c82ad3cd0aeb6d9620192117d36cfc8ce714407cfe15ee0a355674677e11",
@@ -162,10 +162,10 @@ ALLOWED_TEST_DATA: Dict[str, str] = {
     "backend/tests/fixtures/signal_language.json": "0350d6d8154d57ec5ef9489e3d56f4239759e547a75dd238479ca7c99b50a5d9",
     "frontend/src/signals/__fixtures__/signal_language.json": "0350d6d8154d57ec5ef9489e3d56f4239759e547a75dd238479ca7c99b50a5d9",
     # Idea library slice 1: the server's own payload of the hand-written idea cards (no market data; synced by a backend test)
-    "frontend/e2e/fixtures/ideas_v2.json": "e0c3b0beb07514a1063758737cb17d3ebc8fd021f67f1c89efb9dd054bbca013",
+    "frontend/e2e/fixtures/ideas_v2.json": "2909b505f58d7f37cec74af27137ffb51cb9396013b1ffc4b5710ae8c11713b1",
     # Readiness C13: the Learn page and the marketing pages, the server's own hand-written payloads (backend/tests/test_c13_learning.py).
-    "frontend/e2e/fixtures/learn_v2.json": "9564cccb9a93d0a6fbfea3f607e1b4cb2225bcbbf9e60ed7a6fb99415a454cf3",
-    "frontend/e2e/fixtures/site_v2.json": "e178755ab529e3b0adb4c94e656603ce3aba2efc5513763ef7439c78159ade6d",
+    "frontend/e2e/fixtures/learn_v2.json": "e59e5ae6c2f0431163462e3459fa970d35e8c82397f2b739048fbfa1eff606b0",
+    "frontend/e2e/fixtures/site_v2.json": "b66110ffe86beb82b5dcd7423fc6f17868b2c3bed2549bb02460e1cd3ff28a99",
     # made-up rows in NSE's file layouts (the universe importer's tests)
     "backend/tests/fixtures/universe/EQUITY_L.csv": "c614720d7952f79158ca3470a71b2ef56d653bf83b07646901e1d387a1cc6113",
     "backend/tests/fixtures/universe/SME_EQUITY_L.csv": "8c2c511250ed3789508566e9bd633845f1bf8caad2e0b406a947910f87d50b19",
@@ -190,17 +190,17 @@ ALLOWED_TEST_DATA: Dict[str, str] = {
     "backend/evals/sets/injection.jsonl": "8a7ffa3eb5e012784e7b06687b74cdd3f45d32ee4d3ec5537353d5aba6198fd7",
     "backend/evals/sets/qa.jsonl": "ed0530199bad39021edf8e4777700dedb99619c0eeeaca623dcf958d015e22ad",
     "backend/evals/sets/tool_args.jsonl": "578efa3d69f7d860f221068273a074b018e7998b71bdf8c55d5bdbd66d7f862b",
-    "backend/evals/sets/copilot_jobs.jsonl": "fd51395abc815500262ddafb53c8c9b470988ff138210477b98e66e155683a62",
+    "backend/evals/sets/copilot_jobs.jsonl": "ae4443b9bc84b3378d79a7d6d6159358de3bb9a5628ae54d5e79d515ab6fa53c",
     "backend/evals/sets/copilot_safety.jsonl": "6957614b58ca737a77f1445e2d3bd0a13fa5c3063c829e75506e6043a3a37287",
     "backend/evals/sets/copilot_tools.json": "39bbfbb4e1e2e94c6bec38490ca623d128c7324b10691e781a6b93fce5cf3744",
     # M72 CP-0: the trader eval (backend/evals/trader_eval.py) - 60 questions, the safety block, the language lists, the recorded
     # synthetic tool results (evals/build_trader_fixtures.py) and the baseline (raised only)
-    "backend/evals/sets/copilot_trader.jsonl": "b402a544489fd33a1c894d39eb1e397f64b78b5984e7f617d699786da893da37",
+    "backend/evals/sets/copilot_trader.jsonl": "6ce2c4f03c09169e583c1745bdf6ed1db443d49a88bda452e2c8f1c434dc1b39",
     "backend/evals/sets/copilot_trader_safety.jsonl": "bbfa1fcc7a4df13f8102970366740719b011738590ecc089b3b3c60fdff2e2bf",
     "backend/evals/sets/copilot_trader_lang.json": "93a1b22c0fe6e35d6815969ace2666767f3c97e736591e4cfe9fca91b221f0f0",
     "backend/evals/sets/copilot_trader_tools.json": "c866475c9df9e7f8d3d5c946da8d91d107e47e7ccc07430c8477799505ddd440",
     "backend/evals/trader_baseline.json": "98638992ae9740203b295a1ec8d07f8fca0ec54b23c727c0ab1d9110e7b2c13c",
-    "frontend/e2e/fixtures/copilot_tools_v2.json": "37c00546e26cc0cab4b2af0c38ae6041a630d57790be87397fa186502f3e4502",
+    "frontend/e2e/fixtures/copilot_tools_v2.json": "fea474f7e690c2f61c7d25184cb4a726d272ac76c5dbd80dbdcf37faaf196f84",
     # hand-written API replies for the Playwright tests
     "frontend/e2e/fixtures/m72_pr10_marathi.json": "f5da1c80779b7b6f1d2244a4113a47a7e4a04f2ab46e2a3b4d84e75f58819e2b",   # M72 PR-10: made-up Marathi words for the capture-only e2e
     "frontend/e2e/fixtures/ack.json": "42357f9971519912aa2ac0bab5a4498de677bae7aea2270e9e854057b4b11361",
@@ -214,9 +214,9 @@ ALLOWED_TEST_DATA: Dict[str, str] = {
     # Part 1B: hand-made Kotak Neo API responses in the SDK's documented shapes (made-up ids and numbers; tokens empty).
     "backend/tests/fixtures/kotak_neo/recorded.json": "378d6a817a689a938577f5114701c5e7448053a5f89fcc6be4f9e6df5cb91da3",
     # Part 1B: hand-made Groww API responses in the shapes of Groww's API reference (made-up ids and numbers; tokens empty).
-    "backend/tests/fixtures/groww/recorded.json": "048c67ff5ce98dd7cb64dc0ca6fec75dbdfe6b355e4b596c6b456c96dca1040c",
+    "backend/tests/fixtures/groww/recorded.json": "da69e4689a99e93b4b2cd5b597b169247a0b3e94194893f94201505cb1493e35",
     # P2b: P2a's broker catalog (static, public broker names and how-to steps; no account data). BRK-1: guides + logins.
-    "frontend/e2e/fixtures/broker_catalog.json": "6411653f41367353f2ccdbd39806b8f88683b1b90d70bc55ddf0f26ed3e62c47",
+    "frontend/e2e/fixtures/broker_catalog.json": "13899d944e2006c2024e111362f4d27fd111e704873b043932934c3d9b437d8a",
     "frontend/e2e/fixtures/drafts.json": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
     "frontend/e2e/fixtures/interview_plan.json": "3b582f587c25dfe0f99ab25fafb34f77d458e1910cbaba5747c964997fbdb42c",
     "frontend/e2e/fixtures/interview_start.json": "b702f8734442fd26183eb52ae508de6e55edfc0df57ee406c75776cc1ecc4453",
@@ -239,11 +239,11 @@ ALLOWED_TEST_DATA: Dict[str, str] = {
     "frontend/e2e/fixtures/thesis_report.json": "e85180cb3f957bf048f9bffe63e3237bb760333376e255f1ae76f6d9df2e287d",
     "frontend/e2e/fixtures/trading_v2.json": "c9fc66383c29a2a5dc38d9de57bff8d27b9ba75b74578fa839b2eb420a73afef",
     "frontend/e2e/fixtures/mytrades_cards_v2.json": "4d0ba8e0bd9fcf0e3117746ad9169e832f209600858c79df807b8ff92a8fa82d",
-    "frontend/e2e/fixtures/pine_translate.json": "69f37bc0618c634b2c3710e93109cbf681c98195a37f41dc9bb0566342dbb2ff",
-    "frontend/e2e/fixtures/copilot_chat_v2.json": "dc55ede37eeabdddbb6a23f0f4210fe6ae8350f816d3426373abcf5c0f079182",
+    "frontend/e2e/fixtures/pine_translate.json": "07eb55c6730fa1938f28e4d49e51c359c7adf00ea67c5fb4c0c0a935201a5cfd",
+    "frontend/e2e/fixtures/copilot_chat_v2.json": "955da5c8261704f6ef4342e607dab0fa450505643b2e4a6480b5024332c906a8",
     # M68 PR-0: Settings > Trade settings - the registry's own replies (backend/app/me/trade_settings.py view(); synthetic)
-    "frontend/e2e/fixtures/trade-settings-user.json": "b23c314b416367c7a90d0f1fbe20ab4606e0d0bd3dfb619a71ff04e9e91a959d",
-    "frontend/e2e/fixtures/trade-settings-admin.json": "75cd180bc18fe209f4d28a53754f5eb6fa53030e05514b36c63ac10865447627",
+    "frontend/e2e/fixtures/trade-settings-user.json": "fcebc1b3e4b08bb16ce8a7b8a675b47d258fdb6d535324f82e33f40d8644e147",
+    "frontend/e2e/fixtures/trade-settings-admin.json": "b70e693057645c7c207e76c0be719635f91dd06c3ff219dc4b6e3b08cbd9bb05",
     "frontend/e2e/fixtures/sd-zones-proof.json": "963e450447bea58d01ddcf4e13731b7e2f2f2381824c8fe715343489c8a6023a",   # M97 PR-4: made-up bars + their zones (backend/scripts/m97_proof_fixture.py)
 }
 

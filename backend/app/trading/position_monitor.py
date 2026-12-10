@@ -1005,7 +1005,7 @@ async def close_position(
     of one that part-filled - never a whole new exit.
 
     `closed_at_broker` (owner 1 Dec, reconciliation only): the broker already holds no position and its order book shows
-    the closing fill made outside ATP (his broker app) - nothing is sent; the record is booked at that fill's price."""
+    the closing fill made outside AiAlgoDesk (his broker app) - nothing is sent; the record is booked at that fill's price."""
     outcome = CloseOutcome(trade_id=trade.id, closed=False)
     if trade.exit_time is not None:
         outcome.warnings.append("Position is already closed")

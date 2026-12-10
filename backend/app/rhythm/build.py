@@ -1,4 +1,4 @@
-"""The four digests of the daily rhythm, built on demand from what ATP already holds.
+"""The four digests of the daily rhythm, built on demand from what AiAlgoDesk already holds.
 
 Sources (all read-only here, except the journal's own refresh when the `discipline_engine` flag is on, which completes the
 user's journal exactly as opening the Journal page does):

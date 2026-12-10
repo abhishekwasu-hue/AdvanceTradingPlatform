@@ -13,7 +13,7 @@ export interface ServerView {
   requests: number; refused: number; last_seen_at: string | null;
 }
 
-/** One entry of the person's own record: when ATP support viewed the account. */
+/** One entry of the person's own record: when AiAlgoDesk support viewed the account. */
 export interface SupportAccess {
   id: number; by: string; reason: string; started_at: string | null; ended_at: string | null; active: boolean; read_only: boolean; requests: number;
 }

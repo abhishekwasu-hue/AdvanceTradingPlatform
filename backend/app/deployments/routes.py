@@ -92,7 +92,7 @@ class StrikeFiltersRequest(BaseModel):
     max_iv_pct: Optional[float] = Field(default=None, ge=0, le=500)
     target_delta: Optional[float] = Field(default=None, gt=0, lt=1)
     # M68 PR-4 (TS1-043): no pre-chosen tolerance or search window - the user's own (the form, else Settings > Trade
-    # settings > Options); asked for only once he sets a target delta / a filter. No ATP ceiling on the window (TS1-047).
+    # settings > Options); asked for only once he sets a target delta / a filter. No AiAlgoDesk ceiling on the window (TS1-047).
     delta_tolerance: float | None = Field(default=None, gt=0, lt=1)
     min_premium: Optional[float] = Field(default=None, ge=0)
     max_premium: Optional[float] = Field(default=None, gt=0)
@@ -104,7 +104,7 @@ class StrikeFiltersRequest(BaseModel):
 
 
 class ExitRulesRequest(BaseModel):
-    """Phase J1: dynamic exits applied by the position monitor (and the backtest engine). M68 PR-3 (TS1-034): no ATP
+    """Phase J1: dynamic exits applied by the position monitor (and the backtest engine). M68 PR-3 (TS1-034): no AiAlgoDesk
     ceiling - a real number of the right sign; a trail under 100 % (at 100 % a stop would sit at zero)."""
     trailing_stop_pct: float | None = Field(default=None, gt=0, lt=100, allow_inf_nan=False)
     break_even_at_r: float | None = Field(default=None, gt=0, allow_inf_nan=False)
@@ -130,7 +130,7 @@ class ContractRulesRequest(BaseModel):
     option_position: Optional[OptionPosition] = None
     expiry_rule: Optional[ExpiryRule] = None
     strike_rule: Optional[StrikeRule] = None
-    # M68 PR-4 (TS1-035 / 036 / 042 / 046 / 047): no pre-chosen expiry, strike, distance, side, width or ratio, and no ATP
+    # M68 PR-4 (TS1-035 / 036 / 042 / 046 / 047): no pre-chosen expiry, strike, distance, side, width or ratio, and no AiAlgoDesk
     # ceiling on a distance, a width or the lots - only a listed strike can be traded (checked when the contract is picked)
     # and the exchange's freeze quantity splits a large order. Not sent = the user's own Trade settings > Options
     # (`_own_option_defaults`); Not set there either = a 422 at the field ("Needs your setting: ...", TS-3).
@@ -252,7 +252,7 @@ class ContractRulesRequest(BaseModel):
 class CustomLegRequest(BaseModel):
     right: str = Field(pattern="^(CE|PE|ce|pe)$")
     role: str = Field(pattern="^(SHORT|LONG|short|long)$")
-    # M68 PR-4 (TS1-038 / 047): each leg names its own strike (no ATM pre-pick) and has no ATP ceiling on its distance
+    # M68 PR-4 (TS1-038 / 047): each leg names its own strike (no ATM pre-pick) and has no AiAlgoDesk ceiling on its distance
     # or ratio; an in / out of the money leg needs its distance (1 or more).
     strike_rule: StrikeRule
     strike_offset: int = Field(default=0, ge=0)
@@ -437,7 +437,7 @@ async def _with_entry_modes(session: AsyncSession, tenant_id: int, records: list
 
 
 async def _own_order_defaults(session: AsyncSession, user: User, request: "DeploymentCreateRequest") -> None:
-    """M68 PR-1: a field the form did not send takes the user's OWN Trade settings value (never an ATP one); a field Not
+    """M68 PR-1: a field the form did not send takes the user's OWN Trade settings value (never an AiAlgoDesk one); a field Not
     set there either stays None on the bot. PROTECTED_LIMIT with no band of his own is asked for (422 at the field)."""
     from app.execution import order_defaults
     mine = await order_defaults.load(session, user)
@@ -453,7 +453,7 @@ async def _own_order_defaults(session: AsyncSession, user: User, request: "Deplo
 def _own_base(request: "DeploymentCreateRequest", strategy) -> None:
     """M68 PR-8 (TS1-099): a bot created without an exchange or base candles takes the symbol's own exchange (the
     instrument registry: NSE for stocks and NIFTY indices, BSE for SENSEX / BANKEX) and the strategy's own smallest candle
-    (daily for a daily strategy) - facts of what he picked, never an ATP choice. A strategy whose smallest candle is not
+    (daily for a daily strategy) - facts of what he picked, never an AiAlgoDesk choice. A strategy whose smallest candle is not
     a base the broker serves asks for one."""
     if request.exchange is None:
         symbol = request.symbol.upper().strip()
@@ -472,7 +472,7 @@ def _own_base(request: "DeploymentCreateRequest", strategy) -> None:
 
 async def _own_option_defaults(session: AsyncSession, user: User, request: ContractRulesRequest) -> None:
     """M68 PR-4 (TS1-035 / 036 / 042 / 043): an option / future field the form did not send takes the user's OWN Trade
-    settings > Options value (app/instruments/option_defaults.py; never an ATP one). Not set there either: it stays None
+    settings > Options value (app/instruments/option_defaults.py; never an AiAlgoDesk one). Not set there either: it stays None
     and `normalised()` asks for it (a 422 at the field). A structure's own definition is not touched."""
     if request.instrument_kind == InstrumentKind.UNDERLYING:
         return

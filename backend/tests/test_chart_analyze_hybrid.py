@@ -1,6 +1,6 @@
 """M59 CR-4: Analyze a chart, hybrid mode - "Advanced analysis (code + AI)" - end to end on the test app.
 
-The user picks the symbol and timeframe; ATP reads its own structure (the price-action layer on stored lake candles, the
+The user picks the symbol and timeframe; AiAlgoDesk reads its own structure (the price-action layer on stored lake candles, the
 market-zones layer) and draws it by code on a server-rendered chart beside the user's picture; the private engine's
 hybrid entry point (a fake here) gets only generic facts. Made-up data only: the public 15-minute fixture session
 moved to recent weeks, a synthetic picture and a fake engine (tests/chart_analyze_fakes.py); no network.
@@ -245,14 +245,14 @@ def test_hybrid_happy_path_with_the_engines_hybrid_entry_point(monkeypatch):
     assert [c["name"] for c in reading["checklist"]][:3] == ["Trend on the 15-minute chart", "Protected level", "Last break of structure"]
     assert all(isinstance(c["present"], bool) and "score" not in c for c in reading["checklist"])
     assert reading["last_break"] and reading["trigger_candle"]["t"] == reading["last_break"]["time"]      # the fixture's last break is drawn
-    # the AI part: the engine got ATP's rendered chart and generic facts - never the user's picture
+    # the AI part: the engine got AiAlgoDesk's rendered chart and generic facts - never the user's picture
     assert len(calls) == 1 and calls[0]["png"] != PNG and is_png(calls[0]["png"]) and calls[0]["user"].startswith("hybrid 960x540")
     assert set(fake.facts_seen) == {"symbol", "timeframe", "as_of", "last_close", "timeframes", "areas", "levels", "protected", "last_break",
                                     "trigger_candle", "bars", "chart", "coordinate_space"}
     assert res["ai"]["story"] and res["ai"]["setup"]["status"] == "forming" and "annotations" not in res["ai"]
     assert res["ai_version"] == {"version": "0.0-test-hybrid", "method_version": "test-hybrid-hash"}
     assert body["engine_version"].startswith("fake-engine") and body["cost_usd"] == pytest.approx(0.02)
-    # signal language: ATP's own words carry no call wording
+    # signal language: AiAlgoDesk's own words carry no call wording
     for text in _texts({k: v for k, v in res.items() if k not in ("ai", "disclaimer")}):     # the fixed disclaimer says "not ... buy or sell"
         assert language.is_clean(text), text
     history = client.get(f"{BASE}/items", headers=who["headers"]).json()["items"]
@@ -273,7 +273,7 @@ def test_hybrid_without_the_private_entry_point_is_code_only_without_ai_wording(
     res = body["hybrid"]
     assert res["method"] == "code" and res["ai"] is None and res["notes"] == [] and body["cost_usd"] == 0
     assert not any(" AI" in t or t.startswith("AI") for t in _texts({k: v for k, v in res.items() if k not in ("disclaimer",)}))
-    assert res["reading"]["checklist"] and body["engine_version"] == "ATP structure reading (code)"
+    assert res["reading"]["checklist"] and body["engine_version"] == "AiAlgoDesk structure reading (code)"
 
 
 def test_the_ai_part_failing_leaves_the_code_reading(monkeypatch):
@@ -315,7 +315,7 @@ def test_the_annotated_png_downloads_and_is_the_callers_own(monkeypatch):
     assert body["reading_png"] == f"/api/chart-analyze/items/{item['id']}/reading.png"
     got = client.get(f"{BASE}/items/{item['id']}/reading.png", headers=who["headers"])
     assert got.status_code == 200 and got.headers["content-type"] == "image/png" and is_png(got.content)
-    assert got.headers["cache-control"] == "private, no-store" and f"atp-reading-{SYMBOL}-15m-{item['id']}.png" in got.headers["content-disposition"]
+    assert got.headers["cache-control"] == "private, no-store" and f"aialgodesk-reading-{SYMBOL}-15m-{item['id']}.png" in got.headers["content-disposition"]
     assert got.content == reading_png.render(body["hybrid"]["reading"])                      # deterministic: the page's picture
     assert client.get(f"{BASE}/items/{item['id']}/reading.png", headers=who["headers"]).content == got.content
     other = _hybrid_owner("png-other")

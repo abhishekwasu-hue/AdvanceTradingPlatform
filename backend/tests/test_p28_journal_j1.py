@@ -1,5 +1,5 @@
 """P2-8 Journal v2 J1 (docs/plans/journal-v2-PLAN.md section 2): broker-app trades synced into the journal (matched to
-ATP's own orders, never twice), the stored chart picture of an ATP trade (erased with the account), a spread as ONE
+AiAlgoDesk's own orders, never twice), the stored chart picture of an AiAlgoDesk trade (erased with the account), a spread as ONE
 entry, and the plan-vs-actual lines (differences only, never advice). Every user, symbol and fill here is made up."""
 import json
 from datetime import UTC, datetime, timedelta
@@ -28,7 +28,7 @@ def _fill(fid, side, qty, price, minutes, symbol="DEMOX", order=None, broker="up
 
 def test_plan_sync_matches_atp_orders_skips_seen_and_pairs_the_rest():
     fills = [_fill("F1", "BUY", 10, 100, 0), _fill("F2", "SELL", 10, 104, 30),
-             _fill("F3", "BUY", 5, 50, 5, symbol="DEMOY", order="ATP-ORDER-1"),       # ATP placed this order
+             _fill("F3", "BUY", 5, 50, 5, symbol="DEMOY", order="ATP-ORDER-1"),       # AiAlgoDesk placed this order
              _fill("F4", "SELL", 3, 200, 10, symbol="DEMOZ"), _fill("F4", "SELL", 3, 200, 10, symbol="DEMOZ"),   # sent twice
              _fill("F5", "BUY", 1, 9, 1, symbol="DEMOW")]
     plan = plan_sync(fills, {"ATP-ORDER-1": 77}, {("upstox", "F5")}, [])

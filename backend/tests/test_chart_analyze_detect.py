@@ -1,5 +1,5 @@
 """M84: Advanced analysis from the uploaded picture alone - the symbol and timeframe are read from what is printed on the
-chart (the same AI picture read as "AI only"), mapped to ATP's instruments / timeframes, and the user's own value wins.
+chart (the same AI picture read as "AI only"), mapped to AiAlgoDesk's instruments / timeframes, and the user's own value wins.
 
 Made-up data only: a synthetic picture, the fake engine (tests/chart_analyze_fakes.py) and a fake `ask` with recorded
 replies - no paid model call, no network. A few made-up NSE equity rows stand in for the instrument master.
@@ -69,7 +69,7 @@ def _fake_ask(monkeypatch, read=None, *, read_raises=None):
 
 
 def _read_as(monkeypatch, symbol: str):
-    """ATP's reading for `symbol` is made from the test lake's candles (stored under SYMBOL); the pick it was asked
+    """AiAlgoDesk's reading for `symbol` is made from the test lake's candles (stored under SYMBOL); the pick it was asked
     for is recorded, so the test sees exactly what the detection handed on."""
     seen = []
     real = hybrid.read
@@ -106,7 +106,7 @@ def test_detection_reads_nifty_50_and_15_from_the_chart(monkeypatch):
     assert res["pick"] == {"symbol": "NIFTY 50", "timeframe": "15m"} and res["pick_source"] == {"symbol": "chart", "timeframe": "chart"}
     assert res["read_from_chart"] == {"symbol": "NIFTY 50", "timeframe": "15m", "symbol_text": "NIFTY 50", "timeframe_text": "15"}
     assert res["reading"]["symbol"] == "NIFTY 50" and res["reading"]["timeframe"] == "15m"
-    # the picture read got the user's picture; the hybrid AI part got ATP's own chart, never the picture
+    # the picture read got the user's picture; the hybrid AI part got AiAlgoDesk's own chart, never the picture
     assert [c["kind"] for c in calls] == ["read", "hybrid"] and calls[0]["png"] == PNG and calls[1]["png"] != PNG
     assert body["cost_usd"] == pytest.approx(0.02) and body["needs"] == []
     # every price still comes from the stored candles: the picture read's made-up prices appear nowhere in the reading
@@ -120,7 +120,7 @@ def test_an_unmappable_name_gives_the_exact_reason_and_asks_only_for_the_symbol(
     item = _add(who).json()
     body = _analyze(who, item["id"]).json()
     assert body["status"] == "ready" and body["hybrid"] is None
-    assert body["needs"] == [{"field": "symbol", "reason": "“Zzqx Holdings” from your chart is not in ATP's instrument list.",
+    assert body["needs"] == [{"field": "symbol", "reason": "“Zzqx Holdings” from your chart is not in AiAlgoDesk's instrument list.",
                               "ask": detect.ASK["symbol"]}]
     assert body["read_from_chart"]["timeframe"] == "15m" and body["read_from_chart"]["symbol"] is None
     # the user types the symbol in place: no second picture read, the read timeframe is kept
@@ -210,7 +210,7 @@ def test_timeframe_labels_map_to_atps_timeframes(label, tf):
                                        ("1M", "Your chart is monthly (1M); Advanced analysis reads 5-minute, 15-minute, 1-hour or Daily charts."),
                                        ("1m", "Your chart is 1-minute (1m); Advanced analysis reads 5-minute, 15-minute, 1-hour or Daily charts."),
                                        ("4h", "Your chart is 4-hour (4h); Advanced analysis reads 5-minute, 15-minute, 1-hour or Daily charts."),
-                                       ("Range", "“Range” on your chart is not a timeframe ATP recognises.")])
+                                       ("Range", "“Range” on your chart is not a timeframe AiAlgoDesk recognises.")])
 def test_timeframe_labels_that_do_not_map_say_exactly_why(label, why):
     assert detect.map_timeframe(label) == (None, why)
 
@@ -227,5 +227,5 @@ def test_symbol_names_map_to_atps_instruments_or_say_why():
     assert got[f"NSE:{SYMBOL}"] == (SYMBOL, None) and got[f"{SYMBOL}-EQ"] == (SYMBOL, None) and got[f"Made Up {TAG} Limited"] == (SYMBOL, None)
     assert got[f"Twin {TAG}"] == (None, f"“Twin {TAG}” from your chart matches more than one instrument ({TWIN_A}, {TWIN_B}).")
     assert got[FUT][0] is None and "futures or option contract" in got[FUT][1]
-    assert got["NIFTY NEXT 50"] == (None, "ATP does not read the NIFTY NEXT 50 index yet.")
+    assert got["NIFTY NEXT 50"] == (None, "AiAlgoDesk does not read the NIFTY NEXT 50 index yet.")
     assert got[None] == (None, detect.SYMBOL_NOT_PRINTED)

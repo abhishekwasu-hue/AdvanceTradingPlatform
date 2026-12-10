@@ -43,7 +43,7 @@ from app.platform.controls import flag_enabled
 logger = logging.getLogger(__name__)
 
 MINUTE = timedelta(minutes=1)
-NOTE = "Candles come from ATP's stored market data; only the newest bars are read through your own broker session."
+NOTE = "Candles come from AiAlgoDesk's stored market data; only the newest bars are read through your own broker session."
 
 
 async def store_on(session: AsyncSession, user: User) -> bool:

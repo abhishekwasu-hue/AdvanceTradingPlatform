@@ -71,7 +71,7 @@ export function figureRows(columns: readonly CompareColumn[]): FigureRow[] {
     { label: "Net premium", values: columns.map((c) => premiumText(netPremium(c.legs))) },
   ];
   if (columns.some((c) => c.margin !== undefined)) {
-    rows.push({ label: "Margin", values: columns.map((c) => c.margin ?? "–"), sub: "ATP's estimate, not your broker's number" });
+    rows.push({ label: "Margin", values: columns.map((c) => c.margin ?? "–"), sub: "AiAlgoDesk's estimate, not your broker's number" });
   }
   if (columns.some((c) => c.pop !== null)) {
     rows.push({ label: "Probability of profit", values: columns.map((c) => (c.pop === null ? "–" : `${formatNumber(c.pop * 100, 1)}%`)), sub: "Model estimate" });

@@ -34,7 +34,7 @@ def _detector(row: dict[str, Any]) -> list[str]:
 
 
 def _source(row: dict[str, Any]) -> str:
-    return "Outside ATP" if row["outside_atp"] else "ATP"
+    return "Outside AiAlgoDesk" if row["outside_atp"] else "AiAlgoDesk"
 
 
 def to_csv(rows: Sequence[dict[str, Any]]) -> bytes:
@@ -144,7 +144,7 @@ def _filters_text(filters: dict[str, Any]) -> str:
     for key in ("setup", "tag", "outcome"):
         if filters.get(key):
             parts.append(f"{key} {filters[key]}")
-    parts.append("outside-ATP entries included" if filters.get("include_manual", True) else "ATP trades only")
+    parts.append("outside-AiAlgoDesk entries included" if filters.get("include_manual", True) else "AiAlgoDesk trades only")
     return "; ".join(parts)
 
 
@@ -163,7 +163,7 @@ def to_pdf(rows: Sequence[dict[str, Any]], totals: dict[str, Any], filters: dict
     for i in range(0, len(figures), 5):
         pdf.line("    ".join(f"{k}: {v}" for k, v in figures[i:i + 5]), size=9, gap=13)
     if t.get("outside_atp"):
-        pdf.line(f"{t['outside_atp']} of the trades were done outside ATP (entered by hand).", size=8, gap=12)
+        pdf.line(f"{t['outside_atp']} of the trades were done outside AiAlgoDesk (entered by hand).", size=8, gap=12)
     pdf.line("", gap=8)
     header = "".join(_cell(name, w, right=name in ("Qty", "Net P&L", "R")) for name, w in TABLE)
     pdf.line(header, font="F3", size=8, gap=12)

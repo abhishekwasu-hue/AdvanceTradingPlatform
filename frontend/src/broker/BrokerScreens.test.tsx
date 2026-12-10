@@ -134,7 +134,7 @@ describe("P2b Renew: the same panel, only renew_fields", () => {
   });
 
   for (const broker of ["zerodha", "fyers"]) {
-    it(`${broker} (BRK-1 B): ONE "Log in" button - the broker's page returns to ATP, nothing is pasted`, () => {
+    it(`${broker} (BRK-1 B): ONE "Log in" button - the broker's page returns to AiAlgoDesk, nothing is pasted`, () => {
       const step = stepFor(entryOf(broker), "renew");
       expect(step).toMatchObject({ endpoint: "renew", login: true, oauth: true, submit: false, action: "Renew", fields: [] });
       const html = panel(entryOf(broker), { step });
@@ -165,7 +165,7 @@ describe("P2b Renew: the same panel, only renew_fields", () => {
   it("a Zerodha / Fyers connect that answers needs_login moves to the Log in step, still called Connect", () => {
     const step = stepFor(entryOf("zerodha"), "connect", true);
     expect(step).toMatchObject({ endpoint: "renew", login: true, oauth: true, action: "Connect" });
-    const html = panel(entryOf("zerodha"), { step, note: "Saved; now press Log in and sign in to Zerodha (Kite) - ATP finishes the login by itself." });
+    const html = panel(entryOf("zerodha"), { step, note: "Saved; now press Log in and sign in to Zerodha (Kite) - AiAlgoDesk finishes the login by itself." });
     expect(html).toContain("data-note");
     expect(html).toContain("now press Log in");
     expect(inputs(html)).toEqual([]);

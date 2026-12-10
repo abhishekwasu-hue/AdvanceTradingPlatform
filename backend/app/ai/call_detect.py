@@ -2,7 +2,7 @@
 (empty = no call); the output filter blocks a text with any. The word lists are data (the "calls" block of
 `data/advice_terms.json`).
 
-**English only.** ATP answers in English. A text that is not plain English - a letter of another script (Devanagari,
+**English only.** AiAlgoDesk answers in English. A text that is not plain English - a letter of another script (Devanagari,
 Cyrillic, Greek, CJK, ...), small caps or an accented letter, a combining mark, a hidden character - is not read: it
 answers one label (`SCRIPT_LABEL`) and is withheld (`not_plain_english`; fail closed, never a pattern list per language).
 

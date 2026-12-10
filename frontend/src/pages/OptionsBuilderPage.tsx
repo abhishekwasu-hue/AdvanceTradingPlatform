@@ -37,7 +37,7 @@ import { paperChargesOf, useTradeSettings } from "../settings/tradeSettings";
 
 /** Desktop layout (legs left, numbers right) from Tailwind's lg breakpoint. */
 const WIDE_QUERY = "(min-width: 1024px)";
-// M68 PR-7 (TS1-071): no ₹20 of ATP's - the field starts from his own Trade settings brokerage, else empty (the server
+// M68 PR-7 (TS1-071): no ₹20 of AiAlgoDesk's - the field starts from his own Trade settings brokerage, else empty (the server
 // then uses his saved one, else none: statutory charges only, and says so on the cost line).
 const MAX_BROKERAGE = 1000;                                 // the API's limit on brokerage_per_order
 

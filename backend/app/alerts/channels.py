@@ -500,7 +500,7 @@ def masked_summary(record: AlertChannelRecord) -> Dict[str, Any]:
         return {"error": "stored config cannot be decrypted (encryption key rotated?)"}
     if record.channel_type == AlertChannelType.TELEGRAM.value:
         if raw.get("platform_bot"):
-            return {"chat_id": raw.get("chat_id"), "platform_bot": True, "bot_token_hint": "ATP bot"}
+            return {"chat_id": raw.get("chat_id"), "platform_bot": True, "bot_token_hint": "AiAlgoDesk bot"}
         token = raw.get("bot_token", "")
         return {"chat_id": raw.get("chat_id"), "bot_token_hint": f"{token[:4]}…{token[-3:]}" if len(token) > 8 else "set"}
     if record.channel_type == AlertChannelType.WEBHOOK.value:

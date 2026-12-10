@@ -120,7 +120,7 @@ def test_first_touch_is_an_event_and_the_zone_is_kept_as_tested():
     assert [(z["zone_type"], z["zone_low"], z["zone_high"], z["formed_bar"], z["confirmed_bar"]) for z in obs] == [("BULLISH_OB", 96.0, 103.0, 25, 26),
                                                                                                           ("BEARISH_OB", 135.0, 150.0, 27, 29)]
     rows = [r for r in C.compute_all_zones({"1h": df}) if r["zone_type"] == "BULLISH_OB"]
-    assert len(rows) == 1                                                 # Trade would mark it FILLED; ATP keeps it
+    assert len(rows) == 1                                                 # Trade would mark it FILLED; AiAlgoDesk keeps it
     r = rows[0]
     assert r["state"] == "tested" and r["first_touch"]["event"] == D.TOUCH and r["first_touch"]["bar"] == 29
     assert r["first_touch"]["time"] == df["timestamp"].iloc[29]

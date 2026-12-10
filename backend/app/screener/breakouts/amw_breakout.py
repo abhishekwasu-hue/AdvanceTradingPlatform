@@ -1,4 +1,4 @@
-"""AMW informational breakout policy. Consumes ATP closed-bar facts only."""
+"""AMW informational breakout policy. Consumes AiAlgoDesk closed-bar facts only."""
 
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field

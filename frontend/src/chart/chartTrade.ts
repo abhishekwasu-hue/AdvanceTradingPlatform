@@ -75,7 +75,7 @@ export function equityTicketInitial(symbol: string, side: Side): Partial<TicketF
   return { symbol: symbol.trim().toUpperCase(), direction: side === "BUY" ? "LONG" : "SHORT" };
 }
 
-/** Follow-up 15 Nov (B1): a LIVE position gets Exit on the chart when his organisation may go LIVE through ATP (the
+/** Follow-up 15 Nov (B1): a LIVE position gets Exit on the chart when his organisation may go LIVE through AiAlgoDesk (the
  * Terminal's `live_allowed`), through the existing LIVE exit (all lots of "Exit part", at the broker account that holds
  * it). A leg of a strategy structure is not closed that way, so it keeps "Close in your broker's app". Pure. */
 export function liveExitOnChart(p: Pick<TradeRecord, "mode" | "leg_group_id">, liveAllowed: boolean): boolean {

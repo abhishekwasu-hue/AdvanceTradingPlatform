@@ -1,9 +1,9 @@
 """Runner S4: what the link writes into the runner's local store, and what it mirrors back (docs/design/USER_RUNNER.md
 section 4).
 
-- `apply_rules`: HIS saved rules from ATP (rules R-2 / R-3) into the local SQLite store, with ATP's own ids (so a
-  deployment's `custom:<id>` strategy and the mirror's deployment refs mean the same on both sides). ATP owns the rule
-  columns; the runner owns its run state (what it evaluated, the last signal bar, errors) and never takes ATP's. A
+- `apply_rules`: HIS saved rules from AiAlgoDesk (rules R-2 / R-3) into the local SQLite store, with AiAlgoDesk's own ids (so a
+  deployment's `custom:<id>` strategy and the mirror's deployment refs mean the same on both sides). AiAlgoDesk owns the rule
+  columns; the runner owns its run state (what it evaluated, the last signal bar, errors) and never takes AiAlgoDesk's. A
   deployment no longer in his saved list is STOPPED here (never deleted: its open position keeps its exits). No
   platform control, admin kill switch or maintenance block is in the snapshot or written here (rule R-1).
 - `apply_reference`: the F&O ban list (into the runner-mode seam, `core/runtime_mode.set_ban_list`) and the contracts of
@@ -34,7 +34,7 @@ from app.db.models import (
     UserPrefsRecord,
 )
 
-STOPPED_IN_ATP = "Stopped: no longer in your saved deployments in ATP"
+STOPPED_IN_ATP = "Stopped: no longer in your saved deployments in AiAlgoDesk"
 MIRROR_PAGE = 200                 # rows per kind in one upload (S3 caps 500 and 256 KB)
 _DEPLOYMENT_RUN_STATE = frozenset({"id", "tenant_id", "created_by", "last_evaluated_at", "last_signal_at", "last_error",
                                    "consecutive_failures", "wait_reason", "data_failures", "waiting_for_data_since",
@@ -83,7 +83,7 @@ async def apply_rules(session: AsyncSession, snapshot: dict[str, Any]) -> dict[s
             deployment = StrategyDeploymentRecord(id=dep_id, tenant_id=tenant_id, created_by=user_id,
                                                   strategy_id=row["strategy_id"], symbol=row["symbol"])
             session.add(deployment)
-        for name in rule_columns & set(row):                      # a column a newer ATP adds is ignored here
+        for name in rule_columns & set(row):                      # a column a newer AiAlgoDesk adds is ignored here
             setattr(deployment, name, row[name])
         counts["deployments"] += 1
     gone = await session.scalars(select(StrategyDeploymentRecord).where(
@@ -106,7 +106,7 @@ async def apply_rules(session: AsyncSession, snapshot: dict[str, Any]) -> dict[s
         counts["settings"] += 1
     for namespace, stale in stored.items():
         if namespace not in prefs:
-            await session.delete(stale)                            # not set in ATP: the defaults, as there
+            await session.delete(stale)                            # not set in AiAlgoDesk: the defaults, as there
     risk = settings.get("risk")
     local = await session.scalar(select(RiskSettingsRecord).where(RiskSettingsRecord.tenant_id == tenant_id))
     if risk is None:

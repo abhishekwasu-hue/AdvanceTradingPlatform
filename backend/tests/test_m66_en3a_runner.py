@@ -3,7 +3,7 @@
 Covered: flag off => no-op; engine absent => no-op (no database read); one closed bar => one signal row in the existing
 signals table (signal_history) with no entry / stop / target on it; a replay of the same bar => no duplicate (also with
 the run state gone: the dedupe row); a running bar is never read (no look-ahead); a blocking gap => no signal and the
-reason with the gap lines on the run record; the card text passes the signal-language check (a card ATP has no phrase
+reason with the gap lines on the run record; the card text passes the signal-language check (a card AiAlgoDesk has no phrase
 for is stored without text); the per-symbol lock; bounded retries and the grace window; the settings; the worker hook;
 nothing in the runner reaches an order path. The engine is a made-up double (`loader.set_for_tests`), the bars are
 made up (prices around 100), and the dates are a made-up future week.
@@ -46,7 +46,7 @@ def at(day: date, hh: int, mm: int, ss: int = 0) -> datetime:
 # --- the test double and the synthetic data --------------------------------------------------------------------------
 
 class FakeEngine:
-    """A made-up engine: one signal on the read bar (generic tokens of ATP's public signal language), or what the test
+    """A made-up engine: one signal on the read bar (generic tokens of AiAlgoDesk's public signal language), or what the test
     sets. Nothing here is a reading rule."""
     name = "test-double-engine"
     version = "0.0.0-test"

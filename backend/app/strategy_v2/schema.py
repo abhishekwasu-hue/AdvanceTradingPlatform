@@ -10,7 +10,7 @@ is refused, never filled in. The window and the entries-per-day limit are the us
 C.4): they never change how a condition reads the chart.
 
 Operands name a registry function directly (`block` = the ScreenQL function, `params` = its arguments by name), so every
-indicator and price-action function ATP computes is available without a hand-kept list; the builder (P5) shows them
+indicator and price-action function AiAlgoDesk computes is available without a hand-kept list; the builder (P5) shows them
 with friendly names.
 """
 from __future__ import annotations

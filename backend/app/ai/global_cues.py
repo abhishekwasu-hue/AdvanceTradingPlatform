@@ -8,7 +8,7 @@ unofficial and can change without notice, so this is background for the plan and
 an input to a signal, an order or a risk check. One fetch serves every tenant (`CACHE_SECONDS`); a
 symbol that fails is simply missing from the read.
 
-GIFT Nifty is not fetched here: ATP reads it from the user's own connected Upstox session (TODAY-GIFT, owner 7 Dec:
+GIFT Nifty is not fetched here: AiAlgoDesk reads it from the user's own connected Upstox session (TODAY-GIFT, owner 7 Dec:
 Upstox's global instruments, row "GIFT NIFTY", key GLOBAL_INDEX|SGX NIFTY - the Today card and the vision pre-open read).
 These free public cues do not include it; the US index futures, which trade almost round the clock, add the overnight mood.
 

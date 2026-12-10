@@ -80,7 +80,7 @@ def test_the_defaults_grant_no_organisation(monkeypatch):
 
 
 def test_live_one_switch_on_opens_only_the_owners_organisation_a_grant_opens_nothing(monkeypatch):
-    """LIVE-1 amended by B1 (owner 14 Nov): the switch ON is LIVE through ATP's server for the owner's organisation only -
+    """LIVE-1 amended by B1 (owner 14 Nov): the switch ON is LIVE through AiAlgoDesk's server for the owner's organisation only -
     another organisation stays refused, granted or not; the owner's needs no grant."""
     _, me = _admin("m55b-nogrant@example.com")
     _switch_on_lock_off(granted=[me["tenant_id"]])

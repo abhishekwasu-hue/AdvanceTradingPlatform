@@ -5,7 +5,7 @@
   credential's quote budget, as the watchlist's batch quotes do). Only the adapters that carry the band in their quote
   (`BrokerInterface.price_bands`: Upstox and Kite, OPEN_QUESTIONS M94-Q5) are asked; any other broker is "not available
   from your broker" without a call.
-* The band is the exchange's, as the quote reports it (`Quote.upper_circuit_limit` / `lower_circuit_limit`); ATP never
+* The band is the exchange's, as the quote reports it (`Quote.upper_circuit_limit` / `lower_circuit_limit`); AiAlgoDesk never
   computes one. The last price is the same quote's `ltp`.
 * Last bar only (registry LAST_BAR_ONLY): a quote is known now, no band history is stored, so it is a scanner input
   only - the validator refuses reading it back in time and the history / backtest / template paths refuse it

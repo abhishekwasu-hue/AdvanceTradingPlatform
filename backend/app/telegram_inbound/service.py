@@ -444,7 +444,7 @@ def help_text(lang: str) -> str:
 
 
 def _lang(text: str) -> str:
-    """ATP is English only: every reply is English, whatever script the message is written in."""
+    """AiAlgoDesk is English only: every reply is English, whatever script the message is written in."""
     return "en"
 
 
@@ -583,7 +583,7 @@ async def _status_text(session: AsyncSession, tenant: Tenant, user: User) -> str
 
 
 async def _manual_paper(session: AsyncSession, tenant: Tenant, user: User, text: str) -> str:
-    """Trade `paper/manual.py::handle`, ATP flow: validate against the live price, then raise an ENTRY proposal (source
+    """Trade `paper/manual.py::handle`, AiAlgoDesk flow: validate against the live price, then raise an ENTRY proposal (source
     "manual"); its Approve / Reject / Snooze buttons follow as a separate message. Nothing is placed here."""
     from app.ai.worker_bridge import NoLivePrice, price_lookup_for_user
     from app.core.enums import SignalDirection, SignalGrade

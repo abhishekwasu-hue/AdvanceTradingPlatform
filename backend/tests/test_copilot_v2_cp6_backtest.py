@@ -1,6 +1,6 @@
 """Item 5 (owner's handover), job 6 follow-up CP6-2: the honest test of the Copilot's draft paper strategy on past data.
 
-The draft (built only from the trader's own words) runs through ATP's existing backtest engine, through one Copilot tool
+The draft (built only from the trader's own words) runs through AiAlgoDesk's existing backtest engine, through one Copilot tool
 (`backtest_draft`) that only the chat's rules call - never the agent's model. The test runs only on his ask, only with
 every value his and a symbol named; the answer is factual (sample size, costs, drawdown, "too few trades", the earlier
 and later parts, the walk-forward windows, the luck-adjusted chance counted as one try) and nothing is saved, started
@@ -85,7 +85,7 @@ def test_the_engine_strategy_is_exactly_what_the_review_card_saves_and_never_use
     assert sb.config_of(sb.build(FULL, "NIFTY", None)) is None          # no minimum reward to risk of his own: asked, not tested
 
 
-# --- the honest test on ATP's engine -----------------------------------------------------------------------------------
+# --- the honest test on AiAlgoDesk's engine -----------------------------------------------------------------------------------
 
 def test_the_test_reports_costs_drawdown_parts_windows_and_one_try():
     cfg = sb.config_of(sb.build(BOTH, "NIFTY", 1.5))

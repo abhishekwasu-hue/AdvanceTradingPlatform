@@ -1,4 +1,4 @@
-"""Z3-b: the manual PAPER trigger (Trade repo `paper/manual.py`, Telegram `/paper`), ported to ATP's flow.
+"""Z3-b: the manual PAPER trigger (Trade repo `paper/manual.py`, Telegram `/paper`), ported to AiAlgoDesk's flow.
 
     /paper RELIANCE long SL 2380 T 2460
 
@@ -10,7 +10,7 @@ one (still allowed). M68 PR-8 (TS1-080): the Trade bot's fixed 3.0 is the owner'
 anyone here; no minimum of his own = no warning.
 
 Differences from the Trade bot, on purpose: the underlying only (no option spreads in Phase 0), and the target is
-required (ATP's exit check needs a target level on an underlying position). Places nothing itself.
+required (AiAlgoDesk's exit check needs a target level on an underlying position). Places nothing itself.
 """
 from __future__ import annotations
 

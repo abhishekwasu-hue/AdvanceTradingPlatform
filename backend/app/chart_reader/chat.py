@@ -128,7 +128,7 @@ async def _save(session: AsyncSession, row: ChartAnalysisRecord, turns: list[dic
 
 async def _image(session: AsyncSession, user: User, row: ChartAnalysisRecord) -> bytes:
     """The chart the conditions are checked on: his own uploaded picture, else (a symbol-picked Advanced analysis has none)
-    ATP's own chart of the stored candles that analysis read - the same picture its result shows."""
+    AiAlgoDesk's own chart of the stored candles that analysis read - the same picture its result shows."""
     try:
         chart, _ = await service.upload_chart(session, user, int(row.id))
         return chart.png

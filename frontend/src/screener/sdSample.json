@@ -61,7 +61,7 @@
      "value": "average",
      "doc": "What the leg-out is measured against: average (the average range) or atr.",
      "ref": false,
-     "note": "ATP default"
+     "note": "AiAlgoDesk default"
     },
     {
      "name": "edge",
@@ -185,7 +185,7 @@
      "value": "average",
      "doc": "What the leg-out is measured against: average (the average range) or atr.",
      "ref": false,
-     "note": "ATP default"
+     "note": "AiAlgoDesk default"
     },
     {
      "name": "edge",
@@ -260,7 +260,7 @@
      "value": "any",
      "doc": "DBR, RBR (demand), RBD, DBD (supply), SWING, ENGULF (swing zones), SWAP (swap levels) or any.",
      "ref": false,
-     "note": "ATP default"
+     "note": "AiAlgoDesk default"
     },
     {
      "name": "avg_n",
@@ -316,7 +316,7 @@
      "value": "average",
      "doc": "What the leg-out is measured against: average (the average range) or atr.",
      "ref": false,
-     "note": "ATP default"
+     "note": "AiAlgoDesk default"
     },
     {
      "name": "edge",
@@ -440,7 +440,7 @@
      "value": "average",
      "doc": "What the leg-out is measured against: average (the average range) or atr.",
      "ref": false,
-     "note": "ATP default"
+     "note": "AiAlgoDesk default"
     },
     {
      "name": "edge",
@@ -571,7 +571,7 @@
      "value": "average",
      "doc": "What the leg-out is measured against: average (the average range) or atr.",
      "ref": false,
-     "note": "ATP default"
+     "note": "AiAlgoDesk default"
     },
     {
      "name": "edge",
@@ -648,7 +648,7 @@
      "value": "touch",
      "doc": "touch, confirm or break_retest (break_retest reads swap levels: turn swap on).",
      "ref": false,
-     "note": "ATP default"
+     "note": "AiAlgoDesk default"
     },
     {
      "name": "avg_n",
@@ -704,7 +704,7 @@
      "value": "average",
      "doc": "What the leg-out is measured against: average (the average range) or atr.",
      "ref": false,
-     "note": "ATP default"
+     "note": "AiAlgoDesk default"
     },
     {
      "name": "edge",
@@ -844,7 +844,7 @@
      "value": "none",
      "doc": "A higher timeframe whose closed candles' zones are read (none: no higher timeframe).",
      "ref": false,
-     "note": "ATP default"
+     "note": "AiAlgoDesk default"
     }
    ],
    "unset": [],
@@ -912,7 +912,7 @@
      "value": "average",
      "doc": "What the leg-out is measured against: average (the average range) or atr.",
      "ref": false,
-     "note": "ATP default"
+     "note": "AiAlgoDesk default"
     },
     {
      "name": "edge",
@@ -1052,7 +1052,7 @@
      "value": "none",
      "doc": "A higher timeframe whose closed candles' zones are read (none: no higher timeframe).",
      "ref": false,
-     "note": "ATP default"
+     "note": "AiAlgoDesk default"
     }
    ],
    "unset": [],
@@ -1120,7 +1120,7 @@
      "value": "average",
      "doc": "What the leg-out is measured against: average (the average range) or atr.",
      "ref": false,
-     "note": "ATP default"
+     "note": "AiAlgoDesk default"
     },
     {
      "name": "edge",
@@ -1260,7 +1260,7 @@
      "value": "none",
      "doc": "A higher timeframe whose closed candles' zones are read (none: no higher timeframe).",
      "ref": false,
-     "note": "ATP default"
+     "note": "AiAlgoDesk default"
     }
    ],
    "unset": [],
@@ -1335,7 +1335,7 @@
      "value": "average",
      "doc": "What the leg-out is measured against: average (the average range) or atr.",
      "ref": false,
-     "note": "ATP default"
+     "note": "AiAlgoDesk default"
     },
     {
      "name": "edge",
@@ -1475,7 +1475,7 @@
      "value": "none",
      "doc": "A higher timeframe whose closed candles' zones are read (none: no higher timeframe).",
      "ref": false,
-     "note": "ATP default"
+     "note": "AiAlgoDesk default"
     }
    ],
    "unset": [
@@ -1545,7 +1545,7 @@
      "value": "average",
      "doc": "What the leg-out is measured against: average (the average range) or atr.",
      "ref": false,
-     "note": "ATP default"
+     "note": "AiAlgoDesk default"
     },
     {
      "name": "edge",
@@ -1685,7 +1685,7 @@
      "value": "1w",
      "doc": "The higher timeframe whose closed candles' zones are read (above the scan's own).",
      "ref": false,
-     "note": "ATP default"
+     "note": "AiAlgoDesk default"
     }
    ],
    "unset": [],

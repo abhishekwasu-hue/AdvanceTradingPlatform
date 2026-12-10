@@ -2,7 +2,7 @@ import { request } from "../../api/client";
 
 /**
  * M72 PR-11 (CP-11, flag `copilot_memory`): what the Copilot remembers about the user (backend app/ai/memory.py) - only
- * what he saves; ATP suggests from his own watchlists, trades and Copilot questions, each with where it came from.
+ * what he saves; AiAlgoDesk suggests from his own watchlists, trades and Copilot questions, each with where it came from.
  */
 export type MemoryTimeframe = "15m" | "1h" | "1d" | "1w";
 export interface CopilotMemory { instruments: string[]; timeframes: MemoryTimeframe[]; style: string | null }

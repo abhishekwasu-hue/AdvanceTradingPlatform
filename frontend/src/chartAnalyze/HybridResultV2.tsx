@@ -18,7 +18,7 @@ const EmbeddedChartV2 = lazy(() => import("../chart/EmbeddedChartV2"));
 /**
  * M59 CR-4 / ADV-2 C+D (docs/design/ADV2_SPEC.md): the hybrid result - "Advanced analysis (code + AI)", or "(code)" when
  * the engine has no AI part. Layout = the owner's approved sample: the header (title, label chip + state chip, last
- * close and the candles read), ATP's reading drawn on ATP's own chart beside "Your chart", Structure (trend, swings,
+ * close and the candles read), AiAlgoDesk's reading drawn on AiAlgoDesk's own chart beside "Your chart", Structure (trend, swings,
  * protected level + %, last break; the higher degree behind (?); the other timeframes that are ready), Areas of
  * interest (above / below, band, tag, distance %), Scenarios (main / other), What to watch, the checklist's present
  * facts and the disclaimer. A section with nothing in it is not rendered and a missing value is left out (never a
@@ -32,7 +32,7 @@ const TAG = "inline-flex min-h-6 items-center whitespace-nowrap rounded-control 
 const TONE = { up: "bg-up-tint text-up", down: "bg-down-tint text-down", sideways: "bg-surface-2 text-fg" } as const;
 const TEXT_TONE = { up: "text-up", down: "text-down", sideways: "text-fg" } as const;
 const TREND_WORD = { up: "Up", down: "Down", sideways: "Sideways" } as const;
-const SOURCE_WORD = { stored: "ATP's stored candles", broker: "your broker's candles", "stored+broker": "ATP's stored and your broker's candles" } as const;
+const SOURCE_WORD = { stored: "AiAlgoDesk's stored candles", broker: "your broker's candles", "stored+broker": "AiAlgoDesk's stored and your broker's candles" } as const;
 const ARROW = { up: "↑", down: "↓" } as const;
 const KEEP = new Set(["disclaimer"]);
 const ROW_BASE = "grid min-h-11 items-center gap-x-space-3 border-t border-subtle py-space-2 first:border-t-0";
@@ -108,9 +108,9 @@ export interface HybridResultProps {
   deleting?: boolean;
   /** M84: "Read from your chart: NIFTY 50 · 15m", with Change and Re-run in place (ChartReadV2). */
   readLine?: ReactNode;
-  /** CA-CHAT: the price areas the trader's own condition answers point at, drawn on the live chart with ATP's reading. */
+  /** CA-CHAT: the price areas the trader's own condition answers point at, drawn on the live chart with AiAlgoDesk's reading. */
   extraAreas?: readonly LayerBand[];
-  /** Owner CA-Q1 (3 Nov): ATP's reading drawn on ATP's own chart (zoom, scroll, price axis) - the pages pass true;
+  /** Owner CA-Q1 (3 Nov): AiAlgoDesk's reading drawn on AiAlgoDesk's own chart (zoom, scroll, price axis) - the pages pass true;
    * the drawn picture stays for the download, behind Details. */
   liveChart?: boolean;
 }
@@ -120,7 +120,7 @@ const LIVE_TF: Record<string, TimeframeId> = { "5m": "5min", "15m": "15min", "1h
 /** Owner CA-Q1: the reading's lines and areas in the chart core's own shapes (the same values the picture draws). */
 const NO_EXTRA: readonly LayerBand[] = [];
 
-/** CA-CHAT: ATP's reading plus the chat's areas (the chat's after ATP's own, so they draw on top). */
+/** CA-CHAT: AiAlgoDesk's reading plus the chat's areas (the chat's after AiAlgoDesk's own, so they draw on top). */
 export function withExtra(o: { levels: LevelLine[]; areas: LayerBand[] }, extra: readonly LayerBand[]): { levels: LevelLine[]; areas: LayerBand[] } {
   return extra.length ? { levels: o.levels, areas: [...o.areas, ...extra] } : o;
 }
@@ -137,7 +137,7 @@ export function readingOverlay(r: HybridResult["reading"]): { levels: LevelLine[
 
 /** ADV-2 C: the picture's note, worded positively; it sits behind Details with the download. */
 export function pictureNote(title: string): string {
-  return `ATP draws its reading on its own chart of ${title}, with its own price scale; your picture stays exactly as you added it.`;
+  return `AiAlgoDesk draws its reading on its own chart of ${title}, with its own price scale; your picture stays exactly as you added it.`;
 }
 
 /** The checklist's count line behind Details: "4 of 7 checks present". */
@@ -267,7 +267,7 @@ export default function HybridResultV2({ result, userImageSrc, readingSrc, image
   const present = r.checklist.filter((c) => c.present);
   const source = r.source ? SOURCE_WORD[r.source] : "the stored candles";
   const showYours = Boolean(userImageSrc || imageNote);
-  const picture = readingSrc ? <img src={readingSrc} alt={`ATP's reading of ${title}, drawn on the candles`} className="w-full rounded-control border border-subtle" /> : null;
+  const picture = readingSrc ? <img src={readingSrc} alt={`AiAlgoDesk's reading of ${title}, drawn on the candles`} className="w-full rounded-control border border-subtle" /> : null;
   return (
     <div className="space-y-space-4" data-testid="hybrid-result" data-method={result.method}>
       <section className={card} aria-labelledby="hy-charts">
@@ -293,12 +293,12 @@ export default function HybridResultV2({ result, userImageSrc, readingSrc, image
             </figure>
           )}
           <figure className="min-w-0" data-figure="atp">
-            <figcaption className="mb-space-1 text-t13 font-semibold text-fg">ATP&apos;s reading of {title}</figcaption>
+            <figcaption className="mb-space-1 text-t13 font-semibold text-fg">AiAlgoDesk&apos;s reading of {title}</figcaption>
             {live ? (
-              <Suspense fallback={<Skeleton className="aspect-video w-full" label="Loading ATP's chart" />}>
+              <Suspense fallback={<Skeleton className="aspect-video w-full" label="Loading AiAlgoDesk's chart" />}>
                 <EmbeddedChartV2 symbol={r.symbol} timeframe={LIVE_TF[r.timeframe]} className="h-72 md:h-80" drawing={false} {...withExtra(readingOverlay(r), extraAreas)} />
               </Suspense>
-            ) : picture ?? <Skeleton className="aspect-video w-full" label="Loading ATP's chart" />}
+            ) : picture ?? <Skeleton className="aspect-video w-full" label="Loading AiAlgoDesk's chart" />}
             {!live && <Legend />}
           </figure>
         </div>
@@ -363,7 +363,7 @@ export default function HybridResultV2({ result, userImageSrc, readingSrc, image
       )}
 
       {ai && (
-        // ADV-3 (owner 5 Nov): the AI's study on ATP's reading - the Method Pack's setup, evidence, scenarios and what to
+        // ADV-3 (owner 5 Nov): the AI's study on AiAlgoDesk's reading - the Method Pack's setup, evidence, scenarios and what to
         // wait for. Its prices are the reading's own (any other price was removed by the private provider), so exact.
         <Block title="AI study of this structure" id="hy-ai">
           <div className="space-y-space-2 text-t14 text-fg">{ai.story.map((p, i) => <p key={i}>{p}</p>)}</div>

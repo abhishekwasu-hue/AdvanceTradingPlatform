@@ -1,4 +1,4 @@
-"""Read-only event-time replay for authorized exported ATP candles."""
+"""Read-only event-time replay for authorized exported AiAlgoDesk candles."""
 
 from __future__ import annotations
 

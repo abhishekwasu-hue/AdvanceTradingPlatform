@@ -6,7 +6,7 @@ import type { ChipTone } from "../ui/Chip";
 /**
  * AUD-T1 (owner audit 28 Oct): "My day in one card" - the data of `GET /api/today/my-day` (app/today/my_day.py) and the
  * card's pure model. Flag `my_day_card` (depends on `ui_v2`, OFF by default): the server answers 404 while it is off and
- * the card is not shown. Information only: every fact is the user's own position or the market data ATP holds.
+ * the card is not shown. Information only: every fact is the user's own position or the market data AiAlgoDesk holds.
  */
 export type MyDayChip = "safe" | "watch" | "near";
 

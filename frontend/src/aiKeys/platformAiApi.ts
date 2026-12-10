@@ -17,7 +17,7 @@ export interface PlatformUsage {
   own_cap_inr: number | null;
 }
 
-/** Admin › Controls › Limits. Every number is null = Not set (ATP chooses none). */
+/** Admin › Controls › Limits. Every number is null = Not set (AiAlgoDesk chooses none). */
 export interface PlatformLimits {
   plan_budget_inr: Record<string, number | null>;
   user_daily_cap_inr: number | null;

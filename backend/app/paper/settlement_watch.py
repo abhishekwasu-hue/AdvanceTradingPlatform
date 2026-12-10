@@ -1,7 +1,7 @@
 """Terminal master Part 7: the physical-settlement warning for stock F&O (flag `smart_execution`, behind `ui_v2`).
 
 A stock future, or a stock option in the money or within the user's own band of its strike, held into expiry settles by
-DELIVERY: shares and their full value change hands. ATP flags such positions in advance - from the user's own number of
+DELIVERY: shares and their full value change hands. AiAlgoDesk flags such positions in advance - from the user's own number of
 days before expiry - on Positions (`for_user`) and, when he keeps the Telegram choice on, once a day per position as a
 notification (`send_due`, the trading worker; the alert dispatcher delivers it to his channels). The delivery value is
 in rupees. Every number comes from his settings (`smart_execution` prefs) and the live price on his own session.

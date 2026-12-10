@@ -1,7 +1,7 @@
 """M72 PR-7 (CP-7, findings F13 / F14): the Copilot watch - opt-in information cards about the user's OWN data.
 
 Each type is OFF until the user turns it on in Settings > Alerts (`user_prefs` namespace `copilot_watch`), and every type
-with a number uses HIS number (Not set = the type cannot be turned on; ATP chooses no threshold, M68):
+with a number uses HIS number (Not set = the type cannot be turned on; AiAlgoDesk chooses no threshold, M68):
 
 * `near_levels`      - an open position (his own, PAPER or LIVE alike) whose mark has his % or less of the room left
                        between the entry and his OWN invalidation level or his own profit level (the levels he set on it);

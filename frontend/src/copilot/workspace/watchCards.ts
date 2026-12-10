@@ -1,7 +1,7 @@
 /**
  * M76 MP-11 (owner order M76 D-1; flag `copilot_workspace`): watch cards from the workspace - the pure rules and the
  * reads. His choices (`GET / PUT /api/charts/workspace/watch`, backend app/charts/workspace_watch.py) are OFF and every
- * number Not set until he saves one; a type with a number cannot be on without HIS number (ATP chooses none, M68). The
+ * number Not set until he saves one; a type with a number cannot be on without HIS number (AiAlgoDesk chooses none, M68). The
  * worker raises the cards (in the app with "Open here", and his own Telegram chat when he turns it on).
  *
  * Information only: nothing here places, blocks or changes an order or an exit.

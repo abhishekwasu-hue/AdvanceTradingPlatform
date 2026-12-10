@@ -8,7 +8,7 @@ SQLite file and no Redis are set BEFORE the pipeline is imported (as `python -m 
      the cross (closed bars only: it must not count);
   3. cycle 1 -> signal -> PAPER entry through execute_signal_for_user; the LIVE deployment places nothing;
   4. cycle 1 again on the same bar -> no second entry;
-  5. the local kill switch on, the F&O ban list unknown (no ATP link) and the price past the stop -> cycle 2 closes the
+  5. the local kill switch on, the F&O ban list unknown (no AiAlgoDesk link) and the price past the stop -> cycle 2 closes the
      position on its stop (exits never blocked) and places nothing new;
 Prints ONE json line: what happened, the audit log, and the app modules the process loaded.
 Generic made-up numbers only (no market data, no symbol-specific content).

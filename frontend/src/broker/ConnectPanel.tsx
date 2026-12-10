@@ -15,15 +15,15 @@ import UpstoxOrderLogin from "./UpstoxOrderLogin";
  * P2b: the Connect panel - a small modal on a wide screen, a sheet on a phone. It holds ONLY:
  * - BRK-1 C: the broker's step-by-step guide from the catalog - open on the first connect, folded on a Renew: one line
  *   per warning, the shared SEBI line, then numbered steps, each broker-side step with its official page (new tab) and a
- *   Copy button for a value the user copies INTO the broker (ATP's redirect address, the server IP: GET /broker/specs);
+ *   Copy button for a value the user copies INTO the broker (AiAlgoDesk's redirect address, the server IP: GET /broker/specs);
  * - the fields the catalog lists for this broker (labels from the catalog, "From step N" and its short hint under each);
  * - one "Connect" button.
  * The answer is "Connected ✓" or the server's one plain sentence.
  *
  * Renew (the Broker page's row button, the Dashboard banner, the sign-in prompt) opens the same panel with only the
  * catalog's `renew_fields`, sent to POST /renew. BRK-1 B: Zerodha and Fyers ("oauth_redirect") have ONE button, "Log in":
- * the broker's own page opens in a new tab and returns to ATP's callback, which finishes the login - nothing is pasted;
- * the TOTP brokers (Angel One, Shoonya, Kotak Neo, Groww, Dhan) are logged in by ATP each morning, and Renew is one click.
+ * the broker's own page opens in a new tab and returns to AiAlgoDesk's callback, which finishes the login - nothing is pasted;
+ * the TOTP brokers (Angel One, Shoonya, Kotak Neo, Groww, Dhan) are logged in by AiAlgoDesk each morning, and Renew is one click.
  * A broker's hidden fallback way (Dhan's pasted token; the pasted login address of Zerodha / Fyers) sits behind its own
  * link. Upstox ("analytics_token"): while the saved Analytics Token is valid the panel shows "saved, valid till <date>"
  * and Replace (M85); the token field (through /connect) appears only on Replace or once no valid token is saved.
@@ -60,7 +60,7 @@ export function boldText(text: string): ReactNode[] {
   return text.split(/\*\*(.+?)\*\*/g).map((part, i) => (i % 2 === 1 ? <strong key={i} className="font-semibold text-fg">{part}</strong> : <Fragment key={i}>{part}</Fragment>));
 }
 
-const COPY_LABEL: Record<NonNullable<BrokerGuideStep["copy"]>, string> = { redirect_url: "ATP's address", static_ip: "ATP's server IP" };
+const COPY_LABEL: Record<NonNullable<BrokerGuideStep["copy"]>, string> = { redirect_url: "AiAlgoDesk's address", static_ip: "AiAlgoDesk's server IP" };
 
 /** One value to copy into the broker, with its Copy button (the address is selected when the clipboard is refused). */
 function CopyValue({ kind, value }: { kind: NonNullable<BrokerGuideStep["copy"]>; value: string | null | undefined }) {
@@ -145,7 +145,7 @@ export interface PanelStep {
   fields: readonly BrokerCatalogField[];
   /** A "Log in" button that opens the broker's own login page first (oauth_redirect, or the paste way). */
   login: boolean;
-  /** BRK-1 B: the broker's page returns to ATP's callback by itself - "Log in" is the one button, nothing is pasted. */
+  /** BRK-1 B: the broker's page returns to AiAlgoDesk's callback by itself - "Log in" is the one button, nothing is pasted. */
   oauth: boolean;
   /** A submit button (false: the oauth login, whose "Log in" is the only action). */
   submit: boolean;
@@ -277,7 +277,7 @@ export interface ConnectPanelViewProps {
   fallbackLabel?: string | null;
   usingFallback?: boolean;
   onToggleFallback?: () => void;
-  /** BRK-1 C: the values the guide's Copy buttons copy (ATP's redirect address, the server IP). */
+  /** BRK-1 C: the values the guide's Copy buttons copy (AiAlgoDesk's redirect address, the server IP). */
   copyValues?: CopyValues;
 }
 
@@ -433,7 +433,7 @@ export default function ConnectPanel({ broker, mode, accountLabel, open, onOpenC
   // Upstox panel - Connect, Connect again or Renew, from any page - first reads the saved Analytics Token; while it is
   // valid the normal Upstox login card opens instead of the token field (Replace stays one tap away).
   const upstoxRenew = entry?.method === "analytics_token";
-  // BRK-1 C: the exact values the guide's Copy buttons copy (ATP's redirect address for this broker, the server IP).
+  // BRK-1 C: the exact values the guide's Copy buttons copy (AiAlgoDesk's redirect address for this broker, the server IP).
   const [copyValues, setCopyValues] = useState<CopyValues>({});
   const needsCopy = !!entry?.guide?.steps.some((st) => st.copy);
   useEffect(() => {
@@ -469,7 +469,7 @@ export default function ConnectPanel({ broker, mode, accountLabel, open, onOpenC
   const step = entry ? stepFor(entry, mode, afterSave !== null, fallback) : null;
   const offersFallback = entry ? fallbackOffered(entry, mode, afterSave !== null) : false;
 
-  // BRK-1 B: after "Log in" (Zerodha / Fyers), the broker returns to ATP's callback in the other tab; when this tab is
+  // BRK-1 B: after "Log in" (Zerodha / Fyers), the broker returns to AiAlgoDesk's callback in the other tab; when this tab is
   // looked at again, the connection is read once, and the panel says "Connected ✓" when the login went through.
   const waitingForCallback = !!(open && entry && step?.oauth && loginOpened && !result?.ok);
   useEffect(() => {
@@ -515,7 +515,7 @@ export default function ConnectPanel({ broker, mode, accountLabel, open, onOpenC
   }
 
   // "Log in": the tab opens inside the click (a tab opened after an await is blocked as a popup), then goes to the
-  // broker's own login page. BRK-1 B: Zerodha / Fyers through GET /broker/{name}/oauth/start (the page returns to ATP's
+  // broker's own login page. BRK-1 B: Zerodha / Fyers through GET /broker/{name}/oauth/start (the page returns to AiAlgoDesk's
   // callback, nothing pasted); the fallback way and older servers through GET /broker/{name}/login-url (then a paste).
   function login() {
     if (!entry || !step) return;

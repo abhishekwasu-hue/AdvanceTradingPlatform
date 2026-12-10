@@ -1,4 +1,4 @@
-"""AUD-T6 (BR-M3 / BR-R1): similar-setup recall and "what the context said vs what happened" - from what ATP already
+"""AUD-T6 (BR-M3 / BR-R1): similar-setup recall and "what the context said vs what happened" - from what AiAlgoDesk already
 stored at entry, never from a new reading of the chart.
 
 Similar (BR-M3, structured features first): the user's OWN past decisions whose context stored at entry is EXACTLY the

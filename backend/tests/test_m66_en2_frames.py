@@ -1,7 +1,7 @@
 """M66 EN-2: the engine data adapter (app/engine_provider/frames.py, sources.py) on synthetic bars only.
 
 Covered: closed bars only (no bar after the read time, a running bucket never handed in), India-time START / END from
-ATP's END-labelled lake rows and the broker's START-labelled bars, 15m / 1h buckets from the session open (cut short at
+AiAlgoDesk's END-labelled lake rows and the broker's START-labelled bars, 15m / 1h buckets from the session open (cut short at
 the close), gaps listed and never filled (missing bars, incomplete buckets, missing source), holidays and early closes,
 the futures volume (missing = None + a gap, a real zero stays zero, no contract of that day = a gap, auction bars
 skipped), closing-auction and auction-extended Daily marks, the data-problem tokens, the admin's gap list, the sources'

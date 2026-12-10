@@ -53,7 +53,7 @@ def test_round_trip_and_replace():
     {"holding": "SWING"},                               # follows the strategy's candles, not a default
     {"option_strategy": "CUSTOM"},                      # its legs are drawn per deployment
     {"instrument_kind": "CRYPTO"},
-    {"strike_offset": -1},                              # M68 PR-4 (TS1-047): no ATP ceiling, only "a real distance"
+    {"strike_offset": -1},                              # M68 PR-4 (TS1-047): no AiAlgoDesk ceiling, only "a real distance"
     {"premium_stop_pct": 4},
     {"max_lots": 0},
     {"max_lots": -3},                                   # M68 PR-4 (TS1-046): no 500-lot ceiling
@@ -115,7 +115,7 @@ def test_ticket_choices_equal_the_ticket_api():
     assert set(t["product"].annotation.__args__[0].__args__) == set(fno_ticket.PRODUCTS)
     assert set(t["order_type"].annotation.__args__[0].__args__) == set(fno_ticket.ORDER_TYPES)
     lots = {type(m).__name__: m for m in t["lots"].metadata}
-    assert "Le" not in lots and lots["Ge"].ge == 1          # M68 PR-4 (TS1-046): no ATP ceiling on the lots
+    assert "Le" not in lots and lots["Ge"].ge == 1          # M68 PR-4 (TS1-046): no AiAlgoDesk ceiling on the lots
 
 
 def test_option_strategies_are_the_api_ones_without_custom():

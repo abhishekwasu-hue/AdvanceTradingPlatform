@@ -68,7 +68,7 @@ class FirstDayReport:
                 "counts": self.counts, "checks": [asdict(c) for c in self.checks], "read_only": True}
 
     def render(self, lang: str = "en") -> str:
-        """The report as text. ATP is English only; `lang` is accepted for older callers and ignored."""
+        """The report as text. AiAlgoDesk is English only; `lang` is accepted for older callers and ignored."""
         head = f"First PAPER day check · {self.tenant_name} (tenant {self.tenant_id}) · {self.checked_at}"
         lines = [head, "=" * len(head)]
         section = None

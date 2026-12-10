@@ -139,7 +139,7 @@ async def pair_device(body: PairBody, session: AsyncSession = Depends(get_sessio
         raise _http(exc) from exc
     await write_audit_log(session, device.tenant_id, device.user_id, "runner_device_paired", f"runner #{device.id}")
     await session.commit()
-    # S4: the user the device is paired to and ATP's command key, which the runner pins for his own commands.
+    # S4: the user the device is paired to and AiAlgoDesk's command key, which the runner pins for his own commands.
     return {"device_id": device.device_uid, "name": device.name, "status": device.status, "user_ref": device.user_id,
             "command_key": service.command_public_key()}
 
@@ -166,7 +166,7 @@ def _parse(model: Any, body: bytes) -> Any:
     try:
         return model.model_validate_json(body or b"{}")
     except ValidationError as exc:
-        raise HTTPException(status_code=422, detail={"message": "The runner sent data ATP cannot read", "code": "bad_body",
+        raise HTTPException(status_code=422, detail={"message": "The runner sent data AiAlgoDesk cannot read", "code": "bad_body",
                                                      "errors": exc.errors(include_url=False, include_input=False)[:10]}) from exc
 
 

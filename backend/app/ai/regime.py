@@ -8,7 +8,7 @@ VOLATILE, QUIET, each with a 0-1 confidence and the numbers behind the call.
 Handover item 5 C (owner's order): the indicator regime is an ADMIN DIAGNOSTIC only. It never blocks, places, closes or
 changes anything: `regime_blocks` always answers None, and a deployment's `regime_filter` is kept only so the worker can
 log what the old filter would have said (`regime_note`). Exits were never touched by it. User-facing structure comes
-from ATP's price-action and zone layers (the Copilot's chart reader), later from the ported reader's market state.
+from AiAlgoDesk's price-action and zone layers (the Copilot's chart reader), later from the ported reader's market state.
 """
 from dataclasses import asdict, dataclass, field
 from typing import List, Optional

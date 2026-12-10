@@ -1,7 +1,7 @@
 """Runner S2: the local audit log - every order intent and every result, one JSON line each, hash-chained.
 
 Each row: seq, ts (UTC), kind, data, prev (the previous row's hash) and hash = sha256 of the row without its hash. A
-changed, removed or reordered row breaks the chain (`verify`). ATP receives copies of these rows in step S4 (the design's
+changed, removed or reordered row breaks the chain (`verify`). AiAlgoDesk receives copies of these rows in step S4 (the design's
 section 4: "local audit rows, hash-chained"). No secrets are ever written here (tokens, keys, PINs).
 """
 from __future__ import annotations

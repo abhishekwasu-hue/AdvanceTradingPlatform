@@ -1,6 +1,6 @@
 """AUD-T1: the "My day" read - one entry per open position of the caller, plus what changed since the previous session.
 
-Every fact comes from what ATP already holds; a source with nothing says so in plain words, never a made-up value:
+Every fact comes from what AiAlgoDesk already holds; a source with nothing says so in plain words, never a made-up value:
 
 * positions: the caller's own open trades (tenant AND user; PAPER and LIVE alike), read only;
 * areas: the stored zone snapshot of the underlying (`price_action.zones.read.read_as_of`, the chart layer's own read:
@@ -31,7 +31,7 @@ from app.market_data.calendar import IST, family_holidays, previous_session_clos
 
 logger = logging.getLogger(__name__)
 
-NOTE = "Information from your own positions and the market data ATP holds. It does not tell you what to trade."
+NOTE = "Information from your own positions and the market data AiAlgoDesk holds. It does not tell you what to trade."
 NO_STOP = "No stop set"
 NO_MARK = "No recent price for this position yet"
 STOP_PAST_ENTRY = "Your stop is at or past your entry; room not measured"

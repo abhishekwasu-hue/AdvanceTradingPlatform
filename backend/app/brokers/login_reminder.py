@@ -3,8 +3,8 @@
 Retail broker sessions die every night (TOKEN_DAILY_EXPIRY_IST) and SEBI's framework expects a fresh 2FA/OAuth login
 each trading day - no refresh tokens. How each broker logs in (`login_method`, BRK-1 B):
 - `analytics`    Upstox: the pasted Analytics Token (one year, read-only) - no Upstox OAuth flow;
-- `oauth`        Zerodha (Kite), Fyers: the broker's page opens and returns to ATP's callback, nothing is pasted;
-- `totp`         Angel One, Shoonya, Kotak Neo, Groww, Dhan: ATP logs in by itself before the open (app/brokers/auto_login.py);
+- `oauth`        Zerodha (Kite), Fyers: the broker's page opens and returns to AiAlgoDesk's callback, nothing is pasted;
+- `totp`         Angel One, Shoonya, Kotak Neo, Groww, Dhan: AiAlgoDesk logs in by itself before the open (app/brokers/auto_login.py);
 - `api_key`      a long-lived key with no daily session (crypto venues, PERMANENT_KEY_BROKERS);
 - `manual`       the token is pasted on the Broker page (anything else);
 - `login_code`   (kept for older rows' wording) the operator pastes the one-time code from the address bar.
@@ -14,7 +14,7 @@ deployment on a broker whose session will not last the day gets one WARNING nami
 BRK-1 B, every broker connection: one reminder (in-app and the organisation's channels such as Telegram) to the member who
 linked it, BEFORE its session ends - `reminder_minutes_before_open` before the open when the session will already have
 ended by then, or that long before a session that ends during market hours - once per connection per IST day, on NSE
-trading days only (`send_connection_reminders`). A TOTP connection is reminded only once ATP's own login has given up
+trading days only (`send_connection_reminders`). A TOTP connection is reminded only once AiAlgoDesk's own login has given up
 (that give-up is the reminder); a connection disconnected on purpose, never proven, or with no daily login is not.
 
 BT1 (flag `byob_data_tier`, off by default): live data comes only through each user's own broker session, so each user
@@ -42,8 +42,8 @@ DATA_TITLE_PREFIX = "Live data: log in to "   # BT1: the per-user reminder for t
 CONNECTION_REMINDER = "broker_session_reminder"   # BRK-1 B: the per-connection reminder's metadata kind (its dedupe key)
 HOW = {
     "analytics": "Broker page > paste your Upstox Analytics Token (valid one year)",
-    "oauth": "Broker page > Log in, then sign in on the broker's page (ATP finishes the login)",
-    "totp": "ATP logs in for you before the open; if it could not, Broker page > Renew",
+    "oauth": "Broker page > Log in, then sign in on the broker's page (AiAlgoDesk finishes the login)",
+    "totp": "AiAlgoDesk logs in for you before the open; if it could not, Broker page > Renew",
     "login_code": "Broker page > Open login page, then paste the code from the address bar",
     "api_key": "no daily login (API key)",
     "manual": "Broker page > paste today's access token",
@@ -67,7 +67,7 @@ def login_method(broker_name: str) -> str:
 
 
 def is_active_connection(record: BrokerCredentialRecord) -> bool:
-    """BRK-1 B: a connection ATP keeps logging in to and reminds about - proven at least once, and not disconnected on
+    """BRK-1 B: a connection AiAlgoDesk keeps logging in to and reminds about - proven at least once, and not disconnected on
     purpose (POST /disconnect leaves it EXPIRED with no expiry; a rejected login keeps its expiry)."""
     if record.last_verified_at is None:
         return False
@@ -183,7 +183,7 @@ async def send_reminders(session: AsyncSession, now: datetime, holidays=None) ->
         lines = [f"{b}: {HOW[login_method(b)]}" for b in brokers]
         await notify(session, tenant_id, NotificationType.TOKEN_EXPIRED,
                      f"{DATA_TITLE_PREFIX}{', '.join(brokers)} before the open",
-                     "Your live prices, charts and alerts in ATP come through your own broker session; until you log in "
+                     "Your live prices, charts and alerts in AiAlgoDesk come through your own broker session; until you log in "
                      "today they show end-of-day data. " + " | ".join(lines), severity=NotificationSeverity.WARNING, user_id=user_id)
         sent += 1
     return sent
@@ -269,7 +269,7 @@ async def send_connection_reminders(session: AsyncSession, now: datetime, holida
             continue
         has_secret, trying = auto_login.auto_state(record, now)
         if trying:
-            continue                          # ATP's own login is still going; its give-up is the reminder
+            continue                          # AiAlgoDesk's own login is still going; its give-up is the reminder
         if record.tenant_id not in done:
             done[record.tenant_id] = {cid for _, cid in await reminded_today(session, record.tenant_id, now)}
         if record.id in done[record.tenant_id]:

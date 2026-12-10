@@ -33,11 +33,11 @@ const ALL = {
     { id: "market_state", severity: "fact" as const, text: "Market: pre-open (09:00-09:15)" },
     { id: "mis_cutoff", severity: "fact" as const, text: "MIS · your square-off 15:10 · 12 min left" },
     // M76 MP-3: structure lines (the server sends them after the facts; the card keeps them last)
-    { id: "room", severity: "fact" as const, text: "Next seller area (daily, 24600.00 - 24680.00): 62.00 points above the last close 24538.00 · ATP chart readers" },
-    { id: "counter_trend", severity: "fact" as const, text: "Daily trend: down · last structure event: BOS down at 24380.00 · your setup: bullish · ATP chart readers" },
-    { id: "trend_conflict", severity: "fact" as const, text: "1-hour trend: down · your setup: bullish · ATP chart readers" },
-    { id: "area_conflict", severity: "fact" as const, text: "Last close 24538.00 inside a seller area (1-hour, 24520.00 - 24560.00) · your setup: bullish · ATP chart readers" },
-    { id: "strike_in_area", severity: "fact" as const, text: "Short 24500.00 PE inside a buyer area (daily, 24420.00 - 24520.00) · ATP chart readers" },
+    { id: "room", severity: "fact" as const, text: "Next seller area (daily, 24600.00 - 24680.00): 62.00 points above the last close 24538.00 · AiAlgoDesk chart readers" },
+    { id: "counter_trend", severity: "fact" as const, text: "Daily trend: down · last structure event: BOS down at 24380.00 · your setup: bullish · AiAlgoDesk chart readers" },
+    { id: "trend_conflict", severity: "fact" as const, text: "1-hour trend: down · your setup: bullish · AiAlgoDesk chart readers" },
+    { id: "area_conflict", severity: "fact" as const, text: "Last close 24538.00 inside a seller area (1-hour, 24520.00 - 24560.00) · your setup: bullish · AiAlgoDesk chart readers" },
+    { id: "strike_in_area", severity: "fact" as const, text: "Short 24500.00 PE inside a buyer area (daily, 24420.00 - 24520.00) · AiAlgoDesk chart readers" },
   ],
 };
 
@@ -98,7 +98,7 @@ describe("M76 MP-2: every warning type reaches the one card from its source", ()
     expect(statusLines(["This contract expires today."], null)).toEqual(["This contract expires today."]);
   });
 
-  it("liquidity: only against his own limits, never ATP's comparison", () => {
+  it("liquidity: only against his own limits, never AiAlgoDesk's comparison", () => {
     const thin = { label: "24500 CE", bid: 10, ask: 12, oi: 900, volume: 10, onScreen: true } as never;
     expect(liquidityCheck([thin], null)).toBeNull();
     expect(liquidityCheck([thin], { on: true, max_spread_pct: 2, min_oi: null } as never)?.text).toMatch(/^Outside your own limits: bid-ask gap/);

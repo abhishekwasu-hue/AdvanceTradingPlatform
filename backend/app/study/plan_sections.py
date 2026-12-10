@@ -6,7 +6,7 @@
   price he plans each leg at (his own input, as on the panel), the equity side / quantity / price, and the exits he set
   at entry. Every number of the plan is the server's: the contract and lot size from the instrument master
   (`fno_ticket.find_contract`), the payoff, max profit / loss, break-evens, Greeks and IV from the Options Builder's
-  engine (`fno_basket._compute` -> `options_builder.routes._evaluate`, his own rate), the margin as ATP's ESTIMATE with
+  engine (`fno_basket._compute` -> `options_builder.routes._evaluate`, his own rate), the margin as AiAlgoDesk's ESTIMATE with
   the hedge (`fno_basket.hedge_margin`, labelled so: the broker's margin API is not used), measured from the study's own
   reference price (his live price, else the last close). His trigger plans on the underlying that were waiting at the
   study time (M75 W-8) are listed with their condition. No plan open -> "Not available: no trade plan was open".
@@ -42,13 +42,13 @@ NO_PRICE = "no price to measure the plan from (no live price and no closed bar)"
 NO_SCENARIO_PLAN = "no trade plan was open, so there are no scenarios"
 NO_LEVELS = "the study has no next areas and you have no saved what-if scenarios"
 NO_CARD = "no pre-trade check card was shown for this symbol before the study was saved"
-CARD_UNVERIFIED = "the check card could not be confirmed as ATP's own, so it is left out"
+CARD_UNVERIFIED = "the check card could not be confirmed as AiAlgoDesk's own, so it is left out"
 NO_SETUP_PLAN = "no trade plan was open, so there is no setup to match"
 EQUITY_SETUP = "an equity plan records no setup to match on yet"
 CONTRACT_CHART = "the study is on a contract's own chart; a plan is measured on the underlying's chart"
 UNDERLYING_EXCHANGES = ("NSE", "BSE", "NSE_INDEX", "BSE_INDEX")
 FUTURES_ONLY = "a futures-only plan has no option model (IV, Greeks, value before expiry); its P&L at expiry is shown"
-MARGIN_SOURCE = "ATP's estimate, not your broker's number (the broker's margin API is not used)"
+MARGIN_SOURCE = "AiAlgoDesk's estimate, not your broker's number (the broker's margin API is not used)"
 EQUITY_MARGIN = "the full order value for delivery; for intraday only your broker can say"
 MODEL_WORDS = "Model estimates (Black-Scholes, one volatility) for research; not a forecast."
 CURVE_POINTS = 121

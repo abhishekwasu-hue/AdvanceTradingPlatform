@@ -1,6 +1,6 @@
 """P2-8 J3: the daily card, the weekly extras and the monthly summary - short, in plain words, from his own trades.
 
-Pure functions over `Unit`s (one decision each: a single trade, a whole structure, or an outside-ATP entry, with his
+Pure functions over `Unit`s (one decision each: a single trade, a whole structure, or an outside-AiAlgoDesk entry, with his
 own check-in answers and the behaviour tags he did not dismiss); same input -> same output.
 
 The first-20 rule (`min_closed_for_review`, default 20, his setting): no percentage is shown on fewer trades than the

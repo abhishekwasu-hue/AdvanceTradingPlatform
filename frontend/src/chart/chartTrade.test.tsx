@@ -160,10 +160,10 @@ describe("follow-up 15 Nov: an NSE share's chart (equity cash)", () => {
   });
 });
 
-describe("follow-up 15 Nov (B1): Exit on a LIVE position for the organisation that may go LIVE through ATP", () => {
+describe("follow-up 15 Nov (B1): Exit on a LIVE position for the organisation that may go LIVE through AiAlgoDesk", () => {
   const LIVE_PE = { ...HELD_PE, id: 21, mode: "LIVE" };
 
-  it("Exit only while his organisation may go LIVE through ATP, and not on a leg of a structure", () => {
+  it("Exit only while his organisation may go LIVE through AiAlgoDesk, and not on a leg of a structure", () => {
     expect(liveExitOnChart(LIVE_PE, true)).toBe(true);
     expect(liveExitOnChart(LIVE_PE, false)).toBe(false);
     expect(liveExitOnChart({ ...LIVE_PE, leg_group_id: "g1" }, true)).toBe(false);

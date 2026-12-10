@@ -5,17 +5,17 @@ Everything the runner keeps lives in ONE folder on the user's machine (`home`):
 - `audit.jsonl`    the local audit log - every order intent and result, hash-chained (`audit.py`);
 - `runner.lock`    the process lock (one runner per folder, `lock.py`);
 - `LIVE`           HIS OWN LIVE switch. LIVE orders need this file to read exactly "on" (the CLI `live on` writes it),
-                   in addition to the deployment's own LIVE choice and ATP's own LIVE switches. Missing / anything else:
+                   in addition to the deployment's own LIVE choice and AiAlgoDesk's own LIVE switches. Missing / anything else:
                    OFF. Nothing writes it except that command; no default, no deploy, no update turns it on;
-- `KILL`           HIS OWN kill switch (owner rule, 14 Nov: the user's own command only; ATP / the platform admin never
+- `KILL`           HIS OWN kill switch (owner rule, 14 Nov: the user's own command only; AiAlgoDesk / the platform admin never
                    stops, pauses or changes a user's runner): new entries stop while it exists; exits always run
                    (ADR-0004). Default OFF. Only `set_killed` writes it, and only for his own action - the CLI on his
-                   runner, or (S4) his own button in ATP relayed as a command signed for his action;
+                   runner, or (S4) his own button in AiAlgoDesk relayed as a command signed for his action;
 - `runner.json`    optional operational settings (cycle length, history to read, the link's heartbeat and grace) - never
                    a trading rule;
-- S4, the link to ATP (`link.py`): `device.key` (this runner's own Ed25519 private key, made here at pairing, mode 600,
-  never sent), `link.json` (ATP's address, the device id, the user it is paired to and ATP's command key, pinned),
-  `link_state.json` (when ATP last answered, the last command applied, what was mirrored) and `link.log` (plain lines).
+- S4, the link to AiAlgoDesk (`link.py`): `device.key` (this runner's own Ed25519 private key, made here at pairing, mode 600,
+  never sent), `link.json` (AiAlgoDesk's address, the device id, the user it is paired to and AiAlgoDesk's command key, pinned),
+  `link_state.json` (when AiAlgoDesk last answered, the last command applied, what was mirrored) and `link.log` (plain lines).
 """
 from __future__ import annotations
 
@@ -26,8 +26,8 @@ from pathlib import Path
 from typing import Any
 
 LIVE_ON = "on"
-# Who may flip the kill switch: the user himself, on the runner ("user_local") or through his own ATP button relayed as a
-# command signed for his action ("user_signed", step S4). Nothing else - no admin, platform-wide or ATP-originated kill.
+# Who may flip the kill switch: the user himself, on the runner ("user_local") or through his own AiAlgoDesk button relayed as a
+# command signed for his action ("user_signed", step S4). Nothing else - no admin, platform-wide or AiAlgoDesk-originated kill.
 KILL_ORIGINS: tuple[str, ...] = ("user_local", "user_signed")
 NOT_YOURS = "Only you can turn your runner's kill switch on or off"
 
@@ -39,11 +39,11 @@ DEFAULTS: dict[str, Any] = {
     "history_days_intraday": 20,  # how far back the broker's candles are read for minute timeframes
     "history_days_daily": 400,    # ... and for day / week / month timeframes
     "ops_throttle": True,         # rule R-9: the orders-per-second limit (10/s) on his broker session, default ON
-    # S4, the link to ATP (design section 4). The heartbeat period: reference 60 s = ATP's offline time of 3 minutes
+    # S4, the link to AiAlgoDesk (design section 4). The heartbeat period: reference 60 s = AiAlgoDesk's offline time of 3 minutes
     # (S3 `offline_after_minutes` default) is three missed heartbeats.
     "heartbeat_seconds": 60,
-    # How long ATP may be unreachable before NEW entries pause (design section 4: "a runner setting"; exits, stops and
-    # square-offs never pause). Reference for the default 3: ATP's own "runner offline" time (S3 default 3 minutes).
+    # How long AiAlgoDesk may be unreachable before NEW entries pause (design section 4: "a runner setting"; exits, stops and
+    # square-offs never pause). Reference for the default 3: AiAlgoDesk's own "runner offline" time (S3 default 3 minutes).
     "link_grace_minutes": 3,
 }
 

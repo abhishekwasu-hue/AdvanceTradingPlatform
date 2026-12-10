@@ -7,7 +7,7 @@ and which symbols.
         Read-only: per organisation, the user's e-mail, the symbols, and whether `trade_engine` / `preopen_charts` are ON.
     python -m app.workers.runner_settings set <e-mail> <SYMBOL,SYMBOL,...>
         Stores that user's organisation's runner settings through engine_runner.save_settings (validated): the user and
-        the symbols (index names such as NIFTY,BANKNIFTY become ATP's lake keys); every other stored value of that
+        the symbols (index names such as NIFTY,BANKNIFTY become AiAlgoDesk's lake keys); every other stored value of that
         organisation is kept. Turns no flag on or off; places no order.
 
 Operational only: no reading rule, no trading value. Prints no secret (no token, no chat id).
@@ -28,7 +28,7 @@ USAGE = ("usage: python -m app.workers.runner_settings show\n"
 
 
 def symbols_of(text: str) -> list[dict[str, str]]:
-    """"NIFTY,BANKNIFTY" -> [{"key": "NSE_INDEX:NIFTY50", "exchange": "NSE", "name": "NIFTY"}, ...] (ATP's lake keys)."""
+    """"NIFTY,BANKNIFTY" -> [{"key": "NSE_INDEX:NIFTY50", "exchange": "NSE", "name": "NIFTY"}, ...] (AiAlgoDesk's lake keys)."""
     from app.ai.tools.copilot import lake_key
     out: list[dict[str, str]] = []
     for raw in text.split(","):

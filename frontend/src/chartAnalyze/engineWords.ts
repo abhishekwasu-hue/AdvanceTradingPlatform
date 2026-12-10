@@ -1,5 +1,5 @@
 /**
- * M59 CR-3: what ATP says when the chart analysis engine is not installed on this server - the user's plain line (no
+ * M59 CR-3: what AiAlgoDesk says when the chart analysis engine is not installed on this server - the user's plain line (no
  * internal names) and the admin's headline (the server sends the reason and the owner's steps to SUPER_ADMIN only).
  * Shared by the Analyze a chart page and the Copilot's chart attach (CR-2), so both say the same words.
  */

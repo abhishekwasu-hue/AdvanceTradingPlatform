@@ -2,7 +2,7 @@
 the exchange settles it - in cash, against the final settlement price.
 
 Why (owner bug report): a Terminal PAPER option bought on an earlier day stayed "open" after its expiry. The only expiry
-close ATP had was the trading worker's held-spread settlement (M55 T1: a deployment's SWING legs in a group, at their last
+close AiAlgoDesk had was the trading worker's held-spread settlement (M55 T1: a deployment's SWING legs in a group, at their last
 price); a single Terminal position (no deployment, no group) was never settled, and an expired contract has no quote to
 close it at, so it stayed open with no mark.
 

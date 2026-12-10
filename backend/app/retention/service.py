@@ -12,7 +12,7 @@ session, and rewrites the email on that user's login attempts. The audit trail k
 email only inside earlier rows' hash-chained `detail` text, which cannot be edited without
 breaking the chain; the erasure row itself records the user id, not the email.
 
-P3-4-B9 (erasure completeness): the member's own journal (entries, tags, outside-ATP trades, images, settings), their
+P3-4-B9 (erasure completeness): the member's own journal (entries, tags, outside-AiAlgoDesk trades, images, settings), their
 own Telegram link and their own entries inside the organisation's shared alert channels (phones, signed webhooks,
 Telegram approver) go too. When they are the only member left (every other member already erased), the organisation's
 own personal data goes with them: its alert channels, its broker credentials, and its name (sign-up sets it to the
@@ -298,7 +298,7 @@ async def _is_sole_member(session: AsyncSession, user: User) -> bool:
 
 
 async def _erase_journal(session: AsyncSession, user: User) -> None:
-    """P3-4-B9: the member's own journal - entries, tags, outside-ATP trades, attached images (files too) and settings.
+    """P3-4-B9: the member's own journal - entries, tags, outside-AiAlgoDesk trades, attached images (files too) and settings.
     The trades the entries describe stay (regulatory retention)."""
     from app.chart_analyze import storage
     mine = {"user_id": user.id, "tenant_id": user.tenant_id}

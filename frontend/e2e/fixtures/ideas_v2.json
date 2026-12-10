@@ -3,11 +3,11 @@
   "title": "Idea library",
   "subtitle": "Well-known chart-reading methods, explained in plain words. Learn an idea, then try it as a scan.",
   "frame": [
-   "Education, not advice. Each idea is a general method explained in plain words; ATP does not tell you what to trade or when.",
+   "Education, not advice. Each idea is a general method explained in plain words; AiAlgoDesk does not tell you what to trade or when.",
    "No results are claimed. Nothing here says how well an idea has done or will do.",
    "Every number is your own setting. You choose the instruments, the settings and every decision; anything you run is on paper."
   ],
-  "adopt_later": "Using an idea as a paper strategy comes later, once ATP's strategy templates carry it. You will set every value yourself, and it will run on paper only."
+  "adopt_later": "Using an idea as a paper strategy comes later, once AiAlgoDesk's strategy templates carry it. You will set every value yourself, and it will run on paper only."
  },
  "groups": [
   {
@@ -191,7 +191,7 @@
     "Whether you act on a setup at all, and on which side.",
     "Lots, risk per trade and your exit rules, in your own trading bot settings."
    ],
-   "provenance": "A widely taught price-action idea (trend, pullback, demand and supply), written for ATP as a generic method. It is not any one person's private method, and no results are claimed for it.",
+   "provenance": "A widely taught price-action idea (trend, pullback, demand and supply), written for AiAlgoDesk as a generic method. It is not any one person's private method, and no results are claimed for it.",
    "scans": [
     {
      "id": "up",
@@ -284,7 +284,7 @@
     "Whether you act at an edge at all, and how.",
     "Lots, risk per trade and your exit rules, in your own trading bot settings."
    ],
-   "provenance": "A widely taught idea of trading the edges of a sideways market, written for ATP as a generic method. No results are claimed for it.",
+   "provenance": "A widely taught idea of trading the edges of a sideways market, written for AiAlgoDesk as a generic method. No results are claimed for it.",
    "scans": [
     {
      "id": "upper",
@@ -403,7 +403,7 @@
     "Whether you act on a divergence at all.",
     "Lots, risk per trade and your exit rules, in your own trading bot settings."
    ],
-   "provenance": "RSI divergence is a widely taught momentum idea; reading it only at demand and supply areas is a common price-action refinement. Written for ATP as a generic method. No results are claimed for it.",
+   "provenance": "RSI divergence is a widely taught momentum idea; reading it only at demand and supply areas is a common price-action refinement. Written for AiAlgoDesk as a generic method. No results are claimed for it.",
    "scans": [
     {
      "id": "bearish",
@@ -509,7 +509,7 @@
     "Whether the follow-up push really failed, and whether you act at all.",
     "Lots, risk per trade and your exit rules, in your own trading bot settings."
    ],
-   "provenance": "The sweep (also called an upthrust or a spring) is a widely taught price-action idea, written for ATP as a generic method. No results are claimed for it.",
+   "provenance": "The sweep (also called an upthrust or a spring) is a widely taught price-action idea, written for AiAlgoDesk as a generic method. No results are claimed for it.",
    "scans": [
     {
      "id": "highs",
@@ -609,7 +609,7 @@
     "Whether you act on a retest at all.",
     "Lots, risk per trade and your exit rules, in your own trading bot settings."
    ],
-   "provenance": "The retest of a broken level (a structure flip) is a widely taught idea, written for ATP as a generic method. It is a retest idea, never a breakout-chasing one. No results are claimed for it.",
+   "provenance": "The retest of a broken level (a structure flip) is a widely taught idea, written for AiAlgoDesk as a generic method. It is a retest idea, never a breakout-chasing one. No results are claimed for it.",
    "scans": [
     {
      "id": "above",
@@ -705,7 +705,7 @@
     "Whether you act at the line at all.",
     "Lots, risk per trade and your exit rules, in your own trading bot settings."
    ],
-   "provenance": "Channel trading is a widely taught idea, written for ATP as a generic method. No results are claimed for it.",
+   "provenance": "Channel trading is a widely taught idea, written for AiAlgoDesk as a generic method. No results are claimed for it.",
    "scans": [
     {
      "id": "rising",
@@ -822,7 +822,7 @@
     "Which trigger you prefer: the neckline retest or the lower-timeframe change of character.",
     "Lots, risk per trade and your exit rules, in your own trading bot settings."
    ],
-   "provenance": "Double tops and bottoms and head and shoulders are classic chart patterns from public technical-analysis books, written for ATP as a generic method. No results are claimed for them.",
+   "provenance": "Double tops and bottoms and head and shoulders are classic chart patterns from public technical-analysis books, written for AiAlgoDesk as a generic method. No results are claimed for them.",
    "scans": [
     {
      "id": "top",
@@ -997,7 +997,7 @@
     "What each signal type leads to, if anything: your construction, strikes, width, lots, expiry rule and exits, all in your own trading bot settings.",
     "Whether you act on a signal at all."
    ],
-   "provenance": "A bundle of the trend pullback and range edges ideas in this library, reduced to the structure's direction. Written for ATP as a generic method. No results are claimed for it.",
+   "provenance": "A bundle of the trend pullback and range edges ideas in this library, reduced to the structure's direction. Written for AiAlgoDesk as a generic method. No results are claimed for it.",
    "scans": [
     {
      "id": "bull",

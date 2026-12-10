@@ -193,8 +193,8 @@ export const dismissChip = (stored: SetupStored, nowIso: string): SetupStored =>
 export const RISK_DEFAULTS = {} as const;
 
 /** The server's bounds (backend `risk_engine/by_default.py` BOUNDS). M68 PR-7 (TS1-068): the paper capital has no floor
- * or ceiling of ATP's - any amount above 0 (the low bound 1 is "a rupee or more"; 1e12 is only "a finite number"). M68 PR-5
- * (TS1-049): only "a real number of the right sign" - a % above 0 and at most 100, a count or minimum finite; no ATP caps. */
+ * or ceiling of AiAlgoDesk's - any amount above 0 (the low bound 1 is "a rupee or more"; 1e12 is only "a finite number"). M68 PR-5
+ * (TS1-049): only "a real number of the right sign" - a % above 0 and at most 100, a count or minimum finite; no AiAlgoDesk caps. */
 export const RISK_BOUNDS = {
   capital: [1, 1_000_000_000_000], riskPerTradePct: [0, 100], dailyLossPct: [0, 100], maxTradesPerDay: [0, 1_000_000_000], minRr: [0, 1_000_000_000],
 } as const;
@@ -253,7 +253,7 @@ export function riskErrors(form: RiskForm, opts: { capital?: boolean } = {}): Pa
     if (!raw || !Number.isFinite(v)) out[field] = `Enter a number for ${RISK_LABELS[field].toLowerCase()}.`;
     else if (whole && !Number.isInteger(v)) out[field] = `Enter a whole number for ${RISK_LABELS[field].toLowerCase()}.`;
     else if (field === "capital" && v <= 0) out[field] = "Starting capital must be more than ₹0.";
-    else if (field === "capital") { /* M68 PR-7: no ATP floor or ceiling */ }
+    else if (field === "capital") { /* M68 PR-7: no AiAlgoDesk floor or ceiling */ }
     else if (ABOVE_LOW.has(field) && (v <= low || v > high)) out[field] = `${RISK_LABELS[field]} must be more than ${show(low)} and at most ${show(high)}.`;
     else if (v < low || v > high) {
       out[field] = high >= 1_000_000_000 ? `${RISK_LABELS[field]} must be at least ${show(low)}.`

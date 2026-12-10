@@ -1,4 +1,4 @@
-"""Store-only, opt-in breakout scan on ATP's non-trading research worker."""
+"""Store-only, opt-in breakout scan on AiAlgoDesk's non-trading research worker."""
 
 import logging
 from datetime import UTC, datetime, timedelta
@@ -40,7 +40,7 @@ async def _scan_user(session, user, prefs: BreakoutPreferences, now: datetime) -
     configs = [Settings(**entry) for entry in prefs.rules]
     if not configs:
         return
-    # This scheduler supports NSE sessions only. Reuse ATP's holiday table and the
+    # This scheduler supports NSE sessions only. Reuse AiAlgoDesk's holiday table and the
     # same real-close rules as its existing analytical bar-close jobs.
     first = now.date() - timedelta(days=90)
     cal = await sources.load_calendar(session, "NSE", first, now.date())

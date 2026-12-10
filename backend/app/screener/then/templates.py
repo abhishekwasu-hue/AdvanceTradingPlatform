@@ -28,7 +28,7 @@ class TemplateError(ValueError):
 def check_mode(mode: str) -> str:
     value = (mode or "").strip().upper()
     if value == "AUTO_LIVE":
-        raise TemplateError("Auto LIVE is not available: ATP places no broker API order (PAPER only)")
+        raise TemplateError("Auto LIVE is not available: AiAlgoDesk places no broker API order (PAPER only)")
     if value not in MODES:
         raise TemplateError(f"mode must be one of {', '.join(MODES)}")
     return value

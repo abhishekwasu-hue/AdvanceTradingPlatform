@@ -343,7 +343,7 @@ def test_monitor_proposes_pause_on_losing_streak_and_executes_only_after_approva
         async with _session_factory() as session:
             deps = list(await session.scalars(select(StrategyDeploymentRecord).where(StrategyDeploymentRecord.tenant_id == t["tenant_id"])))
             return [p.rule for p in await monitor.observe(session, t["tenant_id"], deps, now)]
-    # M68 PR-8 (TS1-079): no losses-in-a-row limit of his own = no streak nudge (ATP picks no streak length for him)
+    # M68 PR-8 (TS1-079): no losses-in-a-row limit of his own = no streak nudge (AiAlgoDesk picks no streak length for him)
     assert "LOSING_STREAK" not in _run(observe_only())
     from app.core.models import RiskConfig
     # M68 PR-5 (TS1-051): a losses-in-a-row limit with no cool-down minutes needs his own choice of when the pause ends

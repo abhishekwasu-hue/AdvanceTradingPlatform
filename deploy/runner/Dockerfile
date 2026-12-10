@@ -1,4 +1,4 @@
-# Runner S6: the ATP runner image (docs/design/USER_RUNNER.md section 3 (a), step S6).
+# Runner S6: the AiAlgoDesk runner image (docs/design/USER_RUNNER.md section 3 (a), step S6).
 #
 # Built ONLY from the context `python deploy/runner/build_context.py --out <dir>` writes: the runner's module set from
 # backend/app/runner/manifest.py, the data files of those packages and deploy/runner/requirements.lock. The private
@@ -7,7 +7,7 @@
 #
 #     python deploy/runner/build_context.py --out /tmp/runner-ctx && docker build -t atp-runner /tmp/runner-ctx
 #
-# The running container: a non-root user, no inbound port (the runner only connects out: his broker, later ATP),
+# The running container: a non-root user, no inbound port (the runner only connects out: his broker, later AiAlgoDesk),
 # everything it keeps in the /runner volume (runner.db, audit.jsonl, the LIVE / KILL switch files, runner.json and,
 # with step S5, the keystore), a healthcheck that reads whether the runner process holds that folder.
 FROM python:3.13-slim

@@ -8,7 +8,7 @@ import { openListPicker, screenerTool, startWith } from "./screenerTools";
 
 /**
  * Handover 11j "idea -> scan" (flag `screener_copilot`, behind `ui_v2`): "From an idea" on the Screener page. The trader
- * writes an idea; each part comes back with his words, what it checks and what it assumed; words ATP cannot read yet
+ * writes an idea; each part comes back with his words, what it checks and what it assumed; words AiAlgoDesk cannot read yet
  * are listed as "Not supported yet"; "Open as blocks" puts the draft into the funnel as editable blocks.
  * - Baselines `screener-idea-v2-<width>-<theme>.png` (360 / 390 / 1440, light / dark): the dialog with a read idea.
  * - Flag off: no button. The answer below is the server's own for this idea (app/screener/idea.py), made-up words only.
@@ -353,7 +353,7 @@ test.describe("From an idea, 1440", () => {
     await pickOption(page, page.getByTestId("universe-select"), "custom");
     await page.getByLabel("Your symbols (up to 500)").fill("RELIANCE, TCS, INFY");
     await page.getByTestId("scan-alert-open").click();
-    await expect(alert).toContainText("ATP checks each time a daily bar closes for “Scan from my idea” on your own symbols (3 stocks), and tells you when one matches.");
+    await expect(alert).toContainText("AiAlgoDesk checks each time a daily bar closes for “Scan from my idea” on your own symbols (3 stocks), and tells you when one matches.");
     await alert.getByTestId("scan-alert-create").click();
     await expect(alert.getByTestId("scan-alert-done")).toBeVisible();
     expect(calls.screens).toHaveLength(1);

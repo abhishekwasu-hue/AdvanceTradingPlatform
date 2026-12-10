@@ -12,7 +12,7 @@
   shown before the first save of a user's own AI key - what is sent to that provider, and that the broker login and
   passwords never are. The version carries the provider, so a key of another provider asks again.
 * **"My key is on a paid plan"** (per user and key, `byok_paid_plan`; review R4 / SR-2): a provider whose free tier may
-  train on what it is sent (Gemini) gets no ATP private method prompt (chart analysis) until the user confirms this for
+  train on what it is sent (Gemini) gets no AiAlgoDesk private method prompt (chart analysis) until the user confirms this for
   that key. The version carries the key hint, so a new key asks again.
 """
 import hashlib
@@ -87,7 +87,7 @@ def byok_text(kind: str, provider_name: str) -> str:
     return _texts(kind)["en"].replace("<provider>", provider_name)
 
 
-# ATP is English only (the owner's ruling, Oct 2026): the Marathi translation of both texts was removed; the English
+# AiAlgoDesk is English only (the owner's ruling, Oct 2026): the Marathi translation of both texts was removed; the English
 # text - the legal text - was not changed. Acceptances recorded before hashed the English and the Marathi text together.
 # They still count for the version they accepted, but only while the English text is byte-for-byte the one they accepted
 # (its own sha256 is the first value): any edit of the English text asks everyone again, as before.

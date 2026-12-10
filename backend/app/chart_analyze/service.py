@@ -1,7 +1,7 @@
 """Analyze a chart: the items (one chart image each), the analysis, the history, delete and retention.
 
 Every query is scoped to the caller's own rows - tenant id AND user id - so another member of the same organisation or
-another organisation gets "not found" for an id that exists. No organisation admin reads another user's charts (ATP
+another organisation gets "not found" for an id that exists. No organisation admin reads another user's charts (AiAlgoDesk
 does not offer that for personal AI records; BYOK reports work the same way).
 """
 import json
@@ -301,8 +301,8 @@ async def _rerun(session: AsyncSession, user: User, tenant: Tenant, settings: di
 async def _run_hybrid(session: AsyncSession, user: User, tenant: Tenant, settings: dict[str, Any], row_id: int, engine: Any, item_id: int,
                       override: dict[str, str | None], read: dict[str, Any] | None, chart: dict[str, Any], *, client: Any | None,
                       now: datetime) -> ChartAnalysisRecord:
-    """M59 CR-4: ATP's own reading of the stored candles for the pick, drawn by code; then, only when the engine
-    has the hybrid entry point, its AI part on those generic facts and ATP's rendered chart (never the user's picture,
+    """M59 CR-4: AiAlgoDesk's own reading of the stored candles for the pick, drawn by code; then, only when the engine
+    has the hybrid entry point, its AI part on those generic facts and AiAlgoDesk's rendered chart (never the user's picture,
     never a price read from it). Without the entry point - or when the AI part cannot run - the result is the code
     reading alone. The layer releases the session while it builds, so only ids are used after it (no lazy loads).
 
@@ -311,7 +311,7 @@ async def _run_hybrid(session: AsyncSession, user: User, tenant: Tenant, setting
     or does not map ends the run as "ready" with that value asked for, and its exact reason (`_needs`)."""
     from app.chart_analyze import detect, hybrid, reading_png
     cost = 0.0
-    values: dict[str, Any] = {"analysed_at": now, "engine_version": "ATP structure reading (code)"}
+    values: dict[str, Any] = {"analysed_at": now, "engine_version": "AiAlgoDesk structure reading (code)"}
     unread: str | None = None
     if read is None and not (override.get("symbol") and override.get("timeframe")):
         try:
@@ -347,7 +347,7 @@ async def _run_hybrid(session: AsyncSession, user: User, tenant: Tenant, setting
         await _finish(session, row_id, now, FAILED, error=str(exc)[:300], result=state(), cost=cost, **values)
         return await own(session, user, item_id)
     except ValueError:
-        await _finish(session, row_id, now, FAILED, error=f"ATP has no stored candles to draw for {pick['symbol']} on this timeframe yet."[:300],
+        await _finish(session, row_id, now, FAILED, error=f"AiAlgoDesk has no stored candles to draw for {pick['symbol']} on this timeframe yet."[:300],
                       result=state(), cost=cost, **values)
         return await own(session, user, item_id)
     width, height = reading_png.WIDTH, reading_png.HEIGHT
@@ -367,7 +367,7 @@ async def _run_hybrid(session: AsyncSession, user: User, tenant: Tenant, setting
             raise
         except Exception as exc:  # noqa: BLE001 - the code reading still stands; the AI part is left out
             logger.warning("Chart analysis %s: the hybrid AI part failed (%s)", row_id, exc.__class__.__name__)
-            notes.append("The AI part could not run this time; ATP's reading is shown on its own.")
+            notes.append("The AI part could not run this time; AiAlgoDesk's reading is shown on its own.")
         if answer is not None:
             cost += answer.cost_usd
             values.update(provider=answer.provider[:20], model=(answer.model or "")[:80] or None, billed_to_user_key=answer.billed_to_user_key,
@@ -382,7 +382,7 @@ async def _run_hybrid(session: AsyncSession, user: User, tenant: Tenant, setting
                                   "method_version": str(raw.get("method_version") or engine.method_version)[:64]}
                 except Exception as exc:  # noqa: BLE001 - an unreadable reply leaves the AI part out, never a partial one
                     logger.info("Chart analysis %s: the hybrid reply did not fill the contract (%s)", row_id, exc.__class__.__name__)
-                    notes.append("The AI's answer could not be read; ATP's reading is shown on its own.")
+                    notes.append("The AI's answer could not be read; AiAlgoDesk's reading is shown on its own.")
     result = hybrid.result(pick, reading, width=width, height=height, ai=ai, notes=notes, ai_version=ai_version, read_from_chart=read,
                            pick_source=resolved["source"])
     if await _finish(session, row_id, now, DONE, result=json.dumps(result, separators=(",", ":")), cost=cost, **values):

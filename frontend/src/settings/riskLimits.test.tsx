@@ -51,7 +51,7 @@ describe("M64 Settings › Risk limits model", () => {
     expect(bodyOf(cool, draft).body).toMatchObject({ loss_streak_pause: "until_resume", opposite_positions: "deny" });
     draft.checks.min_reward_risk = { enabled: true, values: { min_risk_reward: "0" } };
     expect(bodyOf(cool, draft).problem).toBe("Minimum reward:risk: reward for 1 risk must be more than 0.");
-    draft.checks.min_reward_risk.values.min_risk_reward = "25";        // no ATP top (TS1-050)
+    draft.checks.min_reward_risk.values.min_risk_reward = "25";        // no AiAlgoDesk top (TS1-050)
     expect(bodyOf(cool, draft).problem).toBeNull();
   });
 

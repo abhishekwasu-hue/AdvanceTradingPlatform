@@ -200,7 +200,7 @@ VENUES = frozenset({"NSE", "BSE", "NFO", "BFO"})      # review of X2 (L4, provis
 async def window_reason(session: AsyncSession, now: datetime, exchange: str = "NSE", owner: Any = None) -> Optional[str]:
     """Review of X2 (M2): Auto PAPER places only while the session is open (session calendar with holidays) and inside the
     template owner's own window. M68 PR-3 (TS1-028, D1): the last entry time is the earliest of HIS Automation > New
-    entries until, his Exits > Square-off time and the operator's SCAN_AUTO_PAPER_LAST_ENTRY - no venue cut-off of ATP's
+    entries until, his Exits > Square-off time and the operator's SCAN_AUTO_PAPER_LAST_ENTRY - no venue cut-off of AiAlgoDesk's
     own; before his New entries from: a proposal too. Not set: only the session."""
     from app.execution import exit_settings
     from app.market_data.calendar import market_session_status, session_family, to_ist

@@ -2,7 +2,7 @@
 off, X-Feature-Disabled names the flag).
 
 What the user's OWN broker reports, read-only: for each broker session he linked himself (never a teammate's, never
-another organisation's), the broker's positions, holdings and today's order book, as plain normalised rows. ATP's own
+another organisation's), the broker's positions, holdings and today's order book, as plain normalised rows. AiAlgoDesk's own
 records are not touched and nothing is placed, modified or cancelled here - this module only ever calls
 `get_positions`, `get_holdings` and `get_order_book`.
 
@@ -43,7 +43,7 @@ CACHE_SECONDS = 20.0
 REFRESH_MIN_SECONDS = 5.0
 _CACHE_MAX = 2000
 
-# docs/brokers/EASIEST_LOGIN.md (unverified): the brokers whose READ calls need ATP's static IP registered with them -
+# docs/brokers/EASIEST_LOGIN.md (unverified): the brokers whose READ calls need AiAlgoDesk's static IP registered with them -
 # Upstox lists Portfolio (positions / holdings), Shoonya every call. A 403 from these lists reads as that refusal.
 STATIC_IP_READS: dict[str, frozenset] = {
     "upstox": frozenset({"positions", "holdings"}),
@@ -117,13 +117,13 @@ def refusal_message(broker: str, part: str, exc: BaseException) -> str:
     text = f"{exc} {getattr(exc, 'raw', '') or ''}"
     status = getattr(exc, "status_code", None)
     if _STATIC_IP_WORDS.search(text) or (status == 403 and part in STATIC_IP_READS.get(broker.lower(), frozenset())):
-        return f"{name} needs your static IP for this list. Register ATP's static IP with {name} (steps on the Broker page)."
+        return f"{name} needs your static IP for this list. Register AiAlgoDesk's static IP with {name} (steps on the Broker page)."
     if isinstance(exc, BrokerAuthenticationError) or status == 401:
         return f"Your {name} session has ended. Sign in to {name} again to see this list."
     if isinstance(exc, BrokerBudgetUsed) or status == 429:
         return f"{name} is busy right now. Try again in a minute."
     if isinstance(exc, NotImplementedError):
-        return f"{name} does not offer its {_WHAT[part]} to ATP."
+        return f"{name} does not offer its {_WHAT[part]} to AiAlgoDesk."
     return f"{name} did not send your {_WHAT[part]} just now. Try again in a minute."
 
 

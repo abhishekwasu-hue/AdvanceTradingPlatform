@@ -38,10 +38,10 @@ export function filtersOn(f: JournalFilters): boolean {
   return activeFilters(f) > 0;
 }
 
-/** The row's key in a list (an ATP trade and a manual entry may share an id). */
+/** The row's key in a list (an AiAlgoDesk trade and a manual entry may share an id). */
 export const rowKey = (r: Pick<JournalListRow, "kind" | "id">) => `${r.kind}-${r.id}`;
 
-// --- the "Add a trade done outside ATP" form ---------------------------------------------------------------------------
+// --- the "Add a trade done outside AiAlgoDesk" form ---------------------------------------------------------------------------
 
 export interface ManualForm {
   symbol: string;

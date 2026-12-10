@@ -6,7 +6,7 @@ import { drawnChartPng } from "./drawnChart";
 import { mockApi } from "./mockApi";
 
 /**
- * Owner CA-Q1 (3 Nov): an Advanced analysis draws ATP's reading on ATP's own chart (candles, price axis, the reading's
+ * Owner CA-Q1 (3 Nov): an Advanced analysis draws AiAlgoDesk's reading on AiAlgoDesk's own chart (candles, price axis, the reading's
  * lines and areas), and the drawn picture stays behind "The picture and the download". ADV-2 C+D (docs/design/
  * ADV2_SPEC.md): the result reads like the approved sample (state chip, structure facts, areas with %, scenarios, what
  * to watch); a result stored before ADV-2 shows only the sections it has, never a placeholder. Mocked API, made-up data.
@@ -76,10 +76,10 @@ async function noHorizontalScroll(page: Page) {
 }
 
 for (const size of [{ width: 390, height: 844, phone: true }, { width: 1440, height: 900, phone: false }]) {
-  test.describe(`Advanced analysis on ATP's chart ${size.width}`, () => {
+  test.describe(`Advanced analysis on AiAlgoDesk's chart ${size.width}`, () => {
     test.use({ viewport: { width: size.width, height: size.height }, isMobile: size.phone, hasTouch: size.phone, deviceScaleFactor: SHOTS || ADV2 ? 2 : 1 });
 
-    test("the reading is drawn on ATP's own chart; the picture and the download stay behind Details", async ({ page }) => {
+    test("the reading is drawn on AiAlgoDesk's own chart; the picture and the download stay behind Details", async ({ page }) => {
       await open(page);
       const atp = page.locator("[data-figure='atp']");
       const details = page.locator("[data-details='chart-analyze.reading-picture']");

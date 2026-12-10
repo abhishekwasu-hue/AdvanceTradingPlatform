@@ -98,8 +98,8 @@
    "Copy the key shown under the QR code.",
    "Add the same key to your authenticator app and enter its first 6-digit code to confirm.",
    "Copy your Client ID from My Profile.",
-   "For orders: add ATP's static IP on the same APIs page.",
-   "Type your 6-digit Dhan PIN here. ATP then logs you in by itself each morning."
+   "For orders: add AiAlgoDesk's static IP on the same APIs page.",
+   "Type your 6-digit Dhan PIN here. AiAlgoDesk then logs you in by itself each morning."
   ],
   "doc_url": "https://dhanhq.co/docs/v2/authentication/",
   "daily_renewal": true,
@@ -188,14 +188,14 @@
      "where": "broker"
     },
     {
-     "text": "For orders: add ATP's **static IP** on the same APIs page.",
+     "text": "For orders: add AiAlgoDesk's **static IP** on the same APIs page.",
      "url": "https://web.dhan.co",
      "gives": null,
      "copy": "static_ip",
      "where": "broker"
     },
     {
-     "text": "Type your 6-digit **Dhan PIN** here. ATP then logs you in by itself each morning.",
+     "text": "Type your 6-digit **Dhan PIN** here. AiAlgoDesk then logs you in by itself each morning.",
      "url": null,
      "gives": "pin",
      "copy": null,
@@ -226,11 +226,11 @@
   "how_to": [
    "Log in to the Kite Connect developer portal (your Zerodha account needs TOTP on).",
    "Create a new app.",
-   "Paste ATP's address into Redirect URL.",
+   "Paste AiAlgoDesk's address into Redirect URL.",
    "Copy the API key.",
    "Copy the API secret.",
    "Open Profile (top-right) > IP Whitelist.",
-   "Enter ATP's static IP.",
+   "Enter AiAlgoDesk's static IP.",
    "Click Update.",
    "Each morning press Log in here and sign in on Kite."
   ],
@@ -239,7 +239,7 @@
   "available": true,
   "renew_fields": [],
   "fallback": {
-   "label": "Kite did not bring you back to ATP? Paste the address instead",
+   "label": "Kite did not bring you back to AiAlgoDesk? Paste the address instead",
    "fields": [],
    "renew_fields": [
     {
@@ -272,7 +272,7 @@
      "where": "broker"
     },
     {
-     "text": "Paste ATP's address into **Redirect URL**.",
+     "text": "Paste AiAlgoDesk's address into **Redirect URL**.",
      "url": "https://developers.kite.trade/login",
      "gives": null,
      "copy": "redirect_url",
@@ -300,7 +300,7 @@
      "where": "broker"
     },
     {
-     "text": "Enter ATP's **static IP**.",
+     "text": "Enter AiAlgoDesk's **static IP**.",
      "url": "https://developers.kite.trade/login",
      "gives": null,
      "copy": "static_ip",
@@ -345,8 +345,8 @@
   "how_to": [
    "Open the FYERS API Dashboard.",
    "Under My apps, click Algo trading app (Type: Trading).",
-   "Enter ATP's static IP as the Primary IP.",
-   "Paste ATP's address into Redirect URL.",
+   "Enter AiAlgoDesk's static IP as the Primary IP.",
+   "Paste AiAlgoDesk's address into Redirect URL.",
    "Select the permissions.",
    "Accept the API Terms and Conditions.",
    "Click Activate.",
@@ -359,7 +359,7 @@
   "available": true,
   "renew_fields": [],
   "fallback": {
-   "label": "Your Fyers app cannot use ATP's address? Use your app's own address instead",
+   "label": "Your Fyers app cannot use AiAlgoDesk's address? Use your app's own address instead",
    "fields": [
     {
      "key": "api_key",
@@ -410,14 +410,14 @@
      "where": "broker"
     },
     {
-     "text": "Enter ATP's **static IP** as the **Primary IP**.",
+     "text": "Enter AiAlgoDesk's **static IP** as the **Primary IP**.",
      "url": "https://fyers.in/web/api-dashboard/user-apps",
      "gives": null,
      "copy": "static_ip",
      "where": "broker"
     },
     {
-     "text": "Paste ATP's address into **Redirect URL**.",
+     "text": "Paste AiAlgoDesk's address into **Redirect URL**.",
      "url": "https://fyers.in/web/api-dashboard/user-apps",
      "gives": null,
      "copy": "redirect_url",
@@ -503,8 +503,8 @@
    "Sign up or sign in on SmartAPI.",
    "Click + ADD APP.",
    "Enter an App Name.",
-   "Enter a Redirect URL (any address you own; ATP does not use it).",
-   "Enter ATP's static IP as the Primary Static IP.",
+   "Enter a Redirect URL (any address you own; AiAlgoDesk does not use it).",
+   "Enter AiAlgoDesk's static IP as the Primary Static IP.",
    "Click Add.",
    "Copy the app's API Key.",
    "Open Enable TOTP.",
@@ -549,14 +549,14 @@
      "where": "broker"
     },
     {
-     "text": "Enter a **Redirect URL** (any address you own; ATP does not use it).",
+     "text": "Enter a **Redirect URL** (any address you own; AiAlgoDesk does not use it).",
      "url": "https://smartapi.angelone.in/signin",
      "gives": null,
      "copy": null,
      "where": "broker"
     },
     {
-     "text": "Enter ATP's **static IP** as the **Primary Static IP**.",
+     "text": "Enter AiAlgoDesk's **static IP** as the **Primary Static IP**.",
      "url": "https://smartapi.angelone.in/signin",
      "gives": null,
      "copy": "static_ip",
@@ -663,9 +663,9 @@
    "Sign in to the Shoonya web terminal.",
    "Click your profile icon.",
    "Open API Key Generation.",
-   "Enter ATP's static IP as the Primary IP Address.",
+   "Enter AiAlgoDesk's static IP as the Primary IP Address.",
    "Click Update.",
-   "Copy the Secret Code (ATP calls it API key).",
+   "Copy the Secret Code (AiAlgoDesk calls it API key).",
    "Open Profile > Security > TOTP Setup.",
    "Copy the long key under the QR code.",
    "Type your Shoonya User ID here.",
@@ -678,7 +678,7 @@
   "fallback": null,
   "guide": {
    "warnings": [
-    "Shoonya needs ATP's **static IP** registered even to **log in**.",
+    "Shoonya needs AiAlgoDesk's **static IP** registered even to **log in**.",
     "Copy the **TOTP secret** (the long key), not the 6-digit code.",
     "The TOTP key is **shown only once**; save it."
    ],
@@ -706,7 +706,7 @@
      "where": "broker"
     },
     {
-     "text": "Enter ATP's **static IP** as the **Primary IP Address**.",
+     "text": "Enter AiAlgoDesk's **static IP** as the **Primary IP Address**.",
      "url": "https://www.shoonya.com/api-documentation/ip-whitelisting",
      "gives": null,
      "copy": "static_ip",
@@ -720,7 +720,7 @@
      "where": "broker"
     },
     {
-     "text": "Copy the **Secret Code** (ATP calls it API key).",
+     "text": "Copy the **Secret Code** (AiAlgoDesk calls it API key).",
      "url": "https://www.shoonya.com/api-documentation/ip-whitelisting",
      "gives": "api_key",
      "copy": null,
@@ -780,7 +780,7 @@
    "Open the CoinDCX API Dashboard.",
    "Click Create API key.",
    "Enter a label.",
-   "Optional: tick Bind IP Address to API key with ATP's static IP.",
+   "Optional: tick Bind IP Address to API key with AiAlgoDesk's static IP.",
    "Enter the email OTP and the SMS OTP.",
    "Copy the Key.",
    "Copy the Secret now."
@@ -818,7 +818,7 @@
      "where": "broker"
     },
     {
-     "text": "Optional: tick **Bind IP Address to API key** with ATP's static IP.",
+     "text": "Optional: tick **Bind IP Address to API key** with AiAlgoDesk's static IP.",
      "url": "https://coindcx.com/api-dashboard",
      "gives": null,
      "copy": "static_ip",
@@ -891,7 +891,7 @@
    "Click Create Application.",
    "Copy the token shown.",
    "Click Add IP.",
-   "Enter ATP's static IP.",
+   "Enter AiAlgoDesk's static IP.",
    "Click TOTP Registration (top-right).",
    "Enter your registered mobile number and the OTP.",
    "Click Proceed.",
@@ -949,7 +949,7 @@
      "where": "broker"
     },
     {
-     "text": "Enter ATP's **static IP**.",
+     "text": "Enter AiAlgoDesk's **static IP**.",
      "url": "https://www.kotakneo.com/platform/kotak-neo-trade-api/",
      "gives": null,
      "copy": "static_ip",
@@ -1043,7 +1043,7 @@
    "Copy the TOTP token.",
    "Copy the TOTP secret.",
    "Click Add static IP.",
-   "Enter ATP's static IP as the Primary Static IP.",
+   "Enter AiAlgoDesk's static IP as the Primary Static IP.",
    "Click Update."
   ],
   "doc_url": "https://groww.in/trade-api/docs/python-sdk",
@@ -1123,7 +1123,7 @@
      "where": "broker"
     },
     {
-     "text": "Enter ATP's **static IP** as the **Primary Static IP**.",
+     "text": "Enter AiAlgoDesk's **static IP** as the **Primary Static IP**.",
      "url": "https://groww.in/trade-api/api-keys",
      "gives": null,
      "copy": "static_ip",

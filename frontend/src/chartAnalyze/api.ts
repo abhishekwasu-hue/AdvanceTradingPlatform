@@ -70,7 +70,7 @@ export const chartAnalyzeApi = {
     const form = new FormData();
     form.append("mode", mode);
     if (source.atp) {
-      // AN-1: a symbol and timeframe picked by search - ATP draws its own chart; no picture, no link.
+      // AN-1: a symbol and timeframe picked by search - AiAlgoDesk draws its own chart; no picture, no link.
       form.append("symbol", source.atp.symbol.trim().toUpperCase());
       form.append("timeframe", source.atp.timeframe);
       const picked = await authed(`${PATH}/items`, { method: "POST", body: form });
@@ -87,6 +87,6 @@ export const chartAnalyzeApi = {
   },
   /** The stored (cleaned) image of the caller's own item, as a Blob (an <img> cannot send the token). */
   image: async (id: number): Promise<Blob> => (await authed(`${PATH}/items/${id}/image`)).blob(),
-  /** A hybrid item's annotated chart of ATP's reading (the download), as a Blob. */
+  /** A hybrid item's annotated chart of AiAlgoDesk's reading (the download), as a Blob. */
   readingPng: async (id: number): Promise<Blob> => (await authed(`${PATH}/items/${id}/reading.png`)).blob(),
 };

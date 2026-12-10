@@ -3,7 +3,7 @@ no pre-chosen starting capital, brokerage or slippage.
 
 Capital: Not set => a new paper account has none, its balance / equity / drawdown % need it, and a new paper entry places
 nothing ("Needs your setting: Starting capital") until he sets it (at the ticket, the account, or Trade settings); any
-amount above 0 (no ATP floor or ceiling); an account made before M68 keeps its stored capital (migration, TS-6). Charges:
+amount above 0 (no AiAlgoDesk floor or ceiling); an account made before M68 keeps its stored capital (migration, TS-6). Charges:
 Not set => statutory charges only - no brokerage, no slippage - labelled so; his own brokerage / slippage are used for the
 paper fill, the close, the cost lines, the Options Builder and backtests (parity). Exits are never blocked (ADR-0004).
 """

@@ -1,4 +1,4 @@
-"""EO-4: `users.ai_language` is dropped (ATP is English only since #273; the column was stored and ignored).
+"""EO-4: `users.ai_language` is dropped (AiAlgoDesk is English only since #273; the column was stored and ignored).
 
 - the preferences API keeps answering (English only); an older client's `ai_language` / `language` is accepted and
   ignored, an unknown code is still a 422, and nothing is written to the user;

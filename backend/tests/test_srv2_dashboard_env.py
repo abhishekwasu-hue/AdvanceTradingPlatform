@@ -1,5 +1,5 @@
 """Owner 24 Nov ("he sarv info dashbord warun set keli aahech"): the SRV2 bot's Telegram ✅ cards and Vision come from what the
-owner set in ATP's dashboard (the organisation's Telegram bot + his linked chat; his Anthropic key and the model he picked);
+owner set in AiAlgoDesk's dashboard (the organisation's Telegram bot + his linked chat; his Anthropic key and the model he picked);
 a value .env set wins; nothing is logged but names; a change restarts the bot's services."""
 import asyncio
 import os

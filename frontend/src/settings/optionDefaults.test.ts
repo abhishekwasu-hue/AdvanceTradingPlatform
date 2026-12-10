@@ -12,7 +12,7 @@ function view(values: Record<string, unknown>): TradeSettingsView {
   return { sections: [{ id: "options", title: "Options", fields }] } as unknown as TradeSettingsView;
 }
 
-describe("optionsMissing: the form asks, ATP never picks", () => {
+describe("optionsMissing: the form asks, AiAlgoDesk never picks", () => {
   it("asks what to trade, then the expiry, the side, the strike and its distance - in that order", () => {
     expect(optionsMissing({ ...base, kind: "" }, IDS)?.field).toBe("k");
     expect(optionsMissing(base, IDS)).toMatchObject({ field: "e", text: expect.stringContaining("Needs your setting: Expiry") });

@@ -87,7 +87,7 @@ export default function IdeaBuilderTab() {
 
 function IdeaBuilderInterview() {
   const t = useCopilotT();
-  // ATP review 12: the muted Marathi line sits only under the interview's questions (the question, its "why", and
+  // AiAlgoDesk review 12: the muted Marathi line sits only under the interview's questions (the question, its "why", and
   // the question echoed in the chat) - never under buttons, answers, status text or the template cards.
   const { lang } = useSecondary();
   const sv = (mr?: string | null) => (lang === "mr" ? mr ?? null : null);      // the server sends the Marathi lines

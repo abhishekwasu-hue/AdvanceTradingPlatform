@@ -14,7 +14,7 @@ import { TERMINAL_ADDRESS } from "../../shell/aliases";
 /**
  * Item 5 (owner's handover, the AI Copilot as a trader's brain), first slice: the chat-first Copilot page's data and its
  * pure rules. The server (backend app/ai/copilot_chat.py, app/ai/chat_routes.py) routes each question to one of eight
- * jobs, reads ATP's own tools and builds the answer; this module only fetches and arranges it. Nothing here can place,
+ * jobs, reads AiAlgoDesk's own tools and builds the answer; this module only fetches and arranges it. Nothing here can place,
  * change or cancel an order (ADR-0006).
  */
 
@@ -101,10 +101,10 @@ export function conversationBody(target?: ConversationTarget | null): { session_
 export interface WorkedStep {
   tool: string; label: string; ok: boolean; as_of: string | null; source: string | null;
   numbers: { label: string; value: number }[]; note: string | null; args: Record<string, unknown>;
-  /** False: that part of ATP is not set up for this account, so the tool was not read (owner order 23 Oct). */
+  /** False: that part of AiAlgoDesk is not set up for this account, so the tool was not read (owner order 23 Oct). */
   ran?: boolean;
 }
-/** A part of ATP the answer needed that is switched off: what, and (admin only) the flag. */
+/** A part of AiAlgoDesk the answer needed that is switched off: what, and (admin only) the flag. */
 export interface NotSetUp { what: string; flag: string }
 export type AnswerBlock =
   | { type: "table"; table: AnalysisTable }
@@ -208,7 +208,7 @@ export function chartQuestion(source: ChartSource): string {
   return /tradingview\.com\//i.test(source.link) ? "Analyze my TradingView snapshot" : "Analyze the chart at this link";
 }
 
-/** M59 CR-2: the Copilot question for ATP's own structure reading (the CR-1 card) of the symbol the picture shows -
+/** M59 CR-2: the Copilot question for AiAlgoDesk's own structure reading (the CR-1 card) of the symbol the picture shows -
  * "Read the NIFTY chart" - or null when the picture's symbol was not read (or is not a plain ticker). The exchange
  * prefix ("NSE:") is dropped; the Copilot reads its own stored data, never prices from the picture. */
 export function readingQuestion(item: Pick<AnalysisItem, "result">): string | null {

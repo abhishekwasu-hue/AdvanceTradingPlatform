@@ -14,7 +14,7 @@ import { WeeklyReviewV2, componentHelp } from "./WeeklyReviewV2";
 
 /**
  * M62 JN-3 / JN-4 / JN-5 (`ui_v2`): the v2 Journal page parts on made-up answers (journal.fixture.ts) - the list (table
- * on a wide screen, cards on a phone), the filters, the entry editor and its saves, the outside-ATP form, the statistics
+ * on a wide screen, cards on a phone), the filters, the entry editor and its saves, the outside-AiAlgoDesk form, the statistics
  * (the backend's hand-worked fixture) and the export buttons. No DOM: the parts are rendered to markup and their
  * handlers called directly.
  */
@@ -57,7 +57,7 @@ describe("M62 journal list", () => {
     expect(t).toContain("3.25R");
     expect(t).toContain("Early exit");                        // the detector's tag, labelled
     expect(t).toContain("late entry");                        // his own tag, as he wrote it
-    expect(t).toContain("Outside ATP");                       // the manual entry, labelled
+    expect(t).toContain("Outside AiAlgoDesk");                       // the manual entry, labelled
     expect(t).toContain("Open");                              // an open trade: no P&L invented
     expect((out.match(/data-chart-thumb/g) ?? []).length).toBe(4);
     expect(t).not.toMatch(BUY_SELL);
@@ -125,7 +125,7 @@ describe("M62 entry editor", () => {
     expect(out).toMatch(/aria-pressed="true"[^>]*data-own-tag="late entry"/);
     expect(out).toMatch(/data-rule="Trend agrees"[\s\S]*?aria-pressed="true"[^>]*data-answer="yes"/);
     expect(out).toContain('data-attachment="7"');
-    expect(out).not.toContain("data-remove-manual");               // an ATP trade cannot be removed from the journal
+    expect(out).not.toContain("data-remove-manual");               // an AiAlgoDesk trade cannot be removed from the journal
     expect(t).not.toMatch(BUY_SELL);
     const manual = html(<EntryEditorV2 entry={{ ...DEMO_ENTRY, kind: "manual", manual: true }} api={journalApi} customTags={[]} onChanged={() => undefined} onRemoved={() => undefined} />);
     expect(manual).toContain("data-remove-manual");
@@ -153,7 +153,7 @@ describe("M62 entry editor", () => {
   });
 });
 
-describe("M62 outside-ATP form", () => {
+describe("M62 outside-AiAlgoDesk form", () => {
   const NOW = new Date("2032-03-17T12:00:00+05:30");
   const ready: ManualForm = { ...EMPTY_MANUAL, symbol: " demod ", quantity: "25", entry_time: "2032-03-17T10:15", entry_price: "1,520.5",
     stop_loss: "1540", exit_time: "2032-03-17T11:00", exit_price: "1500", charges: "20", setup: "Seller area", direction: "SHORT" };
@@ -196,7 +196,7 @@ describe("M62 statistics", () => {
     expect(t).toContain("▼ −₹75");
     expect(t).toContain("▲ +0.25R");
     expect(t).toContain("0.75R / 1.85R");
-    expect(t).toContain("1 outside ATP");
+    expect(t).toContain("1 outside AiAlgoDesk");
     expect(t).toContain("S1");
     expect(t).toContain("+₹67");                      // S1's expectancy 66.67 in whole rupees
     expect(t).not.toMatch(/\b(should|recommend\w*|best|buy|sell)\b/i);
@@ -224,8 +224,8 @@ describe("M62 weekly review", () => {
     expect(t).toContain("78");
     expect((out.match(/aria-label="Help: /g) ?? []).length).toBe(DEMO_SCORE.components.length);
     expect(t).toContain("What you tagged most");
-    expect((out.match(/data-week-row=/g) ?? []).length).toBe(3);   // 2 ATP trades + 1 outside ATP
-    expect(t).toContain("Outside ATP");
+    expect((out.match(/data-week-row=/g) ?? []).length).toBe(3);   // 2 AiAlgoDesk trades + 1 outside AiAlgoDesk
+    expect(t).toContain("Outside AiAlgoDesk");
     expect(componentHelp(DEMO_SCORE.components[1])).not.toMatch(/Weight|of the score/);   // PROSE-2: no scoring method
   });
 

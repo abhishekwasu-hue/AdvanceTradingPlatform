@@ -26,7 +26,7 @@ const ZERODHA: BrokerBookAccount = {
 };
 const UPSTOX: BrokerBookAccount = {
   broker: "upstox", broker_label: "Upstox", account_label: null, age_seconds: 3,
-  positions: { rows: [], message: "Upstox needs your static IP for this list. Register ATP's static IP with Upstox (steps on the Broker page)." },
+  positions: { rows: [], message: "Upstox needs your static IP for this list. Register AiAlgoDesk's static IP with Upstox (steps on the Broker page)." },
 };
 const SHOONYA: BrokerBookAccount = { broker: "shoonya", broker_label: "Shoonya", account_label: "family", age_seconds: 0, positions: { rows: [], message: null } };
 

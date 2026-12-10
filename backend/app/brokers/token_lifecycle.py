@@ -80,7 +80,7 @@ OAUTH_BROKERS = {"upstox"}
 # operator copies the one-time code out of that address bar into the Broker page. `code_param` names the
 # query parameter that carries it. Fyers: `generate-authcode` -> `?auth_code=...`; Kite: `?request_token=...`.
 # BRK-1 B: the normal daily login for both is the callback flow below (OAUTH_CALLBACK_BROKERS: the user only signs in); this
-# paste flow stays only as the hidden fallback for an app whose Redirect URL cannot be ATP's callback.
+# paste flow stays only as the hidden fallback for an app whose Redirect URL cannot be AiAlgoDesk's callback.
 FYERS_AUTHORIZE_URL = "https://api-t1.fyers.in/api/v3/generate-authcode"
 KITE_AUTHORIZE_URL = "https://kite.zerodha.com/connect/login"
 LOGIN_URL_BROKERS: Dict[str, Dict[str, Any]] = {
@@ -314,7 +314,7 @@ def build_upstox_authorization_url(api_key: str, redirect_uri: str, state: str) 
 
 # --- OAuth callbacks for Zerodha (Kite) and Fyers (UI2-5) --------------------------------------
 #
-# Both brokers send the browser to the redirect URL registered on their developer console. With ATP's callback
+# Both brokers send the browser to the redirect URL registered on their developer console. With AiAlgoDesk's callback
 # registered there, nothing is pasted: the callback receives the one-time code, exchanges it with the adapter's own code
 # and stores the session as the paste-the-code login does. The `state` the broker echoes back is the signed token above
 # plus a random nonce; only the nonce's SHA-256 waits on the credential row (inside its encrypted payload), with the

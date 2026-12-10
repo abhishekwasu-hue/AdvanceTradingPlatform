@@ -66,7 +66,7 @@ def test_empty_windows_keep_the_old_days():
 
 @pytest.mark.parametrize("windows, words", [
     ([], "not a set of values"),
-    ({"2m": {"days": 5}}, "not one ATP builds"),
+    ({"2m": {"days": 5}}, "not one AiAlgoDesk builds"),
     ({"15m": {"days": 5, "back": 9}}, "only days and history_days"),
     ({"15m": {"days": True}}, "whole number"),
     ({"15m": {"days": 0}}, "whole number"),

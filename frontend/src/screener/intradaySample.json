@@ -63,21 +63,21 @@
      "value": true,
      "doc": "The close is on the side of the session VWAP the move goes to.",
      "ref": false,
-     "note": "ATP default"
+     "note": "AiAlgoDesk default"
     },
     {
      "name": "skip",
      "value": 15,
      "doc": "No signal from a bar that starts in the first N minutes of the session.",
      "ref": false,
-     "note": "ATP default"
+     "note": "AiAlgoDesk default"
     },
     {
      "name": "k",
      "value": 0.2,
      "doc": "The close must be beyond the session's high or low so far by at least this many ATRs.",
      "ref": false,
-     "note": "ATP default"
+     "note": "AiAlgoDesk default"
     },
     {
      "name": "v_max",
@@ -133,21 +133,21 @@
      "value": true,
      "doc": "The close is on the side of the session VWAP the move goes to.",
      "ref": false,
-     "note": "ATP default"
+     "note": "AiAlgoDesk default"
     },
     {
      "name": "skip",
      "value": 15,
      "doc": "No signal from a bar that starts in the first N minutes of the session.",
      "ref": false,
-     "note": "ATP default"
+     "note": "AiAlgoDesk default"
     },
     {
      "name": "k",
      "value": 0.2,
      "doc": "The close must be beyond the session's high or low so far by at least this many ATRs.",
      "ref": false,
-     "note": "ATP default"
+     "note": "AiAlgoDesk default"
     },
     {
      "name": "v_max",
@@ -254,7 +254,7 @@
      "value": 1.5,
      "doc": "This bar's volume against the same time of day in the last 20 sessions. 0 = no volume condition.",
      "ref": false,
-     "note": "ATP default"
+     "note": "AiAlgoDesk default"
     }
    ],
    "unset": [],
@@ -273,28 +273,28 @@
      "value": 1.5,
      "doc": "This 1-minute bar's volume against the same minute in the last 20 sessions. 0 = no volume condition.",
      "ref": false,
-     "note": "ATP default"
+     "note": "AiAlgoDesk default"
     },
     {
      "name": "vwap",
      "value": true,
      "doc": "The close is on the side of the session VWAP the move goes to.",
      "ref": false,
-     "note": "ATP default"
+     "note": "AiAlgoDesk default"
     },
     {
      "name": "skip",
      "value": 15,
      "doc": "No signal from a bar that starts in the first N minutes of the session.",
      "ref": false,
-     "note": "ATP default"
+     "note": "AiAlgoDesk default"
     },
     {
      "name": "k",
      "value": 0.2,
      "doc": "The close must be beyond the session's high or low so far by at least this many ATRs.",
      "ref": false,
-     "note": "ATP default"
+     "note": "AiAlgoDesk default"
     }
    ],
    "unset": [],
@@ -313,28 +313,28 @@
      "value": 1.5,
      "doc": "This 1-minute bar's volume against the same minute in the last 20 sessions. 0 = no volume condition.",
      "ref": false,
-     "note": "ATP default"
+     "note": "AiAlgoDesk default"
     },
     {
      "name": "vwap",
      "value": true,
      "doc": "The close is on the side of the session VWAP the move goes to.",
      "ref": false,
-     "note": "ATP default"
+     "note": "AiAlgoDesk default"
     },
     {
      "name": "skip",
      "value": 15,
      "doc": "No signal from a bar that starts in the first N minutes of the session.",
      "ref": false,
-     "note": "ATP default"
+     "note": "AiAlgoDesk default"
     },
     {
      "name": "k",
      "value": 0.2,
      "doc": "The close must be beyond the session's high or low so far by at least this many ATRs.",
      "ref": false,
-     "note": "ATP default"
+     "note": "AiAlgoDesk default"
     }
    ],
    "unset": [],
@@ -374,7 +374,7 @@
      "value": 14,
      "doc": "RSI period on 5-minute bars.",
      "ref": false,
-     "note": "ATP default"
+     "note": "AiAlgoDesk default"
     },
     {
      "name": "hi",
@@ -432,14 +432,14 @@
      "value": 20,
      "doc": "Previous sessions in the time-of-day average.",
      "ref": false,
-     "note": "ATP default"
+     "note": "AiAlgoDesk default"
     },
     {
      "name": "mode",
      "value": "bar",
      "doc": "bar: this bar's volume; cumulative: the session's volume so far.",
      "ref": false,
-     "note": "ATP default"
+     "note": "AiAlgoDesk default"
     },
     {
      "name": "v",
@@ -530,7 +530,7 @@
      "value": 400,
      "doc": "Bars in which the touches are counted.",
      "ref": false,
-     "note": "ATP default"
+     "note": "AiAlgoDesk default"
     },
     {
      "name": "touches",
@@ -544,14 +544,14 @@
      "value": 200,
      "doc": "The last visit at most this many bars ago for the recent point.",
      "ref": false,
-     "note": "ATP default"
+     "note": "AiAlgoDesk default"
     },
     {
      "name": "tier",
      "value": 2,
      "doc": "Kinds that earn the kind point: 1 the previous close only, 2 also the previous high / low, 3 every level.",
      "ref": false,
-     "note": "ATP default"
+     "note": "AiAlgoDesk default"
     }
    ],
    "unset": [

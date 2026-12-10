@@ -4,7 +4,7 @@ import { mockApi } from "./mockApi";
 import { mockCopilotNumbers } from "./copilotMocks";
 
 /**
- * P1-4 (owner order "ATP session: chart and colour", Part 2.3): an embedded chart inside a scrolling page works like a
+ * P1-4 (owner order "AiAlgoDesk session: chart and colour", Part 2.3): an embedded chart inside a scrolling page works like a
  * map embed on a touch screen. The page is the Copilot's chart answer (its mini chart is EmbeddedChartV2), every reply
  * made up (e2e/fixtures/copilot_chat_v2.json, the made-up candles of e2e/copilotMocks.ts).
  * - The first time, the hint "Tap to move the chart"; after the first tap it is gone, and remembered on reload.

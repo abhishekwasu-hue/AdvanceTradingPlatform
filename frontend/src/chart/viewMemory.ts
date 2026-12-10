@@ -1,5 +1,5 @@
 /**
- * P1-4 (owner order "ATP session: chart and colour", Part 2.5; chart review R9): the zoom and the price-scale mode of a
+ * P1-4 (owner order "AiAlgoDesk session: chart and colour", Part 2.5; chart review R9): the zoom and the price-scale mode of a
  * chart are remembered per user, symbol, exchange and timeframe on this device and restored when the chart opens;
  * "Reset" forgets them.
  *

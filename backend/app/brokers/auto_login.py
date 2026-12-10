@@ -1,7 +1,7 @@
 """BRK-1 B (owner order BRK-1 B, rule IN-SEBI.login.daily): the automatic daily login of the TOTP brokers.
 
 Angel One, Shoonya, Kotak Neo, Groww and Dhan log in with details stored once (encrypted) and a TOTP secret, from which
-ATP makes the six-digit code of the moment (app/brokers/totp.py). So nobody needs to press Renew: on every NSE trading
+AiAlgoDesk makes the six-digit code of the moment (app/brokers/totp.py). So nobody needs to press Renew: on every NSE trading
 day, from `auto_login_minutes_before_open` before the open until the close (rule-set data), the trading worker logs each
 active TOTP connection in by itself, through the very login the Renew button runs (`routes.run_authentication`: the
 adapter's own login, the session stored encrypted and marked VALID, the attempt audited, the row written only if nobody
@@ -50,7 +50,7 @@ def _param(name: str, default: int) -> int:
 
 
 def auto_brokers() -> tuple[str, ...]:
-    """The brokers ATP logs in to by itself: every catalog entry whose method is the TOTP login."""
+    """The brokers AiAlgoDesk logs in to by itself: every catalog entry whose method is the TOTP login."""
     return tuple(sorted(e.broker for e in cat.CATALOG if e.method == cat.TOTP_AUTO))
 
 
@@ -87,7 +87,7 @@ def failed_today(creds: BrokerCredentials, now: datetime) -> str | None:
 
 
 def auto_state(record: BrokerCredentialRecord, now: datetime) -> tuple[bool, bool]:
-    """(has a TOTP secret, ATP's own login is still going today) for one row - the reminder waits while it is."""
+    """(has a TOTP secret, AiAlgoDesk's own login is still going today) for one row - the reminder waits while it is."""
     if record.broker_name not in auto_brokers():
         return False, False
     try:
@@ -168,7 +168,7 @@ async def login_one(session: AsyncSession, record_id: int, now: datetime) -> boo
 
     user = await session.get(User, record.user_id)
     if user is None or not user.is_active:
-        await _give_up(session, record, entry, f"the member who connected {entry.name} can no longer sign in to ATP; connect it again.", now)
+        await _give_up(session, record, entry, f"the member who connected {entry.name} can no longer sign in to AiAlgoDesk; connect it again.", now)
         return False
     label = record.account_label or "primary"
     broker, tenant_id = record.broker_name, record.tenant_id    # the login's conditional write expires the row

@@ -1,5 +1,5 @@
-"""The IO the 15M SRv2 bot's copied code asks for (the private host adapter names), done by ATP for the platform owner only:
-- reads through the owner organisation's Upstox session and ATP's broker budget (RateLimitedBroker): option chain rows, expiries
+"""The IO the 15M SRv2 bot's copied code asks for (the private host adapter names), done by AiAlgoDesk for the platform owner only:
+- reads through the owner organisation's Upstox session and AiAlgoDesk's broker budget (RateLimitedBroker): option chain rows, expiries
   (instrument master), last prices, funds;
 - the owner's settings rows (store.py) and LIVE confirmation (none: LIVE is not wired);
 - Telegram to the owner's linked chat (the organisation's bot, else the platform bot);
@@ -7,7 +7,7 @@
 - candles in Trade's `upstox_api.fetch_candles` shape (the bot's Vision chart, the level gate, the engine service ask for them).
 The copied code is synchronous and runs in a worker thread: each callable here runs its coroutine on the worker's event loop
 (`run_coroutine_threadsafe`) with its own database session and waits for it (bounded). Reads only: nothing here places, changes or
-closes an ATP order or position."""
+closes an AiAlgoDesk order or position."""
 from __future__ import annotations
 
 import asyncio
@@ -25,27 +25,27 @@ UPSTOX = "upstox"
 UNDERLYING = {"NIFTY": "NIFTY", "BANKNIFTY": "BANKNIFTY", "SENSEX": "SENSEX"}
 
 
-# LIVE is not wired in ATP's port (DECISIONS 18 Nov SRV2): the bot's `live_confirmed` adapter is always False.
+# LIVE is not wired in AiAlgoDesk's port (DECISIONS 18 Nov SRV2): the bot's `live_confirmed` adapter is always False.
 LIVE_CONFIRMED = False
 
 
 def effective_trading_mode(row: dict | None) -> str:
     """The bot's own rule for its trading mode (the private package's stand-in for Trade cloud_db.get_strategy_settings, L1041-1052): the
     stored row's `trading_mode` (none stored = PAPER, Trade's default); a stored LIVE / LIVE_PAPER counts only with the owner's LIVE
-    confirmation, which ATP's port never gives (LIVE_CONFIRMED) -> PAPER."""
+    confirmation, which AiAlgoDesk's port never gives (LIVE_CONFIRMED) -> PAPER."""
     mode = str((row or {}).get("trading_mode") or "PAPER").upper()
     if mode in ("LIVE", "LIVE_PAPER") and not LIVE_CONFIRMED:
         return "PAPER"
     return mode
 
 
-# Trade upstox_api.fetch_candles (L132-255): its lookback defaults, and which intervals ATP's Upstox broker serves directly (the v2
-# history / intraday endpoints: 1minute, 30minute, day); the others are resampled from 1-minute bars, as ATP's market-data service does.
+# Trade upstox_api.fetch_candles (L132-255): its lookback defaults, and which intervals AiAlgoDesk's Upstox broker serves directly (the v2
+# history / intraday endpoints: 1minute, 30minute, day); the others are resampled from 1-minute bars, as AiAlgoDesk's market-data service does.
 CANDLE_LOOKBACK_DAYS = {"1minute": 5, "5minute": 10, "15minute": 20, "30minute": 60, "1hour": 90, "day": 400}
 CANDLE_DIRECT = {"1minute": "1min", "30minute": "30min", "day": "day"}
 CANDLE_RESAMPLE = {"5minute": "5min", "15minute": "15min", "1hour": "60min"}
 CANDLE_CHUNK_DAYS = 28                       # 30-minute history per call
-# Owner 26 Nov: the card read "no chart: no 1m candles" - 28-day 1-minute requests are over Upstox's range limit; ATP's own minute
+# Owner 26 Nov: the card read "no chart: no 1m candles" - 28-day 1-minute requests are over Upstox's range limit; AiAlgoDesk's own minute
 # history asks 7 days per call (market_lake/index_history.py LAKE_MINUTE_WINDOW_DAYS, "well under the broker's range limit").
 CANDLE_CHUNK_DAYS_BY_STEP = {"1min": 7}
 CANDLE_COLUMNS = ["timestamp", "open", "high", "low", "close", "volume", "oi"]
@@ -64,7 +64,7 @@ def candle_args(args: tuple, kwargs: dict) -> tuple[str, str, int]:
 
 
 def candle_frame(bars: list[Any], interval: str) -> Any:
-    """Bars (ATP OHLCVBar) -> Trade's frame: timestamp (India time, as Upstox sends it), open, high, low, close, volume, oi; sorted, a
+    """Bars (AiAlgoDesk OHLCVBar) -> Trade's frame: timestamp (India time, as Upstox sends it), open, high, low, close, volume, oi; sorted, a
     repeated timestamp keeps the newest fetch (Trade: keep="last"); 5 / 15 minute and 1 hour resampled from 1-minute bars (bars start
     at the session's open, left-labelled). No bars -> an empty frame with those columns."""
     import pandas as pd
@@ -164,7 +164,7 @@ def build(loop: asyncio.AbstractEventLoop, session_factory: Callable, owner: Own
 
     def candles(*args: Any, **kwargs: Any) -> Any:
         """Trade upstox_api.fetch_candles: history up to yesterday in month chunks plus today from the intraday endpoint (minute
-        intervals), or the daily bars up to today; through the owner's Upstox session and ATP's budget. Never raises: a failure is an
+        intervals), or the daily bars up to today; through the owner's Upstox session and AiAlgoDesk's budget. Never raises: a failure is an
         empty frame with `attrs["failed_chunks"]`, as Trade."""
         from datetime import timedelta
 

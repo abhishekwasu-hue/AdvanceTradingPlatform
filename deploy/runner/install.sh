@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ATP runner installer (Runner S6, docs/RUNNER_INSTALL.md). Run as root on a fresh Ubuntu VPS:
+# AiAlgoDesk runner installer (Runner S6, docs/RUNNER_INSTALL.md). Run as root on a fresh Ubuntu VPS:
 #
 #     curl -fsSL https://github.com/abhishekwasu-hue/AdvanceTradingPlatform/releases/download/<runner-vX.Y.Z>/install.sh \
 #         -o atp-runner-install.sh && sudo bash atp-runner-install.sh
@@ -179,7 +179,7 @@ runner_cli() {   # a one-off runner command on the folder, interactive
 pair_and_keys() {
   local ref="$1" code=""
   if image_has_command "$ref" pair; then
-    code="$(ask 'Pairing code from ATP (My runner page): ')"
+    code="$(ask 'Pairing code from AiAlgoDesk (My runner page): ')"
     if [ -n "$code" ]; then runner_cli "$ref" pair "$code"; else say "Pairing: skipped (run update later to pair)"; fi
   else
     say "Pairing: not in this runner version yet - it arrives with a later update (docs/RUNNER_INSTALL.md)"
@@ -217,7 +217,7 @@ print_ip() {
   if [ -n "$ip" ]; then
     say ""
     say "Your VPS public IP: $ip"
-    say "Register this as your static IP at Angel One (SmartAPI app settings), then log in to your broker in ATP."
+    say "Register this as your static IP at Angel One (SmartAPI app settings), then log in to your broker in AiAlgoDesk."
   else
     say "Could not read the public IP; your VPS provider's panel shows it - register that IP at Angel One."
   fi

@@ -5,7 +5,7 @@ mtf_pullback_strategy.find_overnight_gaps): every number those modules hard-code
 field here, so a tenant can edit it. Layer platform defaults -> tenant -> symbol with `resolve_settings` (the same
 pattern as the OI banner settings); unknown keys are refused, values are range-checked by pydantic.
 
-Timeframe labels are ATP's ("1m", "5m", "15m", "30m", "1h", "4h", "1d", "1w"). Trade's "60M" dynamic S/R is ATP's "1h".
+Timeframe labels are AiAlgoDesk's ("1m", "5m", "15m", "30m", "1h", "4h", "1d", "1w"). Trade's "60M" dynamic S/R is AiAlgoDesk's "1h".
 The memory fields (zone tolerance, retire days, max distance, max count) feed `memory.py` (Trade level_memory.py); the
 lifecycle fields (flip closes / buffer, structural swing order / buffer) feed `lifecycle.track_zone`; the history fields
 tell the storage job (`job.py`) how many days of bars to read per timeframe.
@@ -32,7 +32,7 @@ def _check_hhmm(v: str) -> str:
     if len(parts) != 2 or not all(p.isdigit() for p in parts) or not (0 <= int(parts[0]) <= 23 and 0 <= int(parts[1]) <= 59):
         raise ValueError(f"{v!r} is not a valid HH:MM time")
     return v
-# ATP timeframe -> the label Trade uses in its zone_type names (DYNAMIC_SR_SUPPORT_15M ...). Kept for exports and parity.
+# AiAlgoDesk timeframe -> the label Trade uses in its zone_type names (DYNAMIC_SR_SUPPORT_15M ...). Kept for exports and parity.
 TRADE_TF_SUFFIX = {"1m": "1M", "5m": "5M", "15m": "15M", "30m": "30M", "1h": "60M"}
 
 
@@ -182,7 +182,7 @@ class ZoneSettings(BaseModel):
     memory_enabled: bool = True                              # Trade level_memory_enabled (default on)
     memory_families: List[str] = Field(default_factory=lambda: ["DYNAMIC_SR"])  # remembered line families (Trade: dynamic S/R
     #                                                          only); add "SR" to remember classical S/R too
-    # --- zone lifecycle (ATP rule, Z7a-2; Trade has no lifecycle - defaults borrow sr_levels_v3's break rule) -------------
+    # --- zone lifecycle (AiAlgoDesk rule, Z7a-2; Trade has no lifecycle - defaults borrow sr_levels_v3's break rule) -------------
     flip_confirm_closes: int = Field(default=2, ge=1, le=50)       # closes beyond the far edge in a row = closed through and held
     flip_buffer_pct: float = Field(default=0.10, ge=0, le=10)      # a close counts as beyond when this % past the edge
     structure_swing_order: int = Field(default=3, ge=1, le=100)    # fractal swing order of the structural swing beyond a zone

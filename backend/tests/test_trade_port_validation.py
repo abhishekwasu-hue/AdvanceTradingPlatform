@@ -2,7 +2,7 @@
 (app.backtest.data_policy) and their use in the parameter optimizer.
 
 Statistics tests ported from Trade@0df3e09d0aa5942e3352327d5b998c5f6939ac61, tests/test_research_stats.py; the
-bootstrap / random-entry / Reality Check / data-policy / optimizer tests are ATP integration tests."""
+bootstrap / random-entry / Reality Check / data-policy / optimizer tests are AiAlgoDesk integration tests."""
 import numpy as np
 import pandas as pd
 import pytest

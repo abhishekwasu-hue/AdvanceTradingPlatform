@@ -31,7 +31,7 @@ import type { ChainLeg, ChainRow, LiveChain } from "./types";
  *   settings land on are shaded, and the strike says "Main" / "Wing" ("from your settings" for a screen reader). A mark
  *   only shows; nothing is picked or opened by it.
  * - Colour v2 (flag `colour_v2`, owner 23 Oct; CV-3, owner 24 Oct): no side is tinted (red / green mean loss / profit
- *   in ATP, and large background fills are not allowed); an in-the-money strike keeps its one neutral step
+ *   in AiAlgoDesk, and large background fills are not allowed); an in-the-money strike keeps its one neutral step
  *   (`ITM_SHADE`, both sides, as with the flag off); the OI bars are red for calls and green for puts (a soft fill under
  *   the number and a solid edge, 3 : 1); the ATM row is a brand-blue tint. Text stays the plain text colours (AA,
  *   tokens.test.ts). Colour-blind mode the same, with orange call bars and blue put bars.

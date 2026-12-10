@@ -1,4 +1,4 @@
-"""Angel One contract map on the server path (owner, 15 Nov; the runner S4b finding): ATP's F&O contracts are spelt the
+"""Angel One contract map on the server path (owner, 15 Nov; the runner S4b finding): AiAlgoDesk's F&O contracts are spelt the
 Upstox master's way; an Angel One order goes out only as the ONE Angel One scrip-master row that is the same contract
 (underlying, expiry, strike, right) with the same lot size. An entry that cannot be matched is refused in plain words
 with nothing sent; an exit is never blocked - unmatched, it is still sent under the position's stored name and alerted.
@@ -342,7 +342,7 @@ def test_unmatched_exit_notifies_the_user_once_in_the_bell_and_on_telegram(monke
     assert any("ALERT contract_unmatched_exit" in r.getMessage() for r in caplog.records)   # the log line stays
     rows, sent = _notices(factory, me["tenant_id"])
     assert len(rows) == 1 and rows[0].user_id == me["id"] and rows[0].severity == "CRITICAL"
-    assert rows[0].message == ("Exit for NIFTY FUT 24 NOV 26 was sent under ATP's name because Angel One's list didn't match "
+    assert rows[0].message == ("Exit for NIFTY FUT 24 NOV 26 was sent under AiAlgoDesk's name because Angel One's list didn't match "
                                "it - check it in your Angel One app.")
     assert [d.notification_id for d in sent] == [rows[0].id]                              # queued for Telegram
 
@@ -359,9 +359,9 @@ def test_unmatched_exit_notice_is_deduped_per_position_across_retries_and_proces
     run(_exits(broker, ["NIFTY 26000 CE 24 NOV 26"]))                                                # another position
     run(_exits(_owned(_AngelLike(fail_list=True), me, credential_id=8), ["NIFTY FUT 24 NOV 26"]))    # another account
     rows, _ = _notices(factory, me["tenant_id"])
-    assert sorted(r.title for r in rows) == ["Exit sent under ATP's name: NIFTY 26000 CE 24 NOV 26",
-                                              "Exit sent under ATP's name: NIFTY FUT 24 NOV 26",
-                                              "Exit sent under ATP's name: NIFTY FUT 24 NOV 26"]
+    assert sorted(r.title for r in rows) == ["Exit sent under AiAlgoDesk's name: NIFTY 26000 CE 24 NOV 26",
+                                              "Exit sent under AiAlgoDesk's name: NIFTY FUT 24 NOV 26",
+                                              "Exit sent under AiAlgoDesk's name: NIFTY FUT 24 NOV 26"]
 
 
 def test_a_matched_exit_or_an_adapter_without_an_owner_sends_no_notice(monkeypatch):

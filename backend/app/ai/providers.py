@@ -795,7 +795,7 @@ BYOK_PROVIDERS = ("anthropic", "openai", "gemini")
 # - Groq: POST https://api.groq.com/openai/v1/chat/completions, `Authorization: Bearer`, `max_completion_tokens`
 #   (`max_tokens` deprecated), `reasoning_effort` for gpt-oss. Source: the official SDK github.com/groq/groq-python
 #   (src/groq/_client.py, src/groq/resources/chat/completions.py). Text only here: its vision models change often
-#   (console.groq.com/docs/deprecations), so ATP does not send it charts.
+#   (console.groq.com/docs/deprecations), so AiAlgoDesk does not send it charts.
 # - Mistral: POST https://api.mistral.ai/v1/chat/completions, `Authorization: Bearer`, `max_tokens`, images as
 #   `{"type": "image_url", "image_url": "data:image/...;base64,..."}`; Large 3 / Medium 3.1 / Small 3.2 read images.
 #   Source: Mistral's docs source github.com/mistralai/platform-docs-public (quickstarts/studio/
@@ -859,7 +859,7 @@ def cloudflare_parts(secret: str) -> Tuple[str, str]:
 
 # A provider whose default models are free ones that may train on what they are sent (OpenRouter's Free Models Router):
 # once the user confirms the key is on a paid plan, the calls go to its paid router instead
-# (`AI_OPENROUTER_PAID_MODEL` overrides it), so "paid plan" really means paid models - ATP's private method is never
+# (`AI_OPENROUTER_PAID_MODEL` overrides it), so "paid plan" really means paid models - AiAlgoDesk's private method is never
 # sent to a free model.
 PAID_MODELS: Dict[str, str] = {"openrouter": "openrouter/auto"}
 

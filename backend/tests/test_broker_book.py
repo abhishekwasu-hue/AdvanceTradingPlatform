@@ -168,12 +168,12 @@ def test_refusals_are_plain_sentences(book):
     assert r.status_code == 200
     by = {x["broker"]: x for x in r.json()["accounts"]}
     up, fy = by["upstox"], by["fyers"]
-    assert up["positions"] == {"rows": [], "message": "Upstox needs your static IP for this list. Register ATP's static IP with Upstox (steps on the Broker page)."}
+    assert up["positions"] == {"rows": [], "message": "Upstox needs your static IP for this list. Register AiAlgoDesk's static IP with Upstox (steps on the Broker page)."}
     assert up["holdings"]["message"].startswith("Upstox needs your static IP")
     assert up["orders"]["message"] == "Your Upstox session has ended. Sign in to Upstox again to see this list."
     assert fy["positions"]["message"] == "Fyers is busy right now. Try again in a minute."
     assert fy["holdings"]["message"] == "Fyers did not send your holdings just now. Try again in a minute."
-    assert fy["orders"]["message"] == "Fyers does not offer its order list to ATP."
+    assert fy["orders"]["message"] == "Fyers does not offer its order list to AiAlgoDesk."
     for x in (up, fy):
         for part in broker_book.PARTS:
             assert "boom" not in x[part]["message"] and "UDAPI" not in x[part]["message"]

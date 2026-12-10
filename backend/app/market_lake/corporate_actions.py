@@ -2,7 +2,7 @@
 owner uploads (Admin) or passes to the CLI. There is no automatic source yet (an open question for the owner).
 
 Two layouts are accepted (headers matched after removing spaces / punctuation, any case):
-1. ATP's own: `symbol` (or `isin`), `ex_date`, `action` (SPLIT / BONUS / RIGHTS / DIVIDEND), `ratio_new`, `ratio_old`,
+1. AiAlgoDesk's own: `symbol` (or `isin`), `ex_date`, `action` (SPLIT / BONUS / RIGHTS / DIVIDEND), `ratio_new`, `ratio_old`,
    `amount`, optional `exchange` (default NSE). Ratios follow B4: `ratio_new / ratio_old` is the share multiplier
    (a 1:2 split, face value 10 -> 5: ratio_new 2, ratio_old 1; a 1:1 bonus: 2 and 1). RIGHTS: `ratio_new` new shares
    for every `ratio_old` held at issue price `amount`. DIVIDEND: `amount` per share.

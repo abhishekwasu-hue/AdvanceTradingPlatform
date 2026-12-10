@@ -2,7 +2,7 @@ import { request } from "../../api/client";
 
 /**
  * M72 PR-7 (CP-7): the Copilot watch (backend app/ai/watch.py, flag `copilot_watch`). Every type is off and every number
- * Not set until the user saves his own; a type cannot be on without its number (ATP chooses none, M68). Cards are
+ * Not set until the user saves his own; a type cannot be on without its number (AiAlgoDesk chooses none, M68). Cards are
  * information about his own positions, strikes and watchlists, with "Ask why"; nothing is placed, closed or blocked.
  */
 export interface WatchPrefs {

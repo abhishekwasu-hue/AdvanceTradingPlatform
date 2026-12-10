@@ -8,7 +8,7 @@ missing or malformed stored value reads as its default, never as a crash.
 - `api_key_env` / `api_key_fallback_env`: the NAMES of the server environment variables that hold the reader's API key
   (the host may hide ANTHROPIC_* variables, so CHART_READ_API_KEY comes first). The key itself is never stored, shown,
   logged or returned - only whether it is set.
-- `timeframes`: the charts ATP renders from the stored candles for one read, in the M59 hybrid's own timeframe ids
+- `timeframes`: the charts AiAlgoDesk renders from the stored candles for one read, in the M59 hybrid's own timeframe ids
   (app/chart_analyze/hybrid.py TIMEFRAMES); the first one is the main chart (the paired chart uses it).
 - `pair`: W2 - the symbol whose chart is attached automatically for a strategy with two-chart conditions.
 - `cache_hours`: how long a read is reused while the chart's structure is unchanged (the Redis cache caps every entry

@@ -1,6 +1,6 @@
 """M68 PR-4 (owner order M68, TS1-035 to 040, 042 to 047, TS1-100, TS1-102 to 104): Options - no pre-chosen expiry,
 strike, distance, side, width, ratio, delta tolerance, strike window, expiry-day roll, delivery warning or risk-free rate,
-and no ATP ceiling on a distance, a width, a ratio or the lots.
+and no AiAlgoDesk ceiling on a distance, a width, a ratio or the lots.
 
 Per value: Not set => the form / API asks ("Needs your setting: <field>", a 422 at the field); saved in Settings > Trade
 settings > Options (or an older store he saved, TS-6) => used; the request's own value wins. A structure's definition is
@@ -141,7 +141,7 @@ def test_an_older_saved_my_trading_defaults_value_is_kept_ts6():
     assert _load(_fresh("m68o-ts6b")) == option_defaults.OptionDefaults()     # a new user: everything Not set
 
 
-# --- no ATP ceilings (TS1-046 / 047) --------------------------------------------------------------------------------------
+# --- no AiAlgoDesk ceilings (TS1-046 / 047) --------------------------------------------------------------------------------------
 
 def test_no_ceiling_on_lots_distance_width_or_ratio():
     req = ContractRulesRequest(instrument_kind="OPTION", max_lots=900, strike_offset=15, spread_width=30, ratio_shorts=6)

@@ -10,11 +10,11 @@ Methods:
 - `access_token`     paste the token the broker's own web console generates (Dhan: 24 hours); renewed by pasting the
                      day's new token.
 - `oauth_redirect`   BRK-1 B: store the app's key and secret once; each day press Log in and sign in on the broker's own
-                     page, which sends the browser back to ATP's callback - ATP exchanges the one-time code itself, nothing
+                     page, which sends the browser back to AiAlgoDesk's callback - AiAlgoDesk exchanges the one-time code itself, nothing
                      is pasted (Zerodha Kite, Fyers).
 - `login_code`       the older way of the same login: paste the address the broker's page lands on. Kept only as the
-                     hidden fallback (`fallback`) of `oauth_redirect`, for an app whose Redirect URL cannot be ATP's.
-- `totp_auto`        store the login details and the TOTP secret once; ATP logs in by itself each morning before the open
+                     hidden fallback (`fallback`) of `oauth_redirect`, for an app whose Redirect URL cannot be AiAlgoDesk's.
+- `totp_auto`        store the login details and the TOTP secret once; AiAlgoDesk logs in by itself each morning before the open
                      (app/brokers/auto_login.py), making the one-time code from the secret; Renew is the manual fallback
                      (Angel One, Shoonya, Kotak Neo, Groww, Dhan).
 - `api_key_secret`   a long-lived API key and secret (CoinDCX); no daily login.
@@ -58,7 +58,7 @@ class Field:
 
 
 # BRK-1 C: what a guide step asks the user to copy INTO the broker (the panel shows the exact value with a Copy button).
-COPY_REDIRECT_URL = "redirect_url"     # ATP's own callback address (GET /api/broker/specs `readonly.redirect_url`)
+COPY_REDIRECT_URL = "redirect_url"     # AiAlgoDesk's own callback address (GET /api/broker/specs `readonly.redirect_url`)
 COPY_STATIC_IP = "static_ip"           # the server's egress IP (GET /api/broker/specs `readonly.server_ip`)
 
 # BRK-1 C: the one identical info line on every broker's connect panel (order A: the SEBI static-IP / market-order rules
@@ -72,7 +72,7 @@ class Step:
     """One action of the connect guide, in the broker's own current menu names; `**word**` marks a key word (bold).
     `url`: the official page the step happens on (a broker-side step without its own address happens on the page of the
     step before it, see `_steps`). `gives`: the field key this step produces. `copy`: a value the user copies INTO the
-    broker (COPY_REDIRECT_URL / COPY_STATIC_IP). `atp`: the step happens here in ATP (typed into the panel)."""
+    broker (COPY_REDIRECT_URL / COPY_STATIC_IP). `atp`: the step happens here in AiAlgoDesk (typed into the panel)."""
     text: str
     url: str | None = None
     gives: str | None = None
@@ -197,8 +197,8 @@ _DHAN = Guide(warnings=(
     Step("Copy the **key** shown under the QR code.", gives="totp_secret"),
     Step("Add the same key to your **authenticator app** and enter its first 6-digit code to confirm."),
     Step("Copy your **Client ID** from **My Profile**.", gives="client_id"),
-    Step("For orders: add ATP's **static IP** on the same APIs page.", copy=COPY_STATIC_IP),
-    Step("Type your 6-digit **Dhan PIN** here. ATP then logs you in by itself each morning.", gives="pin", atp=True),
+    Step("For orders: add AiAlgoDesk's **static IP** on the same APIs page.", copy=COPY_STATIC_IP),
+    Step("Type your 6-digit **Dhan PIN** here. AiAlgoDesk then logs you in by itself each morning.", gives="pin", atp=True),
 ))
 
 _ZERODHA = Guide(warnings=(
@@ -208,11 +208,11 @@ _ZERODHA = Guide(warnings=(
     Step("Log in to the **Kite Connect** developer portal (your Zerodha account needs **TOTP** on).",
          "https://developers.kite.trade/login"),
     Step("Create a **new app**."),
-    Step("Paste ATP's address into **Redirect URL**.", copy=COPY_REDIRECT_URL),
+    Step("Paste AiAlgoDesk's address into **Redirect URL**.", copy=COPY_REDIRECT_URL),
     Step("Copy the **API key**.", gives="api_key"),
     Step("Copy the **API secret**.", gives="api_secret"),
     Step("Open **Profile** (top-right) > **IP Whitelist**."),
-    Step("Enter ATP's **static IP**.", copy=COPY_STATIC_IP),
+    Step("Enter AiAlgoDesk's **static IP**.", copy=COPY_STATIC_IP),
     Step("Click **Update**."),
     Step("Each morning press **Log in** here and sign in on Kite.", atp=True),
 ))
@@ -222,8 +222,8 @@ _FYERS = Guide(warnings=(
 ), steps=_steps(
     Step("Open the **FYERS API Dashboard**.", "https://fyers.in/web/api-dashboard/user-apps"),
     Step("Under **My apps**, click **Algo trading app** (Type: **Trading**)."),
-    Step("Enter ATP's **static IP** as the **Primary IP**.", copy=COPY_STATIC_IP),
-    Step("Paste ATP's address into **Redirect URL**.", copy=COPY_REDIRECT_URL),
+    Step("Enter AiAlgoDesk's **static IP** as the **Primary IP**.", copy=COPY_STATIC_IP),
+    Step("Paste AiAlgoDesk's address into **Redirect URL**.", copy=COPY_REDIRECT_URL),
     Step("Select the **permissions**."),
     Step("Accept the **API Terms and Conditions**."),
     Step("Click **Activate**."),
@@ -239,8 +239,8 @@ _ANGEL_ONE = Guide(warnings=(
     Step("Sign up or sign in on **SmartAPI**.", "https://smartapi.angelone.in/signin"),
     Step("Click **+ ADD APP**."),
     Step("Enter an **App Name**."),
-    Step("Enter a **Redirect URL** (any address you own; ATP does not use it)."),
-    Step("Enter ATP's **static IP** as the **Primary Static IP**.", copy=COPY_STATIC_IP),
+    Step("Enter a **Redirect URL** (any address you own; AiAlgoDesk does not use it)."),
+    Step("Enter AiAlgoDesk's **static IP** as the **Primary Static IP**.", copy=COPY_STATIC_IP),
     Step("Click **Add**."),
     Step("Copy the app's **API Key**.", gives="api_key"),
     Step("Open **Enable TOTP**.", "https://smartapi.angelone.in/enable-totp"),
@@ -254,16 +254,16 @@ _ANGEL_ONE = Guide(warnings=(
 
 # Shoonya's docs name no web-terminal address: the steps link to Shoonya's own pages that describe them.
 _SHOONYA = Guide(warnings=(
-    "Shoonya needs ATP's **static IP** registered even to **log in**.",
+    "Shoonya needs AiAlgoDesk's **static IP** registered even to **log in**.",
     _TOTP_SECRET_WARNING,
     "The TOTP key is **shown only once**; save it.",
 ), steps=_steps(
     Step("Sign in to the **Shoonya web terminal**.", "https://www.shoonya.com/api-documentation/ip-whitelisting"),
     Step("Click your **profile icon**."),
     Step("Open **API Key Generation**."),
-    Step("Enter ATP's **static IP** as the **Primary IP Address**.", copy=COPY_STATIC_IP),
+    Step("Enter AiAlgoDesk's **static IP** as the **Primary IP Address**.", copy=COPY_STATIC_IP),
     Step("Click **Update**."),
-    Step("Copy the **Secret Code** (ATP calls it API key).", gives="api_key"),
+    Step("Copy the **Secret Code** (AiAlgoDesk calls it API key).", gives="api_key"),
     Step("Open **Profile** > **Security** > **TOTP Setup**.", "https://www.shoonya.com/api-documentation/totp-setup-guide"),
     Step("Copy the long key under the **QR code**.", gives="totp_secret"),
     Step("Type your Shoonya **User ID** here.", gives="client_id", atp=True),
@@ -279,7 +279,7 @@ _KOTAK_NEO = Guide(warnings=(
     Step("Click **Create Application**."),
     Step("Copy the **token** shown.", gives="api_key"),
     Step("Click **Add IP**."),
-    Step("Enter ATP's **static IP**.", copy=COPY_STATIC_IP),
+    Step("Enter AiAlgoDesk's **static IP**.", copy=COPY_STATIC_IP),
     Step("Click **TOTP Registration** (top-right).", "https://www.kotakneo.com/platform/kotak-neo-trade-api/totp-registration/"),
     Step("Enter your registered **mobile number** and the **OTP**."),
     Step("Click **Proceed**."),
@@ -304,7 +304,7 @@ _GROWW = Guide(warnings=(
     Step("Copy the **TOTP token**.", gives="api_key"),
     Step("Copy the **TOTP secret**.", gives="totp_secret"),
     Step("Click **Add static IP**."),
-    Step("Enter ATP's **static IP** as the **Primary Static IP**.", copy=COPY_STATIC_IP),
+    Step("Enter AiAlgoDesk's **static IP** as the **Primary Static IP**.", copy=COPY_STATIC_IP),
     Step("Click **Update**."),
 ))
 
@@ -314,7 +314,7 @@ _COINDCX = Guide(warnings=(
     Step("Open the **CoinDCX API Dashboard**.", "https://coindcx.com/api-dashboard"),
     Step("Click **Create API key**."),
     Step("Enter a **label**."),
-    Step("Optional: tick **Bind IP Address to API key** with ATP's static IP.", copy=COPY_STATIC_IP),
+    Step("Optional: tick **Bind IP Address to API key** with AiAlgoDesk's static IP.", copy=COPY_STATIC_IP),
     Step("Enter the **email OTP** and the **SMS OTP**."),
     Step("Copy the **Key**.", gives="api_key"),
     Step("Copy the **Secret** now.", gives="api_secret"),
@@ -349,8 +349,8 @@ CATALOG: tuple[BrokerEntry, ...] = (
         guide=_ZERODHA,
         doc_url="https://kite.trade/docs/connect/v3/user/",
         daily_renewal=True,
-        # BRK-1 B: Log in opens Kite, Kite returns to ATP's callback (one button, nothing pasted). Fallback: paste the address.
-        fallback_label="Kite did not bring you back to ATP? Paste the address instead",
+        # BRK-1 B: Log in opens Kite, Kite returns to AiAlgoDesk's callback (one button, nothing pasted). Fallback: paste the address.
+        fallback_label="Kite did not bring you back to AiAlgoDesk? Paste the address instead",
         fallback_renew_fields=(_LOGIN_ADDRESS,),
     ),
     BrokerEntry(
@@ -362,7 +362,7 @@ CATALOG: tuple[BrokerEntry, ...] = (
         daily_renewal=True,
         # BRK-1 B: as Zerodha. The fallback connect also takes the app's own Redirect URL, which the fallback login link
         # sends to Fyers (it must match the app's).
-        fallback_label="Your Fyers app cannot use ATP's address? Use your app's own address instead",
+        fallback_label="Your Fyers app cannot use AiAlgoDesk's address? Use your app's own address instead",
         fallback_fields=(Field("api_key", "App ID", TEXT, "For example ABCD1234-200"),
                          Field("api_secret", "Secret ID", SECRET, "Your app's Secret ID"),
                          Field("redirect_uri", "Redirect URL", TEXT, "Exactly as saved on your Fyers app")),

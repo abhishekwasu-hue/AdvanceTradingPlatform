@@ -3,7 +3,7 @@
  * app/execution/smart_execution.py). Information and the user's own taps only - nothing here places an order by itself,
  * and exits are never blocked (ADR-0004):
  * - `SmartConfirmV2`: on the basket's confirm step, the order the legs go in (hedges first), how a large leg is split
- *   at the exchange's freeze limit, the margin (the broker's with the hedge benefit, or ATP's estimate - labelled) and
+ *   at the exchange's freeze limit, the margin (the broker's with the hedge benefit, or AiAlgoDesk's estimate - labelled) and
  *   the free balance after the order;
  * - `IncompleteV2`: when a later leg did not fill, the clear state with "Complete the leg(s)" / "Exit the filled leg(s)" (T1-4);
  * - `SettlementWarningsV2`: on Positions, stock F&O positions that may settle by delivery, with the value in rupees.

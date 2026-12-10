@@ -50,7 +50,7 @@ TV_SNAPSHOT_PATH = re.compile(r"^/x/([A-Za-z0-9]{4,32})/?$")
 TV_IMAGE = "https://s3.tradingview.com/snapshots/{first}/{snapshot}.png"
 IMAGE_TYPES = ("image/png", "image/jpeg", "image/jpg")
 REDIRECTS = (301, 302, 303, 307, 308)
-USER_AGENT = "ATP-chart-analyze/1 (+image fetch for the user's own analysis)"
+USER_AGENT = "AiAlgoDesk-chart-analyze/1 (+image fetch for the user's own analysis)"
 
 # Networks Python does not already mark non-global, or that can carry another address inside.
 _EXTRA_BLOCKED = tuple(ipaddress.ip_network(n) for n in (

@@ -98,7 +98,7 @@ FEATURE_FLAGS: Dict[str, str] = {
     "marketplace": "Strategy marketplace listings and subscriptions",
     "public_api": "Public REST API keys and /api/public/v1",
     "backtest_optimizer": "Parameter optimisation grid runs",
-    "live_trading": "The one live switch. Live through ATP: your own organisation only (every other organisation: PAPER, and Trade in your broker app); OFF = PAPER only (exits always work)",
+    "live_trading": "The one live switch. Live through AiAlgoDesk: your own organisation only (every other organisation: PAPER, and Trade in your broker app); OFF = PAPER only (exits always work)",
     # Z10-c (Phase 0): the PAPER-only lock (app/platform/phase0_lock.py). OFF by default. The one exception is the explicit
     # Phase 0 deployment mode (ATP_DEPLOYMENT_PHASE=phase0, app/platform/deployment_phase.py, owner decision 2026-10-12):
     # it seeds this flag ON and `live_trading` OFF where no entry is stored - the restrictive direction only.
@@ -149,14 +149,14 @@ FEATURE_FLAGS: Dict[str, str] = {
     "ai_one_key": "One AI key for every AI feature: the Connect AI panel and the user's own key first for Copilot, chart analysis and the other AI tools",
     # M72 PR-1b (M72Q-1; needs `ui_v2`; app/ai/platform_key.py): the operator's platform AI key, kept on the host and never in
     # the repository, answers a user-started AI call when neither the user's own key nor the organisation's own key is
-    # there - inside the plan's monthly platform budget and the per-user daily cap the owner sets in Admin (ATP chooses
+    # there - inside the plan's monthly platform budget and the per-user daily cap the owner sets in Admin (AiAlgoDesk chooses
     # no number: either Not set = the rules answer). A cap reached is a hard stop, then the rules. OFF: exactly today's
     # providers. Owner default: ON for the owner's organisation only (allow-list). The AI never places, blocks or changes orders.
     # M72 PR-1c (CP-1; needs `ai_copilot` + `ui_v2`; app/ai/chat_routes.py, app/ai/agent.py): the Copilot chat asks the AI
     # planner first when an AI with tool use is ready - it reads the user's own data with typed read tools and computes with
-    # calc tools - and answers from ATP's rules when the AI is down or its answer fails the checks. OFF: exactly today's
+    # calc tools - and answers from AiAlgoDesk's rules when the AI is down or its answer fails the checks. OFF: exactly today's
     # chat (rules first, AI wording). Read tools and guarded proposals only; never an order (ADR-0006).
-    "copilot_agent": "Copilot planner: the AI reads your own data with read-only tools before answering; ATP's rules answer when the AI is down",
+    "copilot_agent": "Copilot planner: the AI reads your own data with read-only tools before answering; AiAlgoDesk's rules answer when the AI is down",
     # M72 PR-7 (CP-7; needs `ui_v2`; app/ai/watch.py): the Copilot watch - short information cards about the user's OWN
     # positions, short strikes and watchlists, each type opt-in with his own number (Settings > Alerts), in the app and on
     # his own Telegram; each card has "Ask why". No proposal, nothing closed or blocked (ADR-0004, ADR-0006). OFF: nothing
@@ -171,7 +171,7 @@ FEATURE_FLAGS: Dict[str, str] = {
     # Hindi advice and order phrases refused) and the Copilot shows the browser's speech input when he turns it on. The
     # interface, the rule answers and every other AI surface stay English; the strategy interview is untouched. OFF: English only.
     # M72 PR-11 (CP-11; needs `ai_copilot` + `ui_v2`; app/ai/memory.py): what the Copilot remembers about the user - his
-    # instruments, timeframes and style, saved by him in Settings > AI (ATP suggests from his own lists, trades and
+    # instruments, timeframes and style, saved by him in Settings > AI (AiAlgoDesk suggests from his own lists, trades and
     # questions) - given to the planner for his own questions only; deleted with "Delete my Copilot conversation". Never
     # read across users, by an order path or a bot. OFF: nothing is read and /api/copilot-memory answers 404.
     "copilot_memory": "Copilot memory: the instruments, timeframes and style you save, used for your own questions",
@@ -190,7 +190,7 @@ FEATURE_FLAGS: Dict[str, str] = {
     "broker_book": "From your broker: your own broker's positions, holdings and today's orders as read-only lists",
     # Master Order 4 slice 1 (app/rhythm; needs `ui_v2`): the daily rhythm - the pre-market brief, the mid-session pulse,
     # the closing wrap and the weekly review as a card on the Dashboard, and on the user's own Telegram when the user
-    # turns it on (Settings > Alerts, OFF by default). Built from the user's own data and the market data ATP holds;
+    # turns it on (Settings > Alerts, OFF by default). Built from the user's own data and the market data AiAlgoDesk holds;
     # structure words only, no buy / sell / target / stop wording. OFF: /api/rhythm/* answers 404 and nothing is sent.
     "daily_rhythm": "Daily rhythm: the pre-market brief, mid-session pulse, closing wrap and weekly review on the Dashboard and, by choice, on Telegram",
     # TM Part 1 (docs/design/DATA_HUB.md; app/market_data/hub.py): the data hub - one session and one market-data
@@ -207,7 +207,7 @@ FEATURE_FLAGS: Dict[str, str] = {
     "status_page": "Reliability: uptime per market session and the SLO targets on the status page, and an in-app notice when the platform is degraded",
     # TERM-2 step 4 (docs/owner-orders/ATP_ORDER_TERM2.md; needs `ui_v2` + `terminal`), each PAPER first and OFF by default:
     # R4 the margin pair in the basket (required from the broker's basket margin call through the user's own session where
-    # the adapter has one, else ATP's labelled estimate; available = the Terminal status funds), re-read on every lot change.
+    # the adapter has one, else AiAlgoDesk's labelled estimate; available = the Terminal status funds), re-read on every lot change.
     # M76 MP-1 / MP-2 (docs/owner-orders/ATP_ORDER_M76.md + amendment; needs `ui_v2`): ONE compact check card on the order
     # ticket and the basket - fact lines only, a switch per warning type (Settings › Trade settings › Warnings), "Don't
     # show again" and "Edit" on each line, checks in the background within 300 ms. A warning never disables Place and
@@ -242,13 +242,13 @@ FEATURE_FLAGS: Dict[str, str] = {
     # (engine_missing_flags). OFF by default, not in the trader pack. EN-1 is the boundary only: no signal path reads this flag
     # yet to produce signals, and nothing here places, blocks or changes an order (PAPER only).
     "trade_engine": "Signal engine (admin / owner only): needs the private engine package on the server; PAPER only, places no orders",
-    # Owner 4 Nov (app/workers/preopen_charts.py): ATP's job sends the Daily / 1H / 15M pre-open charts of the engine runner's
+    # Owner 4 Nov (app/workers/preopen_charts.py): AiAlgoDesk's job sends the Daily / 1H / 15M pre-open charts of the engine runner's
     # symbols to the runner user's own Telegram chat, once a trading day. Admin / owner only; needs the private package.
     "preopen_charts": "Pre-open charts on Telegram (admin / owner only): Daily / 1H / 15M of the signal engine's symbols, once a trading day; places no orders",
     # SRV2 (owner 18 Nov, app/srv2bot): the owner's own Trade bot "15M SRv2" ported AS IS into the private package - the engine at
     # each 5M close, the entry with Vision / Telegram approval, Trade's own PAPER positions and exits in the bot's own store. Owner
-    # only (his own method); needs the private package. OFF by default, not in the trader pack. ATP orders untouched; PAPER.
-    "srv2_bot": "The owner's 15M SRv2 bot (owner only): needs the private package; PAPER in its own store, places no ATP orders",
+    # only (his own method); needs the private package. OFF by default, not in the trader pack. AiAlgoDesk orders untouched; PAPER.
+    "srv2_bot": "The owner's 15M SRv2 bot (owner only): needs the private package; PAPER in its own store, places no AiAlgoDesk orders",
     # AMW-BOT B2 (owner 2 Dec, "default active on paper mode, default on"; app/workers/amw_a1_bot.py): the AMW A1 engine of the private
     # package as a second engine on the closed-bar runner (NIFTY / BANKNIFTY), its signals in the signals feed, and its PAPER
     # entries through the existing order pipeline and every gate (kill switch, risk, approval-only, the PAPER-only lock).
@@ -276,7 +276,7 @@ FEATURE_FLAGS: Dict[str, str] = {
     # nothing is queued for webhooks and Settings shows nothing new. Places, blocks or changes no order.
     "alert_webhooks": "Signed webhooks: each member sends his own alerts to his own https receiver (signed, retried, private addresses refused)",
     # Readiness C13 (app/learn, app/growth): learning and growth, each OFF by default.
-    # `learn`: the Learn page (short lessons on structure reading, risk, paper practice and how ATP works; the glossary;
+    # `learn`: the Learn page (short lessons on structure reading, risk, paper practice and how AiAlgoDesk works; the glossary;
     # the video links the operator sets). Education only, guarded content. OFF: GET /api/learn answers 404, no Learn entry.
     "learn": "Learn: short lessons in plain English, the glossary and the operator's video links (education only)",
     # `marketing_site`: the public Features / How it works / About pages for the front page (read globally - a visitor
@@ -303,8 +303,8 @@ FEATURE_FLAGS: Dict[str, str] = {
     # daily-review row is queued and no call is made; V2 proposal audits are unchanged.
     "vision_byok_v3": "Vision V3: your own AI key also reviews your scan alerts and a daily after-close chart review (comment only, never an order)",
     # PW5 (beta spec 4a): a proposal links to a pre-filled order in the user's own broker app where the broker offers
-    # such a link (docs/BROKER_DATA_TERMS.md). The user confirms there; ATP sends nothing to the broker API.
-    "broker_app_links": "\"Trade in your broker app\" links on proposals (pre-filled basket in the user's own broker app; ATP places no order)",
+    # such a link (docs/BROKER_DATA_TERMS.md). The user confirms there; AiAlgoDesk sends nothing to the broker API.
+    "broker_app_links": "\"Trade in your broker app\" links on proposals (pre-filled basket in the user's own broker app; AiAlgoDesk places no order)",
     # Z6 / P1-e (ADR-0026): journal auto-capture, behaviour tags and the weekly discipline score. OFF: no capture, the
     # /api/journal routes answer 503 and the Journal page says it is not enabled. Numbers only; it never touches an order.
     "discipline_engine": "Discipline engine: auto-journal of every trade, behaviour tags, weekly discipline score and review (numbers only)",
@@ -604,12 +604,12 @@ FEATURE_FLAGS: Dict[str, str] = {
     # Acts only while chart_analyze is on too. OFF: the share routes answer 503 and the Share button is hidden.
     "chart_analyze_share": "Analyze a chart: share a structure-only copy of your analysis with your organisation (no names, no prices; places no orders)",
     # M59 CR-4 (owner order ATP_ORDER_M59): "Advanced analysis (code + AI)" - the user picks the symbol and timeframe of
-    # his uploaded chart; ATP's own structure reading of the stored candles (areas of interest, protected levels, the
+    # his uploaded chart; AiAlgoDesk's own structure reading of the stored candles (areas of interest, protected levels, the
     # last break, its candle) is drawn by code on a server-rendered chart beside his picture, and the private engine's
     # AI part, when it has one, reads only those facts. No price is read from the picture. Acts only while
     # chart_analyze (and the price-action layer) are on too; OFF until the owner's ✅. Places no orders.
-    "chart_analyze_hybrid": "Analyze a chart: advanced analysis - ATP's own structure reading of the stored candles for the symbol and timeframe you pick, drawn beside your chart (places no orders)",
-    # M86 W1 (owner order ATP_ORDER_M86; docs/design/M86_PLAN.md): the book-knowledge chart reader in the Copilot - ATP's
+    "chart_analyze_hybrid": "Analyze a chart: advanced analysis - AiAlgoDesk's own structure reading of the stored candles for the symbol and timeframe you pick, drawn beside your chart (places no orders)",
+    # M86 W1 (owner order ATP_ORDER_M86; docs/design/M86_PLAN.md): the book-knowledge chart reader in the Copilot - AiAlgoDesk's
     # own rendered charts of the stored candles (or his own uploaded chart) read by the private package's reader
     # in Abhi's method or one independent book strategy; the model and effort are platform
     # settings, the API key a server secret, his own daily cost cap OFF by default. Read-only (ADR-0006). OFF:
@@ -668,7 +668,7 @@ FEATURE_FLAGS: Dict[str, str] = {
     # session, a Daily / Weekly backtest runs on the shared lake's stored end-of-day history (NSE daily files, the R2 daily
     # import - never the owner's private 1-minute store); intraday still needs a broker. OFF: every backtest path answers
     # exactly as before (no broker session = 409). A simulation only: places no orders.
-    "backtest_stored_history": "Backtests on ATP's stored daily history when no broker is connected (Daily and Weekly; intraday needs a broker)",
+    "backtest_stored_history": "Backtests on AiAlgoDesk's stored daily history when no broker is connected (Daily and Weekly; intraday needs a broker)",
     # S10 (SCREENER_SPEC §5 S10, Phase 0 slice): the ETF screen (J) - NSE ETFs from the shared end-of-day history with
     # traded value and the tracking difference against the index each tracks. OFF: GET /api/screener/etf answers 503 and
     # the Screener page shows no ETF button. Information only, no recommendation, places no orders.
@@ -706,7 +706,7 @@ FEATURE_FLAGS: Dict[str, str] = {
     "trigger_plans": "Trigger plans: his own set-and-wait plans (condition, orders, exits), fired once through the order ticket",
     # M75 W-10 (DECISIONS 1 Nov M75Q-1 / TM-23; needs `trigger_plans`): a simple price plan may wait at his broker as a GTT
     # when he chose so in his Trade settings - LIVE accounts only, never a plan that asks him first; any kill switch
-    # cancels the GTTs first; the Phase 0 lock refuses the create. OFF: every plan waits in ATP's trigger engine.
+    # cancels the GTTs first; the Phase 0 lock refuses the create. OFF: every plan waits in AiAlgoDesk's trigger engine.
     "broker_gtt": "Broker GTT: a simple price plan waits at his own broker (LIVE only, his own opt-in); kill switches cancel it first",
     # M88-R (owner order M88; app/daily_report; needs `ui_v2`): the shared daily AI market report - EOD data only, one AI
     # request a trading day on the admin's own key, stored and read by every user (no per-user AI call); descriptive only.
@@ -717,9 +717,9 @@ FEATURE_FLAGS: Dict[str, str] = {
     # run, reports a day, report retention and storage, report schedules and their shortest interval, Strategy Lab
     # strategies and CPU seconds). OFF: none of them is enforced and Billing shows none of them; the B2 limits are unchanged.
     "plan_limits_v2": "Plan limits v2: watchlists, symbols per screener run, reports, report schedules and Strategy Lab limits per plan",
-    # Runner S3 (docs/design/USER_RUNNER.md; app/runner_link; needs `ui_v2`): the ATP side of the user's own runner - device
+    # Runner S3 (docs/design/USER_RUNNER.md; app/runner_link; needs `ui_v2`): the AiAlgoDesk side of the user's own runner - device
     # pairing (one-time code + the device's Ed25519 key), the signed heartbeat, the read-only mirror of his runner's orders /
-    # positions / audit rows and the "runner offline" alert. ATP never sets a runner's kill switch, never evaluates a runner
+    # positions / audit rows and the "runner offline" alert. AiAlgoDesk never sets a runner's kill switch, never evaluates a runner
     # user's strategy and never places an order for him. OFF: /api/runner/* answers 404 (X-Feature-Disabled), no alert.
     "user_runner": "My runner: pair your own runner, its heartbeat, read-only copies of its orders and positions, and the offline alert (places no orders)",
     # AUD-T3 (owner audit 28 Oct; app/deployments/why.py; needs `ui_v2`): the "Why no trade" timeline on a bot's card -
@@ -951,7 +951,7 @@ async def features_for_tenant(session: AsyncSession, tenant_id: Optional[int]) -
     flags = await feature_flags(session)
     answer = {name: _entry_enabled(flags.get(name), tenant_id) for name in FEATURE_FLAGS}
     from app.platform import live_switch
-    # LIVE-1 / B1 (owner 14 Nov): the one switch, and LIVE through ATP's server only for the owner's organisation - every
+    # LIVE-1 / B1 (owner 14 Nov): the one switch, and LIVE through AiAlgoDesk's server only for the owner's organisation - every
     # other organisation is answered `live_trading` off / `phase0_paper_only` on, so its Live choice shows as unavailable.
     org_open = live_switch.live_on(flags) and await live_switch.live_allowed(session, tenant_id)
     answer[live_switch.FLAG] = org_open

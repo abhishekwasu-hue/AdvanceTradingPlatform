@@ -1,8 +1,8 @@
-"""M88: import trades done OUTSIDE ATP from a file - a broker tradebook (CSV / Excel) or the trader's own sheet.
+"""M88: import trades done OUTSIDE AiAlgoDesk from a file - a broker tradebook (CSV / Excel) or the trader's own sheet.
 
 Flow: `preview()` reads the file and answers what would be imported (rows read, rows with a problem and why, the
 round-trip trades, the ones already in his journal); nothing is stored. `commit()` reads the same file again with the
-same column mapping and stores the new trades as ordinary manual (outside-ATP) journal entries
+same column mapping and stores the new trades as ordinary manual (outside-AiAlgoDesk) journal entries
 (`journal_manual_trades`, checked by `entries.manual_values` exactly like a trade typed by hand), each carrying the
 `journal_imports` row it came from. The whole Journal analysis (the list, Stats, the week, the weekly review, the
 export) then reads them like any other manual entry.

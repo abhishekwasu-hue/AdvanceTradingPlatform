@@ -18,7 +18,7 @@ import {
  * (Not set until he picks; Not set approval = his Trade settings, else the server asks). Saving arms the plan; only the
  * worker fires it, once, through the order ticket. Pause, resume and cancel are his taps. The AI writes no plan.
  * M75 W-9: the plan can also watch one of the open chart's reading areas (a candle of his timeframe with the reading's
- * rejection there) or a BOS / CHoCH on his timeframe - the same reading source as the chart's (engine or ATP, never both).
+ * rejection there) or a BOS / CHoCH on his timeframe - the same reading source as the chart's (engine or AiAlgoDesk, never both).
  * M76 MP-12 (D-2): "Dry run" replays his draft (or a saved plan) over the last N sessions he types and shows ONE compact
  * card in place - read-only on the server (nothing placed, armed or changed).
  */

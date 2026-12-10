@@ -132,7 +132,7 @@ describe("Tell me when it matches", () => {
 
   it("says what it will check, where it tells him, and lists the alerts already on this scan", () => {
     const t = render();
-    expect(t).toContain("ATP checks each time a daily bar closes for “My scan” on your 2 symbols, and tells you when one matches.");
+    expect(t).toContain("AiAlgoDesk checks each time a daily bar closes for “My scan” on your 2 symbols, and tells you when one matches.");
     expect(t).toContain("When the bar closes");
     expect(t).not.toContain("While the bar is forming");
     expect(t).toContain("Turn on the alert");

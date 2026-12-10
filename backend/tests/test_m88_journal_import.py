@@ -1,4 +1,4 @@
-"""M88: the Journal imports trades done outside ATP from a file (CSV / Excel) - one synthetic file per broker layout,
+"""M88: the Journal imports trades done outside AiAlgoDesk from a file (CSV / Excel) - one synthetic file per broker layout,
 the FIFO pairing, problems per row, duplicates (same file, same trade), the caller's own rows only, the analysis that
 reads them (Stats, the week, the weekly review) and each trade on its own chart. Every file here is made up."""
 import io
@@ -308,7 +308,7 @@ def test_an_imported_file_changes_stats_week_and_the_weekly_review(two):
     review = client.get(f"/api/journal/review?week={_week_of(day)}&history=0", headers=a).json()
     t = review["totals"]
     assert (t["trades"], t["outside_atp"], t["net_pnl"], t["win_rate"]) == (2, 2, 350.0, 100.0)
-    assert any("done outside ATP" in line for line in review["lines"])
+    assert any("done outside AiAlgoDesk" in line for line in review["lines"])
     assert client.get("/api/journal/stats", headers=two["b"]).json()["totals"]["trades"] == 0
 
 

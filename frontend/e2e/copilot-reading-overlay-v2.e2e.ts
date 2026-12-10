@@ -8,7 +8,7 @@ import { mockCopilotNumbers } from "./copilotMocks";
  * Owner 15 Nov ("Copilot chart war analysis anotation karun dile pahije" - the Copilot must annotate its analysis on
  * the chart): a chart answer draws its own reading on its mini chart and on the larger chart "Open chart" opens - the
  * protected levels per timeframe, the last break at its bar, the areas as bands and the trend per timeframe in a legend
- * - with one "ATP reading" toggle (on by default). With no area found, the headline says so in a plain line.
+ * - with one "AiAlgoDesk reading" toggle (on by default). With no area found, the headline says so in a plain line.
  * `READING_SHOTS=<dir>` writes the evidence screenshots; `READING_STAGE=before` runs the journey on the build before
  * this change (evidence only).
  */

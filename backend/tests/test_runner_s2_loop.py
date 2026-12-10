@@ -2,7 +2,7 @@
 
 1. The loop (a separate process, tests/runner_s2_loop_job.py, on a local SQLite file, no Postgres, no Redis): PAPER-only
    fake feed -> closed bars only -> signal -> PAPER entry through the one pipeline -> one entry per signal bar -> with
-   the local kill switch on and the F&O ban list unknown (no ATP link) the stop still closes the position
+   the local kill switch on and the F&O ban list unknown (no AiAlgoDesk link) the stop still closes the position
    (ADR-0004); a LIVE deployment places nothing; the audit log holds every intent and result, its chain intact; the
    process never loads a forbidden module (billing and the data lake included since S2).
 2. The in-process lock: one runner per folder, one cycle at a time.
@@ -45,7 +45,7 @@ def loop(tmp_path_factory) -> dict:
 def test_the_loop_runs_on_the_runners_own_sqlite_file_in_runner_mode(loop):
     assert loop["runner_mode"] is True and loop["dialect"] == "sqlite"
     assert Path(loop["database"]) == loop["home"] / "runner.db"
-    assert loop["ban_list"] is None and loop["live_switch"] is False          # no ATP link yet; his LIVE switch is off
+    assert loop["ban_list"] is None and loop["live_switch"] is False          # no AiAlgoDesk link yet; his LIVE switch is off
 
 
 def test_fake_feed_signal_becomes_one_paper_entry_on_closed_bars(loop):
@@ -200,7 +200,7 @@ def test_the_billing_meter_is_not_called_in_runner_mode(runner_mode, monkeypatch
 
 
 def test_only_the_user_turns_his_kill_switch_on_or_off(tmp_path):
-    # owner rule (14 Nov): the kill switch is the user's own command; ATP / the admin never stops a user's runner
+    # owner rule (14 Nov): the kill switch is the user's own command; AiAlgoDesk / the admin never stops a user's runner
     from app.runner.settings import KILL_ORIGINS, NOT_YOURS
     settings = RunnerSettings.load(tmp_path)
     assert settings.killed() is False                                         # default OFF
@@ -214,7 +214,7 @@ def test_only_the_user_turns_his_kill_switch_on_or_off(tmp_path):
         with pytest.raises(PermissionError):
             settings.set_killed(False, origin=origin)                         # nor turn his kill off
     assert settings.killed() is True
-    settings.set_killed(False, origin="user_signed")                          # S4: his own ATP button, signed for him
+    settings.set_killed(False, origin="user_signed")                          # S4: his own AiAlgoDesk button, signed for him
     assert settings.killed() is False
 
 

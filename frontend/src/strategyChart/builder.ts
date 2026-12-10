@@ -214,7 +214,7 @@ export function parseImport(text: string): { draft: Draft } | { error: string } 
   let raw: unknown;
   try { raw = JSON.parse(text); } catch { return { error: "This is not a strategy file (it is not JSON)." }; }
   if (!raw || typeof raw !== "object" || (raw as Record<string, unknown>).schema !== "atp.strategy/2") {
-    return { error: "This is not an ATP strategy file (atp.strategy/2)." };
+    return { error: "This is not an AiAlgoDesk strategy file (atp.strategy/2)." };
   }
   return { draft: toDraft(raw as Record<string, unknown>) };
 }

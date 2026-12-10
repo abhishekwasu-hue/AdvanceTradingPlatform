@@ -3,7 +3,7 @@
 The model is pure (`app/portfolio/risk.py`); `risk_data` gathers the user's own trades, the sector bucket (U1-b), the
 beta to NIFTY 50 from the lake's Daily closes known at yesterday's close, and the PAPER capital basis. Trade's rules
 mirrored here: the one-sided direction warning (`database.compute_portfolio_risk_summary`) and the index bucket of
-correlated risk (`trading_engine.check_portfolio_risk_cap`; ATP's INDEX bucket holds every index). Read-only: the
+correlated risk (`trading_engine.check_portfolio_risk_cap`; AiAlgoDesk's INDEX bucket holds every index). Read-only: the
 route reaches no order path."""
 import asyncio
 import json

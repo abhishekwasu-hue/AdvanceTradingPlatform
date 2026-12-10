@@ -1,7 +1,7 @@
 """Owner 15 Nov ("Copilot mnto 1 hr data nahi"): asked to read a stock chart on 1H, the Copilot said there is no 1-hour data.
 
 Root cause (code): `get_chart_structure` reads `price_action_layer`, whose bars are the shared lake (EOD exchange files)
-and the reader's own private store - and ATP's server stores intraday bars only for indices (the history owner's own
+and the reader's own private store - and AiAlgoDesk's server stores intraday bars only for indices (the history owner's own
 index rows, M86 D4). A stock's 1-hour / 15-minute frame was therefore empty, and the tool answered "1-hour: data not
 ready". The Charts page draws the same 1H chart from the user's OWN broker session (Tier A). The fix reads the short
 intraday timeframes from that same own session (own credential only, inside its API budget), builds CLOSED buckets only
@@ -131,7 +131,7 @@ def test_without_his_broker_the_answer_says_why_and_what_was_read(monkeypatch):
     monkeypatch.setattr(tools, "own_minute_bars", own)
     layer, note = _run(tools.fill_intraday(_ctx(), "relchemq", "1h", _short_layer("1h")))
     assert layer["bars"] == 0
-    assert note == ("1-hour / 15-minute bars of RELCHEMQ are not stored on ATP's server (it stores intraday history for "
+    assert note == ("1-hour / 15-minute bars of RELCHEMQ are not stored on AiAlgoDesk's server (it stores intraday history for "
                     "indices) and could not be read from your own broker: No usable broker session today. Connect it on "
                     "the Broker page")
 
@@ -173,10 +173,10 @@ def test_chart_structure_without_broker_says_plainly_why(monkeypatch):
     res = _tool(monkeypatch, own)
     assert not res.ok
     assert res.error.startswith("1-hour: data not ready")
-    assert "not stored on ATP's server" in res.error and res.error.endswith(tools.ASK_DAILY)
+    assert "not stored on AiAlgoDesk's server" in res.error and res.error.endswith(tools.ASK_DAILY)
     # the chat answer carries the plain reason (no internal words)
     reason = chat.plain_reason(res.error, res.source)
-    assert "not stored on ATP's server" in reason and "None" not in reason
+    assert "not stored on AiAlgoDesk's server" in reason and "None" not in reason
 
 
 def test_chat_head_names_the_reason_when_the_read_tf_is_short():

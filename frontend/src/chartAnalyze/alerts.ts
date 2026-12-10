@@ -3,7 +3,7 @@ import type { AlertSpec } from "./types";
 
 /**
  * Analyze a chart: "Set an alert on this area" and "Alert me when this happens" create an ordinary alert rule through
- * ATP's existing alert creation (POST /api/alerts/rules, an instrument rule with a ScreenQL price condition). Only a
+ * AiAlgoDesk's existing alert creation (POST /api/alerts/rules, an instrument rule with a ScreenQL price condition). Only a
  * price condition can become an alert; anything else ("a lower-timeframe change of character") cannot yet, and the
  * page says so. The backend test test_the_alert_conditions_the_page_builds_are_valid_screenql pins these shapes.
  */

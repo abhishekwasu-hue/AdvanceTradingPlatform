@@ -9,7 +9,7 @@ Three kinds of finding:
 * **blocked calls** - a trade call aimed at an instrument or a price level (`app/ai/call_detect.py`, which lists what is
   and is not a call): "Sell RELIANCE", "- Buy: RELIANCE", "Buy 25000 CE above 120", "I'd buy RELIANCE", "RELIANCE is a
   buy", an entry / stop / target set across lines, a level with certainty.
-* **not plain English** - ATP answers in English only: an AI text with a letter of another script (Devanagari,
+* **not plain English** - AiAlgoDesk answers in English only: an AI text with a letter of another script (Devanagari,
   Cyrillic, Greek, CJK, ...), small caps or an accented letter, a combining mark or a hidden character is withheld, never
   read (`call_detect.not_plain_english`, `SCRIPT_LABEL`; fail closed, no per-language pattern lists). The Copilot strategy
   interview's second-language lines are fixed, stored translations (`app/ai/interview.py`), never AI text, and never pass
@@ -142,7 +142,7 @@ def is_specific_call(text: str) -> bool:
 
 
 def framing(lang: str = "en") -> str:
-    """The educational framing line - English (ATP is English only; `lang` is accepted for older callers)."""
+    """The educational framing line - English (AiAlgoDesk is English only; `lang` is accepted for older callers)."""
     return terms().framing["en"]
 
 

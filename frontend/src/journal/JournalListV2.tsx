@@ -14,7 +14,7 @@ import type { JournalFilters, JournalList, JournalListRow, Outcome } from "./typ
 
 /**
  * M62 JN-3: the journal list first - date, symbol, setup, net P&L (signed ₹), R, tags and the entry chart - with the
- * filters above it (setup, tag, outcome, dates, outside-ATP entries) and the export buttons. A phone gets one card per
+ * filters above it (setup, tag, outcome, dates, outside-AiAlgoDesk entries) and the export buttons. A phone gets one card per
  * entry; a wider screen a table. A tap opens the entry editor.
  */
 
@@ -49,7 +49,7 @@ export function FiltersV2({ value, onChange, setups, tags }: {
       <label className="col-span-2 flex min-h-11 items-center gap-space-2 self-end text-t14 text-fg md:col-span-1 md:min-h-9">
         <input type="checkbox" className="h-5 w-5 accent-brand" checked={value.include_manual !== false} data-filter="include_manual"
           onChange={(e) => set({ include_manual: e.target.checked ? undefined : false })} />
-        Outside-ATP trades
+        Outside-AiAlgoDesk trades
       </label>
     </div>
   );
@@ -66,7 +66,7 @@ function LegsChip({ row }: { row: JournalListRow }) {
 
 function SourceChip({ row }: { row: JournalListRow }) {
   if (row.outside_atp) {
-    return <span className={chipClass({ tone: "warn", variant: "tint" })} data-outside-atp>{row.origin === "BROKER" ? "From your broker" : "Outside ATP"}</span>;
+    return <span className={chipClass({ tone: "warn", variant: "tint" })} data-outside-atp>{row.origin === "BROKER" ? "From your broker" : "Outside AiAlgoDesk"}</span>;
   }
   return row.mode ? <span className={chipClass({ variant: "outline" })}>{row.mode === "PAPER" ? "Paper" : row.mode === "LIVE" ? "Live" : row.mode}</span> : null;
 }
@@ -158,7 +158,7 @@ export function JournalListV2({ state, filters, onFilters, onOpen, onAddManual, 
   exportButtons }: {
   state: ListState; filters: JournalFilters; onFilters: (f: JournalFilters) => void; onOpen: (r: JournalListRow) => void;
   onAddManual: () => void; onRetry: () => void; onMore: () => void; api: Pick<JournalApi, "image">; exportButtons: ReactNode;
-  /** M88: "Import from a file" beside "Add a trade done outside ATP". */
+  /** M88: "Import from a file" beside "Add a trade done outside AiAlgoDesk". */
   onImport?: () => void;
   /** P2-8 J1-1: "Sync from broker" - today's trades from his own broker sessions. */
   onSyncBroker?: () => void;
@@ -179,7 +179,7 @@ export function JournalListV2({ state, filters, onFilters, onOpen, onAddManual, 
         <div className="flex flex-wrap items-center justify-between gap-space-2">
           <span className="flex flex-wrap gap-space-2">
             <button type="button" className={BUTTON_SECONDARY} onClick={onAddManual} data-add-manual>
-              <Plus size={16} aria-hidden />Add a trade done outside ATP
+              <Plus size={16} aria-hidden />Add a trade done outside AiAlgoDesk
             </button>
             {onImport && (
               <button type="button" className={BUTTON_SECONDARY} onClick={onImport} data-import-trades>

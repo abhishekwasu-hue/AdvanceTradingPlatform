@@ -11,7 +11,7 @@ import {
 } from "./insights";
 
 /**
- * F&O workspace 8b, slice 1: the ATP-only information pieces (pure parts in insights.ts). None of them has an order
+ * F&O workspace 8b, slice 1: the AiAlgoDesk-only information pieces (pure parts in insights.ts). None of them has an order
  * button, and none of them is read by one: the risk line is a line of text beside the max loss, never a refusal.
  */
 

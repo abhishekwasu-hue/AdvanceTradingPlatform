@@ -95,7 +95,7 @@ def test_each_comparator_compiles_to_its_exact_closed_bar_meaning():
 
 
 def test_what_the_registry_refuses_is_said_plainly():
-    with pytest.raises(StrategyError, match="is not something ATP computes"):
+    with pytest.raises(StrategyError, match="is not something AiAlgoDesk computes"):
         compile_strategy(strategy([cond("x", {"kind": "indicator", "block": "Nope", "params": {}}, "gt", {"kind": "value", "value": 1})]))
     with pytest.raises(StrategyError, match="has no setting 'bogus'"):
         compile_strategy(strategy([cond("x", {"kind": "indicator", "block": "RSI", "params": {"bogus": 1}}, "gt", {"kind": "value", "value": 1})]))

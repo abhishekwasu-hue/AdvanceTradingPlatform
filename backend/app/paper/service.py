@@ -9,7 +9,7 @@ engine's daily budget stays organisation-wide (strictest wins, ADR-0003); in the
 organisation, so the two coincide.
 
 Ported from the Trade repo `paper/` (behaviour, English names, settings-driven):
-* journal with charges and net P&L - `paper/journal.py` (charges here are ATP's dated India cost model, stored on each
+* journal with charges and net P&L - `paper/journal.py` (charges here are AiAlgoDesk's dated India cost model, stored on each
   trade at close; net = gross - charges, as `on_exit` computes it);
 * would-have records - `paper/journal.py::would_have`: an entry proposal that was rejected or expired is listed as
   "not taken" with its levels, nothing placed;
@@ -56,7 +56,7 @@ async def enabled(session: AsyncSession, tenant_id: int) -> bool:
 async def get_account(session: AsyncSession, user: User) -> PaperAccountRecord:
     """The user's PAPER account, created on first use (a new user starts in PAPER). M68 PR-7 (TS1-064): it starts with
     HIS saved starting capital (Settings > Trade settings > Paper account), else with none ("Not set": the first paper
-    order asks for it) - never a value ATP chose. An account still Not set takes his saved value once he saves one."""
+    order asks for it) - never a value AiAlgoDesk chose. An account still Not set takes his saved value once he saves one."""
     from app.paper import paper_settings
     row = await session.scalar(select(PaperAccountRecord).where(PaperAccountRecord.user_id == user.id))
     if row is not None:
@@ -87,7 +87,7 @@ class CapitalLocked(ValueError):
 
 async def set_starting_capital(session: AsyncSession, user: User, amount: float) -> PaperAccountRecord:
     """Only before the first PAPER trade (review M7): changing it later would rewrite past balances and the drawdown the
-    ladder measures. M68 PR-7 (TS1-068): any amount above zero - ATP sets no floor or ceiling of its own. An account whose
+    ladder measures. M68 PR-7 (TS1-068): any amount above zero - AiAlgoDesk sets no floor or ceiling of its own. An account whose
     capital is still Not set takes his first value even after a trade (nothing was measured from a capital yet)."""
     if not math.isfinite(float(amount)) or float(amount) <= 0:
         raise ValueError("Starting capital must be more than 0")

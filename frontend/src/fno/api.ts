@@ -231,7 +231,7 @@ export type WhatIf =
 export interface PositionsPayoffAsk { underlying: string; expiry: string; spot: number; marks: Record<string, number>; days_forward: number }
 export type PositionsPayoff = (Extract<WhatIf, { ok: true }> & { marked: boolean }) | Extract<WhatIf, { ok: false }>;
 
-/** TERM-2 R4: margin required (the broker's basket margin through his own session, else ATP's labelled estimate) and
+/** TERM-2 R4: margin required (the broker's basket margin through his own session, else AiAlgoDesk's labelled estimate) and
  *  available (the Terminal status funds). */
 export interface MarginPair {
   source: "broker" | "estimate"; estimate: boolean; label: string; required: number | null; without_hedge: number | null;

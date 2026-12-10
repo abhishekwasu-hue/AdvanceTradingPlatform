@@ -1,4 +1,4 @@
-"""M77 SX-3: the study PDF - page engine (Pillow, A4 at 150 dpi) + ATP's own PDF writer (Flate page images, invisible
+"""M77 SX-3: the study PDF - page engine (Pillow, A4 at 150 dpi) + AiAlgoDesk's own PDF writer (Flate page images, invisible
 text layer, footer, "Page n of N") for sections 1 cover, 3 structure, 4 areas, 11 notes, 12 footer.
 
 - every section on / off (parametrised); a section without a source prints "Not available: <reason>";

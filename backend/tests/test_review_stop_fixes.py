@@ -1,4 +1,4 @@
-"""ATP review (stop path), against mock brokers - nothing is sent anywhere:
+"""AiAlgoDesk review (stop path), against mock brokers - nothing is sent anywhere:
 
 1. a stop the guard re-arms that the broker accepts and then REJECTS is counted per trade; after
    STOP_REARM_MAX_REJECTS in a row the guard stops re-arming (LIVE_EXIT_IF_NO_STOP: closes the position as a clear

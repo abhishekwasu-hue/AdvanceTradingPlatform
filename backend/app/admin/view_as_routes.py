@@ -4,7 +4,7 @@
   start a view of one person with a reason, list the recent views, read one view's requests, end a view.
 - `/api/view-session` (any login): what the banner shows while a view token is in use, and "End" - the one write a
   view token may make (it only ends the view).
-- `/api/me/support-access` (any login): the person's own record of when ATP support viewed their account.
+- `/api/me/support-access` (any login): the person's own record of when AiAlgoDesk support viewed their account.
 """
 from typing import Any, Dict, List, Optional
 
@@ -123,7 +123,7 @@ async def end_current_view(user: User = Depends(get_current_user), credentials: 
 @router.get("/api/me/support-access")
 async def my_support_access(limit: int = Query(20, ge=1, le=100), user: User = Depends(get_current_user),
                             session: AsyncSession = Depends(get_session)) -> Dict[str, Any]:
-    """When ATP support viewed this account (read-only), newest first - the caller's own rows only."""
+    """When AiAlgoDesk support viewed this account (read-only), newest first - the caller's own rows only."""
     rows = list(await session.scalars(select(ViewSessionRecord).where(ViewSessionRecord.user_id == user.id,
                                                                       ViewSessionRecord.tenant_id == user.tenant_id)
                                       .order_by(ViewSessionRecord.id.desc()).limit(limit)))

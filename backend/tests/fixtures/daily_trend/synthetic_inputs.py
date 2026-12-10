@@ -118,7 +118,7 @@ def _frame(rows, start):
     return pd.DataFrame({"timestamp": days, **{k: [round(float(r[j]), 2) for r in rows] for j, k in enumerate(("open", "high", "low", "close"))}})
 
 
-# Series that reach the branches the random walks above do not (found with a line tracer over the ATP port; parity with
+# Series that reach the branches the random walks above do not (found with a line tracer over the AiAlgoDesk port; parity with
 # Trade still comes from Trade's own fold on them): Q49's origin move, Q27's RANGE after an origin break, the counter-move
 # read as one leg, Q49's pool with the trend start, flip() next to a spike, and Q49's pool that gets the trend start
 # appended (`pool.append(tstart_org)`; recorded in "branches").

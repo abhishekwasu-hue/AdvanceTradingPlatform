@@ -648,7 +648,7 @@
      "key": "exits.square_off_time",
      "label": "Square-off time",
      "kind": "time",
-     "help": "Intraday positions are closed at this time. Not set: ATP closes nothing by itself.",
+     "help": "Intraday positions are closed at this time. Not set: AiAlgoDesk closes nothing by itself.",
      "unit": "",
      "choices": [],
      "low": null,
@@ -1683,7 +1683,7 @@
      "key": "automation.plan_broker_gtt",
      "label": "Simple price plans",
      "kind": "choice",
-     "help": "Whether a simple price plan waits at your broker as a GTT order (it then fires even while ATP is down) or in ATP's trigger engine. Live accounts only; a plan that asks you first always stays with ATP.",
+     "help": "Whether a simple price plan waits at your broker as a GTT order (it then fires even while AiAlgoDesk is down) or in AiAlgoDesk's trigger engine. Live accounts only; a plan that asks you first always stays with AiAlgoDesk.",
      "unit": "",
      "choices": [
       {
@@ -1692,7 +1692,7 @@
       },
       {
        "value": "ATP",
-       "label": "ATP's trigger engine"
+       "label": "AiAlgoDesk's trigger engine"
       }
      ],
      "low": null,

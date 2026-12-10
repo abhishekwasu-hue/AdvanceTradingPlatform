@@ -342,7 +342,7 @@ def test_every_new_setting_is_a_parameter_with_a_reference_value():
         names = [p.name for p in sc.params]
         for name, *_ in (*sd.SETTINGS_TABLE, *so.ODDS_TABLE):
             assert name in names and f"{name}=${name}" in sc.text, (sc.id, name)
-        assert all(p.as_dict()["note"] in (sds.REF_LABEL, "Not set", "ATP default") for p in sc.params)
+        assert all(p.as_dict()["note"] in (sds.REF_LABEL, "Not set", "AiAlgoDesk default") for p in sc.params)
     assert dict((p.name, p.value) for p in sds.Z7.params)["swap"] is True        # the swap scanner turns swap levels on
     assert [(n, r) for n, _, r, _ in so.ODDS_TABLE] == [(f.name, getattr(so.OddsSettings(), f.name))
                                                        for f in so.OddsSettings.__dataclass_fields__.values()]

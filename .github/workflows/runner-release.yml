@@ -84,8 +84,8 @@ jobs:
           # then this run attaches its files to that release instead of creating a second one.
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" dist/install.sh dist/install.sh.sha256 --clobber
-            gh release edit "$GITHUB_REF_NAME" --title "ATP runner ${GITHUB_REF_NAME#runner-}" --notes "$notes"
+            gh release edit "$GITHUB_REF_NAME" --title "AiAlgoDesk runner ${GITHUB_REF_NAME#runner-}" --notes "$notes"
           else
             gh release create "$GITHUB_REF_NAME" dist/install.sh dist/install.sh.sha256 \
-              --title "ATP runner ${GITHUB_REF_NAME#runner-}" --notes "$notes"
+              --title "AiAlgoDesk runner ${GITHUB_REF_NAME#runner-}" --notes "$notes"
           fi

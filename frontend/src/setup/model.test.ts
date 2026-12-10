@@ -108,12 +108,12 @@ describe("UI2-7 risk limits (TT-12: nothing filled in for him)", () => {
     expect(riskErrors({ capital: "1,00,000", riskPerTradePct: "", dailyLossPct: "", maxTradesPerDay: "", minRr: "" })).toEqual({});
     const bad = riskErrors({ capital: "0", riskPerTradePct: "101", dailyLossPct: "x", maxTradesPerDay: "2.5", minRr: "-1" });
     expect(bad.capital).toBe("Starting capital must be more than ₹0.");
-    // M68 PR-7 (TS1-068): no ATP floor or ceiling - any amount above 0
+    // M68 PR-7 (TS1-068): no AiAlgoDesk floor or ceiling - any amount above 0
     expect(riskErrors({ ...ok, capital: "5000" }).capital).toBeUndefined();
     expect(riskErrors({ ...ok, capital: "5,00,00,00,000" }).capital).toBeUndefined();
     expect(riskErrors({ ...ok, capital: "" }, { capital: false })).toEqual({});                // no field, nothing to check
     expect(riskErrors({ ...ok, capital: "" }).capital).toBeUndefined();               // M68 PR-7: Not set, nothing is sent
-    expect(bad.riskPerTradePct).toBe("Risk per trade must be more than 0 and at most 100.");   // M68 PR-5: no ATP cap (was 5)
+    expect(bad.riskPerTradePct).toBe("Risk per trade must be more than 0 and at most 100.");   // M68 PR-5: no AiAlgoDesk cap (was 5)
     expect(riskErrors({ ...ok, riskPerTradePct: "9", minRr: "11" })).toEqual({});
     expect(bad.dailyLossPct).toBe("Enter a number for daily loss limit.");
     expect(bad.maxTradesPerDay).toBe("Enter a whole number for trades a day.");

@@ -4,7 +4,7 @@ import type { ShellKey } from "./navModel";
 /**
  * Colour v2 (owner, 23 Oct: "group icons tinted per group, muted"): the colour of a navigation icon while it is not
  * the page on screen - one muted colour per group, so the sidebar, the bottom bar and the More sheet read as groups at
- * a glance. Broker is ATP blue, AI Copilot the AI violet (AI only), Markets the info sky, Trading teal, Insights a muted
+ * a glance. Broker is AiAlgoDesk blue, AI Copilot the AI violet (AI only), Markets the info sky, Trading teal, Insights a muted
  * magenta, Account and the rest neutral. The page on screen stays brand (the bottom bar adds its coloured pill).
  * Every colour is 3 : 1 on the sidebar, the bottom bar and the sheet's tiles (tokens.test.ts, "Colour v2 tokens").
  */

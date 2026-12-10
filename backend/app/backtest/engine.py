@@ -50,7 +50,7 @@ def run_backtest(
 
     `cutoffs` (M68 PR-3, TS1-027, D1): the user's own (new entries from, new entries until, square-off time) - the values
     the live worker reads for him (app/execution/exit_settings.py, BacktestRunner passes them). Each None = Not set: no
-    ATP entry cut-off and no ATP square-off (parity: live does the same).
+    AiAlgoDesk entry cut-off and no AiAlgoDesk square-off (parity: live does the same).
 
     `charges` (M68 PR-7, TS1-069): the trader's own paper charges - brokerage per order and slippage per side - so a
     backtest pays what his paper fills pay (parity); None = statutory charges only (no brokerage, no slippage).
@@ -83,7 +83,7 @@ def run_backtest(
     margin_calls = 0
     # DEF-0 / M68 PR-7 (TS1-066): a backtest's starting equity is the trader's own capital (the caller passes his capital,
     # else his paper account's - app/paper/paper_settings.py capital_of); none set: the run starts from 0 and every figure
-    # measured as a share of the capital is left out - never a capital ATP chose.
+    # measured as a share of the capital is left out - never a capital AiAlgoDesk chose.
     capital = float(risk_config.capital or 0.0)
     # M68 PR-2 (M68Q-PR2-1): a test on past prices places nothing; with no size of the trader's own it still tests one lot
     risk_manager = RiskManager(risk_config, one_lot_if_unsized=True)

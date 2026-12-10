@@ -73,7 +73,7 @@ class Tool:
     cost_units: int = 1
     timeout_seconds: float = 10.0
     flag: Optional[str] = None              # N3 S9: offered and run only while this operator flag is on for the organisation
-    # CP6-2: False for a tool only ATP's own rules call (the Copilot chat's jobs), never offered to the agent's model - e.g.
+    # CP6-2: False for a tool only AiAlgoDesk's own rules call (the Copilot chat's jobs), never offered to the agent's model - e.g.
     # the draft test, whose every value must be the trader's own words, never a model's guess.
     agent: bool = True
     # M72 PR-5: offered and run only while this returns True (e.g. the private engine is installed); None = always

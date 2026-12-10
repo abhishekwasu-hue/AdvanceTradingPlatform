@@ -15,7 +15,7 @@
  * rules on reflected prices) or why it has none.
  *
  * M94 PR-2: with the intraday pack (flag `intraday_pack`), an "Intraday" chip shows only the pack's scanners (every count
- * and the matrix follow it); each of their cards carries its settings (a reference value, the ATP default or Not set) and
+ * and the matrix follow it); each of their cards carries its settings (a reference value, the AiAlgoDesk default or Not set) and
  * the pack's footer. While the flag is off the server sends no such screen and the chip is not drawn.
  */
 import { Search } from "lucide-react";
@@ -222,7 +222,7 @@ function ScreenCard({ taxonomy, screen, canOpen, onOpen, onTry, legend, onAbout,
   );
 }
 
-/** M94: an intraday scanner's settings, folded: each one's value (a reference value, the ATP default or Not set). */
+/** M94: an intraday scanner's settings, folded: each one's value (a reference value, the AiAlgoDesk default or Not set). */
 function ScannerSettings({ scanner }: { scanner: IntradayScanner }) {
   const unset = unsetText(scanner);
   return (

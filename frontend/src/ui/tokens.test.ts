@@ -216,7 +216,7 @@ describe("Part 3 colour tokens", () => {
       ["border", "border-subtle", "glass", "range-track", "surface", "surface-1", "surface-2", "surface-3", "surface-inset"]);
     expect(v2Dark.surface).not.toEqual(dark.surface);              // a real change for the v2 shell ...
     expect(v2Dark["chart-bg"]).toEqual(dark["chart-bg"]);          // ... but the chart waits for the comparison (CC-3)
-    expect(v2Dark.brand).toEqual(dark.brand);                      // the brand accent stays ATP blue
+    expect(v2Dark.brand).toEqual(dark.brand);                      // the brand accent stays AiAlgoDesk blue
     expect(css).not.toMatch(/:root\[data-shell="v2"\]\[data-theme="light"\]/);
   });
 
@@ -231,7 +231,7 @@ describe("Part 3 colour tokens", () => {
     }
     for (const [name, value] of Object.entries(oldDark)) expect(dark[name], name).toEqual(value);
     for (const [name, value] of Object.entries(oldLight)) expect(light[name], name).toEqual(value);
-    // The brand accent stays ATP blue; PAPER gets no hue of its own (CC-2), and armed keeps its meaning.
+    // The brand accent stays AiAlgoDesk blue; PAPER gets no hue of its own (CC-2), and armed keeps its meaning.
     expect(dark.brand).toEqual([59, 130, 246]);
     expect(light.brand).toEqual([37, 99, 235]);
     expect(css).not.toMatch(/--paper\b/);

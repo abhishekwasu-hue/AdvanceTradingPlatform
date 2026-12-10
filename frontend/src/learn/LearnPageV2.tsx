@@ -20,7 +20,7 @@ const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:rin
 /**
  * Readiness C13 at `/learn`, v2 shell only, behind `learn` (the shell shows "Coming soon" while it is off; the server
  * answers 404). Short lessons in plain English - reading price structure, risk and the trader's own settings, practising
- * on paper, how ATP works - and the glossary. Video links appear only once the operator adds them (Admin › Users &
+ * on paper, how AiAlgoDesk works - and the glossary. Video links appear only once the operator adds them (Admin › Users &
  * business › Learn videos). Education only: no security names, no prices, no trade calls, no performance claims (the
  * backend content guard runs over every lesson line). Nothing here places an order.
  */

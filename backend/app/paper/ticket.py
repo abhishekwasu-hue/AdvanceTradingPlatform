@@ -54,7 +54,7 @@ logger = logging.getLogger(__name__)
 PriceLookup = Callable[..., Awaitable[float]]
 
 # M76-4: the labels plans stored before M76 carry (read only - a stored plan keeps its words). A new plan's setup is his
-# own text; ATP offers no list of its own and refuses none.
+# own text; AiAlgoDesk offers no list of its own and refuses none.
 SETUPS: Dict[str, str] = {
     "PULLBACK_AT_LEVEL": "Pullback at a level", "SR_FLIP": "Support/resistance flip", "BREAKOUT_RETEST": "Breakout retest",
     "RANGE_EDGE": "Range edge", "OI_IV": "OI / IV based", "OTHER": "Other",
@@ -89,7 +89,7 @@ class Plan:
     override: bool = False
     override_reason: Optional[str] = None
     # M68 PR-1 (TS1-008): INTRADAY or SWING - the plan's own, else his Trade settings; Not set: the plan is refused with
-    # "Needs your setting: Holding" (ATP does not choose).
+    # "Needs your setting: Holding" (AiAlgoDesk does not choose).
     holding: str | None = None
 
 
@@ -195,7 +195,7 @@ async def assess(session: AsyncSession, user: User, plan: Plan, now: Optional[da
     if plan.time_stop and (not TIME_STOP.match(plan.time_stop) or not SESSION_OPEN < plan.time_stop <= SESSION_CLOSE):
         errors.append(f"Time stop must be a time between {SESSION_OPEN} and {SESSION_CLOSE} IST (HH:MM)")
     elif plan.time_stop:
-        earliest = to_ist(asked_at or wall_clock()).strftime("%H:%M")       # M68 PR-3 (TS1-033): later than now; no ATP lead
+        earliest = to_ist(asked_at or wall_clock()).strftime("%H:%M")       # M68 PR-3 (TS1-033): later than now; no AiAlgoDesk lead
         if plan.time_stop <= earliest:
             errors.append(f"Time stop {plan.time_stop} IST is already past (it must be later than now, {earliest} IST): the position "
                           "would close at once")

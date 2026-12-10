@@ -6,7 +6,7 @@ import { expectPhoneLayout } from "./phoneLayout";
 
 /**
  * AN-1 (owner 5 Nov, "Default yes, but 1. Give Both options as it is"): Analyze a chart from a symbol picked by search
- * (no picture: ATP draws its own chart; both modes stay), and "Analyze this chart" in the shell's Ask AI on Charts.
+ * (no picture: AiAlgoDesk draws its own chart; both modes stay), and "Analyze this chart" in the shell's Ask AI on Charts.
  * Mocked API only. AN1_SHOTS=<dir> writes the proof shots (no baselines).
  */
 const SHOTS = process.env.AN1_SHOTS;
@@ -62,7 +62,7 @@ test.describe("AN-1 pick a symbol, 390 x 844", () => {
     await open(page, "/chart-analyze?symbol=NIFTY%2050&tf=15m", posts);
     const pick = page.getByTestId("atp-pick");
     await expect(pick).toBeVisible();
-    await expect(page.getByTestId("atp-pick-note")).toContainText("ATP draws its own chart of NIFTY 50");
+    await expect(page.getByTestId("atp-pick-note")).toContainText("AiAlgoDesk draws its own chart of NIFTY 50");
     await expect(page.getByTestId("mode-picker")).toBeVisible();                 // both modes stay
     await expectPhoneLayout(page);
     if (SHOTS) {
@@ -79,7 +79,7 @@ test.describe("AN-1 pick a symbol, 390 x 844", () => {
   });
 });
 
-test.describe("ADV-3 AI study on ATP's reading, 390 x 844", () => {
+test.describe("ADV-3 AI study on AiAlgoDesk's reading, 390 x 844", () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: SHOTS ? 2 : 1 });
 
   test("Advanced analysis shows the AI's whole study: state, setup, evidence, scenarios, what to watch", async ({ page }) => {

@@ -490,7 +490,7 @@ class JournalEntryRecord(Base):
 
 
 class JournalManualTradeRecord(Base):
-    """M62 JN-2: a trade the trader did OUTSIDE ATP, written into his journal by hand. Journal data only: it is not a
+    """M62 JN-2: a trade the trader did OUTSIDE AiAlgoDesk, written into his journal by hand. Journal data only: it is not a
     trade row, so no order, position, broker call, risk counter, P&L book or monitor ever reads it. Every number on it is
     the trader's own (what he typed); nothing is filled in for him. Personal, like the journal entry."""
 
@@ -529,8 +529,8 @@ class JournalManualTradeRecord(Base):
 
 class JournalBrokerFillRecord(Base):
     """P2-8 J1-1: one fill read from the trader's own broker trade book by the journal sync (read-only; no order call).
-    `status` MATCHED = the fill of an order ATP placed for him (`trade_id`; that trade already has its journal entry);
-    ENTRY = written into an outside-ATP journal entry (`manual_trade_id`). The unique key makes every re-run skip a fill
+    `status` MATCHED = the fill of an order AiAlgoDesk placed for him (`trade_id`; that trade already has its journal entry);
+    ENTRY = written into an outside-AiAlgoDesk journal entry (`manual_trade_id`). The unique key makes every re-run skip a fill
     it has seen, so nothing is journalled twice; a removed entry keeps its fills (they do not come back). Personal."""
 
     __tablename__ = "journal_broker_fills"
@@ -554,7 +554,7 @@ class JournalBrokerFillRecord(Base):
 
 
 class JournalSnapshotRecord(Base):
-    """P2-8 J1-2: the stored chart picture of one ATP trade at its entry or exit (server-drawn from the bars that end
+    """P2-8 J1-2: the stored chart picture of one AiAlgoDesk trade at its entry or exit (server-drawn from the bars that end
     at that instant, with the entry / exit / stop marks). The file sits in the private store; the row holds its path.
     Personal; erased with the account."""
 
@@ -573,7 +573,7 @@ class JournalSnapshotRecord(Base):
 
 
 class JournalCheckinRecord(Base):
-    """P2-8 J2: the trader's own 20-second check-in on one journal entry (an ATP trade or an outside-ATP one). Every
+    """P2-8 J2: the trader's own 20-second check-in on one journal entry (an AiAlgoDesk trade or an outside-AiAlgoDesk one). Every
     field is optional and only what he typed or tapped: nothing is inferred, scored or filled in for him, and no
     detector ever writes here (his "plan followed" answer sits beside the auto tags, never replaced by them).
     PRIVATE: read only by its owner's own routes; never logged, never on an admin page, never in an analytics export;
@@ -637,7 +637,7 @@ class JournalProofRecord(Base):
 
 class JournalPlanRecord(Base):
     """P2-8 J5: his own if-then plan ("If <if_text>, then <then_text>", optionally reminded after a stop hit / a loss) or
-    process goal (a process measure, his target share, a week or a month). His own text; ATP never writes a plan for him
+    process goal (a process measure, his target share, a week or a month). His own text; AiAlgoDesk never writes a plan for him
     and never blocks anything because of one. Personal."""
 
     __tablename__ = "journal_plans"
@@ -658,7 +658,7 @@ class JournalPlanRecord(Base):
 
 
 class JournalImportRecord(Base):
-    """M88: one file of outside-ATP trades the trader imported into his journal (a broker tradebook or his own sheet).
+    """M88: one file of outside-AiAlgoDesk trades the trader imported into his journal (a broker tradebook or his own sheet).
     It holds only the file's name, its SHA-256 (the same file is not imported twice), the layout it was read as and the
     counts; the trades themselves are ordinary manual entries (`journal_manual_trades.import_id`). Personal."""
 
@@ -678,7 +678,7 @@ class JournalImportRecord(Base):
 
 
 class JournalAttachmentRecord(Base):
-    """M62 JN-2: one image the trader attached to a journal entry (an ATP trade or a manual one). The file lives in the
+    """M62 JN-2: one image the trader attached to a journal entry (an AiAlgoDesk trade or a manual one). The file lives in the
     private store (`app/chart_analyze/storage.py`: `<root>/<tenant id>/<random>.png`, re-encoded, no metadata); the row
     holds only its server-made path. Personal: only its owner reads or deletes it."""
 
@@ -1256,7 +1256,7 @@ class RiskSettingsRecord(Base):
     # D3): NULL = Not set = allowed; an organisation's saved "deny" is kept.
     opposite_positions: Mapped[str | None] = mapped_column(String(8), nullable=True)
     # M94 R3 (app/risk_engine/giveback.py): the profit give-back stop - his own % of today's peak profit (NULL = not set)
-    # and today's peak itself: the highest closed + open P&L ATP saw on `day_peak_on` (the Indian trading day it belongs
+    # and today's peak itself: the highest closed + open P&L AiAlgoDesk saw on `day_peak_on` (the Indian trading day it belongs
     # to; another day reads as no peak), and when that day's give-back was reached (new entries stay refused for the rest
     # of it). Written by the worker cycle only (an entry check reads it); never read by an exit.
     giveback_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
@@ -1908,9 +1908,9 @@ class EmailVerificationRecord(Base):
 
 
 class UserIdentityRecord(Base):
-    """M73 SL-2: a sign-in provider account linked to an ATP account (alembic c4e8a2f6b913). `provider` is the registry
+    """M73 SL-2: a sign-in provider account linked to an AiAlgoDesk account (alembic c4e8a2f6b913). `provider` is the registry
     id ("google", "facebook"; M74 "broker:<name>"), `subject` the provider's stable account id. One provider account
-    belongs to one ATP account, and an ATP account links each provider once. No provider token is stored."""
+    belongs to one AiAlgoDesk account, and an AiAlgoDesk account links each provider once. No provider token is stored."""
 
     __tablename__ = "user_identities"
     __table_args__ = (
@@ -2229,8 +2229,8 @@ class FinancialPeriodVersionRecord(Base):
     say what was known on a past day; this table can.
 
     `known_from` is when the figures became public, as `app.fundamentals.pit.known_from` sets it: a period's FIRST
-    version from the day after its cited publication date (09:15 IST the next day), else from when ATP ingested it; a
-    later version (a restatement or a correction) only from when ATP ingested it - so a restated figure never reaches
+    version from the day after its cited publication date (09:15 IST the next day), else from when AiAlgoDesk ingested it; a
+    later version (a restatement or a correction) only from when AiAlgoDesk ingested it - so a restated figure never reaches
     back to a day it was not known. Scoped like `financial_periods` (app/fundamentals/visibility.py): `tenant_id` NULL =
     the shared chain (provider-ingested), set = the chain of the organisation that entered the figures, read by it only.
     Each (period, tenant) has its own version chain; the shared chain's key is a partial unique index (NULLs differ)."""
@@ -2686,7 +2686,7 @@ class ThesisRecord(Base):
     agreement: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)      # share of factors agreeing
     shadow_multiplier: Mapped[float] = mapped_column(Float, nullable=False, default=1.0)
     last_price: Mapped[float | None] = mapped_column(Float, nullable=True)
-    lang: Mapped[str] = mapped_column(String(5), nullable=False, default="en")         # ATP is English only
+    lang: Mapped[str] = mapped_column(String(5), nullable=False, default="en")         # AiAlgoDesk is English only
     narrative_source: Mapped[str] = mapped_column(String(10), nullable=False, default="rules")   # rules | model
     thesis_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
     created_at: Mapped[datetime] = mapped_column(_TZ_DATETIME, default=_utcnow, nullable=False)
@@ -3032,7 +3032,7 @@ class PaperAccountRecord(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     tenant_id: Mapped[int] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True)
-    # M68 PR-7 (TS1-064): the user's own starting capital; NULL = Not set (a new account no longer starts from a value ATP
+    # M68 PR-7 (TS1-064): the user's own starting capital; NULL = Not set (a new account no longer starts from a value AiAlgoDesk
     # chose - the first paper order asks for it). `capital_saved`: he chose this value himself (the TS-6 saved marker); an
     # account made by an earlier release keeps its stored capital with the marker off, so its balances stay as they were.
     starting_capital: Mapped[float | None] = mapped_column(Money, nullable=True)
@@ -3409,7 +3409,7 @@ class BreakoutFitnessRunRecord(Base):
 
 
 class MarketZoneRecord(Base):
-    """Z7a-2: one zone of a stored snapshot - its bounds, role by price, ATP lifecycle state (fresh / tested / flipped /
+    """Z7a-2: one zone of a stored snapshot - its bounds, role by price, AiAlgoDesk lifecycle state (fresh / tested / flipped /
     invalidated) and counters, and the tracker the next run continues from (JSON)."""
 
     __tablename__ = "market_zones"
@@ -4281,7 +4281,7 @@ class CopilotStudyRecord(Base):
 
 class SharedDailyReportRecord(Base):
     """M88-R (owner order M88, research R39): the shared daily market report - ONE per trading day (`trade_date`, the
-    bhavcopy day it reads), built from end-of-day data only (the licensed NSE daily files and ATP's own EOD reading) with
+    bhavcopy day it reads), built from end-of-day data only (the licensed NSE daily files and AiAlgoDesk's own EOD reading) with
     ONE AI request on the admin's own key, stored and read by every user without a per-user AI call. Descriptive only:
     `content_json` is stored only when the output passed the recommendation-word check; a run that failed keeps
     `content_json` NULL and the plain reason in `error` for the admin. Platform-wide (no tenant): the same EOD files are
@@ -4384,16 +4384,16 @@ class TriggerPlanRecord(Base):
     updated_at: Mapped[datetime] = mapped_column(_TZ_DATETIME, nullable=False, default=_utcnow)
 
 
-# --- Runner S3 (docs/design/USER_RUNNER.md section 4; flag `user_runner`, OFF): the ATP side of the user's own runner ---
-# ATP keeps a registry of each user's paired runner devices, what each device last reported in its signed heartbeat, and
+# --- Runner S3 (docs/design/USER_RUNNER.md section 4; flag `user_runner`, OFF): the AiAlgoDesk side of the user's own runner ---
+# AiAlgoDesk keeps a registry of each user's paired runner devices, what each device last reported in its signed heartbeat, and
 # read-only copies of the orders, positions and audit rows the runner chose to upload. No table here holds a broker key,
 # secret, access token or TOTP secret (those stay on the runner, design section 5; tests/test_runner_s3_pairing.py checks
-# every column name). The kill switch is the user's: `kill_switch_on` is only what the device reports - ATP never sets it.
+# every column name). The kill switch is the user's: `kill_switch_on` is only what the device reports - AiAlgoDesk never sets it.
 
 
 class RunnerDeviceRecord(Base):
     """One paired runner of one user. `device_uid` (random, 32 hex) names the device in its signed requests; `public_key`
-    is its Ed25519 public key (64 hex), the only key ATP holds - the private key never leaves the device. `status`:
+    is its Ed25519 public key (64 hex), the only key AiAlgoDesk holds - the private key never leaves the device. `status`:
     PAIRED (no heartbeat yet), ONLINE, OFFLINE (no heartbeat within the user's own `offline_after_minutes`, prefs
     namespace `runner`), REVOKED (by the user; its signed requests are refused from then on). `last_signed_ms` is the
     timestamp of the newest accepted signed request: a request must be newer (replay refused)."""
@@ -4411,7 +4411,7 @@ class RunnerDeviceRecord(Base):
     paired_at: Mapped[datetime] = mapped_column(_TZ_DATETIME, nullable=False, default=_utcnow)
     last_heartbeat_at: Mapped[datetime | None] = mapped_column(_TZ_DATETIME, nullable=True)
     revoked_at: Mapped[datetime | None] = mapped_column(_TZ_DATETIME, nullable=True)
-    # What the device last reported (never set by ATP).
+    # What the device last reported (never set by AiAlgoDesk).
     run_state: Mapped[str | None] = mapped_column(String(10), nullable=True)
     kill_switch_on: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     open_positions: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -4521,7 +4521,7 @@ class RunnerMirrorAuditRecord(Base):
 
 class RunnerCommandRecord(Base):
     """Runner S4 (docs/design/USER_RUNNER.md section 4, rule R-1): a command for ONE user's own runner, created only by
-    that user's own action on his own device in ATP (today: his kill switch ON / OFF). ATP signs the payload with its
+    that user's own action on his own device in AiAlgoDesk (today: his kill switch ON / OFF). AiAlgoDesk signs the payload with its
     command key; the runner applies it only when the signature, the device, the user and the origin check out, and acks it
     in its next heartbeat. No admin, platform or worker path creates one. It stops new entries only; exits always run."""
 

@@ -174,7 +174,7 @@ def test_the_api_starts_unset_keeps_an_own_value_and_reads_an_old_row_as_unset()
     assert _live(_tenant_cfg(me["tenant_id"])) == [True] * len(ATTEMPTS)
     assert client.put("/api/risk-settings", headers=me["headers"], json={**body, "min_risk_reward": 0}).json()["min_risk_reward"] == 0.0
     assert client.put("/api/risk-settings", headers=me["headers"], json={**body, "min_risk_reward": -1}).status_code == 400
-    # M68 PR-5 (TS1-050): no ATP top on his own minimum (was 10)
+    # M68 PR-5 (TS1-050): no AiAlgoDesk top on his own minimum (was 10)
     assert client.put("/api/risk-settings", headers=me["headers"], json={**body, "min_risk_reward": 11}).json()["min_risk_reward"] == 11
 
 

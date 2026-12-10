@@ -72,7 +72,7 @@ def _with_gaps(data: Dict[str, Any], gaps: List[str]) -> Dict[str, Any]:
 
 
 async def _backtest_frame(ctx: ToolContext, symbol: str, exchange: str, timeframe: str, days: int) -> Tuple[pd.DataFrame, str, Dict[str, Any]]:
-    """Owner order 23 Oct: a backtest's bars - the broker session when usable, else ATP's stored Daily history (flag
+    """Owner order 23 Oct: a backtest's bars - the broker session when usable, else AiAlgoDesk's stored Daily history (flag
     `backtest_stored_history`), else a plain 409 (app/backtest/bar_source.py). With a broker session: `_frame` exactly."""
     from app.backtest import bar_source
     bars = await bar_source.resolve(ctx.session, ctx.tenant_id, symbol, exchange, timeframe, lookback_days=days, user=ctx.user,
@@ -286,7 +286,7 @@ async def run_backtest(ctx: ToolContext, args: _BacktestArgs) -> ToolResult:
         return _failed("backtest", exc)
     from app.paper import paper_settings
     # DEF-0 / M68 PR-7 (TS1-066): the organisation's capital, else his own paper capital (Not set: none - never a value
-    # ATP chose), and his paper charges (Not set: statutory charges only)
+    # AiAlgoDesk chose), and his paper charges (Not set: statutory charges only)
     # M72 PR-4 (F12): the organisation's saved limits with the capital they name, else his own PAPER account balance
     # (`user_risk_config`, the rule every order path uses); PR-7 then keeps his own capital first and adds his charges
     risk, charges = await paper_settings.backtest_inputs(ctx.session, ctx.user, await user_risk_config(ctx.session, ctx.user))
@@ -314,7 +314,7 @@ class _DraftBacktestArgs(BaseModel):
 
 
 async def backtest_draft(ctx: ToolContext, args: _DraftBacktestArgs) -> ToolResult:
-    """CP6-2: the Copilot's draft paper strategy (never saved) on server candles through ATP's backtest engine - the whole
+    """CP6-2: the Copilot's draft paper strategy (never saved) on server candles through AiAlgoDesk's backtest engine - the whole
     window, its earlier and later parts, the walk-forward windows, costs, drawdown and the sample size. Called only by the
     Copilot chat's rules with a complete draft built from the trader's own words (never offered to the agent's model)."""
     from pydantic import ValidationError

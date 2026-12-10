@@ -104,7 +104,7 @@ def test_a_ticket_miss_explains_the_refresh():
                 await fno_ticket.find_contract(session, "NIFTY", date(2031, 1, 2), 12345.0, "CE")
         run(go())
     message = str(err.value)
-    assert "not in ATP's contract list yet" in message and "being refreshed now" in message
+    assert "not in AiAlgoDesk's contract list yet" in message and "being refreshed now" in message
     assert "try again later" not in message.lower()
 
 

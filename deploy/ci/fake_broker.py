@@ -526,7 +526,7 @@ def ensure_tls(directory: str) -> Tuple[str, str]:
     real_now = datetime.now(timezone.utc)
     start, end = real_now - timedelta(days=30), real_now + timedelta(days=30)      # covers the fake clock's shift either way
     ca_key = ec.generate_private_key(ec.SECP256R1())
-    ca_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "ATP CI fake broker CA (throwaway)")])
+    ca_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "AiAlgoDesk CI fake broker CA (throwaway)")])
     ca_cert = (x509.CertificateBuilder().subject_name(ca_name).issuer_name(ca_name).public_key(ca_key.public_key())
                .serial_number(x509.random_serial_number()).not_valid_before(start).not_valid_after(end)
                .add_extension(x509.BasicConstraints(ca=True, path_length=0), critical=True)

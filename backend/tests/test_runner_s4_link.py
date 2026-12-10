@@ -1,13 +1,13 @@
-"""Runner S4 (docs/design/USER_RUNNER.md section 4; flag `user_runner`, OFF): the runner <-> ATP link, end to end in one
-process - ATP's real API (TestClient) and the runner's own link client, loop and local SQLite store (its own file):
+"""Runner S4 (docs/design/USER_RUNNER.md section 4; flag `user_runner`, OFF): the runner <-> AiAlgoDesk link, end to end in one
+process - AiAlgoDesk's real API (TestClient) and the runner's own link client, loop and local SQLite store (its own file):
 
 1. pair -> heartbeat -> his saved rules pulled into the runner's store -> fake feed -> PAPER entry on the runner ->
-   mirror upload -> ATP shows the copy; the F&O ban list arrives with the reference data;
+   mirror upload -> AiAlgoDesk shows the copy; the F&O ban list arrives with the reference data;
 2. only HIS rules are synced (not another member's deployment, no signal / evaluation fields, no platform control);
-3. the kill switch: his own ATP button -> a command signed for his device -> the runner applies it (entries only) and
+3. the kill switch: his own AiAlgoDesk button -> a command signed for his device -> the runner applies it (entries only) and
    acks it; another user, a same-organisation member and an admin are refused; a forged / replayed / wrong-device /
    wrong-origin command is refused by the runner;
-4. ATP down: exits still run (the stop closes the position), new entries pause only after his grace setting, and resume
+4. AiAlgoDesk down: exits still run (the stop closes the position), new entries pause only after his grace setting, and resume
    when the link returns;
 5. signatures: strictly newer timestamps, a replayed request and a foreign key are refused; his mirror switch OFF stops
    uploads.
@@ -73,7 +73,7 @@ def _set_flags(**flags):
 def _flags_on(monkeypatch):
     rate_limit.reset()
     _set_flags(ui_v2=True, user_runner=True)
-    monkeypatch.setattr(runtime_mode, "_runner", True)        # this test's runner half (billing off, ban list from ATP)
+    monkeypatch.setattr(runtime_mode, "_runner", True)        # this test's runner half (billing off, ban list from AiAlgoDesk)
     runtime_mode.set_ban_list(None)
     yield
     runtime_mode.set_ban_list(None)
@@ -111,7 +111,7 @@ def _member_of(tenant_id: int, email: str):
 
 
 def _saved_rules(tenant_id: int, user_id: int, *, mode: str = "PAPER") -> int:
-    """His saved strategy + deployment in ATP (as the builder / deploy pages save them)."""
+    """His saved strategy + deployment in AiAlgoDesk (as the builder / deploy pages save them)."""
     async def go():
         async with _session_factory() as session:
             record = CustomStrategyRecord(tenant_id=tenant_id, user_id=user_id, name="runner-s4", config_json=CONFIG.model_dump_json())
@@ -128,7 +128,7 @@ def _saved_rules(tenant_id: int, user_id: int, *, mode: str = "PAPER") -> int:
 
 
 class Store:
-    """The runner's own local SQLite file (not ATP's database)."""
+    """The runner's own local SQLite file (not AiAlgoDesk's database)."""
 
     def __init__(self, path) -> None:
         self.engine = create_async_engine(f"sqlite+aiosqlite:///{path}", poolclass=NullPool)
@@ -144,7 +144,7 @@ class Store:
 
 
 def _set_plan(tenant_id: int, plan: str) -> None:
-    """Route 3 (BIZ-1 B6): the runner is in the Pro plan (`plans.registry.Plan.runner`); ATP's signed state carries it."""
+    """Route 3 (BIZ-1 B6): the runner is in the Pro plan (`plans.registry.Plan.runner`); AiAlgoDesk's signed state carries it."""
     from app.db.models import Tenant
 
     async def go():
@@ -199,7 +199,7 @@ def test_pair_heartbeat_rules_paper_entry_mirror_and_atp_shows_the_copy(tmp_path
     first = _run(runner.run_cycle(now=NOW))
     assert first.errors == [] and first.entries_placed == 1 and first.entries_paused is None
     deps = _run(store.all(StrategyDeploymentRecord))
-    assert [(d.id, d.status, d.mode) for d in deps] == [(dep_id, "ACTIVE", "PAPER")]       # ATP's own id
+    assert [(d.id, d.status, d.mode) for d in deps] == [(dep_id, "ACTIVE", "PAPER")]       # AiAlgoDesk's own id
     assert deps[0].last_error is None and deps[0].last_signal_at is not None              # the runner's own run state
     assert runtime_mode.ban_list() == frozenset({"BANX"})                                  # the reference data arrived
     device = _device(pairing.device_id)
@@ -215,7 +215,7 @@ def test_pair_heartbeat_rules_paper_entry_mirror_and_atp_shows_the_copy(tmp_path
     kinds = {a["action"] for a in mirror["audit"]}
     assert {"entry_intent", "entry_result", "rules_synced"} <= kinds
     assert _device(pairing.device_id).open_positions == 1
-    # The same rows again change nothing on ATP (idempotent): the next mirror sends nothing new for the audit log.
+    # The same rows again change nothing on AiAlgoDesk (idempotent): the next mirror sends nothing new for the audit log.
     before = len(mirror["audit"])
     _run(runner.run_cycle(now=NOW + timedelta(seconds=122)))
     again = client.get(f"/api/runner/devices/{pairing.device_id}/mirror", headers=headers).json()
@@ -235,7 +235,7 @@ def test_only_his_own_rules_are_synced_never_signals_or_platform_controls(tmp_pa
     for dep in snap["deployments"]:
         assert not set(dep) & {"last_signal_at", "last_error", "last_evaluated_at", "consecutive_failures", "created_by"}
     assert "kill" not in json.dumps(snap).lower() and "maintenance" not in json.dumps(snap).lower()
-    # a deployment he stops in ATP is STOPPED on the runner at the next sync (never deleted)
+    # a deployment he stops in AiAlgoDesk is STOPPED on the runner at the next sync (never deleted)
     _run(runner.run_cycle(now=NOW))
 
     async def stop():
@@ -317,7 +317,7 @@ def test_the_runner_refuses_any_command_that_is_not_his_own_signed_one(tmp_path)
     assert not settings.killed()
 
 
-# --- 3. ATP down: exits run, entries pause after the grace -------------------------------------------------------------
+# --- 3. AiAlgoDesk down: exits run, entries pause after the grace -------------------------------------------------------------
 
 def test_atp_down_exits_still_run_entries_pause_after_grace_and_resume(tmp_path):
     headers, me, settings, store, pairing, runner, feed = _runner(tmp_path, "rs4-down@example.com")
@@ -326,15 +326,15 @@ def test_atp_down_exits_still_run_entries_pause_after_grace_and_resume(tmp_path)
     trade = _run(store.all(TradeRecord))[0]
 
     def down(request):
-        raise httpx.ConnectError("ATP unreachable", request=request)
+        raise httpx.ConnectError("AiAlgoDesk unreachable", request=request)
     runner.link.client.http = httpx.Client(base_url="http://testserver", transport=httpx.MockTransport(down))
     within = runner.link.entries_paused(NOW + timedelta(minutes=settings.link_grace_minutes))
     assert within is None                                                              # inside his grace: no pause
     feed.set_price(SYMBOL, float(trade.stop_loss) - 1.0)
     later = NOW + timedelta(minutes=settings.link_grace_minutes, seconds=61)
     out = _run(runner.run_cycle(now=later))
-    assert out.errors == [] and out.exits_closed == 1                                  # the stop closed it without ATP
-    assert out.entries_paused and "ATP has not answered" in out.entries_paused and "exits continue" in out.entries_paused
+    assert out.errors == [] and out.exits_closed == 1                                  # the stop closed it without AiAlgoDesk
+    assert out.entries_paused and "AiAlgoDesk has not answered" in out.entries_paused and "exits continue" in out.entries_paused
     assert [t.exit_reason for t in _run(store.all(TradeRecord))] == ["Stop Loss"]
     log = settings.link_log_path.read_text()
     assert "new entries pause" in log

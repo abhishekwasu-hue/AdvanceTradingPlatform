@@ -3,7 +3,7 @@
 * AI explanation card (section 5): the card his Copilot chart workspace already read for this chart (M75 W-4,
   app/chart_analyze/workspace.py) - his own latest finished workspace item for the symbol and a studied timeframe, made
   at or before the study time, through the workspace's own `card_of` (grounded: a line with a number that is not in
-  ATP's reading stays withheld). Saving a study never starts a model call. "How I worked this out": the reading's
+  AiAlgoDesk's reading stays withheld). Saving a study never starts a model call. "How I worked this out": the reading's
   as-of time, when the card was made, and the card's own notes.
 * Option context (section 6): the Option chain page's own read (`GET /api/option-chain/{underlying}/live`, his broker
   session, its entitlement and budget) for the default expiry - expiry, days to expiry, spot, ATM, PCR, max pain, ATM IV,

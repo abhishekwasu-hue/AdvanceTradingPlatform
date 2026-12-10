@@ -74,7 +74,7 @@ def test_golden_pcr_matrix_levels_and_gates(golden):
     for case in golden["gate"]:
         direction, label = case["in"]
         assert oi.check_oi_diff_entry_gate(direction, OISignal.parse(label)) == case["diff_gate"], case
-        if label is not None:                                                  # missing data: ATP fails closed (see below)
+        if label is not None:                                                  # missing data: AiAlgoDesk fails closed (see below)
             assert oi.check_oi_confirmation(direction, OISignal.parse(label), "A")[0] == case["confirm_a"], case
 
 
@@ -90,7 +90,7 @@ def test_golden_swing_gate_rollover_and_max_pain(golden):
         want = case["out"]
         assert (got.rollover_pct, got.cost_of_carry, got.bias.value, got.near_expiry_total_oi, got.next_expiry_total_oi) == (
             want["rollover_pct"], want["cost_of_carry"], want["bias"], want["near_expiry_total_oi"], want["next_expiry_total_oi"]), case
-    for case in golden["max_pain"]:                                            # ATP's existing max pain, Trade's answers
+    for case in golden["max_pain"]:                                            # AiAlgoDesk's existing max pain, Trade's answers
         assert oi.max_pain(_chain(case["chain"]).rows) == case["out"]
 
 

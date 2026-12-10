@@ -1,4 +1,4 @@
-"""H-C1 c: the server-side advice/guarantee filter. ATP answers in English: AI text with Devanagari is withheld outright,
+"""H-C1 c: the server-side advice/guarantee filter. AiAlgoDesk answers in English: AI text with Devanagari is withheld outright,
 and the word lists are English only (the owner's ruling removed the Marathi / Hindi lists). Devanagari test text is
 written with \\u escapes (no Devanagari in the source - scripts/check_english_only.py)."""
 import asyncio
@@ -96,7 +96,7 @@ class _Provider:
 
 
 def test_copilot_retries_once_then_keeps_the_rule_text():
-    # app.ai.wording (ATP review 11) runs first and already refuses guarantee / recommend / sure-shot; these inputs
+    # app.ai.wording (AiAlgoDesk review 11) runs first and already refuses guarantee / recommend / sure-shot; these inputs
     # use phrases only the H-C1 filter carries, so they reach it
     facts = ["NIFTY 50 last 25200", "trend up"]
     retry = _Provider(["You should buy now near 25200.", "NIFTY 50 is at 25200 and the trend is up."])

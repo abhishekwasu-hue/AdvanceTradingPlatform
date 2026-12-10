@@ -6,9 +6,9 @@ ONE call on the user's own key returns one JSON object:
 * R2 `scenarios`: a primary and an alternate, each with the swing (S1..Sn on the chart) beyond which it is cancelled;
 * R3 `plan`: a verdict (ok / caution / bad) with a short note on each of HIS levels (entry, his stop, his target) and the
   plan in words: which scenario it belongs to and what must happen first.
-Guards (T4): a cancel level is a swing the chart shows (S-id -> its price, from ATP's own bars), never a number the model
+Guards (T4): a cancel level is a swing the chart shows (S-id -> its price, from AiAlgoDesk's own bars), never a number the model
 writes; digits are dropped from every note; a note that instructs (approve, place, cancel ...) is withheld; the
-numbers in the report are ATP's (his bot's levels and the swings). The AI never places, blocks or changes an order (ADR-0006).
+numbers in the report are AiAlgoDesk's (his bot's levels and the swings). The AI never places, blocks or changes an order (ADR-0006).
 """
 from __future__ import annotations
 
@@ -73,7 +73,7 @@ def _json(text: str | None) -> dict[str, Any] | None:
 
 def context_text(drawables: dict[str, Any], sw: Sequence[dict[str, Any]], lessons: Sequence[str] = (),
                  examples: Sequence[str] = ()) -> str:
-    """T2: the facts the engine knows, with the chart. Numbers here are ATP's own (his bot's levels, the swings)."""
+    """T2: the facts the engine knows, with the chart. Numbers here are AiAlgoDesk's own (his bot's levels, the swings)."""
     bot = drawables.get("bot") or {}
     lines = [f"Bot: {bot.get('name') or bot.get('strategy_id')} on {bot.get('symbol')} ({bot.get('timeframe')} bars).",
              "Swings on the chart (label, kind, price): " + "; ".join(f"{s['id']} {s['kind']} {s['price']:,.2f}" for s in sw)]
@@ -108,7 +108,7 @@ def _plan_part(raw: Any) -> dict[str, Any]:
 
 
 def parse(text: str | None, sw: Sequence[dict[str, Any]]) -> dict[str, Any] | None:
-    """The answer, cleaned and snapped: cancel swings mapped to ATP's own swing prices (unknown ids dropped)."""
+    """The answer, cleaned and snapped: cancel swings mapped to AiAlgoDesk's own swing prices (unknown ids dropped)."""
     raw = _json(text)
     if raw is None:
         return None
@@ -198,7 +198,7 @@ REVIEW_ENTRY = {"by_method": "✅ by the method", "partly": "⚠️ partly by th
 
 
 def trade_text(drawables: dict[str, Any], sw: Sequence[dict[str, Any]], trade: Any) -> str:
-    """The facts of HIS trade (ATP's own numbers) for the watchman / the review."""
+    """The facts of HIS trade (AiAlgoDesk's own numbers) for the watchman / the review."""
     bot = drawables.get("bot") or {}
     side = "long" if str(getattr(trade, "direction", "")).upper().endswith("LONG") else "short"
     lines = [f"Bot: {bot.get('name') or bot.get('strategy_id')} on {bot.get('symbol')} ({bot.get('timeframe')} bars).",

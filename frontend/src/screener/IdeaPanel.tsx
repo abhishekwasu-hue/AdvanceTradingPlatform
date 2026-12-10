@@ -1,7 +1,7 @@
 /**
  * Handover 11j "idea -> scan" (flag `screener_copilot`, behind `ui_v2`): the trader writes a scan idea in plain words;
- * ATP reads it part by part into conditions built from the Screener's own functions only and shows, for each part, his
- * words, what the condition checks and what it assumed. Words ATP cannot read yet are listed as "Not supported yet" -
+ * AiAlgoDesk reads it part by part into conditions built from the Screener's own functions only and shows, for each part, his
+ * words, what the condition checks and what it assumed. Words AiAlgoDesk cannot read yet are listed as "Not supported yet" -
  * nothing is guessed. "Open as blocks" puts the draft into the funnel, where every block stays editable.
  *
  * 11j step 6 "edits by chat": once read, the trader changes the draft in plain words ("drop the volume condition",

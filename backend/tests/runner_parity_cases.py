@@ -49,7 +49,7 @@ def _name(strike: float, right: str, expiry: date) -> str:
 
 
 def contracts() -> list[dict]:
-    """Synthetic index option contracts (ATP's instrument master spelling), two expiries."""
+    """Synthetic index option contracts (AiAlgoDesk's instrument master spelling), two expiries."""
     rows, key = [], 880000
     for expiry in (NEAR, NEXT):
         for strike in range(24000, 25001, 50):

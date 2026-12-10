@@ -46,7 +46,7 @@ LIVE (`entry_refusals` adds the plan / LIVE grant, the SEBI algo id and the brok
   refused there too under the lock), with the ticket's idempotency key and the order record / trail of every order;
 * a LIVE order from the ticket is a Market or a Limit order (owner 24 Nov): a Limit goes to his broker at HIS price and
   only when it can fill now (it fills there or better; unfilled in the router's poll window it is cancelled at the
-  broker, P0.5 / T1); SL / SL-M are not sent, and a waiting LIVE order is not kept in ATP. All said in plain words;
+  broker, P0.5 / T1); SL / SL-M are not sent, and a waiting LIVE order is not kept in AiAlgoDesk. All said in plain words;
 * exits of a LIVE position go through the existing exit paths at the account that holds it (never blocked, ADR-0004).
 """
 from __future__ import annotations
@@ -86,7 +86,7 @@ RIGHTS = ("CE", "PE")
 FUTURE = "FUT"
 ORDER_TYPES = ("MARKET", "LIMIT", "SL", "SL-M")
 PRODUCTS = ("MIS", "NRML")
-# M68 PR-4 (TS1-046): no ATP ceiling on the lots - an order above the exchange's freeze quantity is split (TS1-087).
+# M68 PR-4 (TS1-046): no AiAlgoDesk ceiling on the lots - an order above the exchange's freeze quantity is split (TS1-087).
 MONTHS = ("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
 PRACTICE = "Practice mode (PAPER): no real order is sent and no money moves."
 # M96-Q1 (changed, owner): the LIVE path of the ticket, on the same code path as PAPER. The owner's switches decide.
@@ -96,7 +96,7 @@ LIVE_NO_BROKER = "Sign in to your own broker (Settings > Broker) to place a LIVE
 LIVE_MANY_BROKERS = "More than one of your brokers is signed in: a LIVE order from the ticket needs exactly one signed in."
 LIVE_MARKET_ONLY = "A LIVE order from the ticket is a Market or a Limit order: SL and SL-M are not sent to the broker from here yet."
 LIVE_TYPES = ("MARKET", "LIMIT")
-LIVE_NO_WAIT = "A LIVE order cannot wait for its price in ATP: send it as a Market order, or a Limit the price has reached."
+LIVE_NO_WAIT = "A LIVE order cannot wait for its price in AiAlgoDesk: send it as a Market order, or a Limit the price has reached."
 LIVE_NO_REF = "A LIVE order needs the ticket's reference (refresh the page and try again)."
 # TM-1: the ticket's PAPER order fills through the PaperExecutionAdapter (a BrokerInterface), the first path moved onto it;
 # parity with the direct PaperBroker fill is tests/test_tm1_paper_adapter.py.
@@ -174,7 +174,7 @@ class ContractNotFound(LookupError):
 
 
 async def find_contract(session: AsyncSession, underlying: str, expiry: date, strike: Optional[float], right: str) -> Contract:
-    """The contract from the instrument master: Upstox's master first (ATP's own data connection), else any broker's."""
+    """The contract from the instrument master: Upstox's master first (AiAlgoDesk's own data connection), else any broker's."""
     name = master.underlying_of(underlying)
     if right.upper() == FUTURE:
         from app.option_chain.futures_chain import find_future
@@ -209,7 +209,7 @@ async def _missing(label: str) -> str:
     except Exception:  # noqa: BLE001 - the refusal is still honest without the refresh
         logger.exception("On-demand instrument master refresh not started")
         why = "The contract list could not be refreshed just now."
-    return f"{label} is not in ATP's contract list yet. {why}"
+    return f"{label} is not in AiAlgoDesk's contract list yet. {why}"
 
 
 # --- pure parts (tested directly) ---------------------------------------------------------------------------------------
@@ -374,7 +374,7 @@ async def _broker_margin(session: AsyncSession, user: User, contract: Contract, 
     Without it: the Builder's estimate when it has one, else one honest line (never a "-" beside "comes with the order
     ticket")."""
     # Z10-c rule 0: the broker read is HANDED IN (`margin_reader`) by the trader's own ticket routes; a path that runs
-    # without a broker (the AI monitor's approved entry, a trigger plan's approved fire) passes none and shows ATP's
+    # without a broker (the AI monitor's approved entry, a trigger plan's approved fire) passes none and shows AiAlgoDesk's
     # labelled estimate - it never builds a broker session itself.
     read = await reader(session, user, contract, side, units, product) if reader is not None else None
     if read is not None:
@@ -564,9 +564,9 @@ async def assess(session: AsyncSession, user: User, ask: OrderAsk, *, price_look
                 warn("status", f"Waits for your price {rest_level(ask):,.2f} and is placed when the price reaches it "
                                 "(every check runs again then). It lasts until today's close; cancel it any time.")
             elif mode == LIVE and ask.order_type == "LIMIT":
-                # Owner 24 Nov: a LIVE limit goes to the broker only when it can fill now (ATP leaves no working order there).
+                # Owner 24 Nov: a LIVE limit goes to the broker only when it can fill now (AiAlgoDesk leaves no working order there).
                 refusals.append(f"The price ({price:,.2f}) has not reached your limit {float(ask.price or 0):,.2f}. A LIVE limit order "
-                                "is sent only when it can fill now: ATP does not leave a waiting order at your broker.")
+                                "is sent only when it can fill now: AiAlgoDesk does not leave a waiting order at your broker.")
             else:
                 refusals.append(fill_note)
     # The figures below are at the fill price, or at the order's own price while it waits (TM-2).
@@ -861,7 +861,7 @@ ASK_SETTINGS = {"product": "order_defaults.product", "order_type": "order_defaul
 
 
 async def resolve_ask(session: AsyncSession, user: User, ask: OrderAsk) -> list[str]:
-    """M68 PR-1 (TS1-001 / 015): fills each ticket field the user left empty from HIS OWN Trade settings (never an ATP
+    """M68 PR-1 (TS1-001 / 015): fills each ticket field the user left empty from HIS OWN Trade settings (never an AiAlgoDesk
     value) and returns the fields still Not set - the ticket asks for them (ask_errors says "Choose ..." at that field)."""
     mine = await order_defaults.load(session, user)
     ask.product = ask.product or mine.product

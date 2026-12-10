@@ -109,7 +109,7 @@
 #     phase0_paper_only ON); the host runs with ATP_DEPLOYMENT_PHASE=phase0 (default; .env may name another mode only
 #     when the owner ends Phase 0), so a fresh install starts PAPER-only with nothing for the owner to set; `health`
 #     and `install` report the ONE live switch (LIVE-1: live_trading; phase0_paper_only follows it) as a warning while
-#     it is ON - LIVE through ATP then opens for the owner's organisation only (B1) - never as an owner action, since
+#     it is ON - LIVE through AiAlgoDesk then opens for the owner's organisation only (B1) - never as an owner action, since
 #     the switch is the owner's decision (owner 15 Nov); profiles
 #     come only from COMPOSE_PROFILES in .env;
 #   * A3 (review R3): `deploy` refuses a commit whose checks did not pass on main - CI lint, backend,
@@ -921,7 +921,7 @@ check_key_live() {
 }
 
 # Flags as the running release resolves them (scripts/flag_posture.py, read-only). LIVE-1: `live_trading` is the ONE live
-# switch (`phase0_paper_only` follows it; the API refuses to set it on its own) and B1: with it ON, LIVE through ATP opens
+# switch (`phase0_paper_only` follows it; the API refuses to set it on its own) and B1: with it ON, LIVE through AiAlgoDesk opens
 # for the owner's organisation only. The switch is the owner's decision (owner 15 Nov): reported, a warning while it is ON,
 # never an owner action - and a clear line when it is ON but LIVE_OWNER_USER_ID does not resolve to the owner account.
 report_flags() {
@@ -945,13 +945,13 @@ print(int(bool(lt.get("on", True))), int(lt.get("tenants") or 0), int(bool(po.ge
   esac
   if [ "$live" = "1" ]; then
     case "$owner_ok" in
-      1) warn "Live trading is ON - LIVE through ATP is open for the owner's organisation only (B1); every other organisation stays PAPER. The switch is the owner's decision (Admin > Controls)." ;;
+      1) warn "Live trading is ON - LIVE through AiAlgoDesk is open for the owner's organisation only (B1); every other organisation stays PAPER. The switch is the owner's decision (Admin > Controls)." ;;
       0) if [ "$owner_set" = "1" ]; then
-           warn "Live trading is ON, but LIVE_OWNER_USER_ID in .env does not name an active platform administrator with an organisation - LIVE through ATP stays closed for every organisation (B1)"
+           warn "Live trading is ON, but LIVE_OWNER_USER_ID in .env does not name an active platform administrator with an organisation - LIVE through AiAlgoDesk stays closed for every organisation (B1)"
          else
-           warn "Live trading is ON, but LIVE_OWNER_USER_ID is not set to a valid account id in .env (the default account 1 is not an active platform administrator) - LIVE through ATP stays closed for every organisation (B1)"
+           warn "Live trading is ON, but LIVE_OWNER_USER_ID is not set to a valid account id in .env (the default account 1 is not an active platform administrator) - LIVE through AiAlgoDesk stays closed for every organisation (B1)"
          fi ;;
-      *) warn "Live trading is ON - LIVE through ATP is open for the owner's organisation only (B1). The switch is the owner's decision (Admin > Controls)." ;;
+      *) warn "Live trading is ON - LIVE through AiAlgoDesk is open for the owner's organisation only (B1). The switch is the owner's decision (Admin > Controls)." ;;
     esac
     [ "$owner_set" != "0" ] || [ "$owner_ok" != "1" ] || info "LIVE_OWNER_USER_ID is not set in .env: the owner account is the default account 1"
   else
@@ -1083,7 +1083,7 @@ private_repo() {
   if [ -z "$r" ]; then owner="$(gate_repo)"; owner="${owner%%/*}"; [ -z "$owner" ] || r="git@github.com:$owner/atp-private.git"; fi
   printf '%s' "$r"
 }
-private_version() {   # its own .git only: $ATP_DIR/private sits inside ATP's checkout, whose HEAD must never be read here
+private_version() {   # its own .git only: $ATP_DIR/private sits inside AiAlgoDesk's checkout, whose HEAD must never be read here
   local v=""
   [ ! -d "$PRIVATE_DIR/.git" ] || v="$(git -C "$PRIVATE_DIR" rev-parse -q --verify HEAD 2>/dev/null || true)"
   if [ -n "$v" ]; then printf '%s' "${v:0:12}"; else printf 'none'; fi

@@ -58,7 +58,7 @@ RUNNER_MODULES: tuple[str, ...] = (
     "app.execution.signal_execution",
     "app.trading.position_monitor",
     # Runner S2: the loop's own reads - the local store, the strategy lookup, closed bars, his windows / defaults, the
-    # PAPER-only lock, the shared square-off and the runner-mode seam (billing meter off, the ban list from ATP)
+    # PAPER-only lock, the shared square-off and the runner-mode seam (billing meter off, the ban list from AiAlgoDesk)
     "app.core.runtime_mode",
     "app.core.enums",
     "app.core.models",
@@ -94,13 +94,13 @@ FORBIDDEN_PREFIXES: tuple[str, ...] = (
 KNOWN_EDGES: dict[tuple[str, str, str], str] = {
     ("app.execution.order_persistence", "app.billing.service", "lazy"):
         "usage meter (order_persistence.py create_order): server only - S2 made it a lazy import that runner mode never "
-        "reaches (core/runtime_mode.py; the runner meters nothing, its orders reach ATP as copies in S4).",
+        "reaches (core/runtime_mode.py; the runner meters nothing, its orders reach AiAlgoDesk as copies in S4).",
     ("app.compliance.fo_limits", "app.market_lake.asof", "lazy"):
-        "F&O ban-list read from the server's lake (fo_limits.ban_status): S2 made it lazy; in runner mode the list ATP "
+        "F&O ban-list read from the server's lake (fo_limits.ban_status): S2 made it lazy; in runner mode the list AiAlgoDesk "
         "sends (S4) is read instead - unknown = PAPER allowed with a note, LIVE F&O entry refused; exits never read it.",
     ("app.execution.approval", "app.ai", "lazy"):
         "approval-only mode: an entry proposal's Vision audit (approval.py:318); not on the automatic entry path. "
-        "S2: decide the runner's approval mode (proposals answered in ATP, executed on the runner).",
+        "S2: decide the runner's approval mode (proposals answered in AiAlgoDesk, executed on the runner).",
     ("app.execution.approval", "app.ai.vision_audit", "lazy"): "as app.ai (approval.py:318).",
     ("app.execution.approval", "app.ai.monitor", "lazy"): "approval-only mode: settles an overdue proposal (approval.py:472).",
     ("app.execution.approval", "app.ai.worker_bridge", "lazy"):
@@ -139,9 +139,9 @@ RUNNER_MODULES = tuple(dict.fromkeys(RUNNER_MODULES + (
 )))
 
 
-# Runner S4: the link to ATP (outbound HTTPS, signed with the device key), the local rules sync / mirror and the S5 wiring.
+# Runner S4: the link to AiAlgoDesk (outbound HTTPS, signed with the device key), the local rules sync / mirror and the S5 wiring.
 # `app.runner_link.signing` is the ONE canonical-signing module both sides import (cryptography only; the rest of
-# app.runner_link is ATP's server side and is never imported here).
+# app.runner_link is AiAlgoDesk's server side and is never imported here).
 RUNNER_MODULES = tuple(dict.fromkeys(RUNNER_MODULES + (
     "app.runner_link.signing",
     "app.runner.link",
@@ -151,7 +151,7 @@ RUNNER_MODULES = tuple(dict.fromkeys(RUNNER_MODULES + (
 
 
 # Runner S4b: options / futures and multi-leg deployments - the server's own contract / structure resolution (from the
-# deployment's own settings, against the contracts ATP sent in S4), the multi-leg pipeline (hedge legs first) and its
+# deployment's own settings, against the contracts AiAlgoDesk sent in S4), the multi-leg pipeline (hedge legs first) and its
 # incomplete-structure exits, the PAPER expiry settlement, and the runner's broker-side contract names.
 RUNNER_MODULES = tuple(dict.fromkeys(RUNNER_MODULES + (
     "app.instruments.contracts",
@@ -164,7 +164,7 @@ RUNNER_MODULES = tuple(dict.fromkeys(RUNNER_MODULES + (
     "app.runner.derivatives",
 )))
 
-# Runner S4c: ATP's signed state - the link sets the server's F&O ban check setting (already in the closure through
+# Runner S4c: AiAlgoDesk's signed state - the link sets the server's F&O ban check setting (already in the closure through
 # `compliance/fo_limits`) and writes his organisation's flags into the local store's flag row (`platform.controls`).
 RUNNER_MODULES = tuple(dict.fromkeys(RUNNER_MODULES + (
     "app.core.config",

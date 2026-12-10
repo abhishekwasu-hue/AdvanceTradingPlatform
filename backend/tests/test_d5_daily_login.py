@@ -63,8 +63,8 @@ def _reminders(tenant_id: int):
 def test_every_broker_has_a_login_method_from_the_token_lifecycle_sets():
     for broker in tl.PERMANENT_KEY_BROKERS:
         assert lr.login_method(broker) == "api_key"
-    # BRK-1 B: Upstox is the pasted Analytics Token (no Upstox OAuth flow); Zerodha and Fyers return to ATP's callback;
-    # the TOTP brokers are logged in by ATP itself before the open.
+    # BRK-1 B: Upstox is the pasted Analytics Token (no Upstox OAuth flow); Zerodha and Fyers return to AiAlgoDesk's callback;
+    # the TOTP brokers are logged in by AiAlgoDesk itself before the open.
     assert lr.login_method("UPSTOX") == "analytics"
     for broker in tl.OAUTH_CALLBACK_BROKERS:
         assert lr.login_method(broker.upper()) == "oauth"

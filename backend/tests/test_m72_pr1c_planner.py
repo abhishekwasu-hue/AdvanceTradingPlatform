@@ -1,7 +1,7 @@
 """M72 PR-1c (CP-1, findings F6 / F10 / F18 / F20 / F22): the AI planner in the Copilot chat.
 
 - Flag `copilot_agent` (needs `ai_copilot` + `ui_v2`): with an AI that has tool use, the chat asks the planner first;
-  ATP's rules answer when the AI is down (provider error) or its answer fails the checks. OFF: exactly today's chat.
+  AiAlgoDesk's rules answer when the AI is down (provider error) or its answer fails the checks. OFF: exactly today's chat.
 - New user-scoped read tools (orders, Trade settings, journal, watchlists) and calc tools; a calc tool computes only
   over numbers already read in the request; a Trade setting never saved reads "Not set".
 - Every tool is `read` or `proposal`; no module of the Copilot chat path imports an order-placing function.

@@ -342,7 +342,7 @@ async def screen_stages(body: StagesBody, user: User = Depends(get_current_user)
 
 @router.get("/intraday")
 async def intraday_scanners(user: User = Depends(get_current_user), session: AsyncSession = Depends(get_session)) -> dict[str, Any]:
-    """M94 PR-2: the intraday scanners - each one's text, base timeframe, editable parameters (a reference value, the ATP
+    """M94 PR-2: the intraday scanners - each one's text, base timeframe, editable parameters (a reference value, the AiAlgoDesk
     default or Not set) and the footer. Behind `screener_gallery`, `intraday_pack` and `screener_breakouts` (404 / 503
     while off, as the gallery hides them). Nothing runs here."""
     await _flag(session, user)
@@ -377,7 +377,7 @@ async def wyckoff_scanners(user: User = Depends(get_current_user), session: Asyn
 @router.get("/supply-demand")
 async def supply_demand_scanners(user: User = Depends(get_current_user), session: AsyncSession = Depends(get_session)) -> dict[str, Any]:
     """M97 PR-2: the Supply & Demand scanners - each one's text, base timeframe, editable parameters (a reference value,
-    the ATP default or Not set) and the footer. Behind `screener_gallery` and `sd_pack` (404 / 503 while off, as the
+    the AiAlgoDesk default or Not set) and the footer. Behind `screener_gallery` and `sd_pack` (404 / 503 while off, as the
     gallery hides them). Nothing runs here."""
     await _flag(session, user)
     await require_flag(session, GALLERY_FLAG, user.tenant_id)
@@ -992,7 +992,7 @@ async def _index_futures(session: AsyncSession, user: Any, record: Any, symbols:
 
 async def _stored_for_refused(session: AsyncSession, tenant_id: int, held: List[str], problems: Dict[str, str],
                               universe: List[SymbolData], exchange: str, base_tf: str, lookback: Dict[str, int]) -> None:
-    """SCR-FIX A6: a held-back symbol the API budget refused, on a daily-or-coarser NSE screen, reads ATP's stored daily
+    """SCR-FIX A6: a held-back symbol the API budget refused, on a daily-or-coarser NSE screen, reads AiAlgoDesk's stored daily
     bars instead (flag `backtest_stored_history`, `stored_history.stored_universe`); anything else keeps its problem."""
     from app.screener.stored_history import stored_universe
     refused = [s for s in held if problems.get(s) == BUDGET_WAIT]
@@ -1111,7 +1111,7 @@ async def load_universe(session: AsyncSession, user: User, ast: Any, validated: 
                                                                    user_id=user.id, tier_out=tier, release=release, budget_out=budget,
                                                                    store=store, pending_out=pending)
     except HTTPException as exc:
-        # Day-one fix 2: before the day's broker login a Daily screen reads ATP's stored end-of-day history (flag
+        # Day-one fix 2: before the day's broker login a Daily screen reads AiAlgoDesk's stored end-of-day history (flag
         # `backtest_stored_history`); anything else keeps the broker path's own answer.
         from app.screener.stored_history import stored_universe
         stored = await stored_universe(session, user.tenant_id, exc, symbols, exchange, base_tf, validated.fetch_lookback)

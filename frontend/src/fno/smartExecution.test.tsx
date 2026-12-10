@@ -29,7 +29,7 @@ const SMART: SmartView = {
     { seq: 2, leg: 0, label: "NIFTY 28 OCT 24500 PE", side: "SELL", role: "short", lots: 60, slices: [53, 7],
       note: "Above the exchange's freeze limit (3,510 qty for NIFTY): sent as 2 orders of at most 53 lots each." },
   ],
-  margin: { source: "estimate", label: "ATP's estimate, not your broker's number", required: 52000, without_hedge: 180000, benefit: 128000,
+  margin: { source: "estimate", label: "AiAlgoDesk's estimate, not your broker's number", required: 52000, without_hedge: 180000, benefit: 128000,
     free_before: 500000, free_after: 448000, free_source: "practice", notes: ["Free balance: your practice balance; the margin of positions you already hold is not counted."] },
   entry_rule: "Hedge legs (Buy) go first, then the sold legs, so the protection is in place before the short.",
   exit_rule: "On exit the sold legs close first, then the hedges: a short is never left without its hedge.",
@@ -44,7 +44,7 @@ describe("smart execution confirm block", () => {
     expect(t).toContain("hedge, goes first");
     expect(t).toContain("sent as 2 orders of at most 53 lots");
     expect(html).toContain('data-source="estimate"');
-    expect(t).toContain("ATP's estimate, not your broker's number");
+    expect(t).toContain("AiAlgoDesk's estimate, not your broker's number");
     expect(t).toContain("Saved by the hedge");
     expect(t).toContain("Free after this order");
     expect(t).toContain("sold legs close first");

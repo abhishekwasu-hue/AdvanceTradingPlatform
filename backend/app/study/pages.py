@@ -573,7 +573,7 @@ def trade_plan(lay: Layout, snap: Mapping[str, Any]) -> None:
         if greeks:
             rows.append(("Net Greeks", ", ".join(f"{k.capitalize()} {_na(v, 4 if k == 'gamma' else 2)}" for k, v in greeks.items())))
         lay.kv(rows)
-        lay.para(str(margin.get("words") or "Margin: ATP's estimate."), size=SIZE_SMALL, colour=lay.pal.text_muted)
+        lay.para(str(margin.get("words") or "Margin: AiAlgoDesk's estimate."), size=SIZE_SMALL, colour=lay.pal.text_muted)
         if plan.get("engine_reason"):
             lay.para(f"IV, Greeks and the payoff now: not available ({str(plan['engine_reason']).rstrip('.')}).", colour=lay.pal.text_muted)
         payoff = plan.get("payoff")
@@ -602,7 +602,7 @@ def trade_plan(lay: Layout, snap: Mapping[str, Any]) -> None:
 
 
 def pre_trade_check(lay: Layout, snap: Mapping[str, Any]) -> None:
-    """SX-6: the check card(s) the ticket showed, as ATP signed them, with the lines he accepted and when."""
+    """SX-6: the check card(s) the ticket showed, as AiAlgoDesk signed them, with the lines he accepted and when."""
     lay.heading(S.SECTION_TITLES["pre_trade_check"])
     part = _na_reason(lay, snap, "pre_trade_check", S.NOT_BUILT["pre_trade_check"])
     if part is None:
@@ -644,7 +644,7 @@ def scenarios(lay: Layout, snap: Mapping[str, Any]) -> None:
               tints=[lay.pal.seller_tint if r.get("role") == "supply" else lay.pal.buyer_tint if r.get("role") == "demand" else None for r in rows])
     margin = part.get("margin") or {}
     lay.para(f"Margin (estimate) at every price: {_money(margin.get('value')) if margin.get('value') is not None else NOT_AVAILABLE}"
-             f" - {str(margin.get('basis') or margin.get('words') or '').rstrip('.')}. ATP's estimate does not move with the price.",
+             f" - {str(margin.get('basis') or margin.get('words') or '').rstrip('.')}. AiAlgoDesk's estimate does not move with the price.",
              size=SIZE_SMALL, colour=lay.pal.text_muted)
     for key in ("today", "expiry"):
         if part.get(f"{key}_reason"):

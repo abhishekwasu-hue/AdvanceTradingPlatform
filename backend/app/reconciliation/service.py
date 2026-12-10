@@ -155,11 +155,11 @@ def closing_fills(trade: TradeRecord, book: Sequence[BrokerOrderStatus]) -> list
 
 async def book_closed_at_broker(session: AsyncSession, adapter: BrokerInterface, report: ReconciliationReport,
                                 trades: Sequence[TradeRecord], *, user_id: int | None = None) -> list[int]:
-    """Owner 1 Dec ("manual SENSEX trade broker madhun close kela tari ATP madhe LIVE disto"): a LIVE position the broker no
+    """Owner 1 Dec ("manual SENSEX trade broker madhun close kela tari AiAlgoDesk madhe LIVE disto"): a LIVE position the broker no
     longer holds (MISSING_AT_BROKER) is booked closed - nothing is sent - when the broker's order book proves how: filled
     orders on the closing side covering its whole quantity. Booked at their average fill price; the row turns MATCHED.
 
-    Left for a person (flagged, as before) when the proof is not there: an ATP exit already in flight (the monitor books
+    Left for a person (flagged, as before) when the proof is not there: an AiAlgoDesk exit already in flight (the monitor books
     that), mixed long / short rows on the symbol, an order still working on the symbol, no closing fill in today's book (a
     close on an earlier day), or an unreadable book. Its standing protective stop, if any, is cancelled at the broker (a
     stop left behind would open a new position when it fires). Returns the ids booked."""
@@ -188,17 +188,17 @@ async def book_closed_at_broker(session: AsyncSession, adapter: BrokerInterface,
         if any(o.symbol == item.symbol and (o.status or "").upper() not in _OVER and o.order_id not in stops for o in book):
             continue                       # something still works on the symbol: not proven over
         if any(o.order_id in stops and float(o.filled_quantity or 0) > 0 for o in book):
-            continue                       # ATP's own stop filled: the monitor books that exit, at the stop's fill
+            continue                       # AiAlgoDesk's own stop filled: the monitor books that exit, at the stop's fill
         fills = [o for o in closing_fills(min(legs, key=lambda t: t.id), book) if o.order_id not in stops]
         filled = sum(float(o.filled_quantity) for o in fills)
         reason, words = CLOSED_AT_BROKER, "from the broker's own closing fill(s)"
         if filled + 1e-9 >= sum(float(t.quantity) for t in legs):
             price: float | None = sum(float(o.average_price or 0) * float(o.filled_quantity) for o in fills) / filled
         else:
-            # Owner 2 Dec ("broker position read kelya nantar ATP ne swatahun changes karayla pahije"): no closing fill in
+            # Owner 2 Dec ("broker position read kelya nantar AiAlgoDesk ne swatahun changes karayla pahije"): no closing fill in
             # today's book (closed on an earlier day) - the broker holding none is CONFIRMED by a second read at least
-            # MISSING_CONFIRM_SECONDS later, never when the broker holds a symbol ATP does not know (it may be this
-            # position under another name); then the record closes at the last price ATP saw for it, said so.
+            # MISSING_CONFIRM_SECONDS later, never when the broker holds a symbol AiAlgoDesk does not know (it may be this
+            # position under another name); then the record closes at the last price AiAlgoDesk saw for it, said so.
             if untracked or not _missing_confirmed(legs, now):
                 continue
             price = None
@@ -242,12 +242,12 @@ async def record_closed_at_broker(session: AsyncSession, trade: TradeRecord, pri
     if trade.mode != "LIVE" or trade.exit_time is not None:
         raise NotClosedAtBroker("Only an open LIVE position can be recorded as closed at your broker.")
     if trade.exit_order_id:
-        raise NotClosedAtBroker("An exit ATP sent for this position is still being booked. Wait a minute, then look again.")
+        raise NotClosedAtBroker("An exit AiAlgoDesk sent for this position is still being booked. Wait a minute, then look again.")
     if not price or price <= 0:
         raise NotClosedAtBroker("Enter the price your broker closed it at.")
     broker = await broker_for_trade(session, trade)
     if broker is None:
-        raise NotClosedAtBroker("Log in to your broker first (Broker page), so ATP can confirm the position is gone there.")
+        raise NotClosedAtBroker("Log in to your broker first (Broker page), so AiAlgoDesk can confirm the position is gone there.")
     try:
         positions = list(await broker.get_positions())
     except Exception as exc:  # noqa: BLE001 - no proof without the broker's answer

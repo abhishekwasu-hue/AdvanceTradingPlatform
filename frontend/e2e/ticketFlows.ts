@@ -51,7 +51,7 @@ export function basketPreview(legs: Leg[]) {
       stop_loss: l.stop_loss, margin: null, max_loss: null, charges: null, risk: {}, errors: [], refusals: [], warnings: [], can_place: true, confirm_label: null, as_of: "" })),
     totals: { margin: { value: 11400, estimated: true, basis: "Defined risk: at least the max loss.", note: "",
       hedge: { with_hedge: { value: 11400, estimated: true, basis: "Defined risk: at least the max loss." }, without_hedge: null, benefit: null, hedged: true,
-        source: "estimate", note: "ATP's estimate." } },
+        source: "estimate", note: "AiAlgoDesk's estimate." } },
     extremes: { max_profit: 3600, max_loss: -11400, unbounded_profit: false, unbounded_loss: false }, net_premium: 3600, costs: 57, breakevens: [24452] },
     can_execute: true, confirm_label: `Place ${legs.length} PAPER orders, hedge legs first`,
   };

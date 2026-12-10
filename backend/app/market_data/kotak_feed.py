@@ -7,7 +7,7 @@ The wire format is the one the official SDK `kotakneoapi` 3.0.9 speaks (websocke
 23 Oct 2026):
 
 * connect to the feed URL (the SDK's production default `wss://sfeed.kotaksecurities.com/apifeed`; the SDK may also
-  learn a data-centre URL from Kotak's config service, which ATP does not call yet - docs/design/BROKER_KOTAK_NEO.md);
+  learn a data-centre URL from Kotak's config service, which AiAlgoDesk does not call yet - docs/design/BROKER_KOTAK_NEO.md);
 * send one JSON auth frame (`user` = the trade session id, `auth` = the trade token, `format` = `native_batch`); the
   answer is a JSON text frame with `message_code` 1117 or 1119 and a price `divider` per exchange;
 * subscribe with JSON control frames `{"event": "subscribeScripsLite" | "subscribeIndices", "inputtoken":

@@ -27,8 +27,8 @@ describe("M76 MP-3: structure lines in the card", () => {
 
   it("worst first: the structure lines come after the mistakes and the facts; a switch off removes its line", () => {
     const server = [
-      { id: "room", severity: "fact" as const, text: "Next seller area (daily, 24600.00 - 24680.00): 62.00 points above the last close 24538.00 · ATP chart readers" },
-      { id: "trend_conflict", severity: "fact" as const, text: "Daily trend: down · your setup: bullish · ATP chart readers" },
+      { id: "room", severity: "fact" as const, text: "Next seller area (daily, 24600.00 - 24680.00): 62.00 points above the last close 24538.00 · AiAlgoDesk chart readers" },
+      { id: "trend_conflict", severity: "fact" as const, text: "Daily trend: down · your setup: bullish · AiAlgoDesk chart readers" },
       { id: "market_state", severity: "fact" as const, text: "Market: pre-open (09:00-09:15)" },
       { id: "duplicate_order", severity: "mistake" as const, text: "Open: NIFTY 03 NOV 24500 CE buy 1 lot · this order: buy 1 lot" },
     ];

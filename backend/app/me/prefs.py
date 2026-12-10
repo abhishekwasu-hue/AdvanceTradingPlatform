@@ -252,7 +252,7 @@ class SavedBasketLeg(_Prefs):
     strike: Optional[float] = Field(default=None, gt=0, lt=MAX_PRICE, allow_inf_nan=False)   # None for a future (FNO-3)
     right: Literal["CE", "PE", "FUT"]
     side: Literal["BUY", "SELL"]
-    lots: int = Field(ge=1)                      # M68 PR-4 (TS1-046): no ATP ceiling
+    lots: int = Field(ge=1)                      # M68 PR-4 (TS1-046): no AiAlgoDesk ceiling
     price: Optional[float] = Field(default=None, gt=0, lt=MAX_PRICE, allow_inf_nan=False)
     stop_loss: Optional[float] = Field(default=None, gt=0, lt=MAX_PRICE, allow_inf_nan=False)
 
@@ -345,7 +345,7 @@ class TradingDefaultsPrefs(_Prefs):
     option_position: Optional[Literal["BUY", "WRITE"]] = None
     expiry_rule: Optional[Literal["NEAREST", "NEXT", "MONTHLY"]] = None
     strike_rule: Optional[Literal["ATM", "ITM", "OTM"]] = None
-    strike_offset: int | None = Field(default=None, ge=0)             # M68 PR-4 (TS1-046 / 047): no ATP ceiling
+    strike_offset: int | None = Field(default=None, ge=0)             # M68 PR-4 (TS1-046 / 047): no AiAlgoDesk ceiling
     premium_stop_pct: Optional[float] = Field(default=None, ge=5, le=95, allow_inf_nan=False)
     max_lots: int | None = Field(default=None, ge=1)
     # CUSTOM is left out: its legs are drawn per deployment on the full form, so there is nothing to pre-fill.
@@ -418,7 +418,7 @@ class SmartExecutionPrefs(_Prefs):
     style only: never holds back an order, never touches an exit (ADR-0004)."""
     # M68 PR-4 (TS1-045): no starting values - Not set until he saves them (no warning while Not set). Their home is now
     # Settings > Trade settings > Options > Physical delivery warning (app/instruments/option_defaults.py reads that
-    # first, then a value stored here). No ATP ceiling on the days or the band.
+    # first, then a value stored here). No AiAlgoDesk ceiling on the days or the band.
     settlement_days_before: int | None = Field(default=None, ge=0, description="days before expiry the delivery warning starts")
     settlement_band_pct: float | None = Field(default=None, ge=0, le=100, allow_inf_nan=False,
                                               description="an option this close to its strike (% of the strike) counts as near the money")
@@ -428,14 +428,14 @@ class SmartExecutionPrefs(_Prefs):
     protection_band_pct: float | None = Field(default=None, ge=0.05, le=5, allow_inf_nan=False,
                                                  description="a marketable limit this far past the price, where market orders are not allowed")
     # SE-7 (owner, 23 Oct): when a multi-leg order stops half way (INCOMPLETE) and he has not answered within
-    # `answer_minutes`, ATP applies his own choice: close the filled legs (an exit, never blocked) or keep them.
+    # `answer_minutes`, AiAlgoDesk applies his own choice: close the filled legs (an exit, never blocked) or keep them.
     # M68 PR-3 (TS1-030): no starting value - Not set = no timer (the legs stay, the notice waits for his answer). Its home
     # is now Settings > Trade settings > Exits (app/execution/smart_execution.settings_for reads that first).
     on_no_answer: Literal["close_filled", "keep"] | None = None
     answer_minutes: int | None = Field(default=None, ge=1, le=120, description="minutes to answer an incomplete multi-leg order before the choice applies")
 
 
-# Trading Terminal T1 (TT-16, TT-17): the user's own layouts. The grid is ATP's own: 12 columns, rows of one fixed height.
+# Trading Terminal T1 (TT-16, TT-17): the user's own layouts. The grid is AiAlgoDesk's own: 12 columns, rows of one fixed height.
 MAX_TERMINAL_LAYOUTS = 10
 TERMINAL_COLUMNS = 12
 TERMINAL_ROWS = 64
@@ -521,7 +521,7 @@ class NoticesPrefs(_Prefs):
     marks; what a notice says and who gets it live in app/me/notices.py."""
     limits_not_set_seen_at: MarkTime = Field(default=None, description="the 'risk limits are now not set' notice was seen")
     risk_limits_off_seen_at: MarkTime = Field(default=None, description="the M64 'risk limits are now off by default' notice was seen")
-    no_presets_review_seen_at: MarkTime = Field(default=None, description="the M68 TS-6 'ATP no longer pre-sets trading values' notice was seen")
+    no_presets_review_seen_at: MarkTime = Field(default=None, description="the M68 TS-6 'AiAlgoDesk no longer pre-sets trading values' notice was seen")
 
 
 class PcrZonesPrefs(_Prefs):
@@ -604,7 +604,7 @@ class AiUsagePrefs(_Prefs):
 
 class ChartReaderPrefs(_Prefs):
     """`chart_reader` (M86 W4): the user's OWN daily cost cap in USD for chart reads (app/chart_reader/service.py). None =
-    Not set: no cap (OFF by default, the owner's risk rule - ATP never chooses a cap for him). A read whose estimate would
+    Not set: no cap (OFF by default, the owner's risk rule - AiAlgoDesk never chooses a cap for him). A read whose estimate would
     take today's spend past it is refused with one plain sentence; a cached read costs nothing and is never refused. Read
     by the chart reader's service only; no order path, worker or risk check imports it."""
     chart_reader_daily_cap_usd: float | None = Field(default=None, gt=0, lt=1e6, allow_inf_nan=False)
@@ -625,7 +625,7 @@ MemorySymbol = Annotated[str, StringConstraints(min_length=1, max_length=30, pat
 class AiMemoryPrefs(_Prefs):
     """`ai_memory` (M72 PR-11, CP-11): what the Copilot remembers about the user - the instruments and timeframes he follows
     and his trading style - shown and edited by him in Settings > AI and deleted with "Delete my Copilot conversation".
-    Saved only by him (ATP suggests from his own lists, trades and questions; it stores nothing he did not save). Read only
+    Saved only by him (AiAlgoDesk suggests from his own lists, trades and questions; it stores nothing he did not save). Read only
     by the Copilot planner for his own questions (flag copilot_memory); never by another user, an order path, a worker
     trading step or a bot."""
     instruments: list[MemorySymbol] = Field(default_factory=list, max_length=12)
@@ -638,7 +638,7 @@ WATCH_PCT = Field(default=None, gt=0, le=100, allow_inf_nan=False)
 
 class CopilotWatchPrefs(_Prefs):
     """`copilot_watch` (M72 PR-7, CP-7): the user's own opt-in Copilot watch. Every type is OFF until he turns it on, and a
-    type with a number needs HIS number (None = Not set; ATP chooses none, M68). Read by app/ai/watch.py only, to decide
+    type with a number needs HIS number (None = Not set; AiAlgoDesk chooses none, M68). Read by app/ai/watch.py only, to decide
     which short information cards to raise for HIS own positions, strikes and watchlists; no order path, worker trading
     step or risk check imports it, nothing is closed or blocked (ADR-0004, ADR-0006).
     - near_levels: an open position whose mark has this % (or less) of the room left to his own invalidation or profit level;
@@ -735,12 +735,12 @@ class WatchedArea(_Prefs):
 
 class WorkspaceWatchPrefs(_Prefs):
     """`workspace_watch` (M76 MP-11, D-1): his own opt-in watch cards from the Copilot workspace. Every type is OFF until
-    he turns it on, and a type with a number needs HIS number (None = Not set; ATP chooses none, M68). Read by
+    he turns it on, and a type with a number needs HIS number (None = Not set; AiAlgoDesk chooses none, M68). Read by
     app/charts/workspace_watch.py only (flags ui_v2 + copilot_workspace), to raise short information cards in the app (and
     his own Telegram chat when `telegram` is on), each with "Open here"; no order path, worker trading step or risk check
     reads it, nothing is placed, closed or blocked (ADR-0004, ADR-0006).
     - area_entry: the price is inside one of his watched areas;
-    - area_rejection: a commitment candle at one of his watched areas on that area's chart (ATP's level gate, as the
+    - area_rejection: a commitment candle at one of his watched areas on that area's chart (AiAlgoDesk's level gate, as the
       workspace's reading shows it), on bars after he started watching it;
     - strike_points: a short option whose underlying is within this many points of the strike;
     - iv_spike: IV at his option's strike moved by this many IV points between the two latest stored chain readings;
@@ -773,9 +773,9 @@ class WorkspaceWatchPrefs(_Prefs):
 
 class RunnerPrefs(_Prefs):
     """`runner` (Runner S3, docs/design/USER_RUNNER.md section 4; flag `user_runner`): the user's own choices for his runner's
-    link to ATP. Operational only - nothing here is a trading rule, and no order path reads it (app/runner_link only).
+    link to AiAlgoDesk. Operational only - nothing here is a trading rule, and no order path reads it (app/runner_link only).
     - mirror_upload: his runner may upload read-only copies of its orders, positions and audit rows (ON by default; OFF =
-      ATP refuses and stores none, and tells the runner in each heartbeat answer);
+      AiAlgoDesk refuses and stores none, and tells the runner in each heartbeat answer);
     - offline_after_minutes: no heartbeat for this long = "Runner offline" and one alert. Reference for the default 3: three
       missed heartbeats at the runner's heartbeat period of 60 s (S4); he changes it on My runner (S7);
     - offline_telegram: the offline alert also goes to his own Telegram chat (always in the app's bell)."""

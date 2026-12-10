@@ -1,7 +1,7 @@
 """M71 PL-2: every broker's PUBLISHED API limits, held per broker credential in Redis for every process.
 
 The table of figures, their sources and their status is docs/design/M71_RATE_LIMITS.md; the figures themselves are
-`PUBLISHED` below (as the broker states them; ATP's safety margin is applied when a call is counted, never written into
+`PUBLISHED` below (as the broker states them; AiAlgoDesk's safety margin is applied when a call is counted, never written into
 the table).
 
 - **Windows.** Every window a broker publishes is enforced: per second, per minute, per 30 minutes, per hour and per
@@ -15,7 +15,7 @@ the table).
   changes and cancels: a new entry stops before it. Of every data-pool window, BROKER_DATA_PRIORITY_RESERVE_SHARE is kept
   for an exit's own reads (its price read, the position and order-book checks). A priority call waits at most
   BROKER_EXIT_MAX_WAIT_SECONDS for the next slot and is then sent anyway (counted): an exit is never refused here.
-- **Safety margin.** BROKER_BUDGET_SAFETY_MARGIN (default 10 %): ATP counts each window to `floor(limit x (1 - margin))`
+- **Safety margin.** BROKER_BUDGET_SAFETY_MARGIN (default 10 %): AiAlgoDesk counts each window to `floor(limit x (1 - margin))`
   (at least 1). An operational setting, not a trading value.
 - **Per credential, shared, atomic.** Keys `bl:{<credential id>}:<bucket>:<seconds>` (the credential as a hash tag: one
   slot under Redis Cluster). One Lua script checks every window and records the call in all of them, so two processes
@@ -32,7 +32,7 @@ the table).
   hooked in by token_lifecycle.build_adapter) and `COUNTER` every call that took a budget slot, per IST day by broker,
   pool and endpoint kind (and the 429s), in Redis (`bhttp:` / `bcalls:<YYYYMMDD>`, kept 8 days); `calls_today()` reads
   both for the admin (read-only).
-- **Eviction.** The window keys carry a TTL; under `volatile-*` / `allkeys-*` eviction Redis could drop them and ATP
+- **Eviction.** The window keys carry a TTL; under `volatile-*` / `allkeys-*` eviction Redis could drop them and AiAlgoDesk
   would under-count. The first use logs a warning unless maxmemory-policy is `noeviction`; `calls_today()` reports it.
 Nothing here places, blocks or changes an order's content.
 """
@@ -131,7 +131,7 @@ PUBLISHED: dict[str, BrokerSpec] = {
     "fyers": _spec(
         "fyers", "published (one allowance, split 70 / 30)",
         "fyers.in/api-docs (Plans & Rate Limits, quoted on fyers.in/community): 10/s, 200/min, 100,000/day per client "
-        "for every REST call; ATP splits it: data 7/s, 140/min, 70,000/day; orders 3/s, 60/min, 30,000/day",
+        "for every REST call; AiAlgoDesk splits it: data 7/s, 140/min, 70,000/day; orders 3/s, 60/min, 30,000/day",
         {"data": (DATA_POOL, ((SECOND, 7), (MINUTE, 140), (DAY, 70000))),
          "orders": (ORDER_POOL, ((SECOND, 3), (MINUTE, 60), (DAY, 30000)))}, _ALL_DATA),
     "groww": _spec(
@@ -149,7 +149,7 @@ PUBLISHED: dict[str, BrokerSpec] = {
          "orders": (ORDER_POOL, ((SECOND, 10),))},
         {"history": ("quote",), "quote": ("quote",), "account": ("account",), "orders": ("orders",)}),
     "shoonya": _spec(
-        "shoonya", "conservative (none published)", "no figure found in Finvasia's API docs or forums: ATP's earlier "
+        "shoonya", "conservative (none published)", "no figure found in Finvasia's API docs or forums: AiAlgoDesk's earlier "
         "conservative budget, 3/s and 120/min, for each pool", {"data": (DATA_POOL, ((SECOND, 3), (MINUTE, 120))),
                                                               "orders": (ORDER_POOL, ((SECOND, 3), (MINUTE, 120)))},
         _ALL_DATA),
@@ -194,7 +194,7 @@ def pool_of(kind: str) -> str:
 
 
 def effective(limit: int, margin: float | None = None) -> int:
-    """The count ATP stops at for a published limit: the safety margin below it, at least one call."""
+    """The count AiAlgoDesk stops at for a published limit: the safety margin below it, at least one call."""
     share = config.BROKER_BUDGET_SAFETY_MARGIN if margin is None else margin
     return max(1, math.floor(limit * (1.0 - share) + 1e-9))
 
@@ -370,7 +370,7 @@ def backoff_delay(attempt: int, *, rng: random.Random | None = None, base: float
 
 
 def is_rate_limited(exc: BaseException) -> bool:
-    """A broker's own "too many requests" answer (HTTP 429 or its wording) - not ATP's own budget refusals, which sent
+    """A broker's own "too many requests" answer (HTTP 429 or its wording) - not AiAlgoDesk's own budget refusals, which sent
     nothing (DailyCapReached, BrokerBudgetUsed)."""
     from app.brokers.exceptions import BrokerAPIError, BrokerBudgetUsed
     if not isinstance(exc, BrokerAPIError) or isinstance(exc, BrokerBudgetUsed):
@@ -482,7 +482,7 @@ _EVICTION_CHECKED: dict[str, Any] = {}
 
 async def eviction_policy(client_factory: Callable[[], Any] | None = None) -> str | None:
     """Redis's maxmemory-policy (None when Redis is not used or does not say). Any policy but "noeviction" may drop a
-    window key under memory pressure, so ATP would under-count; a warning is logged once per process."""
+    window key under memory pressure, so AiAlgoDesk would under-count; a warning is logged once per process."""
     try:
         client = (client_factory or _default_client)()
         if client is None:
@@ -499,7 +499,7 @@ async def eviction_policy(client_factory: Callable[[], Any] | None = None) -> st
 
 
 def limits_table() -> list[dict[str, Any]]:
-    """Every broker's published windows and what ATP counts to (margin applied), for the admin and the docs."""
+    """Every broker's published windows and what AiAlgoDesk counts to (margin applied), for the admin and the docs."""
     rows = []
     for name in sorted({*PUBLISHED, "default"}):
         spec = spec_for(name) if name != "default" else DEFAULT_SPEC

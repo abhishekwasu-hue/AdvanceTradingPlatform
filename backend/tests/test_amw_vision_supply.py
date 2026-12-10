@@ -43,7 +43,7 @@ def test_owner_settings_only_stored_values():
     assert out["lots"] == 2
     assert "points 40" in out["stop_loss_rule"] and "premium stop 30%" in out["stop_loss_rule"]
     assert "target points 80" in out["exit_rules"]
-    assert out["risk_reward"] is None            # ATP has no R:R setting: "not given", never invented
+    assert out["risk_reward"] is None            # AiAlgoDesk has no R:R setting: "not given", never invented
     assert out["spread_width"] == 100
     assert D.owner_settings({"position_size.lots": 2}, {"lots": 4})["lots"] == 4
 

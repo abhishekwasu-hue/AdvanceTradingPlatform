@@ -1,4 +1,4 @@
-"""B1 (owner decision 14 Nov, LIVE-1 amended): LIVE orders through ATP's server are for the owner's organisation only.
+"""B1 (owner decision 14 Nov, LIVE-1 amended): LIVE orders through AiAlgoDesk's server are for the owner's organisation only.
 
 `live_trading` stays the ONE switch. ON opens LIVE for the organisation of the owner account (`LIVE_OWNER_USER_ID`, an
 active platform administrator - `live_owner.is_owner`); every other organisation is refused with one plain sentence on
@@ -85,7 +85,7 @@ def _allowed(tenant_id):
 # --- the one decision ---------------------------------------------------------------------------------------------------
 
 def test_the_sentence_is_the_owners_words():
-    assert NOT_OWNER == "Live orders from ATP are for the platform owner only. Use Trade in your broker app."
+    assert NOT_OWNER == "Live orders from AiAlgoDesk are for the platform owner only. Use Trade in your broker app."
     assert phase0_lock.NOT_OWNER_REASON == NOT_OWNER
 
 
@@ -142,9 +142,9 @@ def test_the_users_view_and_the_terminal_line_follow_the_organisation(monkeypatc
 
 def test_the_admin_switch_says_own_organisation_only():
     from app.platform.flag_catalog import info_for
-    assert info_for("live_trading")["plain"] == ("Live trading (real money) - through ATP for your own organisation; "
+    assert info_for("live_trading")["plain"] == ("Live trading (real money) - through AiAlgoDesk for your own organisation; "
                                                 "each order, basket or bot chooses Paper or Live")
-    assert "Live through ATP: your own organisation only" in controls.FEATURE_FLAGS["live_trading"]
+    assert "Live through AiAlgoDesk: your own organisation only" in controls.FEATURE_FLAGS["live_trading"]
 
 
 # --- every entry path refuses another organisation while the switch is ON -----------------------------------------------

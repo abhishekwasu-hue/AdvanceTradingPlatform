@@ -3,7 +3,7 @@
 1. `ai_one_key` finished: the user's own key (any plan, the Free plan included - the user pays his provider) answers the
    chat and every user-started AI feature first, then the organisation's key, then the rules; the consent line before the
    first save; the user's own limits are a plain hard stop (never the organisation's key) and the chat still answers from
-   ATP's rules; a plain member connects his own key too.
+   AiAlgoDesk's rules; a plain member connects his own key too.
 2. The chat's jobs call the tools they need (market memory and news, screens, the full view); a part that is switched off
    is said plainly ("... is not set up yet") and only the SUPER_ADMIN's diagnostics name the flag; a proposed alert passes
    the agent's own guard on the trader's words (ADR-0006: it is only PROPOSED).

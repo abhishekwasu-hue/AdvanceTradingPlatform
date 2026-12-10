@@ -24,7 +24,7 @@ describe("owner order 23 Oct: where a backtest's prices came from", () => {
   });
 
   it("uses the server's own line for stored history and says nothing for sample data", () => {
-    const line = "Prices from ATP's stored end-of-day history (NSE's daily files), 2 Jan 2025 to 22 Oct 2026.";
+    const line = "Prices from AiAlgoDesk's stored end-of-day history (NSE's daily files), 2 Jan 2025 to 22 Oct 2026.";
     expect(pricesLine("lake:daily", [bar("2025-01-02T00:00:00+05:30")], line)).toBe(line);
     expect(pricesLine("sample", [bar("2025-01-02T00:00:00+05:30")])).toBeNull();
     expect(pricesLine("broker:upstox", [])).toBeNull();
@@ -47,7 +47,7 @@ describe("owner order 23 Oct: where a backtest's prices came from", () => {
     const sources = [{ broker: "upstox", account_label: "primary", token_status: "EXPIRED", usable: false }] as CandleSourceState["sources"];
     const html = renderToStaticMarkup(<MemoryRouter><PlainDataSourceBar source={source({ stored: true, sources })} /></MemoryRouter>);
     expect(text(html)).toContain(storedHistoryLoginNote("Upstox"));
-    expect(storedHistoryLoginNote("Upstox")).toBe("Not logged in to Upstox today: Daily backtests use ATP's stored end-of-day history. "
+    expect(storedHistoryLoginNote("Upstox")).toBe("Not logged in to Upstox today: Daily backtests use AiAlgoDesk's stored end-of-day history. "
       + "Intraday backtests need today's login.");
     expect(text(html)).not.toContain("No broker connected");
     expect(html).toContain('data-stored-login="stub"');

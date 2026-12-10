@@ -1,7 +1,7 @@
 """`/api/rhythm/*` - the daily rhythm for the logged-in user (behind `ui_v2` + `daily_rhythm`; 404 while either is off).
 
 * `GET /api/rhythm/today[?kind=]` - the digest of the moment on the IST market calendar (`phase`), or the one asked for:
-  `{phase, brief}`. Built on demand from the user's own data and the market data ATP holds; cached for a minute per
+  `{phase, brief}`. Built on demand from the user's own data and the market data AiAlgoDesk holds; cached for a minute per
   user and digest so the Dashboard's refresh does not rebuild it.
 * `GET /api/rhythm/settings` / `PUT /api/rhythm/settings` - the user's Telegram choice for the digests (the
   `daily_rhythm` preferences namespace) and whether Telegram reaches the user's own chat.

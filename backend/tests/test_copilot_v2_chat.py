@@ -435,7 +435,7 @@ def test_chat_uses_the_ai_wording_only_when_it_passes_the_checks(v2_on, recorded
     assert "24,310" in body["numbers"]["verified"] and body["sections"]                 # the data cards stay under the wording
     script["text"] = "NIFTY will hit 26,500, buy it."
     body = client.post("/api/ai/chat", headers=headers, json={"message": "Read the NIFTY chart"}).json()
-    assert body["source"] == "rules" and "ATP's own sentences" in body["note"] and "26,500" not in json.dumps(body)
+    assert body["source"] == "rules" and "AiAlgoDesk's own sentences" in body["note"] and "26,500" not in json.dumps(body)
 
 
 def test_m59_wording_false_makes_no_ai_provider_call(v2_on, recorded_tools, monkeypatch):

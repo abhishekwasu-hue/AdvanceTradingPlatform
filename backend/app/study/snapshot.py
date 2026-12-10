@@ -14,7 +14,7 @@ Two parts:
   drawings on the symbol and his own checklist rules). Only the caller's own rows, inside his organisation.
 
 What is read is the code the Charts page already reads (app/charts/read_chart.py, price_action_layer, zones_layer),
-unchanged; nothing here is new chart-reading logic. Reading source: "ATP structure readers" (the method engine's reading
+unchanged; nothing here is new chart-reading logic. Reading source: "AiAlgoDesk structure readers" (the method engine's reading
 arrives with M75 W-3; its name, version and settings are never written here - M77Q-2). SX-5 adds the AI card and the
 option context, read when the study is saved (app/study/sections.py); SX-6 adds his trade plan, the pre-trade check
 card, scenarios and similar past setups (app/study/plan_sections.py). A section without its source is stored as "not
@@ -45,7 +45,7 @@ from app.study import plan_sections as PS
 SCHEMA = "study/1"
 INFO_LINE = "Information and education only, not advice. Every trading decision is yours."
 READING_SOURCE = "atp"
-READING_SOURCE_WORDS = {"atp": "ATP structure readers", "engine": "method engine"}
+READING_SOURCE_WORDS = {"atp": "AiAlgoDesk structure readers", "engine": "method engine"}
 TIMEFRAMES: tuple[str, ...] = R.TIMEFRAMES               # 1m 3m 5m 15m 30m 1h 1d, smallest first
 MAX_TIMEFRAMES = 4
 
@@ -345,7 +345,7 @@ def assemble(inputs: StudyInputs) -> dict[str, Any]:
             "instrument": {"key": inputs.key, "symbol": symbol, "exchange": exchange,
                            "kind": KIND_WORDS.get(str(inputs.instrument_kind or "").upper())},
             "timeframes": tfs, "sections": ticked, "section_titles": {s: SECTION_TITLES[s] for s in ticked},
-            "app_version": inputs.app_version, "reading_source": READING_SOURCE_WORDS.get(inputs.reading_source, "ATP structure readers"),
+            "app_version": inputs.app_version, "reading_source": READING_SOURCE_WORDS.get(inputs.reading_source, "AiAlgoDesk structure readers"),
             "data": data, "not_available": not_available,
             "footer": {"text": INFO_LINE, "sources": sources}}
 

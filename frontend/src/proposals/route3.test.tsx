@@ -36,7 +36,7 @@ describe("B4 the broker table", () => {
     expect(BROKER_TABLE.map((b) => b.id)).toEqual(["zerodha", "angelone", "upstox", "fyers", "dhan", "groww", "kotak"]);
   });
 
-  it("maps ATP's stored broker names", () => {
+  it("maps AiAlgoDesk's stored broker names", () => {
     expect(brokerRow("angel_one")?.label).toBe("Angel One");
     expect(brokerRow("KOTAK_NEO")?.label).toBe("Kotak Neo");
     expect(brokerRow("shoonya")).toBeNull();
@@ -157,7 +157,7 @@ describe("B2 / B3 the button", () => {
 describe("owner 14 Nov: the stop-loss reminder", () => {
   const facts: OrderFacts = { instrument: "RELIANCE", exchange: "NSE", side: "BUY", quantity: 10, orderType: "MARKET", product: null, price: null };
 
-  it("the copy sheet shows the reminder in the warn tone with an icon; no stop of ATP's own", () => {
+  it("the copy sheet shows the reminder in the warn tone with an icon; no stop of AiAlgoDesk's own", () => {
     const html = renderToStaticMarkup(<BrokerFactsBody facts={facts} broker="zerodha" onCopy={() => undefined} />);
     expect(text(html)).toContain(SL_REMINDER);
     expect(html).toContain("data-sl-reminder");

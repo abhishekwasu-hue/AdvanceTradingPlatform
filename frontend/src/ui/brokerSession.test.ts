@@ -48,7 +48,7 @@ describe("UI2-0 broker names and login methods (§10)", () => {
     expect(brokerDisplayName("new_broker")).toBe("New Broker");
   });
 
-  it("BRK-1 B: the Broker page for Upstox (no Upstox OAuth), ATP's callback for Zerodha and Fyers, authenticate for the rest", () => {
+  it("BRK-1 B: the Broker page for Upstox (no Upstox OAuth), AiAlgoDesk's callback for Zerodha and Fyers, authenticate for the rest", () => {
     expect(loginMethodFor(tokenRow("upstox"))).toBe("broker-page");
     expect(loginMethodFor(tokenRow("upstox", { oauth_supported: true }))).toBe("broker-page");
     expect(loginMethodFor(tokenRow("zerodha"))).toBe("oauth");
@@ -103,7 +103,7 @@ describe("UI2-0 'Log in to <Broker>' calls the broker's existing login path", ()
     expect(d.openTab).not.toHaveBeenCalled();
   });
 
-  it("BRK-1 B: Zerodha and Fyers - the OAuth start for that account, then this tab goes to the broker (it returns to ATP)", async () => {
+  it("BRK-1 B: Zerodha and Fyers - the OAuth start for that account, then this tab goes to the broker (it returns to AiAlgoDesk)", async () => {
     for (const b of ["zerodha", "fyers"]) {
       const { d } = deps();
       await expect(startBrokerLogin(tokenRow(b, { account_label: "desk" }), d)).resolves.toEqual({ kind: "redirected" });

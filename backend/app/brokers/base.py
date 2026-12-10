@@ -136,7 +136,7 @@ class BrokerInterface(ABC):
     # UI2-4a2: the longest range of daily bars one history request may ask for; longer ranges (weekly and monthly charts)
     # go out as whole-date chunks of at most this many days. Conservative where the broker publishes no limit.
     daily_days_per_request: int = 365
-    # SCR-FIX A1: the ATP intervals this broker's history / intraday APIs accept as they are. Any other interval is fetched
+    # SCR-FIX A1: the AiAlgoDesk intervals this broker's history / intraday APIs accept as they are. Any other interval is fetched
     # at the largest native interval that divides it and resampled (app/market_data/intervals.py), never sent raw.
     native_intervals: FrozenSet[str] = frozenset({"1min", "3min", "5min", "10min", "15min", "30min", "60min", "day"})
     # The session token this adapter uses (read back by `access_token`); adapters set it in __init__ / authenticate().
@@ -223,7 +223,7 @@ class BrokerInterface(ABC):
 
     async def get_basket_margin(self, orders: List[BrokerOrderRequest]) -> Optional[BasketMargin]:
         """Part 7 / TM-10: the broker's margin for these orders placed together, with the hedge benefit. None when the
-        broker has no basket margin call - the caller then shows ATP's labelled estimate (never a made-up number)."""
+        broker has no basket margin call - the caller then shows AiAlgoDesk's labelled estimate (never a made-up number)."""
         return None
 
     async def get_quote_for_symbol(self, symbol: str, exchange: str = "NSE") -> Optional[Quote]:

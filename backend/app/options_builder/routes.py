@@ -371,7 +371,7 @@ async def suggest(body: SuggestBody, user: User = Depends(get_current_user),
     """A ported selector rule on the chain; the rule and its numbers come back with the result so the page can show
     them. None when the chain cannot give a complete structure - never a partial one."""
     from app.option_chain import chain_view
-    own = await chain_view.options_settings(session, user)  # M68 PR-4 (TS1-103): his own numbers, never ATP's
+    own = await chain_view.options_settings(session, user)  # M68 PR-4 (TS1-103): his own numbers, never AiAlgoDesk's
     if body.pop_threshold_pct is None:
         body.pop_threshold_pct = own.builder_pop_pct
     if body.strikes_otm is None:

@@ -300,7 +300,7 @@ licensed feed. `GLOBAL_CUES_ENABLED=false` turns it off.
 ## Ask the guide (Phase AT)
 
 The AI Copilot page has an **Ask the guide** chat. Ask about any trading concept - "What is RSI?", "Where should a
-stop-loss go?", "What is theta?", "How big a position?" - and the answer comes, in English (ATP is English only), from a
+stop-loss go?", "What is theta?", "How big a position?" - and the answer comes, in English (AiAlgoDesk is English only), from a
 library of 33 concepts (trend, structure, support / resistance, every indicator the strategies use, stops, sizing,
 R:R and expectancy, drawdown, discipline, options and Greeks, IV, VIX, intraday vs swing, gap risk, paper trading,
 backtesting, OI / PCR), each explaining how this platform applies it. "What is NIFTY BANK doing today?" is answered from the market

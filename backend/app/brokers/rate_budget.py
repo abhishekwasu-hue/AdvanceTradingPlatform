@@ -66,7 +66,7 @@ DEFAULT_RATE_LIMITS = RateLimits(per_second=2.0, burst=3, per_minute=100)
 # TM-27: brokers that also cap calls PER DAY, by call type. Groww (as the terminal-master review recorded from a search
 # extract of Groww's rate-limit table; not found on the pages readable on 23 Oct 2026, so kept as the conservative
 # figure - GW-3): orders 3,000, live data 5,000, non-trading 3,000 a day; the token endpoint 150 a day (search extract).
-# ATP spends at most DAILY_SHARE of each (the rest is headroom for the user's own use of the same key) and, of the
+# AiAlgoDesk spends at most DAILY_SHARE of each (the rest is headroom for the user's own use of the same key) and, of the
 # orders, keeps EXIT_RESERVE_SHARE for exits: a new entry stops before it, an exit, stop, change or cancel is never
 # refused by this budget (ADR-0004; the broker's own cap still applies at the broker).
 DAILY_CAPS: Dict[str, Dict[str, int]] = {
@@ -183,7 +183,7 @@ class DailyBudget:
 
     def add(self, method: str, extra: int) -> None:
         """Count `extra` more broker requests one adapter call made (Groww's order book asks once per segment, a quote
-        once per symbol), so the day's count is the broker's, not ATP's. Never refuses: the call already happened."""
+        once per symbol), so the day's count is the broker's, not AiAlgoDesk's. Never refuses: the call already happened."""
         self._roll()
         kind = call_kind(method)
         if kind in self.caps and extra > 0:

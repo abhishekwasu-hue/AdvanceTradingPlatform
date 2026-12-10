@@ -54,7 +54,7 @@ class Pivot(Protocol):
 
 
 class DailyState(Protocol):
-    """The Daily trend state the gate reads (Trade `decision3.daily.DState`; `daily_trend.fold.DState` in ATP). Read-only
+    """The Daily trend state the gate reads (Trade `decision3.daily.DState`; `daily_trend.fold.DState` in AiAlgoDesk). Read-only
     members, so a state whose `protected` is a narrower pivot type still matches (attributes would be invariant)."""
     @property
     def trend(self) -> str: ...

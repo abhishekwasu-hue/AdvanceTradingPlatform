@@ -1,4 +1,4 @@
-"""SRV2 P3 (owner AGENT-MODES 20 Nov, ADR-0029): ATP's side of the agent modes on a test double of the private package.
+"""SRV2 P3 (owner AGENT-MODES 20 Nov, ADR-0029): AiAlgoDesk's side of the agent modes on a test double of the private package.
 
 - Only the configured owner may switch; any other admin is refused (403) and the refusal is audited.
 - `auto` needs an explicit confirm and is passed to the private package as the owner's own deployment.
@@ -228,7 +228,7 @@ def _with_settings(modes):
 
 def test_the_default_mode_is_stored_because_atp_hands_the_guard_the_bots_paper_mode():
     """Owner 25 Nov: the guard read UNKNOWN (the bot's cloud_db stand-in is not installed before the first step, nor in the web
-    process). ATP now passes its own reading of the same rule: PAPER - also for a stored LIVE, which needs a LIVE confirmation ATP's
+    process). AiAlgoDesk now passes its own reading of the same rule: PAPER - also for a stored LIVE, which needs a LIVE confirmation AiAlgoDesk's
     port never gives."""
     modes = StrictModes()
     loader.set_for_tests(_with_settings(modes)[0])

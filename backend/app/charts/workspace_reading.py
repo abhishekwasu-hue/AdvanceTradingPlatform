@@ -3,11 +3,11 @@ the owner on 1 Nov): the annotations of the Copilot's chart workspace, drawn by 
 
 One reading = the areas (side, state, tests, timeframe, edges), the swings HH / HL / LH / LL, the trend per timeframe,
 the BOS / CHoCH events, the next area above and below the last close, an RSI divergence when one is present, and the
-structure level. Every value comes from a reader ATP already has, or from the signal engine; nothing here is a new rule:
+structure level. Every value comes from a reader AiAlgoDesk already has, or from the signal engine; nothing here is a new rule:
 
-* source "atp" - ATP's own readers, called unchanged on the chart's closed bars: the price-action layer
+* source "atp" - AiAlgoDesk's own readers, called unchanged on the chart's closed bars: the price-action layer
   (`price_action_layer.compute_layer`: confirmed swings, the structure tracker's BOS / CHoCH and its protected level),
-  the top-down rows (`price_action_layer.mtf_rows`: the structure per timeframe), the stored areas with ATP's own zone
+  the top-down rows (`price_action_layer.mtf_rows`: the structure per timeframe), the stored areas with AiAlgoDesk's own zone
   states and touch counts (`zones_layer`, already in the reading) and the screener's RSI divergence on the chart's swings
   (`screener.runtime._divergence_swings`, its own RSI period, regular kind - unchanged);
 * source "engine" - the signal engine (flag `trade_engine`, the private package installed), read exactly as the
@@ -15,9 +15,9 @@ structure level. Every value comes from a reader ATP already has, or from the si
   the runner's own request builder - the same request the worker builds for the same bar). Interface 1 gives areas,
   swings and the higher timeframe's side; the optional parts (an area's tests, the trend per timeframe, BOS / CHoCH,
   divergences) appear only when the package fills them. The two sources are never mixed in one reading.
-States (M75Q-4): only states with a public phrase from their own source - ATP's zone states, or the engine's tokens
+States (M75Q-4): only states with a public phrase from their own source - AiAlgoDesk's zone states, or the engine's tokens
 that `chart_analyze.contract.AREA_STATES` names; any other token is dropped, never mapped onto another set.
-Structure level (M75Q-3): only ATP's public protected swing, worded "structure changes beyond"; the engine's internal
+Structure level (M75Q-3): only AiAlgoDesk's public protected swing, worded "structure changes beyond"; the engine's internal
 invalidation reference is never read here. Never in a response: a model id, an instance id, an area id, evidence or
 data-problem tokens, the engine's name / version or its settings.
 No look-ahead: everything is read from closed bars only (the caller cuts them); the engine read is cached per
@@ -40,7 +40,7 @@ FLAG = "copilot_workspace"
 ENGINE_FLAG = "trade_engine"
 SOURCE_ATP = "atp"
 SOURCE_ENGINE = "engine"
-SOURCE_WORDS = {SOURCE_ATP: "Drawn from ATP's chart readers on this chart's closed bars.",
+SOURCE_WORDS = {SOURCE_ATP: "Drawn from AiAlgoDesk's chart readers on this chart's closed bars.",
                 SOURCE_ENGINE: "Drawn from your signal engine's reading of its signal timeframe, as of its last closed bar."}
 MAX_SWINGS = 10              # display cap: the newest confirmed swings drawn on the chart
 MAX_EVENTS = 4               # display cap: the newest BOS / CHoCH events drawn on the chart
@@ -117,7 +117,7 @@ def _area_row(*, role: str, low: float, high: float, timeframe: str, state: str 
 
 
 def atp_areas(areas: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
-    """The reading's stored areas (ATP's zone states and touch counts, unchanged) in the annotation form."""
+    """The reading's stored areas (AiAlgoDesk's zone states and touch counts, unchanged) in the annotation form."""
     out = []
     for a in areas:
         state = str(a.get("state") or "") or None
@@ -165,7 +165,7 @@ def divergence_part(frame: pd.DataFrame, tf: str, degree: int = pal.DEFAULT_DEGR
 
 
 def level_part(state: Mapping[str, Any] | None) -> dict[str, Any] | None:
-    """ATP's public structure level - the structure tracker's protected swing (M75Q-3), in structure words."""
+    """AiAlgoDesk's public structure level - the structure tracker's protected swing (M75Q-3), in structure words."""
     if not state or state.get("protected") is None:
         return None
     direction = str(state.get("direction") or "")
@@ -197,7 +197,7 @@ def _summary(trend: Sequence[Mapping[str, Any]], nxt: Mapping[str, Any], diverge
 
 def atp_annotations(frame: pd.DataFrame, layer: Mapping[str, Any], tf: str, areas: Sequence[Mapping[str, Any]],
                     mtf: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-    """The annotations from ATP's readers (source "atp"). Pure: the closed bars, the layer computed on them, the reading's
+    """The annotations from AiAlgoDesk's readers (source "atp"). Pure: the closed bars, the layer computed on them, the reading's
     stored areas and the top-down rows are its only inputs."""
     state = layer.get("structure_state")
     last_close = layer.get("last_close")
@@ -277,7 +277,7 @@ def cache_clear() -> None:
 async def engine_reading(session: Any, user: Any, key: str, tf: str, now: datetime) -> dict[str, Any] | None:
     """The engine's annotations for `key` on a chart of `tf`, or None when the engine does not read this chart for this
     user (not installed, flag off, not the runner's user, not one of his symbols, incomplete data, a failing read) - the
-    caller then draws ATP's. The request is the runner's own (`engine_read.build_request`); the engine runs once per
+    caller then draws AiAlgoDesk's. The request is the runner's own (`engine_read.build_request`); the engine runs once per
     (user, instrument, signal timeframe, last closed bar)."""
     read = await engine_result(session, user, key, now)
     if read is None:
@@ -289,7 +289,7 @@ async def engine_reading(session: Any, user: Any, key: str, tf: str, now: dateti
 async def engine_result(session: Any, user: Any, key: str, now: datetime) -> tuple[Any, str, float | None, str] | None:
     """The engine's own result for `key` (the `EngineResult`, his signal timeframe, the last close, the as-of time), read
     and cached exactly as `engine_reading` describes; None when the engine does not read this chart for him. M75 W-9:
-    a trigger plan's method condition reads the same result (never ATP's readers beside it)."""
+    a trigger plan's method condition reads the same result (never AiAlgoDesk's readers beside it)."""
     from app.ai.tools import ToolContext, engine_read
     from app.engine_provider import loader
     from app.engine_provider.contract import INTERFACE_VERSION, EngineResult
@@ -307,7 +307,7 @@ async def engine_result(session: Any, user: Any, key: str, now: datetime) -> tup
         return None
     try:
         request, complete, last = await engine_read.build_request(ctx, cfg, watch, engine)
-    except Exception:  # noqa: BLE001 - no engine reading now; ATP's readers answer
+    except Exception:  # noqa: BLE001 - no engine reading now; AiAlgoDesk's readers answer
         return None
     if request is None or not complete:
         return None

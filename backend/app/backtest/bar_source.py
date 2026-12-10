@@ -11,7 +11,7 @@ Order of sources (`resolve`):
    organisation's broker wrote.
 3. Otherwise a plain refusal (409) that says what is missing. Never sample data.
 
-M55 T4 (owner order): 15M / 30M / 1H of a backfilled index (`index_history`'s keys) can also run on ATP's stored index
+M55 T4 (owner order): 15M / 30M / 1H of a backfilled index (`index_history`'s keys) can also run on AiAlgoDesk's stored index
 history - the history owner's 1-minute rows, built into the timeframe on read (`own_bars.scope_for`: the reader's own
 rows, else the shared index scope, ONLY while the bring-your-own-broker data tier is off). The broker stays first for
 every window it serves; the backtest bars route's window beyond the broker's 30 days (`stored_beyond_broker`), or no
@@ -61,7 +61,7 @@ LICENSED_PREFIXES = ("nse_bhav:", "r2:")      # every licensed Daily source, in 
 DAILY = frozenset({"day", "1d", "1day", "d", "daily"})
 WEEKLY = frozenset({"week", "1w", "weekly"})
 DAILY_MIN_LOOKBACK_DAYS = 400                  # the broker path's Daily minimum (market_data.service)
-STORED_WORDS = "ATP's stored end-of-day history (NSE's daily files)"      # read after "Prices from"
+STORED_WORDS = "AiAlgoDesk's stored end-of-day history (NSE's daily files)"      # read after "Prices from"
 INTRADAY_NEEDS_BROKER = ("Intraday backtests need a connected broker. Connect it on the Broker page, or test the "
                          "strategy on the Daily chart.")
 STORED_ONLY_NSE = "Stored history covers NSE stocks and indices only; connect your broker for {exchange}."
@@ -104,7 +104,7 @@ class BacktestBars:
 
 
 STORED_INTRADAY_SOURCE = "lake:index-intraday"         # starts with "lake": server evidence (evidence.is_server)
-STORED_INTRADAY_WORDS = "ATP's stored index history"
+STORED_INTRADAY_WORDS = "AiAlgoDesk's stored index history"
 BROKER_INTRADAY_DAYS = 30                               # the candles route's intraday cap (INTRADAY_MAX_LOOKBACK_DAYS)
 _STORED_TF = {15: "15m", 30: "30m", 60: "1h"}
 

@@ -81,11 +81,12 @@ def test_a_holiday_shifted_expiry_moves_the_choice_with_the_real_date():
     assert A.choose_expiry(datetime(2026, 12, 7, 15, 0), [], [], CUT) is None
 
 
-def test_live_needs_an_approved_plan_and_is_not_built_yet():
+def test_live_needs_an_approved_plan():
     live = A.AutoSettings(mode="LIVE")
     assert A.mode_refusal(A.AutoSettings(), "NOT_REVIEWED") is None
     assert "only an APPROVED plan" in A.mode_refusal(live, "NOT_REVIEWED")
-    assert "not built yet" in A.mode_refusal(live, "APPROVED")
+    assert A.mode_refusal(live, "APPROVED") is None            # the LIVE part is built (tests/test_amw_vision_auto_live.py)
+    assert A.mode_refusal(A.AutoSettings(mode="LIVE", live_needs_approved_plan=False), "NOT_REVIEWED") is None
 
 
 def test_only_hedged_net_credit_structures():

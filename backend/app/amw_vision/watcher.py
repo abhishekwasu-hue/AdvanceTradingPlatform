@@ -309,10 +309,33 @@ def events(plan: Mapping[str, Any], *, bars_1m: Sequence[Mapping[str, Any]], ltp
         if proj is not None:
             out.append({"event": "c", "kind": "projection", "level": float(proj["price"]), "close": ltp,
                         "text": f"c: first projection {_num(float(proj['price']))} reached"})
+    t = trigger_event(lv.get("trigger"), since, now, created, fired)
+    if t is not None:
+        out.append(t)
     return out
 
 
-__all__ = ["closed_15m", "closed_bars", "confirm", "pattern_events", "entered", "reached", "beyond", "gap_level", "events", "bar_dict", "ist", "break_items", "line_at"]
+def trigger_event(trig: Any, since: Sequence[Mapping[str, Any]], now: datetime, created: datetime | None,
+                  fired: set) -> dict | None:
+    """Owner 10 Dec ("Ho"): the read's own trigger (decision.trigger_level {price, close: above | below}) - the first closed
+    5m bar since it was set that closed beyond it starts a CHECK read (event "t", once per trigger price: "trig:<price>")."""
+    if not isinstance(trig, Mapping):
+        return None
+    price, side = _f(trig.get("price")), trig.get("close")
+    if price is None or side not in ("above", "below") or f"trig:{price:g}" in fired:
+        return None
+    start = ist(trig["set_at"]) if trig.get("set_at") else created
+    for bar in closed_bars(since, now, REZ_MINUTES):
+        end = bar["t"] + timedelta(minutes=REZ_MINUTES)
+        if start is not None and end <= start:
+            continue
+        if bar["close"] > price if side == "above" else bar["close"] < price:
+            return {"event": "t", "kind": "trigger", "level": price, "close": bar["close"], "item": f"trig:{price:g}",
+                    "text": f"t: closed 5m bar {_num(bar['close'])} {side} the trigger {_num(price)}"}
+    return None
+
+
+__all__ = ["closed_15m", "closed_bars", "confirm", "pattern_events", "entered", "reached", "beyond", "gap_level", "events", "trigger_event", "bar_dict", "ist", "break_items", "line_at"]
 
 
 def pattern_events(plan: Mapping[str, Any], *, bars_1m: Sequence[Mapping[str, Any]], now: datetime, thresholds: Any = None,

@@ -348,6 +348,12 @@ async def _watch(s: Any, tid: int, now: datetime, w: dict) -> str:
             if await S.mark_fired(s, plan["id"], "a"):
                 await s.commit()
                 await _tell(s, tid, REZ_LINE)
+        elif ev["event"] == "t":                                   # owner 10 Dec: the read's own 5m trigger closed
+            if ev["item"] not in (plan.get("fired") or []) and \
+                    await S.enqueue(s, "CHECK", trigger=ev["text"], event="t", plan_id=plan["id"], now=now) is not None:
+                await S.mark_fired(s, plan["id"], ev["item"])
+                await s.commit()
+                await _tell(s, tid, f"Trigger: {ev['text'][3:]} - checking trigger")
         elif await S.mark_fired(s, plan["id"], ev["event"]):
             await S.enqueue(s, "CHECK", trigger=ev["text"], event=ev["event"], plan_id=plan["id"], now=now)
     judged = await _judge(s, tid, plan["id"], bars, now)
@@ -373,6 +379,11 @@ async def _patterns(s: Any, tid: int, plan_id: str, bars: list, now: datetime, j
     if not evs:
         return []
     ev = evs[-1]
+    if not trigger_met(plan, ev.get("close")):        # owner 10 Dec: the read named the close it waits for - no AI read
+        await S.mark_fired(s, plan_id, ev["item"])     # for a pattern whose close does not meet it (the trigger watch
+        await s.commit()                               # starts the CHECK when a 5m bar closes beyond it)
+        logger.info("vision pattern %s: close %s does not meet the trigger - no CHECK", ev["pattern"], ev.get("close"))
+        return []
     trigger = f"Pattern: {ev['text']}"
     merged = next((k for k in judged if k and k.startswith("false break")), None)
     if merged:                                     # the false break's CHECK is queued already: it carries the pattern too
@@ -388,6 +399,18 @@ async def _patterns(s: Any, tid: int, plan_id: str, bars: list, now: datetime, j
     await s.commit()
     await _tell(s, tid, f"{trigger} - checking trigger")
     return ["p"]
+
+
+def trigger_met(plan: dict, close: Any) -> bool:
+    """True when the plan has no valid trigger level, or the close meets it (above / below the price)."""
+    t = (plan.get("levels") or {}).get("trigger")
+    if not isinstance(t, dict) or t.get("close") not in ("above", "below"):
+        return True
+    try:
+        price, c = float(t["price"]), float(close)
+    except (KeyError, TypeError, ValueError):
+        return True
+    return c > price if t["close"] == "above" else c < price
 
 
 async def _amend_check(s: Any, extra: str, pattern: str) -> None:
@@ -607,7 +630,7 @@ async def build_data(s: Any, user: Any, adapter: Any, vs: Any, candles: dict, mo
     if mode == "FULL" and W.ist(now).time() < MARKET_OPEN:        # addendum 4: the pre-open read gets GIFT Nifty
         price, at, bprev = await D.gift_price(s, user)
         snap = await S.gift_before(s, W.ist(now).date())
-        data["gift"] = D.gift_input(price, at, snap, last)
+        data["gift"] = D.gift_input(price, at, snap, last, bprev)
         # owner VL-Q20 choice C: which session is the broker's GIFT "previous close"? Keep it beside the 15:30 snapshot
         # (data only; the read uses the snapshot gap, choice A)
         check = {"at": now.isoformat(), "last": price, "broker_prev_close": bprev, "snapshot": (snap or {}).get("price"),
@@ -746,6 +769,8 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
             kw["plan"] = trim_plan(plan.get("json")) if mode == "CHECK" else plan.get("json")
         if mode in ("CHECK", S.LOCAL):
             kw["plan_status"] = S.check_status(plan)
+        if mode == S.LOCAL and _takes(P.run.read, "previous_layer"):   # owner 10 Dec: the earlier marking is kept
+            kw["previous_layer"] = ((await S.layer_of(s, plan["id"])) or {}).get("tfs") or {}
         if pat is not None and _takes(P.run.read, "break_event"):   # addendum 7: the candle-pattern event in the CHECK
             kw["break_event"] = pat
         if mode == "REVISE":
@@ -799,27 +824,39 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
             old_layer = await S.layer_of(s, plan["id"]) if mode == S.LOCAL and plan else None
             if mode == S.LOCAL:                            # the daily / 1h degree was not re-read: its levels stay watched
                 levels = {**(plan.get("levels") or {}), **levels}
-            plan = await S.save_plan(s, obj=res["json"], mode=mode, levels=levels,
-                                     ref_close=float(last) if last is not None else None, now=now)
+            plan = await S.save_plan(s, obj=res["json"], mode=mode, levels=levels,     # owner 10 Dec: LOCAL updates the plan
+                                     ref_close=float(last) if last is not None else None, now=now,
+                                     update=plan if mode == S.LOCAL else None)
             if isinstance(res.get("layer"), dict):         # order "terminal waves": the chart layer draws what Telegram drew
                 tfs = {**((old_layer or {}).get("tfs") or {}), **res["layer"]}   # LOCAL: the 1D / 1h drawing stays
                 await S.save_layer(s, plan["id"], tfs, now)
-            kb = await keyboard(s, tid, plan["id"], chat, ("details", "approve", "correct"), now)   # owner fix 1 (6)
+            names = ("details", "correct") if plan.get("approved") else ("details", "approve", "correct")
+            kb = await keyboard(s, tid, plan["id"], chat, names, now)   # owner fix 1 (6); 10 Dec: no Approve on an approved plan
             await S.finish(s, key, "done")
             await s.commit()
-            await send(P.tg.send_read, token, chat, res, mode=mode, plan_status=S.NOT_REVIEWED, cost_line=cost_line,
+            await send(P.tg.send_read, token, chat, res, mode=mode, plan_status=S.check_status(plan), cost_line=cost_line,
                        label=lab, keyboard=kb)
             await _void_exit(s, tid, f"new {mode} plan against the trade", new_plan=res["json"])
         else:
             if pat is not None:                            # addendum 7: per pattern event, the CHECK answer
                 act = ((res.get("json") or {}).get("decision") or {}).get("action") if isinstance(res.get("json"), dict) else None
                 await S.count_pattern(s, today, str(pat.get("pattern") or "?"), str(act or "?"))
+            if isinstance(res.get("layer"), dict):         # owner 10 Dec: the terminal shows what the latest read drew
+                drawn = {tf: x for tf, x in res["layer"].items()   # (a timeframe the CHECK drew nothing on keeps its drawing)
+                         if isinstance(x, dict) and any(x.get(k) for k in ("labels", "lines", "zones", "levels"))}
+                if drawn:
+                    old = await S.layer_of(s, plan["id"])
+                    await S.save_layer(s, plan["id"], {**((old or {}).get("tfs") or {}), **drawn}, now)
             margins = await margins_for(s, adapter, res, chains, data["settings"].get("lots"))
-            kb = await keyboard(s, tid, plan["id"], chat, ("approve", "correct", "vision"), now)
+            names = ("details", "correct", "vision") if plan.get("approved") else ("approve", "correct", "vision")
+            kb = await keyboard(s, tid, plan["id"], chat, names, now)   # owner 10 Dec: no Approve on an approved plan
             await S.finish(s, key, "done")
             await s.commit()
             await send(P.tg.send_check, token, chat, res, plan_status=S.check_status(plan), trigger=trigger,
                        cost_line=cost_line, label=lab, keyboard=kb, margins=margins)
+            if hasattr(P.live, "trigger_of"):              # owner 10 Dec: the CHECK's trigger_level is the one watched now
+                await S.set_trigger(s, plan["id"], P.live.trigger_of(res.get("json")), now)
+                await s.commit()
             # owner order "automatic trading on the vision decision": TRADE_NOW -> the plan's trade, in the vision bot's
             # OWN mode (default PAPER, never the account LIVE switch); every action is one Telegram line
             from app.amw_vision import auto as A

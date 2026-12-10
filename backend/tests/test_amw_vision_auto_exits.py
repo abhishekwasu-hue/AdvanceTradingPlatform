@@ -71,7 +71,8 @@ def test_plan_void_closes_the_open_paper_trade_and_the_track_record_gets_its_rea
             n1 = await A.track_closed(s, t["tenant_id"])
             n2 = await A.track_closed(s, t["tenant_id"])                                         # idempotent
             await s.commit()
-            items = [x for x in await D.track_items(s, A.READ) if str(x.get("key", "")).startswith("auto:")]
+            mine = {f"auto:{A.base_group(x)}" for x in legs}                                  # this trade only: other modules share the DB
+            items = [x for x in await D.track_items(s, A.READ) if x.get("key") in mine]
             return n1, n2, items, await A.day_summary(s, t["tenant_id"], ist(legs[0].entry_time).date())
     n1, n2, items, summary = _run(track())
     pnl = round(sum(x.pnl for x in legs), 2)

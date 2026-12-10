@@ -453,7 +453,8 @@ def test_caps_are_checked_before_every_read_and_check_carries_the_plan(monkeypat
     assert reads[0][1]["plan_status"] == S.APPROVED
     (name, _, kw), = P.tg.calls
     assert name == "send_check" and kw["plan_status"] == S.APPROVED and kw["margins"] == {} and kw["trigger"].startswith("a: price entered")
-    assert [b["text"] for b in kw["keyboard"]["inline_keyboard"][0]] == [L.BUTTONS[k] for k in ("approve", "correct", "vision")]
+    # owner 10 Dec: the plan is approved already - no Approve button on its CHECK, Details instead
+    assert [b["text"] for b in kw["keyboard"]["inline_keyboard"][0]] == [L.BUTTONS[k] for k in ("details", "correct", "vision")]
 
 
 def test_a_failed_read_goes_through_send_read_with_the_cost_line(monkeypatch):

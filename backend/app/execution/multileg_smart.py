@@ -84,14 +84,17 @@ class LegsRun:
 
 
 async def place_legs(broker: BrokerInterface, specs: Sequence[LegSpec], *, strategy_id: str, tenant: Any,
-                     band_pct: float | None, prices: dict[str, float], live: bool, product: str) -> LegsRun:
+                     band_pct: float | None, prices: dict[str, float], live: bool, product: str,
+                     limit_only: bool = False) -> LegsRun:
     """Places `specs` through `broker` with the engine: hedges first, no sold leg before every hedge is confirmed filled
-    in full, the first leg that does not fill stops the run. Nothing is retried or undone here."""
+    in full, the first leg that does not fill stops the run. Nothing is retried or undone here.
+    `limit_only` (vision auto-trade, owner order point 2 / OF-Q5 "LIVE entry legs LIMIT"): every leg goes as a LIMIT order
+    at the user's own price-protection band past its quoted price, even where the broker takes market orders."""
     from app.execution.router import OrderRouter
     algo_id = order_algo_id(tenant.algo_id if tenant is not None else None, broker.name) if live else None
     max_tag = getattr(broker, "max_tag_length", None) or 20
     router = OrderRouter(mode=ExecutionMode.LIVE if live else ExecutionMode.PAPER, risk_config=RiskConfig(), broker=broker)
-    market_ok = bool(getattr(getattr(broker, "capabilities", None), "market_orders_allowed", True))
+    market_ok = bool(getattr(getattr(broker, "capabilities", None), "market_orders_allowed", True)) and not limit_only
     fills: Dict[str, LegFill] = {}
     notes: List[str] = []
     failure: Dict[str, str] = {}
@@ -100,7 +103,7 @@ async def place_legs(broker: BrokerInterface, specs: Sequence[LegSpec], *, strat
     async def place(index: int, seq: int):
         spec = specs[index]
         what = f"{spec.side} {spec.key}"
-        if not market_ok and band_pct is None:      # M68 TS1-013: the venue takes no market order; the band is his own
+        if not market_ok and band_pct is None:      # M68 TS1-013: no market order (venue / limit_only); the band is his own
             from app.execution.order_defaults import needs_setting
             return _stop(failure, f"{what}: {needs_setting('price_protection_pct')} - not sent")
         order_type, limit = smart_execution.order_type_for(market_ok, spec.side, float(prices.get(spec.key) or 0.0),

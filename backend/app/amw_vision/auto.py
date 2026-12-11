@@ -468,11 +468,16 @@ async def entry_margin(adapter: Any, trades: Sequence[Any]) -> float | None:
 
 async def on_check(s: Any, user: Any, *, answer: Any, plan: Mapping[str, Any] | None, raw_settings: Any,
                    choice: tuple[str, date] | None, lots: int | None, now: datetime, calc: Mapping[Any, Any] | None = None,
-                   quotes: Any = None, job_key: str | None = None, pattern: Mapping[str, Any] | None = None) -> list[str]:
-    """After a CHECK read: TRADE_NOW -> the ONE trade on the chosen expiry (a Telegram line); anything else -> nothing."""
+                   quotes: Any = None, job_key: str | None = None, pattern: Mapping[str, Any] | None = None,
+                   review: Mapping[str, Any] | None = None) -> list[str]:
+    """After a CHECK read: TRADE_NOW -> the ONE trade on the chosen expiry (a Telegram line); anything else -> nothing.
+    Owner 11 Dec (prompt v2.9 0b): a reviewed CHECK enters only when the review passed (PASS, or the FIX answer still
+    TRADE_NOW - `entry_ok`); a review that did not run or failed is one Telegram line and no entry."""
     a = parse_auto(raw_settings)
     if not a.on or plan is None or not trade_now(answer):
         return []
+    if review is not None and not review.get("entry_ok"):
+        return [f"NO ENTRY vision trade ({a.mode}): {review.get('line') or 'the review did not pass'}"]
     if choice is None:
         return [f"REFUSED vision trade ({a.mode}): no NIFTY / SENSEX expiry found in the instrument list"]
     try:

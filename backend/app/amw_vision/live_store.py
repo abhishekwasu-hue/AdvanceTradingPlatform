@@ -42,6 +42,7 @@ DEFAULT_BREAK_CAP = 3
 DEFAULT_CONFIRM_BARS = 1           # owner (confirmed breaks): closed bars beyond after the suspected one
 DEFAULT_EFFORT_BREAK = "medium"
 DEFAULT_RELEVANCE_MULTIPLIER = 1.0
+DEFAULT_SR_TOLERANCE_PCT = 0.1    # owner 11 Dec: provisional until he gives his value (a setting, not a book rule)
 DEFAULT_RELEVANCE_PCT = 2.0        # owner: "Relevance 2 percent" (VL-Q18); his setting decides
 DEFAULT_MAX_AGE = 3                # addendum 5: a plan is used for at most this many sessions before a FULL read (his setting)
 DEFAULT_FULL_AT = "08:00"          # addendum 4: the daily FULL read (IST, trading days), so it knows the expected open
@@ -75,6 +76,8 @@ class LiveSettings:
     zoom_5m: bool = True                                         # addendum 6: the 5m image starts at the plan area / REZ base
     break_confirm_bars: int = DEFAULT_CONFIRM_BARS               # owner: a zone / REZ / line break is confirmed by these bars
     patterns: Mapping[str, Any] = field(default_factory=dict)    # addendum 7: candle-pattern thresholds (patterns.Thresholds)
+    review_on: bool = True          # owner 11 Dec (prompt v2.9 0b): every read reviewed before Telegram; `review` false = off
+    sr_tolerance_pct: float = DEFAULT_SR_TOLERANCE_PCT           # owner 11 Dec (8f): "S/R tolerance %" (provisional 0.1)
 
 
 def parse_live(raw: Any) -> LiveSettings:
@@ -108,7 +111,9 @@ def parse_live(raw: Any) -> LiveSettings:
                         _hhmm(v.get("full_at")), max(1, int(_num_or(v.get("plan_max_age"), DEFAULT_MAX_AGE, low=1))),
                         not _off(v.get("full_after_expiry")), not _off(v.get("zoom_5m")),
                         max(1, int(_num_or(v.get("break_confirm_bars"), DEFAULT_CONFIRM_BARS, low=1))),
-                        dict(v["patterns"]) if isinstance(v.get("patterns"), Mapping) else {})
+                        dict(v["patterns"]) if isinstance(v.get("patterns"), Mapping) else {},
+                        not _off(v.get("review")),
+                        float(_num_or(v.get("sr_tolerance_pct"), DEFAULT_SR_TOLERANCE_PCT, low=0, strict=True)))
 
 
 def _off(x: Any) -> bool:
@@ -265,6 +270,24 @@ async def save_layer(session: AsyncSession, plan_id: str, layer: Mapping[str, An
     kept beside the plan it belongs to (one row; the next FULL / REVISE read replaces it, a CHECK replaces the timeframes it
     drew on) - display only."""
     await put(session, "layer", {"plan_id": plan_id, "at": _iso(now), "tfs": dict(layer)})
+
+
+REVIEW_FIELDS = ("verdict", "findings", "recomputed", "response", "fixed", "kept", "line", "note", "entry_ok", "analyst",
+                 "calls", "cost_usd", "review_seconds", "fix_seconds")
+
+
+async def save_review(session: AsyncSession, job_key: str, *, mode: str, review: Mapping[str, Any], final: Any,
+                      now: datetime) -> None:
+    """Owner 11 Dec (prompt v2.9 0b, item 7): one row per reviewed read - the analyst's answer (when FIX replaced it), the
+    reviewer's findings and the final answer, for the track record (later: which review items catch most errors). Kept."""
+    row = {k: review.get(k) for k in REVIEW_FIELDS if k in review}
+    await put(session, f"rv:{job_key[2:] if job_key.startswith('q:') else job_key}",
+              {**row, "mode": mode, "at": _iso(now), "final": final})
+
+
+async def reviews(session: AsyncSession) -> list[dict]:
+    """The stored reviews, oldest first."""
+    return [v for _, v in await rows(session, "rv:") if isinstance(v, dict)]
 
 
 async def layer_of(session: AsyncSession, plan_id: str | None) -> dict | None:
@@ -622,5 +645,5 @@ async def claim_button(session: AsyncSession, tenant_id: int, data: str, chat_id
 
 __all__ = ["NAME", "MODES", "JOB_MODES", "TYPES", "LOCAL", "count_pattern", "pattern_line", "count_entry", "entry_line", "DEFAULT_CAPS", "LiveSettings", "parse_live", "get", "put", "cas", "rows", "current_plan",
            "save_plan", "check_status", "approve", "mark_fired", "mark_broken", "set_pending", "resolve_pending", "save_correction", "correction", "history",
-           "day", "count_read", "over_cap", "capped", "shown_caps", "caps_line", "enqueue", "claim_next", "finish", "recover_and_prune",
+           "day", "count_read", "save_review", "reviews", "over_cap", "capped", "shown_caps", "caps_line", "enqueue", "claim_next", "finish", "recover_and_prune",
            "mint_button", "claim_button", "CALLBACK_PREFIX", "APPROVED", "NOT_REVIEWED", "BROKEN", "parse_at"]

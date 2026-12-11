@@ -36,10 +36,14 @@ export type VisionStatus = "NOT_REVIEWED" | "APPROVED" | "BROKEN";
 export interface VisionArea { plan: number | string | null; side: "buyer" | "seller" | null; low: number; high: number }
 export interface VisionPrice { plan: number | string | null; price: number }
 export interface VisionDrawLabel { time: string; end?: string; at: "high" | "low"; text: string; degree: string; price: number; tf?: string }
-export interface VisionDrawLine { t1: string; p1: number; t2: string; p2: number; extend: boolean; kind: string; value_at_last_bar: number | null }
+/** Prompt v2.9 (owner 11 Dec): an Elliott wave line or a classic trend / channel line (kept apart; a line that is both is
+ * drawn once with both names). Older replies carry no family = an Elliott line. */
+export type VisionLineFamily = "elliott" | "trendline" | "channel_upper" | "channel_lower";
+export interface VisionDrawLine { t1: string; p1: number; t2: string; p2: number; extend: boolean; kind: string; value_at_last_bar: number | null;
+  family?: VisionLineFamily; touches?: number | null; valid?: boolean }
 export interface VisionDrawZone { kind: "plan_area" | "demand" | "supply" | "rez"; proximal: number; distal: number; from_time: string | null; role: "demand" | "supply" | null }
-export type VisionLevelKind = "sl" | "t1" | "t2" | "t3" | "invalid" | "decides" | "exp_open" | "level";
-export interface VisionDrawLevel { kind: VisionLevelKind; price: number }
+export type VisionLevelKind = "sl" | "t1" | "t2" | "t3" | "invalid" | "decides" | "exp_open" | "level" | "support" | "resistance";
+export interface VisionDrawLevel { kind: VisionLevelKind; price: number; touches?: number }
 export interface VisionDraw { tf: string; labels: VisionDrawLabel[]; lines: VisionDrawLine[]; zones: VisionDrawZone[]; levels: VisionDrawLevel[]; last_time: string | null }
 export interface VisionPlanReply {
   on: boolean; reason?: string | null; plan?: null;
@@ -206,7 +210,25 @@ export function degreeOf(degree: string): "larger" | "current" | "forming" {
 }
 
 const LEVEL_WORD: Record<VisionLevelKind, string> = { sl: "SL", t1: "T1", t2: "T2", t3: "T3", invalid: "Invalid", decides: "Decides",
-                                                      exp_open: "Exp. open ~", level: "Level" };
+                                                      exp_open: "Exp. open ~", level: "Level", support: "S", resistance: "R" };
+const CLASSIC_WORDS = new Set(["line", "trendline", "trend line", "channel", "channel_upper", "channel_lower", "support", "resistance", "tl"]);
+/** Owner 11 Dec (8f): support / lower channel line green, resistance / upper line red; a trend line by its slope (an up line is
+ * support); an Elliott line keeps the wave-line colour. */
+export function classicColor(ln: Pick<VisionDrawLine, "family" | "p1" | "p2">, palette: Pick<AmwPalette, "zone_demand" | "zone_supply">): string | null {
+  if (ln.family === "channel_lower") return palette.zone_demand;
+  if (ln.family === "channel_upper") return palette.zone_supply;
+  if (ln.family === "trendline") return ln.p2 >= ln.p1 ? palette.zone_demand : palette.zone_supply;
+  return null;
+}
+/** "Channel low 25,640", "Channel high 26,120", "TL 25,700 (3)" (+ " · <wave name>" when the line is also an Elliott line). */
+export function classicTag(ln: Pick<VisionDrawLine, "family" | "kind" | "touches">, value: number,
+  price: (p: number) => string = (p) => levelText(p, true)): string | null {
+  const also = ln.kind && !CLASSIC_WORDS.has(ln.kind.trim().toLowerCase()) ? ` · ${ln.kind.trim()}` : "";
+  if (ln.family === "channel_lower") return `Channel low ${price(value)}${also}`;
+  if (ln.family === "channel_upper") return `Channel high ${price(value)}${also}`;
+  if (ln.family === "trendline") return `TL ${price(value)}${ln.touches ? ` (${ln.touches})` : ""}${also}`;
+  return null;
+}
 export const EXTEND_BARS = 40;                       // a wave line runs on this many bars past the last candle (off the pane)
 const secs = (iso: string | null | undefined) => (iso ? Math.floor(Date.parse(iso) / 1000) : NaN);
 const near = (a: number, b: number) => Math.abs(a - b) <= Math.max(1e-6 * Math.max(Math.abs(a), Math.abs(b)), 1e-9);
@@ -258,16 +280,18 @@ export function visionPlan(d: VisionDraw | null | undefined, candles: readonly B
   for (const ln of d.lines ?? []) {
     const i1 = at(secs(ln.t1)), i2 = at(secs(ln.t2));
     if (i1 < 0 || i2 < 0) continue;
-    const color = palette.structure;
+    const classic = classicColor(ln, palette);
+    const color = classic ?? palette.structure;
+    const dash = classic && ln.valid === false ? "dashed" : "solid";       // 8f: 2 touches = tentative (dashed), 3+ = valid
     if (!ln.extend || i1 === i2) {
-      lines.push({ t1: bars[i1].t, p1: ln.p1, t2: bars[i2].t, p2: ln.p2, color, width: 1.5, dash: "solid" });
+      lines.push({ t1: bars[i1].t, p1: ln.p1, t2: bars[i2].t, p2: ln.p2, color, width: 1.5, dash });
       continue;
     }
     const slope = (ln.p2 - ln.p1) / (i2 - i1);                          // per bar, as the read drew it
     const atLast = ln.p1 + slope * (last - i1);
-    lines.push({ t1: bars[i1].t, p1: ln.p1, t2: bars[last].t + EXTEND_BARS * step, p2: atLast + slope * EXTEND_BARS, color, width: 1.5, dash: "solid" });
+    lines.push({ t1: bars[i1].t, p1: ln.p1, t2: bars[last].t + EXTEND_BARS * step, p2: atLast + slope * EXTEND_BARS, color, width: 1.5, dash });
     // owner 10 Dec: the tag names the price where the line is now on this chart (not where it was at the read)
-    labels.push({ text: `Line ${price(atLast)}`, tier: TIER.core, kind: "edge", time: 0, price: atLast,
+    labels.push({ text: classicTag(ln, atLast, price) ?? `Line ${price(atLast)}`, tier: TIER.core, kind: "edge", time: 0, price: atLast,
                   position: "above", color, scale: 1, bold: false });
   }
   const lastClose = candles.length ? Number((candles[candles.length - 1] as Partial<ChartBar>).close ?? NaN) : NaN;
@@ -276,6 +300,13 @@ export function visionPlan(d: VisionDraw | null | undefined, candles: readonly B
     const color = lv.kind === "sl" || lv.kind === "invalid" ? palette.invalid : lv.kind === "decides" ? palette.trade_stop
       : lv.kind === "exp_open" ? palette.trade_entry : lv.kind === "level" ? palette.key : up ? palette.zone_demand : palette.zone_supply;
     const word = LEVEL_WORD[lv.kind] ?? LEVEL_WORD.level;
+    if (lv.kind === "support" || lv.kind === "resistance") {               // 8f: a horizontal S/R across the window
+      const c = lv.kind === "support" ? palette.zone_demand : palette.zone_supply;
+      lines.push({ t1: bars[0].t, p1: lv.price, t2: "edge", p2: lv.price, color: c, width: 1.5, dash: "solid" });
+      labels.push({ text: `${word} ${price(lv.price)}${lv.touches ? ` (${lv.touches}x)` : ""}`, tier: TIER.core, kind: "edge",
+                    time: 0, price: lv.price, position: "above", color: c, scale: 1, bold: false });
+      continue;
+    }
     lines.push({ t1: bars[last].t, p1: lv.price, t2: "edge", p2: lv.price, color, width: 1.5, dash: "dashed" });
     labels.push({ text: lv.kind === "exp_open" ? `${word}${price(lv.price)}` : `${word} ${price(lv.price)}`, tier: TIER.core, kind: "edge",
                   time: 0, price: lv.price, position: "above", color, scale: 1, bold: false });

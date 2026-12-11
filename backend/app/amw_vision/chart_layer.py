@@ -47,7 +47,9 @@ TF_ALIASES = {"5m": "5m", "5min": "5m", "15m": "15m", "15min": "15m", "1h": "1h"
               "1day": "1d", "day": "1d"}
 LEVEL_TAGS = {"sl": "sl", "t1": "t1", "t2": "t2", "t3": "t3", "void": "invalid", "invalid": "invalid", "decides": "decides",
               "deciding": "decides"}
-KIND_LEVELS = {"invalidation": "invalid", "deciding": "decides"}
+KIND_LEVELS = {"invalidation": "invalid", "deciding": "decides", "support": "support", "resistance": "resistance"}
+SR_KINDS = ("support", "resistance")                                      # prompt v2.9 (owner 11 Dec): horizontal S/R
+LINE_FAMILIES = ("elliott", "trendline", "channel_upper", "channel_lower")
 PRICE_TOL = 1e-6                     # a share of the price: "the same high / low"
 MAX_LABELS = 60                      # every timeframe's labels on the lowest one (20 per chart, prompt budget)
 
@@ -255,8 +257,12 @@ def draw_of(tfs: Mapping[str, Any], tf: str) -> dict[str, Any] | None:
         if value is None and extend and bars:
             slope = (p2 - p1) / (int(x["to_bar"]) - int(x["from_bar"]))
             value = round(p1 + slope * (len(bars) - 1 - int(x["from_bar"])), 2)
+        fam = str(x.get("family") or "elliott").lower()      # prompt v2.9 (owner 11 Dec): classic lines kept apart
+        touches = x.get("touches") if isinstance(x.get("touches"), int) and not isinstance(x.get("touches"), bool) else None
         lines.append({"t1": t1.isoformat(), "p1": p1, "t2": t2.isoformat(), "p2": p2, "extend": extend,
-                      "kind": str(x.get("kind") or "line")[:20], "value_at_last_bar": value})
+                      "kind": str(x.get("kind") or "line")[:20], "value_at_last_bar": value,
+                      "family": fam if fam in LINE_FAMILIES else "elliott", "touches": touches,
+                      "valid": x.get("valid") is not False and not (touches is not None and touches < 3)})   # as Telegram
     zones = []
     for x in _list(item.get("zones")):
         prox, dist = _num(x.get("proximal")), _num(x.get("distal"))
@@ -275,7 +281,9 @@ def draw_of(tfs: Mapping[str, Any], tf: str) -> dict[str, Any] | None:
         zones.append({"kind": kind, "proximal": prox, "distal": dist, "from_time": start.isoformat() if start else None,
                       "role": role if role in ("demand", "supply") else None})
     items = [x for x in _list(item.get("levels")) if _num(x.get("price")) is not None]
-    levels = [{"kind": k, "price": _num(x.get("price"))} for x, k in zip(items, level_kinds(items), strict=True)]
+    levels = [{"kind": k, "price": _num(x.get("price")), **({"touches": x["touches"]} if k in SR_KINDS and
+              isinstance(x.get("touches"), int) and not isinstance(x.get("touches"), bool) else {})}
+              for x, k in zip(items, level_kinds(items), strict=True)]
     eo = _num(item.get("expected_open"))
     if eo is not None:
         levels.append({"kind": "exp_open", "price": eo})

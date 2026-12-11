@@ -784,8 +784,8 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
         res = await asyncio.to_thread(P.run.read, INSTRUMENT, candles, as_of, **kw)
         await _meter(s, user, mode, trigger, res)
         counted = S.LOCAL if mode == S.LOCAL else (S.BREAK if brk is not None else mode)
-        day = await S.count_read(s, today, counted, float(res.get("cost_usd") or 0.0), float(res.get("seconds") or 0.0)) \
-            if res.get("calls") else day
+        day = await S.count_read(s, today, counted, float(res.get("cost_usd") or 0.0), float(res.get("seconds") or 0.0),
+                                 uses_cap=bool(res.get("ok"))) if res.get("calls") else day   # owner 11 Dec: a failed read keeps the cap
         cost_line = P.tg.cost_text(float(res.get("cost_usd") or 0.0), day["cost"], dict(day["used"]), S.shown_caps(ls))
         if brk is not None:                                 # addendum 3: latency and cost of each break read
             cap = ls.break_cap if ls.caps_on else "∞"

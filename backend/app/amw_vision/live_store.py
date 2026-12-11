@@ -408,10 +408,14 @@ async def day(session: AsyncSession, d: date) -> dict:
             "entries": [x for x in v.get("entries") or [] if isinstance(x, dict)]}
 
 
-async def count_read(session: AsyncSession, d: date, mode: str, cost_usd: float, seconds: float | None = None) -> dict:
-    """One read of the day: its count, its cost and (addendum 5, the weekly report) its cost and time by type."""
+async def count_read(session: AsyncSession, d: date, mode: str, cost_usd: float, seconds: float | None = None, *,
+                     uses_cap: bool = True) -> dict:
+    """One read of the day: its count, its cost and (addendum 5, the weekly report) its cost and time by type.
+    Owner 11 Dec: a read that failed (no plan, no charts) keeps its cost but does not use the day's cap (`uses_cap`
+    False), so "Re-read now" can still run it."""
     cur = await day(session, d)
-    cur["used"][mode] = cur["used"].get(mode, 0) + 1
+    if uses_cap:
+        cur["used"][mode] = cur["used"].get(mode, 0) + 1
     cur["cost"] = round(cur["cost"] + float(cost_usd or 0.0), 4)
     cur["reads"] += 1
     cur["cost_by"][mode] = round(cur["cost_by"].get(mode, 0.0) + float(cost_usd or 0.0), 4)

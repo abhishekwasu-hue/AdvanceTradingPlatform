@@ -816,8 +816,8 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
         res = await asyncio.to_thread(P.run.read, INSTRUMENT, candles, as_of, **kw)
         await _meter(s, user, mode, trigger, res)
         counted = S.LOCAL if mode == S.LOCAL else (S.BREAK if brk is not None else mode)
-        day = await S.count_read(s, today, counted, float(res.get("cost_usd") or 0.0), float(res.get("seconds") or 0.0)) \
-            if res.get("calls") else day
+        day = await S.count_read(s, today, counted, float(res.get("cost_usd") or 0.0), float(res.get("seconds") or 0.0),
+                                 uses_cap=bool(res.get("ok"))) if res.get("calls") else day   # owner 11 Dec: a failed read keeps the cap
         rv = res.get("review") if isinstance(res.get("review"), dict) else None
         if rv is not None and _takes(P.tg.cost_text, "review_usd"):   # owner 11 Dec: "read $x + review $y"
             cost_line = P.tg.cost_text(float(res.get("cost_usd") or 0.0), day["cost"], dict(day["used"]), S.shown_caps(ls),

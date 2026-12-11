@@ -190,7 +190,7 @@ def test_draw_of_the_asked_timeframe_in_chart_time():
     assert h2 == {"time": _iso(3, 45), "end": _iso(4, 45), "at": "low", "text": "(2)", "degree": "larger", "price": 100.0,
                   "tf": "1h"}
     assert d["lines"] == [{"t1": _iso(5, 0), "p1": 120.0, "t2": _iso(5, 30), "p2": 116.0, "extend": True, "kind": "wave_line",
-                           "value_at_last_bar": 114.0}]
+                           "value_at_last_bar": 114.0, "family": "elliott", "touches": None, "valid": True}]
     assert d["zones"] == [{"kind": "demand", "proximal": 105.0, "distal": 103.0, "from_time": _iso(5, 15), "role": "demand"},
                           {"kind": "plan_area", "proximal": 102.0, "distal": 100.0, "from_time": None, "role": "demand"}]
     assert [(lv["kind"], lv["price"]) for lv in d["levels"]] == [
@@ -238,3 +238,16 @@ def test_the_route_returns_the_draw_of_the_current_plan_only(monkeypatch):
     assert "draw" not in _run(go(None))                                 # no timeframe: the plan levels as before
     _run(put({"15m": M15}, "another-plan"))
     assert _run(go("15m"))["draw"] is None                              # a drawing of another plan is never shown
+
+
+def test_classic_lines_and_s_r_reach_the_terminal_with_family_touches_and_validity():
+    """Prompt v2.9 (owner 11 Dec): the terminal draws a tentative (2 touches) line dashed, a valid one solid, S/R green / red."""
+    m = {**M15, "lines": [{"from_bar": 0, "to_bar": 2, "p0": 108.0, "p1": 113.0, "kind": "channel_lower", "family": "channel_lower",
+                           "touches": 2}, {"from_bar": 1, "to_bar": 3, "p0": 120.0, "p1": 116.0, "kind": "(4)", "family": "trendline",
+                                           "touches": 3, "valid": True}, {"from_bar": 0, "to_bar": 1, "p0": 1, "p1": 2, "family": "odd"}],
+         "levels": [{"kind": "support", "price": 104.0, "touches": 3, "text": "S 104"}, {"kind": "resistance", "price": 120.0}]}
+    d = V.draw_of({"15m": m}, "15m")
+    assert [(x["family"], x["touches"], x["valid"]) for x in d["lines"]] == [
+        ("channel_lower", 2, False), ("trendline", 3, True), ("elliott", None, True)]
+    assert [lv for lv in d["levels"] if lv["kind"] in ("support", "resistance")] == [
+        {"kind": "support", "price": 104.0, "touches": 3}, {"kind": "resistance", "price": 120.0}]

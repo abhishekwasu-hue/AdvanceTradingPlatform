@@ -1144,7 +1144,8 @@ class TradingWorker:
                 # blocked; LIVE rows are never read here (the broker settles them). Every few minutes, cheap when none.
                 if self._last_expiry_sweep is None or (now - self._last_expiry_sweep).total_seconds() >= expiry_settlement.SWEEP_SECONDS:
                     try:
-                        settled = await expiry_settlement.settle_expired(session, now)
+                        from app.paper.own_expiry_close import own_expiry_close
+                        settled = await expiry_settlement.settle_expired(session, now, own_close_of=own_expiry_close)
                         report.positions_closed += len(settled.settled)
                         self._last_expiry_sweep = now
                     except Exception as exc:  # noqa: BLE001 - tried again next pass; never stops trading

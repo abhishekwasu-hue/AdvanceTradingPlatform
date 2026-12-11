@@ -126,8 +126,8 @@ async def refresh_on_demand(session_factory: Any, exchanges: Sequence[str], now:
 WAIT_SECONDS = 45                # owner 11 Dec: a ticket waits this long for the refresh instead of "try again in a minute"
 
 
-async def refresh_and_wait(session_factory: Any, exchanges: Sequence[str], now: Optional[datetime] = None,
-                           wait_seconds: float = WAIT_SECONDS) -> Dict[str, Any]:
+async def refresh_and_wait(session_factory: Any, exchanges: Sequence[str], now: datetime | None = None,
+                           wait_seconds: float = WAIT_SECONDS) -> dict[str, Any]:
     """Owner 11 Dec: the ticket said "being refreshed now ... try again in about a minute" and left the retry to him.
     Now the miss starts the same rate-limited refresh (`refresh_on_demand`) and WAITS for it (at most `wait_seconds`), so
     the caller can look the contract up again at once. Returns {"done": the refresh finished here (or none was needed),
@@ -139,7 +139,7 @@ async def refresh_and_wait(session_factory: Any, exchanges: Sequence[str], now: 
     if task is not None and not task.done():
         try:
             await asyncio.wait_for(asyncio.shield(task), timeout=wait_seconds)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             done = False
         except Exception:  # noqa: BLE001 - the stored state says what happened
             logger.exception("On-demand instrument master refresh failed")
@@ -148,7 +148,7 @@ async def refresh_and_wait(session_factory: Any, exchanges: Sequence[str], now: 
     return {"done": done, "state": state}
 
 
-def missing_text(label: str, result: Dict[str, Any]) -> str:
+def missing_text(label: str, result: dict[str, Any]) -> str:
     """The user's one line when the contract is still not found after the refresh - what is true, no retry chores."""
     state = result.get("state") or {}
     ok = _parse(state.get("last_ok_at"))

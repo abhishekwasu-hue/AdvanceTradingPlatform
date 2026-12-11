@@ -209,7 +209,7 @@ async def _option_row(session: AsyncSession, name: str, expiry: date, strike: fl
     return row
 
 
-async def _refresh(label: str) -> Tuple[bool, str]:
+async def _refresh(label: str) -> tuple[bool, str]:
     """Owner 11 Dec ("those foolish messages ... confuse"): a contract the chain shows but our master lacks no longer
     answers "being refreshed now - try again in about a minute". The refresh runs and is waited for (bounded), and the
     caller looks the contract up once more. Returns (look up again, the user's line if it is still missing)."""

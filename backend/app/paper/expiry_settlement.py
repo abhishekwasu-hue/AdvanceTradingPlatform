@@ -9,6 +9,9 @@ close it at, so it stayed open with no mark.
 The rule (NSE index derivatives are cash-settled; no shares change hands):
 - the final settlement price is the closing value of the underlying index on the expiry day - read here from the stored
   Daily bar of that day only (the licensed exchange close files, `eod_routes.daily_bars`; never a later bar: no look-ahead);
+  when the shared lake has no such bar - always for a BSE index (SENSEX / BANKEX: NSE's files do not carry it) - the
+  position owner's OWN stored Daily bar of that day (his broker's Daily history, else his provisional Daily bar;
+  app/paper/own_expiry_close.py, passed in by the server's worker as `own_close_of`), never another user's row (data terms: own_bars / tenant_store.holder_visible);
 - an option settles at its intrinsic value against it: CE max(close - strike, 0), PE max(strike - close, 0);
 - a future settles at the close itself.
 
@@ -114,18 +117,24 @@ def _due_query(now: datetime, tenant_id: int | None):
 
 
 async def settle_expired(session: AsyncSession, now: datetime | None = None, *, tenant_id: int | None = None,
-                         close_of: Callable[[str, date], Awaitable[float | None]] | None = None) -> SettleReport:
+                         close_of: Callable[[str, date], Awaitable[float | None]] | None = None,
+                         own_close_of: Callable[..., Awaitable[float | None]] | None = None) -> SettleReport:
     """Settles every open PAPER index option / future past its expiry close (one tenant, or all). Never raises for one
     position: a failure is logged and that position is tried again on the next pass.
 
     `close_of(underlying, expiry)`: where the expiry-day close is read - the stored licensed Daily bar (`expiry_close`)
     unless given. Runner S4b: the user's runner has no licensed files and passes his own broker's Daily bar of that day
-    (app/runner/derivatives.py `daily_close`); the rule and the booking are this function's, unchanged."""
+    (app/runner/derivatives.py `daily_close`); the rule and the booking are this function's, unchanged.
+
+    `own_close_of(session, tenant_id, user_id, underlying, expiry)` (the server's worker: app/paper/own_expiry_close.py):
+    read only when the shared lake has no expiry-day bar (a BSE index always) - the position owner's OWN stored Daily bar
+    of that day. Kept out of this module so the runner's import closure stays as reviewed."""
     from app.trading.position_monitor import close_position
     now = now or datetime.now(UTC)
     report = SettleReport()
     trades = list(await session.scalars(_due_query(now, tenant_id)))
     closes: dict[tuple[str, date], float | None] = {}
+    own_closes: dict[tuple[str, date, int | None, int | None], float | None] = {}
     for trade in trades:
         trade_id = trade.id
         if trade.mode != PAPER or trade.exit_time is not None or trade.expiry is None:
@@ -145,6 +154,11 @@ async def settle_expired(session: AsyncSession, now: datetime | None = None, *, 
         if key not in closes:
             closes[key] = await (close_of(underlying, expiry) if close_of is not None else expiry_close(session, underlying, expiry))
         close = closes[key]
+        if close is None and close_of is None and own_close_of is not None:
+            own_key = (underlying, expiry, trade.tenant_id, trade.user_id)       # his own rows: per owner, never shared
+            if own_key not in own_closes:
+                own_closes[own_key] = await own_close_of(session, trade.tenant_id, trade.user_id, underlying, expiry)
+            close = own_closes[own_key]
         if close is None:
             report.waiting.append((trade_id, "expiry-day close not stored yet"))
             continue

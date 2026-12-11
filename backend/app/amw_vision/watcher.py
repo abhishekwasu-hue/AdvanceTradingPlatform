@@ -160,11 +160,53 @@ def break_items(levels: Mapping[str, Any], bars_1m: Sequence[Mapping[str, Any]],
             out.append({"item": f"rez:{d:g}", "event": "z", "kind": "REZ zone", "rez": True,
                         "what": f"REZ distal {_num(d)} ({z.get('tf')})", "level": d, "side_of": d})
     for ln in levels.get("lines") or []:
+        if not watched_line(ln):
+            continue
         v = line_at(ln, bars_1m, until)
         if v is not None:
+            fam = str(ln.get("family") or "elliott").lower()
+            what = f"{fam} {_num(v)} ({ln.get('tf')})" if fam in SR_FAMILIES else \
+                f"{CLASSIC_WORDS.get(fam, str(ln.get('kind')) + ' line')} {_num(v)} ({ln.get('tf')})"
             out.append({"item": f"line:{ln.get('tf')}:{ln.get('kind')}:{ln.get('value_last')}", "event": "l",
-                        "kind": "line", "what": f"{ln.get('kind')} line {_num(v)} ({ln.get('tf')})", "level": round(v, 2),
-                        "side_of": _f(ln.get("value_last"))})
+                        "kind": "line", "what": what, "level": round(v, 2), "side_of": _f(ln.get("value_last"))})
+    return out
+
+
+CLASSIC_FAMILIES = ("trendline", "channel_upper", "channel_lower")      # prompt v2.9 (8f, owner 11 Dec)
+SR_FAMILIES = ("support", "resistance")
+CLASSIC_WORDS = {"trendline": "trend line", "channel_upper": "channel upper line", "channel_lower": "channel lower line"}
+TOUCH_FAMILIES = {"buy": ("channel_lower", "support"), "sell": ("channel_upper", "resistance")}
+
+
+def watched_line(ln: Mapping[str, Any]) -> bool:
+    """Owner 11 Dec (v2.9): a break is watched for an Elliott wave line (as before), a VALID classic trend / channel line
+    (book: 3+ touches; a tentative one is drawn, not watched) and every horizontal S/R level the read drew."""
+    fam = str(ln.get("family") or "elliott").lower()
+    if fam in CLASSIC_FAMILIES:
+        return ln.get("valid") is True
+    return True
+
+
+def touch_zones(lv: Mapping[str, Any], bars_1m: Sequence[Mapping[str, Any]], until: datetime) -> list[tuple]:
+    """Owner 11 Dec (v2.9): a channel line / S/R level on the plan's side (buy plan: lower channel line, support; sell plan:
+    upper channel line, resistance) whose value at `until` lies inside that plan's area - [(side, value, value, word)], the
+    5m pattern watch treats it like a REZ touch."""
+    out = []
+    for a in lv.get("areas") or []:
+        lo, hi, side = _f(a.get("low")), _f(a.get("high")), str(a.get("side") or "").lower()
+        key = "buy" if side.startswith(("buy", "long", "demand", "bull")) else \
+            "sell" if side.startswith(("sell", "short", "supply", "bear")) else None
+        if lo is None or hi is None or key is None:
+            continue
+        for ln in lv.get("lines") or []:
+            fam = str(ln.get("family") or "").lower()
+            if fam not in TOUCH_FAMILIES[key]:
+                continue
+            v = line_at(ln, bars_1m, until)
+            if v is not None and min(lo, hi) <= v <= max(lo, hi):
+                word = {"channel_lower": "Channel low", "channel_upper": "Channel high", "support": "S",
+                        "resistance": "R"}[fam]
+                out.append((str(a.get("side") or ""), round(v, 2), round(v, 2), word))
     return out
 
 
@@ -335,7 +377,7 @@ def trigger_event(trig: Any, since: Sequence[Mapping[str, Any]], now: datetime, 
     return None
 
 
-__all__ = ["closed_15m", "closed_bars", "confirm", "pattern_events", "entered", "reached", "beyond", "gap_level", "events", "trigger_event", "bar_dict", "ist", "break_items", "line_at"]
+__all__ = ["touch_zones", "watched_line", "closed_15m", "closed_bars", "confirm", "pattern_events", "entered", "reached", "beyond", "gap_level", "events", "trigger_event", "bar_dict", "ist", "break_items", "line_at"]
 
 
 def pattern_events(plan: Mapping[str, Any], *, bars_1m: Sequence[Mapping[str, Any]], now: datetime, thresholds: Any = None,
@@ -357,11 +399,12 @@ def pattern_events(plan: Mapping[str, Any], *, bars_1m: Sequence[Mapping[str, An
         item = f"pat:{b['t'].isoformat()}"
         if (created is not None and end <= created) or item in fired:
             continue
-        for side, p, d, word in zones:
+        here = zones + touch_zones(lv, [x for x in bars_1m if x["t"] < end], end - timedelta(minutes=1))   # owner 11 Dec
+        for side, p, d, word in here:
             hits = [h for h in PT.found(bars, i, side, thresholds) if PT.touches(bars, h["bars"], p, d)]
             if hits:
                 h = hits[0]
-                zone = f"{word} {_num(p)}-{_num(d)}"
+                zone = f"{word} {_num(p)}" if p == d else f"{word} {_num(p)}-{_num(d)}"
                 out.append({"event": "p", "item": item, "pattern": h["pattern"], "bar": b["t"].isoformat(), "zone": zone,
                             "side": side, "close": b["close"], "kind": "pattern",
                             "text": f"{h['pattern']} on the 5m bar {b['t'].strftime('%H:%M')} (close {_num(b['close'])}) "

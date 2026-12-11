@@ -101,6 +101,35 @@ def _http_send(fn: Callable, *args: Any, **kw: Any) -> Any:
         return fn(http, *args, **kw)
 
 
+TG_API = "https://api.telegram.org/bot{token}/{method}"
+
+
+def _plain_charts(http: Any, token: str, chat_id: str, charts: list, caption: str, api: str = TG_API) -> dict:
+    """Owner 11 Dec ("4 data was there, the charts should come; a missing piece must not collapse everything"): the
+    read's own charts WITHOUT marking (drawn before the model call), as one album with the caption on the first."""
+    import json as _json
+    files = {f"c{i}": (f"{tf}.png", png, "image/png") for i, (tf, png) in enumerate(charts)}
+    if len(charts) == 1:
+        r = http.post(api.format(token=token, method="sendPhoto"), data={"chat_id": chat_id, "caption": caption},
+                      files={"photo": files["c0"]})
+    else:
+        media = [{"type": "photo", "media": f"attach://c{i}", **({"caption": caption} if i == 0 else {})}
+                 for i in range(len(charts))]
+        r = http.post(api.format(token=token, method="sendMediaGroup"),
+                      data={"chat_id": chat_id, "media": _json.dumps(media)}, files=files)
+    body = r.json() if hasattr(r, "json") else {}
+    return {"ok": bool(isinstance(body, dict) and body.get("ok")), "message_ids": []}
+
+
+def failed_read_charts(res: dict, mode: str) -> list:
+    """The unmarked charts a failed read still has (its `clean` charts): FULL / REVISE all of them, CHECK / LOCAL the 5m
+    chart (as their marked messages do)."""
+    clean = [c for c in res.get("clean") or [] if isinstance(c, (tuple, list)) and len(c) == 2 and c[1]]
+    if mode in ("CHECK", S.LOCAL):
+        clean = [c for c in clean if c[0] == "5m"] or clean[-1:]
+    return [tuple(c) for c in clean]
+
+
 async def send(fn: Callable, *args: Any, **kw: Any) -> Any:
     """A Track A telegram function (synchronous, `http` first) in a thread; a failed send is logged, never raised."""
     try:
@@ -623,7 +652,8 @@ async def build_data(s: Any, user: Any, adapter: Any, vs: Any, candles: dict, mo
     raw = await stored_settings(s, user.tenant_id) or {}
     settings = D.owner_settings(await saved_values(user, s), bot_values(raw), vs.method)
     ls = S.parse_live(raw)                                  # addenda 2-3: the relevance range is his setting (input + filter)
-    settings.update(relevance_multiplier=ls.relevance_multiplier, relevance_pct=ls.relevance_pct)
+    settings.update(relevance_multiplier=ls.relevance_multiplier, relevance_pct=ls.relevance_pct,
+                    sr_tolerance_pct=ls.sr_tolerance_pct)       # owner 11 Dec (8f): the S/R "same level" tolerance
     last = (candles.get(D.TRADING_TF) or [{}])[-1].get("close")
     data: dict = {"chain": None, "settings": settings, "horizon": D.horizon(vs), "track": await D.track_items(s, INSTRUMENT),
                   "read_last": last, "trades": []}
@@ -775,6 +805,8 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
             kw["break_event"] = pat
         if mode == "REVISE":
             kw["correction"] = corr
+        if _takes(P.run.read, "review"):                    # owner 11 Dec (v2.9 0b): independent review before Telegram
+            kw["review"] = ls.review_on
         if brk is not None:                                 # addendum 3: the break as input, at the owner's break effort
             if _takes(P.run.read, "break_event"):
                 kw["break_event"], kw["effort"] = brk, ls.effort_break
@@ -786,7 +818,16 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
         counted = S.LOCAL if mode == S.LOCAL else (S.BREAK if brk is not None else mode)
         day = await S.count_read(s, today, counted, float(res.get("cost_usd") or 0.0), float(res.get("seconds") or 0.0)) \
             if res.get("calls") else day
-        cost_line = P.tg.cost_text(float(res.get("cost_usd") or 0.0), day["cost"], dict(day["used"]), S.shown_caps(ls))
+        rv = res.get("review") if isinstance(res.get("review"), dict) else None
+        if rv is not None and _takes(P.tg.cost_text, "review_usd"):   # owner 11 Dec: "read $x + review $y"
+            cost_line = P.tg.cost_text(float(res.get("cost_usd") or 0.0), day["cost"], dict(day["used"]), S.shown_caps(ls),
+                                       review_usd=float(rv.get("cost_usd") or 0.0))
+        else:
+            cost_line = P.tg.cost_text(float(res.get("cost_usd") or 0.0), day["cost"], dict(day["used"]), S.shown_caps(ls))
+        if rv is not None:                                  # owner 11 Dec (7): analyst answer, findings, final answer kept
+            logger.info("vision live %s review: %s | review %.0f s, fix %.0f s, $%.2f", mode, rv.get("line"),
+                        float(rv.get("review_seconds") or 0), float(rv.get("fix_seconds") or 0), float(rv.get("cost_usd") or 0))
+            await S.save_review(s, key, mode=mode, review=rv, final=res.get("json"), now=now)
         if brk is not None:                                 # addendum 3: latency and cost of each break read
             cap = ls.break_cap if ls.caps_on else "∞"
             cost_line += f" · {counted} {_breaks(day)}/{cap} · read {float(res.get('seconds') or 0) / 60:.1f} min"
@@ -801,6 +842,10 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
             if pat is not None:                            # addendum 7: the pattern event's CHECK gave no answer
                 await S.count_pattern(s, today, str(pat.get("pattern") or "?"), None)
             await s.commit()
+            plain = failed_read_charts(res, mode)
+            if plain:                                      # owner 11 Dec: the charts still come, unmarked, then the note
+                await send(_plain_charts, token, chat, plain, f"{lab + ' · ' if lab else ''}{mode} charts - not marked "
+                           "(the read failed)", getattr(P.tg, "API", TG_API))
             if mode == "CHECK":
                 await send(P.tg.send_check, token, chat, res, plan_status=S.check_status(plan), trigger=trigger,
                            cost_line=cost_line, label=lab, keyboard=kb, margins=None)
@@ -864,7 +909,8 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
             lines = await A.on_check(s, user, answer=res.get("json"), plan=plan, raw_settings=raw,
                                      choice=data.get("choice"), now=now, quotes=adapter, job_key=key,
                                      calc=res.get("mismatch") if isinstance(res.get("mismatch"), dict) else None,
-                                     pattern=pat, lots=int(lots) if isinstance(lots, int) and not isinstance(lots, bool) else None)
+                                     pattern=pat, lots=int(lots) if isinstance(lots, int) and not isinstance(lots, bool) else None,
+                                     review=rv)
             await s.commit()
             for ln in lines:
                 logger.info("vision auto-trade: %s", ln)

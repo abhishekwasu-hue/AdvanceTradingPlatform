@@ -238,3 +238,34 @@ describe("tag lines never run through their own tags", () => {
     expect(segs[2]).toEqual(slope);
   });
 });
+
+describe("Vision plan layer: classic trend lines, channels and S/R (prompt v2.9, owner 11 Dec)", () => {
+  const classic: VisionDraw = {
+    ...DRAW, zones: [], labels: [],
+    lines: [
+      { t1: iso(2), p1: 1000, t2: iso(6), p2: 1040, extend: true, kind: "channel_lower", value_at_last_bar: null, family: "channel_lower", touches: 3, valid: true },
+      { t1: iso(2), p1: 1060, t2: iso(6), p2: 1100, extend: true, kind: "channel_upper", value_at_last_bar: null, family: "channel_upper", touches: 2, valid: false },
+      { t1: iso(1), p1: 1200, t2: iso(5), p2: 1160, extend: true, kind: "(4)", value_at_last_bar: null, family: "trendline", touches: 3, valid: true },
+    ],
+    levels: [{ kind: "support", price: 1010, touches: 3 }, { kind: "resistance", price: 1150 }],
+  };
+
+  it("support / lower line green, resistance / upper line red, a falling trend line red; tentative dashed, valid solid", () => {
+    const plan = visionPlan(classic, CANDLES, VP)!;
+    expect(plan.lines.map((l) => [l.color, l.dash])).toEqual([
+      [VP.zone_demand, "solid"], [VP.zone_supply, "dashed"], [VP.zone_supply, "solid"],
+      [VP.zone_demand, "solid"], [VP.zone_supply, "solid"]]);
+  });
+
+  it("tags: value at this chart's last candle, touches, both names once; S/R across the window", () => {
+    const plan = visionPlan(classic, CANDLES, VP)!;
+    const tags = plan.labels.filter((l) => l.kind === "edge").map((l) => l.text);
+    expect(tags).toEqual(["Channel low 1,090", "Channel high 1,150", "TL 1,100 (3) · (4)", "S 1,010 (3x)", "R 1,150"]);
+    expect(plan.lines.slice(3).map((l) => [l.t1, l.t2])).toEqual([[sec(0), "edge"], [sec(0), "edge"]]);
+  });
+
+  it("an older reply without a family stays an Elliott line", () => {
+    const plan = visionPlan(DRAW, CANDLES, VP)!;
+    expect([plan.lines[0].color, plan.lines[0].dash]).toEqual([VP.structure, "solid"]);
+  });
+});

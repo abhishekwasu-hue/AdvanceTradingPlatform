@@ -111,6 +111,10 @@ def _no_instrument_master_download(monkeypatch):
     async def _stub(session_factory, exchanges, now=None):
         return master_sync.status_text({}, refreshing=True)
     monkeypatch.setattr(master_sync, "refresh_on_demand", _stub)
+
+    async def _wait_stub(session_factory, exchanges, now=None, wait_seconds=0):   # owner 11 Dec: the ticket waits
+        return {"done": True, "state": {}}
+    monkeypatch.setattr(master_sync, "refresh_and_wait", _wait_stub)
     yield
 
 

@@ -243,6 +243,9 @@ def world():
             raise httpx.ConnectError("Z10-c sweep: no outbound network", request=request)
         mp.setattr(httpx.AsyncHTTPTransport, "handle_async_request", no_network)
         mp.setattr(httpx.HTTPTransport, "handle_request", no_network_sync)
+        # the module's logins are made once and used for the whole sweep (about 14 minutes on CI): a 15-minute access
+        # token expired before the last routes ("Invalid or expired token" 401) - the tokens here outlive the module
+        mp.setattr("app.auth.security.JWT_EXPIRE_MINUTES", 180)
 
         a_headers, a = _owner("z10c-sweep-a@example.com")
         b_headers, b = _owner("z10c-sweep-b@example.com")

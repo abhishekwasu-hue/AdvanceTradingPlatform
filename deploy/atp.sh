@@ -57,7 +57,7 @@
 #                                                  private store, resumable; then the bars per index per timeframe.
 #                                                  --check: what is missing + the stored vs the broker's last close
 #   /opt/atp/deploy/atp.sh import-trade-data [--check]
-#   /opt/atp/deploy/atp.sh vision-proof [runs]     # orders 15-16 AMW vision re-proof: NIFTY read, SENSEX trade (no sends, no orders); detached
+#   /opt/atp/deploy/atp.sh vision-proof [runs|review] # orders 15-16 AMW vision re-proof (review: the v2.9 REVIEW proof); no sends, no orders; detached
 #                                                  M71 PL-7: fetches the owner's PRIVATE data repository (its own read-only
 #                                                  deploy key ~/.ssh/trade_data_ro, ATP_TRADE_DATA_REPO / ATP_TRADE_DATA_REF
 #                                                  in .env; only the market-data folders) into ATP_TRADE_DATA_DIR (default
@@ -3081,9 +3081,11 @@ vision_live_install() {
 # ~/.ssh/trade_data_rw); otherwise the owner sends the .tar.gz. Long (several minutes per read): run it detached.
 cmd_vision_proof() {
   [ "$(id -u)" != "0" ] || die "run as the deploy user (atp), not root" 2
-  local runs="${1:-3}" rc=0 dir out stamp key ssh_cmd repo tmp
-  case "$runs" in [1-5]) ;; *) die "usage: atp.sh vision-proof [runs 1-5]" 2 ;; esac
-  [ $# -le 1 ] || die "usage: atp.sh vision-proof [runs 1-5]" 2
+  local runs="${1:-3}" rc=0 dir out stamp key ssh_cmd repo tmp extra=""
+  # owner 11 Dec (prompt v2.9 0b): "vision-proof review" = the REVIEW proof: one real reviewed FULL read, then its answer
+  # broken on purpose (wave-4 overlap, stale zone, net-debit structure) replayed; REVIEW and FIX on the real model.
+  case "$runs" in [1-5]) ;; review) runs=1; extra="--review-test" ;; *) die "usage: atp.sh vision-proof [runs 1-5 | review]" 2 ;; esac
+  [ $# -le 1 ] || die "usage: atp.sh vision-proof [runs 1-5 | review]" 2
   if [ "$DRY_RUN" = "1" ]; then printf 'dry-run: would fetch the private data read-only and run %s vision proof reads per instrument\n' "$runs"; return 0; fi
   check_tools
   trade_data_fetch
@@ -3094,7 +3096,7 @@ cmd_vision_proof() {
   { mkdir -p "$out" && chmod 777 "$out"; } || die "could not create $out" 1
   step "vision proof: $runs reads per instrument (several minutes each)"
   dc run --rm --no-deps -T -v "$dir/amw_vision:/amw_vision:ro" -e AMW_VISION_DIR=/amw_vision -v "$out:/out" backend \
-    python -m app.amw_vision.proof --runs "$runs" --out /out || rc=$?
+    python -m app.amw_vision.proof --runs "$runs" --out /out ${extra:+"$extra"} || rc=$?
   case "$rc" in
     0) ;;
     2) exit 2 ;;            # it printed why (no owner / broker session / AI key / private package)

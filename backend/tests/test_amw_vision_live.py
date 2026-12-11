@@ -473,6 +473,42 @@ def test_a_failed_read_goes_through_send_read_with_the_cost_line(monkeypatch):
     assert [b["text"] for b in kw["keyboard"]["inline_keyboard"][0]] == [L.BUTTONS["reread"]]
 
 
+def test_a_failed_full_read_keeps_its_cost_but_not_the_cap_so_re_read_runs(monkeypatch):
+    # owner 11 Dec: the 08:00 FULL read failed (model call error, $1.23) and was counted as FULL 1/1, so "Re-read now"
+    # answered "Daily cap reached: FULL 1/1 - not queued". A failed read keeps its cost; the cap stays for a real read.
+    reads = []
+    result = {"ok": False, "note": "model call failed (APIStatusError)", "calls": 1, "cost_usd": 1.23}
+    P = fake_private(read_result=result, reads=reads)
+    _runner(monkeypatch, P)
+
+    async def caps_on(s, tid):
+        return {"vision": {"caps_on": True}}
+    monkeypatch.setattr("app.amw_a1.chart.stored_settings", caps_on)
+
+    async def go():
+        now = datetime.now(UTC)
+        async with _session_factory() as s:
+            await S.enqueue(s, "FULL", trigger="08:00 pre-open read", event=None, plan_id=None, now=now, then_total=True)
+            await s.commit()
+        await L.drain(_session_factory)
+        failed = list(P.tg.calls)
+        P.tg.calls.clear()
+        result.clear()
+        result.update({"ok": True, "json": {"q": {"plans": []}}, "calls": 1, "cost_usd": 1.0, "charts": []})
+        async with _session_factory() as s:
+            after_fail = await S.day(s, W.ist(now).date())
+            await S.enqueue(s, "FULL", trigger="owner pressed Re-read now", event=None, plan_id=None, now=now)
+            await s.commit()
+        await L.drain(_session_factory)
+        async with _session_factory() as s:
+            return failed, after_fail, await S.day(s, W.ist(now).date())
+    failed, after_fail, final = _run(go())
+    assert failed[0][2]["cost_line"] == "cost $1.23 · today $1.23 · FULL 0/1 REVISE 0/3 CHECK 0/4"
+    assert after_fail["used"]["FULL"] == 0 and after_fail["cost"] == 1.23 and after_fail["reads"] == 1
+    assert len(reads) == 2 and P.tg.calls[0][0] == "send_read" and P.tg.calls[0][1][2]["ok"] is True
+    assert final["used"]["FULL"] == 1 and final["cost"] == 2.23 and final["reads"] == 2
+
+
 def test_a_failed_read_still_sends_its_charts_unmarked_then_the_note(monkeypatch):
     # owner 11 Dec: "4 data was there, the charts should come; a missing piece must not collapse the whole system".
     # The model call failed after the charts were drawn: the album of unmarked charts comes first, then the note.

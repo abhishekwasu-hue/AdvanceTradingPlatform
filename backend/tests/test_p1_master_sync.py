@@ -14,6 +14,7 @@ from sqlalchemy import delete
 
 from app.db.models import InstrumentRecord, PlatformControlRecord
 from app.instruments import master_sync
+from app.instruments.master_sync import refresh_and_wait as REAL_WAIT  # imported before the conftest stub
 from app.instruments.master_sync import refresh_on_demand as REAL_REFRESH  # imported before the conftest stub
 from app.market_data.calendar import IST
 from app.option_chain import chain_view
@@ -104,8 +105,45 @@ def test_a_ticket_miss_explains_the_refresh():
                 await fno_ticket.find_contract(session, "NIFTY", date(2031, 1, 2), 12345.0, "CE")
         run(go())
     message = str(err.value)
-    assert "not in AiAlgoDesk's contract list yet" in message and "being refreshed now" in message
-    assert "try again later" not in message.lower()
+    # owner 11 Dec: the refresh is waited for, then the line says what is true - no "try again in about a minute"
+    assert message == "NIFTY 02 JAN 12345 CE is not in the exchange's contract list (updated never). Check the strike and expiry."
+    assert "try again" not in message.lower()
+
+
+def test_a_ticket_miss_waits_for_the_refresh_and_finds_the_new_contract(monkeypatch):
+    # owner 11 Dec: NIFTY 15 DEC 25450 PE was not in the 08:00 list; the 09:27 refresh brought it, but the ticket had
+    # already answered "being refreshed now ... try again in about a minute". Now the ticket waits and looks again.
+    _reset()
+    expiry = date(2031, 1, 7)
+
+    async def fake_sync(session, exchanges):
+        await asyncio.sleep(0.05)                            # the download takes a moment
+        session.add(InstrumentRecord(broker="upstox", exchange="NFO", segment="NSE_FO", instrument_key="NSE_FO|991",
+                                     tradingsymbol="NIFTY 25450 PE 07 JAN 31", name="NIFTY", underlying="NIFTY",
+                                     instrument_type="PE", expiry=expiry, strike=25450.0, lot_size=65, tick_size=0.05))
+        await session.commit()
+        return {"NSE": 1}
+    monkeypatch.setattr("app.instruments.master.sync_upstox", fake_sync)
+    monkeypatch.setattr(master_sync, "refresh_on_demand", REAL_REFRESH)
+    monkeypatch.setattr(master_sync, "refresh_and_wait", REAL_WAIT)
+    monkeypatch.setattr("app.db.session._session_factory", _session_factory)
+
+    async def go():
+        async with _session_factory() as session:
+            found = await fno_ticket.find_contract(session, "NIFTY", expiry, 25450.0, "PE")
+        async with _session_factory() as session:
+            await session.execute(delete(InstrumentRecord).where(InstrumentRecord.instrument_key == "NSE_FO|991"))
+            await session.commit()
+        return found
+    found = run(go())
+    assert found.tradingsymbol == "NIFTY 25450 PE 07 JAN 31" and found.lot_size == 65
+
+
+def test_a_refresh_slower_than_the_wait_says_so_plainly():
+    assert master_sync.missing_text("NIFTY 07 JAN 25450 PE", {"done": False, "state": {}}) == (
+        "NIFTY 07 JAN 25450 PE: the contract list is still updating. Place the order again in a minute.")
+    failed = {"done": True, "state": {"last_ok_at": "2026-10-26T03:00:00+00:00", "last_error": "HTTP 503"}}
+    assert "could not be updated (last update 26 Oct 08:30 IST)" in master_sync.missing_text("X", failed)
 
 
 def test_expiry_day_opens_the_next_expiry_unless_turned_off():

@@ -187,3 +187,43 @@ def test_proof_help_names_trades(capsys):
     with pytest.raises(SystemExit):
         vision_proof.main(["--help"])
     assert "--trades" in capsys.readouterr().out
+
+
+def test_review_proof_writes_the_real_and_the_broken_read(tmp_path, monkeypatch, capsys):
+    """Owner 11 Dec (prompt v2.9 0b): `vision-proof review` - the real reviewed read and the planted answer's REVIEW / FIX."""
+    import asyncio
+    import json
+    import sys
+    import types
+
+    from app.ai import byok
+
+    def read(verdict, fixed):
+        rv = {"verdict": verdict, "line": f"Review: {verdict}", "fixed": fixed, "kept": 0, "entry_ok": True,
+              "findings": [{"item": "R1"}, {"item": "R6"}, {"item": "R8"}][:fixed], "cost_usd": 0.5, "review_seconds": 30}
+        return {"ok": True, "json": {"card_mr": "x", "review": rv}, "review": rv, "charts": [("15m", b"png")], "cost_usd": 1.5,
+                "calls": 0, "mismatch": {}}
+
+    st = types.SimpleNamespace(run_test=lambda *a, **k: {"real": read("PASS", 0), "replay": read("FIX", 3),
+                                                         "broken": {"planted": True}, "planted": ["R1 a", "R6 b", "R8 c"],
+                                                         "replayed_calls": 1})
+    tg = types.SimpleNamespace(review_head=lambda obj: obj["review"]["line"] + "\n")
+    monkeypatch.setitem(sys.modules, "atp_private.amw_vision.selftest", st)
+    monkeypatch.setitem(sys.modules, "atp_private.amw_vision.telegram", tg)
+    pkg = sys.modules.get("atp_private.amw_vision") or types.ModuleType("atp_private.amw_vision")
+    monkeypatch.setattr(pkg, "selftest", st, raising=False)
+    monkeypatch.setattr(pkg, "telegram", tg, raising=False)
+    monkeypatch.setitem(sys.modules, "atp_private.amw_vision", pkg)
+    monkeypatch.setitem(sys.modules, "atp_private", sys.modules.get("atp_private") or types.ModuleType("atp_private"))
+
+    async def allowed(*a, **k):
+        return True, None
+    monkeypatch.setattr(byok, "byok_allowed", allowed)
+    user, summary = types.SimpleNamespace(id=1, tenant_id=1), []
+    asyncio.run(vision_proof.review_proof(None, user, None, "NIFTY", {}, None, {}, tmp_path, summary))
+    got = json.loads((tmp_path / "review_proof.json").read_text())
+    assert got["planted"] == ["R1 a", "R6 b", "R8 c"] and got["replayed_calls"] == 1
+    assert (got["real"]["line"], got["replay"]["line"]) == ("Review: PASS", "Review: FIX")
+    assert got["replay"]["findings"] == ["R1", "R6", "R8"] and got["replay"]["card_line"] == "Review: FIX\n"
+    assert (tmp_path / "real" / "15m.png").exists() and (tmp_path / "broken" / "review.json").exists()
+    assert (tmp_path / "broken" / "planted_answer.json").exists()

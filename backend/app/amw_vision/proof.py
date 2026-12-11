@@ -68,7 +68,7 @@ async def _meter(session: Any, user: Any, inst: str, k: int, res: dict) -> None:
     await session.commit()
 
 
-async def run(out: Path, runs: int, instruments: list[str], trades: list[str] | None = None) -> int:
+async def run(out: Path, runs: int, instruments: list[str], trades: list[str] | None = None, review_test: bool = False) -> int:
     from atp_private.amw_vision import run as V
     from atp_private.amw_vision import telegram as TG
     from atp_private.amw_vision.inputs import counts_line
@@ -135,6 +135,9 @@ async def run(out: Path, runs: int, instruments: list[str], trades: list[str] | 
                                          "expiry_rule": vs.rule_for(inst), "bars": {tf: len(b) for tf, b in candles.items()},
                                          "trade_problems": {b["instrument"]: b.get("chain_problem") for b in tblocks}})
             _dump(idir / "candles.json", {"as_of": as_of, "candles": candles})
+            if review_test:                       # owner 11 Dec (prompt v2.9 0b): the REVIEW proof on the real model
+                await review_proof(session, user, client, inst, candles, as_of, data, idir, summary)
+                return
             for k in range(1, runs + 1):
                 rdir = idir / f"run{k}"
                 rdir.mkdir(exist_ok=True)
@@ -190,6 +193,51 @@ async def run(out: Path, runs: int, instruments: list[str], trades: list[str] | 
     return 0
 
 
+async def review_proof(session: Any, user: Any, client: Any, inst: str, candles: dict, as_of: Any, data: dict, idir: Path,
+                       summary: list) -> None:
+    """Owner 11 Dec (prompt v2.9 0b): (1) a real FULL read with the independent REVIEW on; (2) its answer broken on purpose
+    (wave-4 overlap, stale zone, net-debit structure - the private self-test) replayed as the analyst answer of a second read,
+    REVIEW and FIX real. Writes real/ and broken/ (answers, review JSON, card line, charts) and review_proof.json."""
+    from atp_private.amw_vision import selftest as ST
+    from atp_private.amw_vision import telegram as TG
+
+    from app.ai import byok
+    allowed, why = await byok.byok_allowed(session, user.id, PROVIDER, now=datetime.now(UTC), estimate_usd=3 * EST_READ_USD)
+    if not allowed:
+        print(f"vision-proof review {inst}: stopped ({why})", file=sys.stderr)
+        summary.append({"instrument": inst, "review_test": True, "problem": why})
+        return
+    out = await asyncio.to_thread(ST.run_test, inst, candles, as_of, client=client, data=data)
+    lines: dict[str, Any] = {"instrument": inst, "planted": out.get("planted"), "note": out.get("note"),
+                             "replayed_calls": out.get("replayed_calls")}
+    for name in ("real", "replay"):
+        res = out.get(name)
+        if not res:
+            continue
+        rdir = idir / ("real" if name == "real" else "broken")
+        rdir.mkdir(exist_ok=True)
+        await _meter(session, user, inst, 1 if name == "real" else 2, res)
+        for tf, png in res.get("charts") or []:
+            (rdir / f"{tf}.png").write_bytes(png)
+        if res.get("json") is not None:
+            _dump(rdir / "answer.json", res["json"])
+        rv = res.get("review") or {}
+        _dump(rdir / "review.json", rv)
+        head = TG.review_head(res["json"]) if res.get("json") is not None and hasattr(TG, "review_head") else None
+        lines[name] = {"ok": res.get("ok"), "note": res.get("note"), "card_line": head, "verdict": rv.get("verdict"),
+                       "line": rv.get("line"), "fixed": rv.get("fixed"), "kept": rv.get("kept"),
+                       "findings": [f.get("item") for f in rv.get("findings") or [] if isinstance(f, dict)],
+                       "entry_ok": rv.get("entry_ok"), "cost_usd": round(float(res.get("cost_usd") or 0), 3),
+                       "review_usd": round(float(rv.get("cost_usd") or 0), 3),
+                       "review_seconds": round(float(rv.get("review_seconds") or 0)),
+                       "fix_seconds": round(float(rv.get("fix_seconds") or 0)), "mismatch": res.get("mismatch")}
+    if out.get("broken") is not None:
+        _dump(idir / "broken" / "planted_answer.json", out["broken"])
+    _dump(idir / "review_proof.json", lines)
+    summary.append(lines)
+    print(json.dumps(lines, default=str), flush=True)
+
+
 def D_IST():  # noqa: N802 - small local alias
     from app.engine_provider.frames import IST
     return IST
@@ -202,6 +250,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--instruments", nargs="*", default=None, help="read instruments (default: NIFTY)")
     ap.add_argument("--trades", nargs="*", default=None, help="trade instruments from the read (default: the vision "
                                                               "settings, else SENSEX)")
+    ap.add_argument("--review-test", action="store_true", help="owner 11 Dec: the REVIEW proof (real read + broken answer "
+                                                               "replayed; real REVIEW and FIX)")
     a = ap.parse_args(argv)
     if not 1 <= a.runs <= 5:
         print("vision-proof: --runs must be 1-5", file=sys.stderr)
@@ -216,7 +266,7 @@ def main(argv: list[str] | None = None) -> int:
     out.mkdir(parents=True, exist_ok=True)
     try:
         return asyncio.run(run(out, a.runs, [s.upper() for s in (a.instruments or DEFAULT_INSTRUMENTS)],
-                               None if a.trades is None else [s.upper() for s in a.trades]))
+                               None if a.trades is None else [s.upper() for s in a.trades], a.review_test))
     except Exception as exc:  # noqa: BLE001 - one line for the owner; details in the container log
         print(f"vision-proof failed: {exc.__class__.__name__}: {str(exc)[:200]}", file=sys.stderr)
         return 1

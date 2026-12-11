@@ -180,22 +180,48 @@ async def find_contract(session: AsyncSession, underlying: str, expiry: date, st
         from app.option_chain.futures_chain import find_future
         fut = await find_future(session, name, expiry)
         if fut is None:
-            raise ContractNotFound(await _missing(contract_label(name, expiry, None, FUTURE)))
+            retry, why = await _refresh(contract_label(name, expiry, None, FUTURE))
+            fut = await find_future(session, name, expiry) if retry else None
+            if fut is None:
+                raise ContractNotFound(why)
         return Contract(underlying=name, tradingsymbol=fut.tradingsymbol, exchange=fut.exchange, instrument_key=fut.instrument_key,
                         expiry=fut.expiry, strike=None, right=FUTURE, lot_size=fut.lot_size, tick_size=fut.tick_size)
     if strike is None:
         raise ContractNotFound("An option needs a strike.")
+    row = await _option_row(session, name, expiry, strike, right)
+    if row is None or row.expiry is None:
+        retry, why = await _refresh(contract_label(name, expiry, strike, right))
+        row = await _option_row(session, name, expiry, strike, right) if retry else None   # owner 11 Dec: looked up again
+        if row is None or row.expiry is None:
+            raise ContractNotFound(why)
+    return Contract(underlying=name, tradingsymbol=row.tradingsymbol, exchange=row.exchange or master.derivatives_exchange(name),
+                    instrument_key=row.instrument_key, expiry=row.expiry, strike=float(row.strike or strike), right=right.upper(),
+                    lot_size=int(row.lot_size or 1), tick_size=float(row.tick_size or 0.05))
+
+
+async def _option_row(session: AsyncSession, name: str, expiry: date, strike: float, right: str) -> Any:
     row = await master.find_option(session, name, expiry, strike, right)
     if row is None:
         row = await session.scalar(select(InstrumentRecord).where(
             InstrumentRecord.underlying == name, InstrumentRecord.instrument_type == right.upper(), InstrumentRecord.expiry == expiry,
             func.abs(InstrumentRecord.strike - strike) < 1e-6,
         ).order_by(InstrumentRecord.broker).limit(1))
-    if row is None or row.expiry is None:
-        raise ContractNotFound(await _missing(contract_label(name, expiry, strike, right)))
-    return Contract(underlying=name, tradingsymbol=row.tradingsymbol, exchange=row.exchange or master.derivatives_exchange(name),
-                    instrument_key=row.instrument_key, expiry=row.expiry, strike=float(row.strike or strike), right=right.upper(),
-                    lot_size=int(row.lot_size or 1), tick_size=float(row.tick_size or 0.05))
+    return row
+
+
+async def _refresh(label: str) -> Tuple[bool, str]:
+    """Owner 11 Dec ("those foolish messages ... confuse"): a contract the chain shows but our master lacks no longer
+    answers "being refreshed now - try again in about a minute". The refresh runs and is waited for (bounded), and the
+    caller looks the contract up once more. Returns (look up again, the user's line if it is still missing)."""
+    from app.core.config import INSTRUMENT_SYNC_EXCHANGES
+    from app.db.session import _session_factory
+    from app.instruments import master_sync
+    try:
+        result = await master_sync.refresh_and_wait(_session_factory, INSTRUMENT_SYNC_EXCHANGES or ["NSE"])
+    except Exception:  # noqa: BLE001 - the refusal is still honest without the refresh
+        logger.exception("On-demand instrument master refresh not started")
+        return False, f"{label}: the contract list could not be refreshed just now."
+    return True, master_sync.missing_text(label, result)
 
 
 async def _missing(label: str) -> str:

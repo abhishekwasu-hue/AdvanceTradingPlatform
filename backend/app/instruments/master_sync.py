@@ -123,6 +123,44 @@ async def refresh_on_demand(session_factory: Any, exchanges: Sequence[str], now:
     return status_text(state, refreshing=True)
 
 
+WAIT_SECONDS = 45                # owner 11 Dec: a ticket waits this long for the refresh instead of "try again in a minute"
+
+
+async def refresh_and_wait(session_factory: Any, exchanges: Sequence[str], now: Optional[datetime] = None,
+                           wait_seconds: float = WAIT_SECONDS) -> Dict[str, Any]:
+    """Owner 11 Dec: the ticket said "being refreshed now ... try again in about a minute" and left the retry to him.
+    Now the miss starts the same rate-limited refresh (`refresh_on_demand`) and WAITS for it (at most `wait_seconds`), so
+    the caller can look the contract up again at once. Returns {"done": the refresh finished here (or none was needed),
+    "state": the stored state after it}. A refresh started by another process is not waited for; its rows are read
+    by the caller's second lookup when they are already stored."""
+    await refresh_on_demand(session_factory, exchanges, now)
+    task = _running
+    done = True
+    if task is not None and not task.done():
+        try:
+            await asyncio.wait_for(asyncio.shield(task), timeout=wait_seconds)
+        except asyncio.TimeoutError:
+            done = False
+        except Exception:  # noqa: BLE001 - the stored state says what happened
+            logger.exception("On-demand instrument master refresh failed")
+    async with session_factory() as session:
+        state = await read_state(session)
+    return {"done": done, "state": state}
+
+
+def missing_text(label: str, result: Dict[str, Any]) -> str:
+    """The user's one line when the contract is still not found after the refresh - what is true, no retry chores."""
+    state = result.get("state") or {}
+    ok = _parse(state.get("last_ok_at"))
+    when = ok.astimezone(IST).strftime("%d %b %H:%M IST") if ok else "never"
+    if not result.get("done"):
+        return f"{label}: the contract list is still updating. Place the order again in a minute."
+    if state.get("last_error"):
+        return (f"{label}: the contract list could not be updated (last update {when}); it is retried every "
+                f"{RETRY_MINUTES} minutes.")
+    return f"{label} is not in the exchange's contract list (updated {when}). Check the strike and expiry."
+
+
 def status_text(state: Dict[str, Any], *, refreshing: bool) -> str:
     """The user's text - what actually happened, never an untrue "try again later"."""
     ok = _parse(state.get("last_ok_at"))

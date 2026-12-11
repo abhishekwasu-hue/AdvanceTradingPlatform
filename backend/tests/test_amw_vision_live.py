@@ -6,6 +6,7 @@ the Telegram inbound (Approve, Correct -> text / photo -> REVISE, voice, /vision
 from __future__ import annotations
 
 import asyncio
+import json
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace as NS
 
@@ -507,6 +508,37 @@ def test_a_failed_full_read_keeps_its_cost_but_not_the_cap_so_re_read_runs(monke
     assert len(reads) == 2 and P.tg.calls[0][0] == "send_read" and P.tg.calls[0][1][2]["ok"] is True
     assert final["used"]["FULL"] == 1 and final["cost"] == 2.23 and final["reads"] == 2
 
+
+def test_a_failed_read_still_sends_its_charts_unmarked_then_the_note(monkeypatch):
+    # owner 11 Dec: "4 data was there, the charts should come; a missing piece must not collapse the whole system".
+    # The model call failed after the charts were drawn: the album of unmarked charts comes first, then the note.
+    clean = [(tf, b"png-" + tf.encode()) for tf in ("1d", "1h", "15m", "5m")]
+    P = fake_private(read_result={"ok": False, "note": "AMW vision NIFTY: model call failed (APIStatusError).", "calls": 1,
+                                  "cost_usd": 1.23, "clean": clean})
+    _runner(monkeypatch, P)
+    posts = []
+
+    class Http:
+        def post(self, url, data=None, files=None):
+            posts.append((url.rsplit("/", 1)[-1], data, sorted(files or {})))
+            return type("R", (), {"json": staticmethod(lambda: {"ok": True, "result": []})})()
+    real = L._http_send
+    monkeypatch.setattr(L, "_http_send", lambda fn, *a, **kw: fn(Http(), *a, **kw) if fn is L._plain_charts else real(fn, *a, **kw))
+
+    async def go():
+        async with _session_factory() as s:
+            await S.enqueue(s, "FULL", trigger="08:00 pre-open read", event=None, plan_id=None, now=datetime.now(UTC))
+            await s.commit()
+        await L.drain(_session_factory)
+    _run(go())
+    (method, data, files), = posts
+    assert method == "sendMediaGroup" and files == ["c0", "c1", "c2", "c3"]
+    first = json.loads(data["media"])[0]
+    assert first["caption"].endswith("FULL charts - not marked (the read failed)")
+    (name, args, _), = P.tg.calls
+    assert name == "send_read" and "model call failed" in args[2]["note"]
+    assert L.failed_read_charts({"clean": clean}, "CHECK") == [("5m", b"png-5m")]
+    assert L.failed_read_charts({"clean": []}, "FULL") == [] and L.failed_read_charts({}, "FULL") == []
 
 # ------------------------------------------------------------------ Telegram inbound
 class Sent:

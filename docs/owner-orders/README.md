@@ -111,3 +111,4 @@ README_HISTORY.md. INBOX.md (every instruction, verbatim) and DECISIONS.md are a
 | - | Elliott wave drawing tools + settings + chart screenshot (8 Dec) | INBOX / DECISIONS 8 Dec | CH-EW | in progress |
 
 Other closed rows (Upstox OAuth redirect, broker field map, `users.ai_language`): README_HISTORY.md.
+| - | Investing repo audit: which ideas / code can come into ATP (12 Dec) | INBOX 12 Dec; docs/research/INVESTING_AUDIT.md | INV-A | owner: build all 5 in order (12 Dec); in progress |

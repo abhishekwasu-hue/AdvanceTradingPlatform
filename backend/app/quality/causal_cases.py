@@ -87,6 +87,7 @@ SCREENQL_SERIES: Dict[str, List[str]] = {
     "CrossAbove": ["CrossAbove(close, SMA(close, 10))"],
     "CrossBelow": ["CrossBelow(close, EMA(close, 10))"],
     "PctChange": ["PctChange(close, 5)"],
+    "PctBelowHigh": ["PctBelowHigh(20)", "PctBelowHigh(5)@1h"],
     "ZScore": ["ZScore(close, 20)"],
     "Lag": ["Lag(close, 3)"],
     # FN2-c: the math functions read only the bar they are on
@@ -273,6 +274,8 @@ SCREENQL_SERIES: Dict[str, List[str]] = {
     # U6 BK3: VCP (Daily in screens; daily cases below) and the indicator breakouts; volume and distance conditions off
     "VCPBreakout": ['VCPBreakout("down", 2, 1, 0, 0, FALSE, FALSE)'],                       # up side: M93-Q2 note above
     "VCPReady": ['VCPReady("up", 2, 1, 5, FALSE)', 'VCPReady("down", 2, 1, 10, FALSE, FALSE)'],
+    "DeliveryPct": ["DeliveryPct()", "SMA(DeliveryPct(), 5)", "DeliveryPct() > SMA(DeliveryPct(), 20)"],    # INV-A item 2: daily only
+    "Trades": ["Trades()", "Trades() < SMA(Trades(), 20)"],
     "DonchianBreakout": ['DonchianBreakout("up", 20, 0)', 'DonchianBreakout("down", 55, 0.1)', 'DonchianBreakout("up", 10, 0)@1h'],
     "SqueezeBreakout": ['SqueezeBreakout("up", "bollinger", 20, 50, 0)', 'SqueezeBreakout("down", "ttm", 20, 50, 0)',
                         'SqueezeBreakout("up", "ttm", 10, 20, 0)@1h'],
@@ -382,6 +385,10 @@ def with_preopen(f: pd.DataFrame) -> pd.DataFrame:
 
 SCREENQL_FIELDS: List[str] = ["close", "volume", "close@1h", "high@1d[1]", "low[2]"]
 # A daily screen: weekly and monthly bars built from the daily ones (W-MON / month-start buckets, close-time alignment).
+# Functions the exchange prints once per session (registry timeframes=("1d",) and a per-session data family): their
+# SCREENQL_SERIES cases run on daily bars only (an intraday bar would read its session's figure before the close).
+SCREENQL_DAILY_ONLY = frozenset({"DeliveryPct", "Trades"})
+
 SCREENQL_DAILY: List[str] = ["close@1w", "SMA(close, 5)@1w", "RSI(14)@1w", "close@1M[1]", "Max(high, 3)@1M", "PDH()",
                              'NewHighBreakout("up", 4, 0, 0)', 'NewHighBreakout("down", 26, 0, 0)', "DowTrend(0)@1w",   # U6 BK1
                              'VCPBreakout("down", 2, 1, 0, 0, FALSE)',                                                  # U6 BK3 (up: M93-Q2)
@@ -420,7 +427,7 @@ def _screenql(text: str, base_tf: str = BASE_TF):
     if zones:
         return lambda f: evaluate(ast, SymbolData("S", {base_tf: f}, zones=_zone_timeline(f, base_tf)), base_tf=base_tf)
     needs = {need for node in nodes.walk(ast) if isinstance(node, nodes.Call) for need in getattr(FUNCTIONS.get(node.name), "needs", ())}
-    if needs & {"ownership", "fundamentals"}:
+    if needs & {"ownership", "fundamentals", "delivery"}:
         # N3 S8a / U7 LG3: each data family the expression reads gets its causal timeline built from the bars
         def run(f: pd.DataFrame) -> Any:
             extra: Dict[str, Any] = {}
@@ -428,6 +435,8 @@ def _screenql(text: str, base_tf: str = BASE_TF):
                 extra["ownership"] = _ownership_timeline(f, base_tf)
             if "fundamentals" in needs:
                 extra["fundamentals"] = _fundamentals_timeline(f, base_tf)
+            if "delivery" in needs:
+                extra["delivery"] = _delivery_timeline(f)
             return evaluate(ast, SymbolData("S", {base_tf: f}, **extra), base_tf=base_tf)
         return run
     if text in SCREENQL_PREOPEN:
@@ -514,6 +523,19 @@ def _fundamentals_timeline(f: pd.DataFrame, tf: str) -> List[Any]:
                                {**prev.figures, "eps": (prev.figures["eps"] or 0.0) * 1.1, "revenue": (prev.figures["revenue"] or 0.0) * 0.95},
                                pd.Timestamp(closes[rep]).to_pydatetime()))
     return out
+
+
+def _delivery_timeline(f: pd.DataFrame) -> pd.DataFrame:
+    """INV-A item 2: a stand-in for md_delivery_daily - each daily bar's session gets a delivery % and a trade count
+    built ONLY from that bar (where the close sits in its range; the volume), as the exchange prints them after that
+    session's close. Every 29th session has no figure (a "-" in the file): NaN, never 0."""
+    from app.screener.delivery import _session_dates
+    days = _session_dates(f.index)
+    rng = (f["high"] - f["low"]).astype(float).replace(0.0, float("nan"))
+    pct = ((f["close"] - f["low"]).astype(float) / rng * 100.0).fillna(50.0).to_numpy()
+    trades = (f["volume"].astype(float) // 10).to_numpy()
+    rows = [(None, None) if i % 29 == 28 else (float(pct[i]), float(trades[i])) for i in range(len(days))]
+    return pd.DataFrame(rows, index=days, columns=["deliv_pct", "trades"])
 
 
 ZONE_SNAPSHOT_EVERY = 25          # bars between the synthetic zone snapshots (plus each session's last bar)
@@ -776,8 +798,11 @@ AREA_GATE_CASE: dict[str, Any] = {"bars": "15m", "length": 1500, "min_t": 1390, 
 
 
 def _register_screenql() -> None:
-    for exprs in SCREENQL_SERIES.values():
+    for name, exprs in SCREENQL_SERIES.items():
         for text in exprs:
+            if name in SCREENQL_DAILY_ONLY:
+                register(f"screenql.daily.{text}", _screenql(text, "1d"), group="screenql", bars="1d")
+                continue
             if text.startswith("AreaGate"):
                 register(f"screenql.{text}", _screenql(text, "15m"), group="screenql", **AREA_GATE_CASE)
                 continue

@@ -575,6 +575,7 @@ FUNCTIONS: Dict[str, Spec] = {s.name: s for s in (
     Spec("CrossAbove", "filter", BOOL, None, (Arg("a", NUM), Arg("b", NUM)), same_unit_args=(0, 1), extra_bars=1, doc="a crossed above b on this bar"),
     Spec("CrossBelow", "filter", BOOL, None, (Arg("a", NUM), Arg("b", NUM)), same_unit_args=(0, 1), extra_bars=1, doc="a crossed below b on this bar"),
     Spec("PctChange", "factor", NUM, "pct", (_X, _N), doc="% change of x over n bars"),
+    Spec("PctBelowHigh", "factor", NUM, "pct", (_N,), doc="% the close is below the highest high of the last n bars (0 at a new high; INV-A)"),
     Spec("ZScore", "factor", NUM, "ratio", (_X, _N), doc="(x - mean) / stdev over n bars"),
     Spec("Lag", "factor", NUM, "same", (_X, _N), doc="x, n bars ago"),
     Spec("Rank", "factor", NUM, "count", (_X,), cost=3.0, cross_sectional=True, timeframed=False, doc="rank of x across the universe (1 = highest)"),
@@ -1088,6 +1089,11 @@ FUNCTIONS: Dict[str, Spec] = {s.name: s for s in (
          needs=("ownership",), flag=OWNERSHIP_FLAG,
          doc="calendar days from the bar's date to the next known event of that kind (0 = that day); ex_date from the lake's"
              " corporate actions" + _ODOC),
+    # INV-A item 2 (owner 12 Dec): the exchange's delivery figures per daily bar (app/screener/delivery.py) - research only
+    Spec("DeliveryPct", "factor", NUM, "pct", (), cost=1.5, min_bars=1, needs=("delivery",), timeframes=("1d",),
+         doc="delivery % of the bar's session from the exchange's full bhavcopy (NaN where not held); Daily only"),
+    Spec("Trades", "factor", NUM, "count", (), cost=1.5, min_bars=1, needs=("delivery",), timeframes=("1d",),
+         doc="number of trades in the bar's session from the exchange's full bhavcopy (NaN where not held); Daily only"),
     # FN2-a (part 2): Keltner channel, stochastic RSI, triangular MA and Ichimoku - per-bar series on closed bars, causal
     # (app/indicators; tests/test_fn2a2_indicators.py). Ichimoku's leading spans are the values computed `shift` bars
     # before (the cloud the chart draws over the bar), never a later bar's; the lagging span (a future close) is left out.

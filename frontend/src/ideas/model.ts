@@ -40,7 +40,7 @@ export function ideaScanFromSearch(search: string): { idea: string; scan: string
   const q = new URLSearchParams(search);
   const idea = q.get("idea") ?? "";
   const scan = q.get("scan") ?? "";
-  return /^T[1-8]$/.test(idea) && /^[a-z][a-z0-9_]{0,31}$/.test(scan) ? { idea, scan } : null;
+  return /^T[1-9]$/.test(idea) && /^[a-z][a-z0-9_]{0,31}$/.test(scan) ? { idea, scan } : null;
 }
 
 /** The scan's name in the Screener: "Breakout and retest - Retest from above". */

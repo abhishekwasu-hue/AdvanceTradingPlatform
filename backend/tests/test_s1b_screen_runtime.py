@@ -713,6 +713,19 @@ def test_m99_p6_price_pattern_functions():
     assert np.nansum(_ev('PricePattern("fault")', d, base_tf="15m").to_numpy(float)) > 0
 
 
+def test_pct_below_high_and_the_delivery_figures():
+    # INV-A item 2: % below the highest high of n bars; the stored delivery % / trades of each daily bar's session
+    d = _sym([10, 12, 11, 9, 12])                          # highs are close + 1
+    got = _ev("PctBelowHigh(3)", d)
+    assert np.isnan(got.iloc[1]) and round(got.iloc[3], 6) == round((13 - 9) / 13 * 100, 6) and round(got.iloc[4], 6) == round(1 / 13 * 100, 6)
+    f = _bars([100, 101, 102], start="2026-03-02 10:00", freq="1D")
+    from app.screener.delivery import _session_dates
+    table = pd.DataFrame({"deliv_pct": [55.0, None, 70.0], "trades": [10.0, 11.0, 12.0]}, index=_session_dates(f.index))
+    data = SymbolData("S", {"1d": f}, delivery=table)
+    pct, trades = _ev("DeliveryPct()", data, base_tf="1d"), _ev("Trades()", data, base_tf="1d")
+    assert pct.iloc[0] == 55.0 and np.isnan(pct.iloc[1]) and pct.iloc[2] == 70.0 and list(trades) == [10.0, 11.0, 12.0]
+
+
 def test_every_registry_entry_has_a_runtime_test():
     # runs last in this module (pytest keeps file order): every field and function was exercised above
     missing = (set(FUNCTIONS) | set(FIELDS)) - COVERED

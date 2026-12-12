@@ -3088,6 +3088,10 @@ cmd_vision_proof() {
   [ $# -le 1 ] || die "usage: atp.sh vision-proof [runs 1-5 | review]" 2
   if [ "$DRY_RUN" = "1" ]; then printf 'dry-run: would fetch the private data read-only and run %s vision proof reads per instrument\n' "$runs"; return 0; fi
   check_tools
+  # the deployed release's image (the same code and private package as the live app), never a stale atp-backend:latest
+  RELEASE="$(release_of "$(current_sha)")"
+  images_exist "$RELEASE" || die "no images for the deployed release $RELEASE - run atp.sh deploy first" 1
+  info "vision proof on release $RELEASE"
   trade_data_fetch
   dir="$(trade_data_dir)"
   amw_vision_sparse "$dir" || die "could not check out the amw_vision folder" 1
@@ -3116,8 +3120,8 @@ cmd_vision_proof() {
      && GIT_SSH_COMMAND="$ssh_cmd" git -C "$tmp/td" checkout -q >/dev/null 2>&1 \
      && mkdir -p "$tmp/td/research/amw_a1/vision_round2/runs" \
      && cp -r "$out" "$tmp/td/research/amw_a1/vision_round2/runs/$stamp" \
-     && git -C "$tmp/td" add --sparse --ignore-removal "research/amw_a1/vision_round2/runs/$stamp" \
-     && git -C "$tmp/td" -c user.name="atp host" -c user.email="atp-host@localhost" commit -q -m "vision round 2 proof $stamp" \
+     && GIT_SSH_COMMAND="$ssh_cmd" GIT_TERMINAL_PROMPT=0 git -C "$tmp/td" add --sparse --ignore-removal "research/amw_a1/vision_round2/runs/$stamp" 2>"$tmp/err" \
+     && GIT_SSH_COMMAND="$ssh_cmd" GIT_TERMINAL_PROMPT=0 git -C "$tmp/td" -c user.name="atp host" -c user.email="atp-host@localhost" commit -q -m "vision round 2 proof $stamp" >/dev/null 2>"$tmp/err" \
      && GIT_SSH_COMMAND="$ssh_cmd" GIT_TERMINAL_PROMPT=0 git -C "$tmp/td" push -q origin HEAD >/dev/null 2>"$tmp/err"; then
     ok "pushed research/amw_a1/vision_round2/runs/$stamp"
   else

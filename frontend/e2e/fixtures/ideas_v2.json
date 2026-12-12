@@ -29,6 +29,10 @@
   {
    "id": "options",
    "name": "Options sellers"
+  },
+  {
+   "id": "investing",
+   "name": "Investing (daily)"
   }
  ],
  "beginner": {
@@ -1043,6 +1047,155 @@
     }
    ],
    "scan_gaps": "Each signal type is its own scan for now; one combined view comes later.",
+   "adopt": {
+    "available": false
+   }
+  },
+  {
+   "id": "T9",
+   "name": "Correction or deeper fall",
+   "group": "investing",
+   "difficulty": "Beginner",
+   "one_line": "For stocks on the daily chart: separates a pullback from the recent high that comes with strong delivery and quieter trading from a deeper fall that comes with busier trading.",
+   "works_best_when": "The stock is liquid and the exchange's delivery figures are held for every recent session.",
+   "tends_to_fail_when": "The delivery figures are missing for many sessions, or a news event changes the stock's story.",
+   "plain": [
+    "A stock that has come down from its recent high can be in a pullback or in a deeper fall. The exchange's daily delivery figures add a second view.",
+    "Pullback view: the drop from the high is inside your band, the average delivery percentage over your window is at or above your level, and today's number of trades is below its own average.",
+    "Deeper fall view: the drop from the high is beyond your band and the recent number of trades is above its longer average.",
+    "Delivery percentage and trades are what the exchange printed for each session. They describe the session; they do not say who traded or why."
+   ],
+   "logic": {
+    "context": "A stock on the daily chart, read against the highest high of your look-back window.",
+    "area": "The drop from that high, in percent, inside or beyond your band.",
+    "trigger": "Pullback: the delivery average is at or above your level and the trades are below their average. Deeper fall: the recent trades are above their longer average.",
+    "invalidation": "The pullback view ends when the drop passes the far edge of your band or the delivery average falls below your level.",
+    "evidence": [
+     "The drop from the high in percent.",
+     "The delivery percentage average over your window.",
+     "The number of trades against its own average."
+    ]
+   },
+   "structure_words": [
+    "Pullback from the high inside the band; delivery strong; trades quieter.",
+    "Drop from the high beyond the band; trades busier than their longer average."
+   ],
+   "settings": [
+    {
+     "key": "high_days",
+     "label": "High look-back (sessions)",
+     "help": "How many daily sessions back the highest high is read.",
+     "type": "number",
+     "default": 250,
+     "min": 20.0,
+     "max": 500.0,
+     "step": 5.0,
+     "choices": []
+    },
+    {
+     "key": "drop_min_pct",
+     "label": "Drop from the high: near edge (%)",
+     "help": "The smallest drop from the high that counts as a pullback.",
+     "type": "number",
+     "default": 5,
+     "min": 1.0,
+     "max": 50.0,
+     "step": 0.5,
+     "choices": []
+    },
+    {
+     "key": "drop_max_pct",
+     "label": "Drop from the high: far edge (%)",
+     "help": "The largest drop that still counts as a pullback; beyond it the deeper fall view applies.",
+     "type": "number",
+     "default": 15,
+     "min": 2.0,
+     "max": 80.0,
+     "step": 0.5,
+     "choices": []
+    },
+    {
+     "key": "delivery_days",
+     "label": "Delivery average window (sessions)",
+     "help": "How many sessions the delivery percentage is averaged over.",
+     "type": "number",
+     "default": 15,
+     "min": 1.0,
+     "max": 60.0,
+     "step": 1.0,
+     "choices": []
+    },
+    {
+     "key": "delivery_min_pct",
+     "label": "Delivery average level (%)",
+     "help": "The delivery percentage average the pullback view needs at or above.",
+     "type": "number",
+     "default": 65,
+     "min": 10.0,
+     "max": 100.0,
+     "step": 1.0,
+     "choices": []
+    },
+    {
+     "key": "trades_days",
+     "label": "Trades average window (sessions)",
+     "help": "Today's trades are compared with their average over this many sessions.",
+     "type": "number",
+     "default": 20,
+     "min": 2.0,
+     "max": 100.0,
+     "step": 1.0,
+     "choices": []
+    },
+    {
+     "key": "trades_long_days",
+     "label": "Trades longer window (sessions)",
+     "help": "The deeper fall view compares the recent trades average with the average over this many sessions.",
+     "type": "number",
+     "default": 100,
+     "min": 20.0,
+     "max": 250.0,
+     "step": 5.0,
+     "choices": []
+    }
+   ],
+   "your_decisions": [
+    "Which stocks you scan, and whether you use the daily chart only.",
+    "What each view leads to, if anything: that is your own research and your own decision.",
+    "Whether to also look at the stock's results, news and wider structure before anything else."
+   ],
+   "provenance": "Brought over from the owner's own earlier investing research notes (correction versus fall triage), rewritten for AiAlgoDesk with every number a setting. No results are claimed for it.",
+   "scans": [
+    {
+     "id": "pullback",
+     "label": "Pullback view",
+     "base_tf": "1d",
+     "text": "PctBelowHigh($high_days) >= $drop_min_pct AND PctBelowHigh($high_days) <= $drop_max_pct AND SMA(DeliveryPct(), $delivery_days) >= $delivery_min_pct AND Trades() < SMA(Trades(), $trades_days)",
+     "params": {
+      "high_days": 250,
+      "drop_min_pct": 5,
+      "drop_max_pct": 15,
+      "delivery_days": 15,
+      "delivery_min_pct": 65,
+      "trades_days": 20
+     },
+     "available": true
+    },
+    {
+     "id": "deeper_fall",
+     "label": "Deeper fall view",
+     "base_tf": "1d",
+     "text": "PctBelowHigh($high_days) > $drop_max_pct AND SMA(Trades(), $delivery_days) > SMA(Trades(), $trades_long_days)",
+     "params": {
+      "high_days": 250,
+      "drop_max_pct": 15,
+      "delivery_days": 15,
+      "trades_long_days": 100
+     },
+     "available": true
+    }
+   ],
+   "scan_gaps": null,
    "adopt": {
     "available": false
    }

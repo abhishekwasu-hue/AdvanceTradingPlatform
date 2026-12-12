@@ -42,7 +42,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictFloat, Stri
 
 CONTENT_PATH = Path(__file__).parent / "ideas.json"
 FLAG = "idea_library"
-IDEA_IDS: Tuple[str, ...] = ("T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8")
+IDEA_IDS: Tuple[str, ...] = ("T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9")   # T9: INV-A item 2 (owner 12 Dec)
 # The Screener's own flags a scan needs before it can open in the builder (on top of the flags of the functions it uses).
 SCREENER_FLAGS: Tuple[str, ...] = ("screener_v2", "screener_builder_u2")
 _KEY = r"^[a-z][a-z0-9_]{0,31}$"
@@ -121,7 +121,7 @@ class Adopt(_Strict):
 
 
 class Idea(_Strict):
-    id: str = Field(pattern=r"^T[1-8]$")
+    id: str = Field(pattern=r"^T[1-9]$")
     name: str = Field(min_length=1, max_length=80)
     group: str = Field(pattern=_KEY)
     difficulty: Literal["Beginner", "Intermediate"]
@@ -247,7 +247,7 @@ SECURITY_NAMES: Tuple[str, ...] = (
 )
 ALLOWED_CAPITALS: Tuple[str, ...] = ("ATP", "RSI")
 # Digits may only appear in a timeframe word ("15-minute") or an idea id ("T5"): never a price or a value.
-_ALLOWED_DIGITS = re.compile(r"\b(?:\d{1,2}-(?:minute|hour)|T[1-8])\b")
+_ALLOWED_DIGITS = re.compile(r"\b(?:\d{1,2}-(?:minute|hour)|T[1-9])\b")
 _WORD = re.compile(r"[A-Za-z]+")
 _CURRENCY = re.compile(r"(?:₹|\bRs\b\.?|\bINR\b|\$)")
 
@@ -390,6 +390,8 @@ ADOPT_REVIEW: Dict[str, str] = {
     "T8": "T1 and T2 reduced to direction. F2's range edges source is T2's reading, but F1's sources (a Supertrend flip, "
           "a moving-average pullback) are not T1, and one card cannot adopt half of the pack; adoptable once A1 joins F1 "
           "(TPL-Q50).",
+    "T9": "A daily research scan of stocks from the exchange's delivery figures (INV-A item 2); no strategy template reads "
+          "delivery or trades, and the card leaves what each view leads to entirely to the user.",
 }
 
 

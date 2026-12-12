@@ -162,7 +162,7 @@ ALLOWED_TEST_DATA: Dict[str, str] = {
     "backend/tests/fixtures/signal_language.json": "0350d6d8154d57ec5ef9489e3d56f4239759e547a75dd238479ca7c99b50a5d9",
     "frontend/src/signals/__fixtures__/signal_language.json": "0350d6d8154d57ec5ef9489e3d56f4239759e547a75dd238479ca7c99b50a5d9",
     # Idea library slice 1: the server's own payload of the hand-written idea cards (no market data; synced by a backend test)
-    "frontend/e2e/fixtures/ideas_v2.json": "2909b505f58d7f37cec74af27137ffb51cb9396013b1ffc4b5710ae8c11713b1",
+    "frontend/e2e/fixtures/ideas_v2.json": "dd8a976fbb1971600b1a17bb044ea33640c7867ae70de90b43fabf656f69632e",
     # Readiness C13: the Learn page and the marketing pages, the server's own hand-written payloads (backend/tests/test_c13_learning.py).
     "frontend/e2e/fixtures/learn_v2.json": "e59e5ae6c2f0431163462e3459fa970d35e8c82397f2b739048fbfa1eff606b0",
     "frontend/e2e/fixtures/site_v2.json": "b66110ffe86beb82b5dcd7423fc6f17868b2c3bed2549bb02460e1cd3ff28a99",

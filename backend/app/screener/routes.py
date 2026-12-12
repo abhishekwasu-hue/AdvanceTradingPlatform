@@ -92,7 +92,7 @@ async def run_allowed(session: AsyncSession, user: User) -> None:
 # more is refused with the reason (the U1-d universe data and the option chain join here when they are wired in).
 # U7 LG3: and the point-in-time fundamentals. N3 S8a: and the ownership patterns and events known by each bar's close.
 # N3 S7a: and the ranking systems a RankScore names (loaded by the route, with the sectors a sector-neutral one needs).
-RUN_PROVIDES: frozenset = frozenset({"zones", "fundamentals", "ownership", "rankings"})
+RUN_PROVIDES: frozenset = frozenset({"zones", "fundamentals", "ownership", "rankings", "delivery"})
 # FN2-d: `load_universe` also loads the current reference data of these "reference" functions (app/screener/reference);
 # a caller that runs through it passes missing_data(..., reference=True). McapBucket has no source and stays refused.
 RUN_REFERENCE: frozenset = reference_gate.LOADED
@@ -1124,6 +1124,9 @@ async def load_universe(session: AsyncSession, user: User, ast: Any, validated: 
         await fundamentals_gate.attach(session, universe, datetime.now(UTC), tenant_id=user.tenant_id)
     if ownership_gate.flagged_calls(ast):         # N3 S8a: the shareholding patterns and events known by each bar's close
         await ownership_gate.attach(session, universe, exchange, datetime.now(UTC), viewer=user.tenant_id)
+    from app.screener import delivery as delivery_gate
+    if delivery_gate.calls(ast):                  # INV-A: the stored delivery % / trades of each daily bar's session
+        await delivery_gate.attach(session, universe, exchange, base_tf)
     if reference_gate.calls(ast):                 # FN2-d: Sector / Industry / IndexMember / IsFnO - the current classification
         await reference_gate.attach(session, universe)
     if chain_gate.calls(ast):                     # FN2-e: the stored chain snapshot read at or before each symbol's last bar close

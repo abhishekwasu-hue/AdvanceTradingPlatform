@@ -104,6 +104,7 @@ class SymbolData:
     chains: Optional[Any] = None                           # FN2-e: app.screener.chains.ChainTimeline (stored snapshots, point in time)
     quote: Any | None = None                               # M94 PR-3: app.brokers.models.Quote, the user's own broker quote (BandDistancePct)
     quote_reason: str | None = None                        # M94 PR-3: why no quote / band was read (shown as "not checked")
+    delivery: Any | None = None                            # INV-A: app.screener.delivery - stored delivery % / trades by trade date
 
 
 @dataclass
@@ -800,6 +801,9 @@ class _Eval:
             "Holding": lambda: _ownership(self.data, f, tf, "holding", _text(0, "promoter")),
             "HoldingChange": lambda: _ownership(self.data, f, tf, "holding", _text(0, "promoter"), int(num(1, 1))),
             "DaysToEvent": lambda: _ownership(self.data, f, tf, "event", _text(0, "any")),
+            # INV-A item 2: the exchange's delivery figures of each daily bar's session (app/screener/delivery.py)
+            "DeliveryPct": lambda: _delivery(self.data, f, "DeliveryPct"),
+            "Trades": lambda: _delivery(self.data, f, "Trades"),
             # U7 LG3: point-in-time fundamentals - the versions known by each bar's close (app/screener/fundamentals.py)
             "EPSGrowthYoY": lambda: _fundamental(self.data, f, tf, "eps_growth"),
             "SalesGrowthYoY": lambda: _fundamental(self.data, f, tf, "sales_growth"),
@@ -829,6 +833,7 @@ class _Eval:
             "CrossAbove": lambda: _cross(self.series(args[0], tf), self.series(args[1], tf), above=True),
             "CrossBelow": lambda: _cross(self.series(args[0], tf), self.series(args[1], tf), above=False),
             "PctChange": lambda: self.series(args[0], tf).pct_change(win(1), fill_method=None) * 100.0,
+            "PctBelowHigh": lambda: _pct_below_high(f, win(0)),        # INV-A item 2
             "ZScore": lambda: _zscore(self.series(args[0], tf), win(1)),
             "Lag": lambda: self.series(args[0], tf).shift(win(1)),
             "Sector": lambda: self.data.sector,
@@ -1601,6 +1606,16 @@ def _sd_odds(ev: Any, f: pd.DataFrame, tf: str, what: str, side: str, arg: str, 
 def _zone(data: SymbolData, f: pd.DataFrame, tf: str, what: str, role: str, tolerance_pct: float, family: str) -> pd.Series:
     from app.screener.zones import zone_series
     return zone_series(data, f, tf, what, role, tolerance_pct, family)
+
+
+def _pct_below_high(f: pd.DataFrame, n: int) -> pd.Series:
+    high = f["high"].astype(float).rolling(n).max()
+    return (high - f["close"].astype(float)) / high.where(high > 0) * 100.0
+
+
+def _delivery(data: SymbolData, f: pd.DataFrame, name: str) -> pd.Series:
+    from app.screener import delivery
+    return delivery.series(data, f, name)
 
 
 def _ownership(data: SymbolData, f: pd.DataFrame, tf: str, what: str, arg: str, quarters: int = 0) -> pd.Series:

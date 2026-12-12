@@ -78,7 +78,7 @@ for (const [width, height] of [[360, 800], [390, 844], [1440, 900]] as const) {
         await page.locator("[data-open-save-study]").click();
         const sheet = page.locator("[data-save-study]");
         await expect(sheet).toBeVisible();
-        await expect(sheet.locator("[data-study-section]:checked")).toHaveCount(11);         // all on (PD-1)
+        await expect(sheet.locator("[data-study-section]:checked")).toHaveCount(13);         // all on (PD-1)
         await expect(sheet.locator("[data-study-tf='5m']")).toBeChecked();                 // the chart he has open
         await expect(sheet.locator("[data-study-format='pdf']")).toBeChecked();
         if (width < 768) await expectPhoneLayout(page);

@@ -77,7 +77,8 @@ def table(rows: Sequence[dict[str, Any]], breadth: dict[str, Any], sectors: Sequ
                                _area_text(r["areas"]), _f(r["fut_oi_change_pct"]), _f(r["pcr"])]))
     lines.append("breadth|" + "|".join(f"{k}={_f(v)}" for k, v in breadth.items()))
     for s in sectors:
-        lines.append(f"sector|{s['sector']}|stocks={s['stocks']}|avg_chg%={_f(s['avg_change_pct'])}|adv={s['advances']}|dec={s['declines']}")
+        lines.append(f"sector|{s['sector']}|stocks={s['stocks']}|avg_chg%={_f(s['avg_change_pct'])}|adv={s['advances']}|dec={s['declines']}"
+                     f"|adv%_vs_prev_report={_f(s.get('adv_pct_change'))}")
     return "\n".join(lines)
 
 
@@ -112,7 +113,8 @@ async def ask(provider: Any, prompt: str) -> tuple[dict[str, Any] | None, str | 
 
 
 def content(day: date, rows: list[dict[str, Any]], breadth: dict[str, Any], sectors: list[dict[str, Any]],
-            sections: dict[str, Any], list_source: dict[str, str]) -> dict[str, Any]:
+            sections: dict[str, Any], list_source: dict[str, str], most_improved: str | None = None,
+            previous_day: str | None = None) -> dict[str, Any]:
     from app.markets.service import TOP_N
     reads = sections.get("stocks") or {}
     stocks = [r for r in rows if r["kind"] == "EQ"]
@@ -122,6 +124,7 @@ def content(day: date, rows: list[dict[str, Any]], breadth: dict[str, Any], sect
     return {"schema": SCHEMA, "trade_date": day.isoformat(), "info_line": info_line(day.isoformat()),
             "generated_at": datetime.now(UTC).isoformat(),
             "index": [r for r in rows if r["kind"] == "INDEX"], "stocks": stocks, "breadth": breadth, "sectors": sectors,
+            "most_improved_sector": most_improved, "previous_trade_date": previous_day,     # INV-A item 4
             "leaders": [r["symbol"] for r in moved[:TOP_N]], "laggards": [r["symbol"] for r in moved[::-1][:TOP_N]],
             "missing": [r["symbol"] for r in rows if r["missing"]],
             "sections": {k: sections[k] for k in check.SECTIONS}, "list_source": list_source}
@@ -191,6 +194,8 @@ async def _build(session: AsyncSession, row_id: int, day: date, cfg: dict[str, A
     if all(r["missing"] for r in rows):
         return f"No close is stored for {day.isoformat()} yet."
     breadth, sectors = inputs.breadth(rows), inputs.sectors(rows)
+    prev_day, prev_sectors = await _previous_sectors(session, day)
+    most_improved = inputs.sector_change(sectors, prev_sectors)
     prompt = table(rows, breadth, sectors, day.isoformat())
     provider = provider if provider is not None else await _provider(session, user)
     sections, refused, requests = await ask(provider, prompt)
@@ -206,10 +211,26 @@ async def _build(session: AsyncSession, row_id: int, day: date, cfg: dict[str, A
         return refused
     for p in universe.problems:
         logger.info("Daily report %s: %s", day, p)
-    row.content_json = json.dumps(content(day, rows, breadth, sectors, sections, universe.list_source), separators=(",", ":"))
+    row.content_json = json.dumps(content(day, rows, breadth, sectors, sections, universe.list_source,
+                                       most_improved, prev_day), separators=(",", ":"))
     row.status, row.error, row.next_try_at = "ok", None, None
     await session.commit()
     return None
+
+
+async def _previous_sectors(session: AsyncSession, day: date) -> tuple[str | None, list[dict[str, Any]] | None]:
+    """INV-A item 4: the trade date and sectors of the newest stored report before `day` ((None, None) when none)."""
+    row = await session.scalar(select(SharedDailyReportRecord).where(SharedDailyReportRecord.status == "ok",
+                                                                     SharedDailyReportRecord.content_json.is_not(None),
+                                                                     SharedDailyReportRecord.trade_date < day)
+                               .order_by(SharedDailyReportRecord.trade_date.desc()).limit(1))
+    if row is None:
+        return None, None
+    try:
+        sectors = json.loads(row.content_json or "{}").get("sectors")
+    except ValueError:
+        return None, None
+    return row.trade_date.isoformat(), (sectors if isinstance(sectors, list) else None)
 
 
 async def latest(session: AsyncSession) -> SharedDailyReportRecord | None:

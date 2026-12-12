@@ -13,11 +13,15 @@ export interface ReportBreadth {
   advances: number; declines: number; unchanged: number; stocks: number; new_recent_high: number; new_recent_low: number;
   new_recent_high_pct: number | null; new_recent_low_pct: number | null;
 }
-export interface ReportSector { sector: string; stocks: number; avg_change_pct: number | null; advances: number; declines: number }
+export interface ReportSector {
+  sector: string; stocks: number; avg_change_pct: number | null; advances: number; declines: number;
+  adv_pct?: number | null; prev_adv_pct?: number | null; adv_pct_change?: number | null; avg_change_vs_prev?: number | null;   // INV-A item 4
+}
 export type SectionKey = "index_read" | "breadth_read" | "sectors_read" | "leaders_laggards" | "notable_structures" | "conclusion";
 export interface DailyReport {
   id: number; trade_date: string; info_line: string; generated_at: string;
   index: ReportRow[]; stocks: ReportRow[]; breadth: ReportBreadth; sectors: ReportSector[];
+  most_improved_sector?: string | null; previous_trade_date?: string | null;   // INV-A item 4
   leaders: string[]; laggards: string[]; missing: string[]; sections: Record<SectionKey, string>;
 }
 

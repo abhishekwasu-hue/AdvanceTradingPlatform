@@ -228,4 +228,29 @@ def sectors(rows: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
     out = [{"sector": name, "stocks": len(m), "avg_change_pct": _r(average(x.get("change_pct") for x in m)),
             "advances": sum(1 for x in m if (x.get("change_pct") or 0) > 0), "declines": sum(1 for x in m if (x.get("change_pct") or 0) < 0)}
            for name, m in groups.items()]
+    for s in out:
+        s["adv_pct"] = _r(100.0 * s["advances"] / s["stocks"], 1) if s["stocks"] else None
     return sorted(out, key=lambda s: (-(s["avg_change_pct"] if s["avg_change_pct"] is not None else -1e9), s["sector"]))
+
+
+def sector_change(sectors: Sequence[dict[str, Any]], previous: Sequence[dict[str, Any]] | None) -> str | None:
+    """INV-A item 4 (owner 12 Dec, from the Investing daily digest): each sector against the previous stored report -
+    `prev_adv_pct` (the share of its stocks that advanced then), `adv_pct_change` (now minus then, percentage points)
+    and `avg_change_vs_prev` (the average change now minus then). None where the previous report has no such sector
+    (a new sector, or no previous report). Returns the sector whose advancing share rose the most (None when none rose).
+    Plain differences of the stored figures: no threshold, no label of good or bad."""
+    prev = {str(p.get("sector")): p for p in previous or []}
+    best: tuple[float, str] | None = None
+    for s in sectors:
+        p = prev.get(s["sector"])
+        then_adv = p.get("adv_pct") if p is not None else None
+        if p is not None and then_adv is None and p.get("stocks"):
+            then_adv = _r(100.0 * int(p.get("advances") or 0) / int(p["stocks"]), 1)     # a report stored before this field
+        s["prev_adv_pct"] = then_adv
+        s["adv_pct_change"] = (_r(s["adv_pct"] - then_adv, 1) if s.get("adv_pct") is not None and then_adv is not None else None)
+        then_avg = p.get("avg_change_pct") if p is not None else None
+        s["avg_change_vs_prev"] = (_r(s["avg_change_pct"] - then_avg) if s.get("avg_change_pct") is not None and then_avg is not None else None)
+        ch = s["adv_pct_change"]
+        if ch is not None and ch > 0 and (best is None or ch > best[0] or (ch == best[0] and s["sector"] < best[1])):
+            best = (ch, s["sector"])
+    return best[1] if best else None

@@ -5,7 +5,7 @@ per symbol done / pending / refused / failed and the last error. The import itse
 (`python -m app.market_lake.r2_import`), never from a request. Symbols and counts only - no bars are returned here.
 
 HB1: /api/admin/history-backfill/...
-- GET  progress           per segment (cm / index / fo): files by status, first / last day done; files needing attention
+- GET  progress           per segment (cm / index / fo / deliv): files by status, first / last day done; files needing attention
 - POST upload             the manual-upload fallback: one day's file for one segment (the archive blocked it, or a
                           correction) - same checks as the job; `force` skips only the short-file gate
 - POST corporate-actions  a corporate-actions CSV (AiAlgoDesk layout or the exchange's export) for the B4 adjusted view
@@ -79,7 +79,7 @@ async def _flag_on(session: AsyncSession) -> None:
 
 
 @backfill_router.post("/upload")
-async def upload_day_file(segment: str = Form(..., pattern="^(cm|index|fo)$"), trade_date: date = Form(...), force: bool = Form(False),
+async def upload_day_file(segment: str = Form(..., pattern="^(cm|index|fo|deliv)$"), trade_date: date = Form(...), force: bool = Form(False),
                           file: UploadFile = File(...), user: User = Depends(require_role()),
                           session: AsyncSession = Depends(get_session)) -> dict:
     await _flag_on(session)

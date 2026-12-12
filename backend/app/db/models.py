@@ -3498,6 +3498,26 @@ class MdIsinSymbolRecord(Base):
     updated_at: Mapped[datetime] = mapped_column(_TZ_DATETIME, default=_utcnow, onupdate=_utcnow, nullable=False)
 
 
+class MdDeliveryDailyRecord(Base):
+    """INV-A item 1 (owner 12 Dec): per NSE cash instrument and trade date, the number of trades, the deliverable
+    quantity and the delivery % from the exchange's full bhavcopy (sec_bhavdata_full). Shared, like the daily bars;
+    one row per (instrument_key, trade_date); a re-load of the day replaces that day's rows."""
+
+    __tablename__ = "md_delivery_daily"
+    __table_args__ = (UniqueConstraint("instrument_key", "trade_date", name="uq_md_delivery_daily"),
+                      Index("ix_md_delivery_daily_date", "trade_date"))
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    instrument_key: Mapped[str] = mapped_column(String(64), nullable=False)     # NSE:<SYMBOL>, as the daily bars
+    series: Mapped[str] = mapped_column(String(4), nullable=False)
+    trade_date: Mapped[date] = mapped_column(Date, nullable=False)
+    traded_qty: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    trades: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    deliv_qty: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    deliv_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    ingested_at: Mapped[datetime] = mapped_column(_TZ_DATETIME, default=_utcnow, nullable=False)
+
+
 class HistoryIntradayDayRecord(Base):
     """HB2: one (tenant, session holder, instrument, trade date) of the owner's 1-minute history and what the capture / backfill did with
     it - the resume point (a `done` day is never asked for again) and the progress source. Status: pending | running |

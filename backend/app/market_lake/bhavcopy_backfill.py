@@ -58,7 +58,8 @@ logger = logging.getLogger(__name__)
 
 FLAG = "history_backfill"
 SEGMENTS = bhavcopy.SEGMENTS                      # processing order within a day: cash, indices, F&O
-SOURCE = {"cm": "nse_bhav:cm", "index": "nse_bhav:index", "fo": "nse_bhav:fo"}
+ALL_SEGMENTS = bhavcopy.ALL_SEGMENTS              # + deliv (INV-A): nightly, uploads and --segments deliv
+SOURCE = {"cm": "nse_bhav:cm", "index": "nse_bhav:index", "fo": "nse_bhav:fo", "deliv": "nse_bhav:deliv"}
 TIMEFRAME = "day"
 CLOSE_IST = time(*DAILY_END_IST)                  # the daily END shared with HB0 (15:30 IST = 10:00 UTC)
 LOCK_KEY = 0x48420002                             # pg advisory lock id ("HB" 0002); the R2 importer uses 0001
@@ -211,6 +212,8 @@ async def _observe_isins(session: AsyncSession, rows: Sequence[DailyRow], day: d
 async def load_file(session: AsyncSession, segment: str, day: date, content: bytes, *, sha256: str, now: datetime,
                     with_options: Optional[bool] = None, force: bool = False) -> Outcome:
     """Checks, writes and verifies one day's file. Does not commit (the caller commits it with the file's state row)."""
+    if segment == "deliv":
+        return await _load_delivery(session, day, content, now=now)
     parsed, closes = await asyncio.to_thread(        # CPU work off the event loop (the worker's trading cycle shares it)
         bhavcopy.parse, segment, content, series=config.HISTORY_BACKFILL_SERIES,
         with_options=config.HISTORY_BACKFILL_FO_OPTIONS if with_options is None else with_options)
@@ -248,6 +251,21 @@ async def load_file(session: AsyncSession, segment: str, day: date, content: byt
         await apply_index_closes(session, closes, source, sha256, FoReport())      # U1-c index_eod, with P/E, P/B, yield
         await session.flush()
     out.quality_events = await _quality(session, parsed, bars, source, end)
+    return out
+
+
+async def _load_delivery(session: AsyncSession, day: date, content: bytes, *, now: datetime) -> Outcome:
+    """INV-A item 1: the full bhavcopy's delivery % / number of trades into md_delivery_daily (no bars)."""
+    from app.market_lake import delivery
+    parsed = await asyncio.to_thread(delivery.parse, content, config.HISTORY_BACKFILL_SERIES)
+    if parsed.trade_date != day:
+        raise BhavcopyRefused(f"the file is for {parsed.trade_date.isoformat()}, not {day.isoformat()}")
+    if not parsed.rows:
+        raise BhavcopyRefused(f"no rows to load (left out: {parsed.skipped or 'none'})")
+    loaded = await delivery.store(session, parsed, now=now)
+    out = Outcome(delivery.FILE_FORMAT, "shares", parsed.rows_read, loaded, loaded, 0, 0)
+    if parsed.skipped:
+        out.notes.append("left out: " + ", ".join(f"{k} {v}" for k, v in sorted(parsed.skipped.items())))
     return out
 
 
@@ -440,10 +458,10 @@ async def _lock(session: AsyncSession, take: bool) -> bool:
 
 
 def _segments(raw: Sequence[str]) -> List[str]:
-    unknown = [s for s in raw if s not in SEGMENTS]
+    unknown = [s for s in raw if s not in ALL_SEGMENTS]
     if unknown or not raw:
-        raise BackfillConfigError(f"Unknown segment(s) {unknown or '(none)'}; choose from {', '.join(SEGMENTS)}")
-    return [s for s in SEGMENTS if s in raw]
+        raise BackfillConfigError(f"Unknown segment(s) {unknown or '(none)'}; choose from {', '.join(ALL_SEGMENTS)}")
+    return [s for s in ALL_SEGMENTS if s in raw]
 
 
 async def run_backfill(session_factory, *, start: date, end: date, segments: Sequence[str] = SEGMENTS,
@@ -534,7 +552,7 @@ async def run_nightly(session_factory, fetcher: Fetcher, *, now: Optional[dateti
     now = now or datetime.now(timezone.utc)
     today = now.astimezone(IST).date()
     return await run_backfill(session_factory, start=today - timedelta(days=max(0, config.HISTORY_BACKFILL_CATCHUP_DAYS)),
-                              end=today, fetcher=fetcher, include_weekends=True, today=today, now=now)
+                              end=today, segments=ALL_SEGMENTS, fetcher=fetcher, include_weekends=True, today=today, now=now)
 
 
 async def ingest_upload(session_factory, segment: str, day: date, content: bytes, file_name: str, *, force: bool = False,
@@ -575,7 +593,7 @@ def _state_dict(s: Optional[HistoryBackfillFileRecord]) -> Dict[str, Any]:
 async def progress(session: AsyncSession, *, limit: int = 200) -> Dict[str, Any]:
     """Per segment: files by status, first / last done day, rows loaded; then the files that need attention (blocked,
     refused, failed, or a missing file on a trading day) - newest first. Counts and names only, never bars."""
-    segments: Dict[str, Dict[str, Any]] = {s: {"by_status": {}, "first_done": None, "last_done": None, "rows_loaded": 0} for s in SEGMENTS}
+    segments: Dict[str, Dict[str, Any]] = {s: {"by_status": {}, "first_done": None, "last_done": None, "rows_loaded": 0} for s in ALL_SEGMENTS}
     for seg, status, n, first, last, rows in await session.execute(
             select(F.segment, F.status, func.count(), func.min(F.trade_date), func.max(F.trade_date), func.sum(F.rows_loaded))
             .group_by(F.segment, F.status)):

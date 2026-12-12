@@ -110,9 +110,14 @@ def report_pdf(report: Mapping[str, Any]) -> bytes:
                     ("At a new recent high", f"{b.get('new_recent_high', 0)} ({_num(b.get('new_recent_high_pct'), 1)} %)"),
                     ("At a new recent low", f"{b.get('new_recent_low', 0)} ({_num(b.get('new_recent_low_pct'), 1)} %)")])
         if key == "sectors_read" and report.get("sectors"):
-            lay.table([("Sector", 0.5, "left"), ("Stocks", 0.15, "right"), ("Avg change %", 0.2, "right"), ("Up / down", 0.15, "right")],
-                      [[s["sector"], str(s["stocks"]), _num(s.get("avg_change_pct"), sign=True), f"{s['advances']} / {s['declines']}"]
+            lay.table([("Sector", 0.4, "left"), ("Stocks", 0.1, "right"), ("Avg change %", 0.18, "right"), ("Up / down", 0.14, "right"),
+                       ("Up share vs last", 0.18, "right")],                                   # INV-A item 4 (percentage points)
+                      [[s["sector"], str(s["stocks"]), _num(s.get("avg_change_pct"), sign=True), f"{s['advances']} / {s['declines']}",
+                        _num(s.get("adv_pct_change"), 1, sign=True)]
                        for s in report["sectors"]])
+            if report.get("most_improved_sector"):
+                lay.para(f"Most improved up share since the report of {report.get('previous_trade_date')}: {report['most_improved_sector']}",
+                         colour=pal.text_muted)
         lay.end_section()
     lay.heading("Stocks")
     rows = [[s["symbol"], _num(s.get("change_pct"), sign=True), _num(s.get("volume_ratio")), f"{direction(s.get('structure_d'))} / {direction(s.get('structure_w'))}",

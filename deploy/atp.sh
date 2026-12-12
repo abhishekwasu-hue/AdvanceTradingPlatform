@@ -3111,17 +3111,18 @@ cmd_vision_proof() {
   step "push to the private data repository (research/amw_a1/vision_round2/runs/$stamp)"
   ssh_cmd="ssh -i $key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new"
   tmp="$(mktemp -d)"
-  if GIT_SSH_COMMAND="$ssh_cmd" GIT_TERMINAL_PROMPT=0 git clone -q --depth 1 --filter=blob:none --no-checkout "$repo" "$tmp/td" >/dev/null 2>&1 \
+  if GIT_SSH_COMMAND="$ssh_cmd" GIT_TERMINAL_PROMPT=0 git clone -q --depth 1 --filter=blob:none --no-checkout "$repo" "$tmp/td" >/dev/null 2>"$tmp/err" \
      && git -C "$tmp/td" sparse-checkout set --no-cone /research/amw_a1/vision_round2/ >/dev/null 2>&1 \
      && GIT_SSH_COMMAND="$ssh_cmd" git -C "$tmp/td" checkout -q >/dev/null 2>&1 \
      && mkdir -p "$tmp/td/research/amw_a1/vision_round2/runs" \
      && cp -r "$out" "$tmp/td/research/amw_a1/vision_round2/runs/$stamp" \
      && git -C "$tmp/td" add --sparse --ignore-removal "research/amw_a1/vision_round2/runs/$stamp" \
      && git -C "$tmp/td" -c user.name="atp host" -c user.email="atp-host@localhost" commit -q -m "vision round 2 proof $stamp" \
-     && GIT_SSH_COMMAND="$ssh_cmd" GIT_TERMINAL_PROMPT=0 git -C "$tmp/td" push -q origin HEAD >/dev/null 2>&1; then
+     && GIT_SSH_COMMAND="$ssh_cmd" GIT_TERMINAL_PROMPT=0 git -C "$tmp/td" push -q origin HEAD >/dev/null 2>"$tmp/err"; then
     ok "pushed research/amw_a1/vision_round2/runs/$stamp"
   else
     ok "push failed (is the write key added to the private data repository?): send $out.tar.gz instead"
+    [ -s "$tmp/err" ] && ok "git said: $(tail -n 2 "$tmp/err" | tr '\n' ' ')"   # e.g. Permission denied / read-only key
   fi
   rm -rf "$tmp"
 }

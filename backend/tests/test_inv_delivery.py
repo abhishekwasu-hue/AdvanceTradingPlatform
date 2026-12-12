@@ -71,3 +71,15 @@ def test_deliv_is_a_backfill_segment_and_reloading_a_day_replaces_its_rows():
                     await inputs._delivery(session, Item("NIFTY 50", "INDEX"), DAY),
                     await inputs._delivery(session, Item("AAA", "EQ"), date(2026, 12, 10)))
     assert _run(report_figures()) == ((75.0, 5500), (None, 1200), (None, None), (None, None))
+
+
+def test_atp_sh_delivery_backfill_command():
+    """The owner fills the delivery figures with ONE command: the deliv segment only, a date range, resumable."""
+    from pathlib import Path
+    sh = (Path(__file__).resolve().parents[2] / "deploy" / "atp.sh").read_text()
+    assert "    delivery-backfill) cmd_delivery_backfill \"$@\" ;;" in sh
+    assert "#   /opt/atp/deploy/atp.sh delivery-backfill [DAYS]" in sh
+    body = sh[sh.index("cmd_delivery_backfill() {"):]
+    body = body[:body.index("\n}\n")]
+    assert "python -m app.market_lake.bhavcopy_backfill run --from \"$from\" --to \"$to\" --segments deliv" in body
+    assert "run as the deploy user" in body and "DRY_RUN" in body and "-le 1000" in body

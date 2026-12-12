@@ -67,6 +67,8 @@
 #   /opt/atp/deploy/atp.sh journal-status          M62 JN-1, read-only: is discipline_engine on (everyone / which
 #                                                  organisations), journal rows and manual entries per organisation,
 #                                                  closed trades without a journal row. Counts only; nothing written
+#   /opt/atp/deploy/atp.sh delivery-backfill [DAYS]  INV-A: the NSE delivery % / number of trades of the last DAYS
+#                                                  calendar days (default 200; resumable, only what is missing); detached
 #   /opt/atp/deploy/atp.sh journal-backfill [--tenant ID]
 #                                                  M62 JN-1: creates the missing journal rows of closed trades from the
 #                                                  trade rows (organisations the flag is on for, or only ID); a re-run
@@ -2967,6 +2969,26 @@ cmd_lake_backfill() {
   esac
 }
 
+# INV-A item 1 (owner, investing audit): the full bhavcopy's delivery % and number of trades of the last DAYS calendar
+# days into md_delivery_daily (backend app/market_lake/bhavcopy_backfill.py, segment deliv), in the backend container.
+# Resumable: a re-run asks only for the days not done yet. The nightly job keeps it current afterwards.
+cmd_delivery_backfill() {
+  [ "$(id -u)" != "0" ] || die "run as the deploy user (atp), not root" 2
+  local days="${1:-200}" from to rc=0
+  [ $# -le 1 ] || die "usage: atp.sh delivery-backfill [DAYS]" 2
+  case "$days" in ''|*[!0-9]*) die "usage: atp.sh delivery-backfill [DAYS] (a whole number of calendar days)" 2 ;; esac
+  [ "$days" -ge 1 ] && [ "$days" -le 1000 ] || die "DAYS must be 1-1000" 2
+  from="$(date -u -d "-$days days" +%F)"; to="$(date -u +%F)"
+  if [ "$DRY_RUN" = "1" ]; then printf 'dry-run: would load the delivery figures %s to %s in the backend container\n' "$from" "$to"; return 0; fi
+  check_tools
+  dc exec -T backend python -m app.market_lake.bhavcopy_backfill run --from "$from" --to "$to" --segments deliv --skip-weekends || rc=$?
+  case "$rc" in
+    0) ok "delivery figures loaded for $from to $to" ;;
+    1) warn "some days were not loaded (see above); run it again later - it asks only for what is missing" ;;
+    *) die "the delivery backfill did not answer (is the backend running? $ATP_DIR/deploy/atp.sh health)" 1 ;;
+  esac
+}
+
 # M71 PL-7 (owner, 1 Nov): the owner's private data (docs/deploy/TRADE_DATA_SEED.md) -> HIS private store. Mirrors the
 # private package (A1): a read-only checkout fetched with the host's OWN read-only deploy key for that repository
 # (ATP_TRADE_DATA_KEY, default ~/.ssh/trade_data_ro, through GIT_SSH_COMMAND with IdentitiesOnly), the branch or tag
@@ -3264,6 +3286,7 @@ main() {
     lists-sync)     cmd_lists_sync "$@" ;;
     probe-candles)  cmd_probe_candles "$@" ;;
     lake-backfill)  cmd_lake_backfill "$@" ;;
+    delivery-backfill) cmd_delivery_backfill "$@" ;;
     import-trade-data) cmd_import_trade_data "$@" ;;
     vision-proof) cmd_vision_proof "$@" ;;
     journal-status) cmd_journal_status "$@" ;;

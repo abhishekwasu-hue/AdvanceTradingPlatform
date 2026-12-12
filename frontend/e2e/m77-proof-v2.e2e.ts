@@ -89,7 +89,7 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
         await page.locator("[data-open-save-study]").click();
         const sheet = page.locator("[data-save-study]");
         await expect(sheet).toBeVisible();
-        await expect(sheet.locator("[data-study-section]:checked")).toHaveCount(11);           // PD-1: all on by default
+        await expect(sheet.locator("[data-study-section]:checked")).toHaveCount(13);           // PD-1: all on by default
         await expect(sheet.locator("[data-study-format='pdf']")).toBeChecked();
         if (width < 768) await expectPhoneLayout(page);
         await shot(page, "sheet-top", width, theme);

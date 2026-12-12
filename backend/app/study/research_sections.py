@@ -97,7 +97,8 @@ async def news_read(session: AsyncSession, user: User, symbol: str, when: dateti
         except ValueError:
             continue
         feed = r.origin == "FEED"
-        source = BY_ID.get(r.feed_id).name if feed and r.feed_id in BY_ID else ("Feed" if feed else "Cited entry")
+        known = BY_ID.get(r.feed_id or "") if feed else None
+        source = known.name if known is not None else ("Feed" if feed else "Cited entry")
         rows.append({"id": r.id, "at": _iso(r.published_at or r.created_at), "headline": r.headline, "category": r.category,
                      "symbols": symbols if isinstance(symbols, list) else [], "source": source, "unverified": feed and not r.verified})
     return news_part(rows, want)

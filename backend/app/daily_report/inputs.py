@@ -229,7 +229,8 @@ def sectors(rows: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
             "advances": sum(1 for x in m if (x.get("change_pct") or 0) > 0), "declines": sum(1 for x in m if (x.get("change_pct") or 0) < 0)}
            for name, m in groups.items()]
     for s in out:
-        s["adv_pct"] = _r(100.0 * s["advances"] / s["stocks"], 1) if s["stocks"] else None
+        ups, total = int(s["advances"] or 0), int(s["stocks"] or 0)
+        s["adv_pct"] = _r(100.0 * ups / total, 1) if total else None
     return sorted(out, key=lambda s: (-(s["avg_change_pct"] if s["avg_change_pct"] is not None else -1e9), s["sector"]))
 
 

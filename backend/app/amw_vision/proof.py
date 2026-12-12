@@ -230,7 +230,8 @@ async def review_proof(session: Any, user: Any, client: Any, inst: str, candles:
                        "entry_ok": rv.get("entry_ok"), "cost_usd": round(float(res.get("cost_usd") or 0), 3),
                        "review_usd": round(float(rv.get("cost_usd") or 0), 3),
                        "review_seconds": round(float(rv.get("review_seconds") or 0)),
-                       "fix_seconds": round(float(rv.get("fix_seconds") or 0)), "mismatch": res.get("mismatch")}
+                       "fix_seconds": round(float(rv.get("fix_seconds") or 0)), "mismatch": res.get("mismatch"),
+                       "log": [str(x)[:300] for x in (res.get("log") or [])][-8:]}   # e.g. the provider's reason for a failed call
     if out.get("broken") is not None:
         _dump(idir / "broken" / "planted_answer.json", out["broken"])
     _dump(idir / "review_proof.json", lines)

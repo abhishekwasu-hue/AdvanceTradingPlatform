@@ -202,7 +202,7 @@ def test_review_proof_writes_the_real_and_the_broken_read(tmp_path, monkeypatch,
         rv = {"verdict": verdict, "line": f"Review: {verdict}", "fixed": fixed, "kept": 0, "entry_ok": True,
               "findings": [{"item": "R1"}, {"item": "R6"}, {"item": "R8"}][:fixed], "cost_usd": 0.5, "review_seconds": 30}
         return {"ok": True, "json": {"card_mr": "x", "review": rv}, "review": rv, "charts": [("15m", b"png")], "cost_usd": 1.5,
-                "calls": 0, "mismatch": {}}
+                "calls": 0, "mismatch": {}, "log": ["attempt 1: model call failed: BadRequestError 400: credit too low"]}
 
     st = types.SimpleNamespace(run_test=lambda *a, **k: {"real": read("PASS", 0), "replay": read("FIX", 3),
                                                          "broken": {"planted": True}, "planted": ["R1 a", "R6 b", "R8 c"],
@@ -226,4 +226,5 @@ def test_review_proof_writes_the_real_and_the_broken_read(tmp_path, monkeypatch,
     assert (got["real"]["line"], got["replay"]["line"]) == ("Review: PASS", "Review: FIX")
     assert got["replay"]["findings"] == ["R1", "R6", "R8"] and got["replay"]["card_line"] == "Review: FIX\n"
     assert (tmp_path / "real" / "15m.png").exists() and (tmp_path / "broken" / "review.json").exists()
+    assert got["real"]["log"] == ["attempt 1: model call failed: BadRequestError 400: credit too low"]   # the reason is kept
     assert (tmp_path / "broken" / "planted_answer.json").exists()

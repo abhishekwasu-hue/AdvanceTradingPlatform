@@ -79,7 +79,7 @@ for (const size of [{ name: "1440", width: 1440, height: 900, mobile: false }, {
     for (const theme of ["light", "dark"] as const) {
       test(`the page looks the same (${theme})`, async ({ page }) => {
         await open(page, "/ideas", { theme });
-        await expect(page.locator("[data-idea]")).toHaveCount(8);
+        await expect(page.locator("[data-idea]")).toHaveCount(9);
         await expect(page).toHaveScreenshot(`idea-library-v2-${size.name}-${theme}.png`, SHOT);
       });
     }
@@ -146,7 +146,7 @@ test.describe("Idea library behaviour", () => {
 
   test("slice 3: the mapped ideas are not offered while strategy templates are off", async ({ page }) => {
     await open(page, "/ideas", { library: MAPPED, features: { ...ON, strategy_templates: false } });
-    await expect(page.locator("[data-idea]")).toHaveCount(8);
+    await expect(page.locator("[data-idea]")).toHaveCount(9);
     await expect(page.locator("[data-adopt]")).toHaveCount(0);
   });
 
@@ -168,7 +168,7 @@ test.describe("Idea library behaviour", () => {
     await groups.getByRole("button", { name: /^Range/ }).click();
     await expect(page.locator("[data-idea]")).toHaveCount(1);
     await groups.getByRole("button", { name: /^All ideas/ }).click();
-    await expect(page.locator("[data-idea]")).toHaveCount(8);
+    await expect(page.locator("[data-idea]")).toHaveCount(9);
 
     const beginner = page.locator("[data-block='idea-beginner']");
     await beginner.getByRole("button", { name: "Work inside a range" }).click();
@@ -203,7 +203,7 @@ for (const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) 
     test.use({ viewport: size });
     test("every card fits the text budget", async ({ page }) => {
       await open(page, "/ideas", { theme: "light" });
-      await expect(page.locator("[data-idea]")).toHaveCount(8);
+      await expect(page.locator("[data-idea]")).toHaveCount(9);
       console.log(`[words] idea-library ${size.width}: ${await visibleWords(page)}`);
       console.log(`[cards] ${JSON.stringify(await readCards(page))}`);
       expect(await textBudgetProblems(page)).toEqual([]);

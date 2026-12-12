@@ -436,7 +436,7 @@ function Tool({ id, name, what, read, render }: { id: string; name: string; what
 
 interface BackfillSegment { by_status?: Record<string, number>; first_done?: string | null; last_done?: string | null }
 
-const SEGMENT_WORDS: Record<string, string> = { cm: "stocks", index: "indices", fo: "F&O futures" };
+const SEGMENT_WORDS: Record<string, string> = { cm: "stocks", index: "indices", fo: "F&O futures", deliv: "delivery %" };
 
 /** Owner order 23 Oct: the days the shared Daily history holds, per segment ("stocks 2016-01-01 to 2026-10-22"). */
 export function heldRange(segments: Record<string, BackfillSegment> | undefined): string {

@@ -2,7 +2,7 @@
 
 * Daily bars: the licensed NSE daily files (`eod_routes._daily`: `nse_bhav:*`, adjusted for splits / bonuses) - never a
   live tick, an intraday bar or a row a broker session fetched. Weekly bars are built from those Daily bars.
-* Per symbol: OHLC, % change, volume against its own recent average, delivery % (only where a stored file carries it),
+* Per symbol: OHLC, % change, volume against its own recent average, delivery % and trades (the stored full bhavcopy, INV-A),
   the position against the recent high / low and the last confirmed swing high / low, structure on the Daily and
   Weekly chart (AiAlgoDesk's own reading, `price_action_layer.compute_layer` + `read_chart.structure_part`), the stored areas
   (the market-zones snapshot as of that close, platform scope) and the F&O open interest change and PCR from the stored
@@ -156,6 +156,17 @@ async def fo_figures(session: AsyncSession, item: Item, day: date) -> dict[str, 
     return out
 
 
+async def _delivery(session: AsyncSession, item: Item, day: date) -> tuple[float | None, int | None]:
+    """(delivery %, number of trades) of a stock on `day` from md_delivery_daily; (None, None) for an index or a day
+    whose full bhavcopy is not held."""
+    if item.kind != "EQ":
+        return None, None
+    from app.market_lake import delivery
+    row = (await delivery.on_day(session, [f"NSE:{item.symbol}"], day)).get(f"NSE:{item.symbol}")
+    return (_r(row.deliv_pct, 1) if row is not None and row.deliv_pct is not None else None,
+            int(row.trades) if row is not None and row.trades is not None else None)
+
+
 async def symbol_row(session: AsyncSession, item: Item, day: date, recent_bars: int) -> dict[str, Any]:
     """One symbol's EOD figures on `day` (the close of that bhavcopy day); `missing` when the store has no close then."""
     from app.market_data import eod_routes
@@ -176,11 +187,12 @@ async def symbol_row(session: AsyncSession, item: Item, day: date, recent_bars: 
     frame = layer_frame(rows)
     structure = await asyncio.to_thread(read_structure, frame)
     prev = float(rows[-2].close) if len(rows) > 1 else None
+    deliv = await _delivery(session, item, day)
     base.update(
         missing=False, open=_r(last.open), high=_r(last.high), low=_r(last.low), close=_r(close), prev_close=_r(prev),
         change_pct=pct(close, prev), volume=int(last.volume or 0) if item.kind == "EQ" else None,
         volume_ratio=_r(float(last.volume or 0) / vol_avg, 2) if item.kind == "EQ" and vol_avg else None,
-        delivery_pct=None,                                    # no stored daily file carries delivery yet (M88R-Q1)
+        delivery_pct=deliv[0], trades=deliv[1],              # INV-A item 1: from the stored full bhavcopy (None when not held)
         recent_high=_r(recent_high), recent_low=_r(recent_low),
         new_recent_high=recent_high is not None and close > recent_high, new_recent_low=recent_low is not None and close < recent_low,
         range_position_pct=round((close - w_lo) / (w_hi - w_lo) * 100.0, 1) if w_hi > w_lo else None,

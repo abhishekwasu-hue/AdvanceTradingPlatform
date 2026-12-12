@@ -8,9 +8,9 @@ other files. Stored in `md_delivery_daily`, keyed like the daily bars (`NSE:<SYM
 """
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
-from typing import Dict, List, Optional, Sequence
 
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -29,18 +29,18 @@ R = MdDeliveryDailyRecord
 class DeliveryRow:
     instrument_key: str
     series: str
-    traded_qty: Optional[int]
-    trades: Optional[int]
-    deliv_qty: Optional[int]
-    deliv_pct: Optional[float]
+    traded_qty: int | None
+    trades: int | None
+    deliv_qty: int | None
+    deliv_pct: float | None
 
 
 @dataclass
 class ParsedDelivery:
     trade_date: date
-    rows: List[DeliveryRow]
+    rows: list[DeliveryRow]
     rows_read: int
-    skipped: Dict[str, int]
+    skipped: dict[str, int]
 
 
 def url(day: date) -> str:
@@ -60,8 +60,8 @@ def parse(content: bytes, series: Sequence[str] = ("EQ", "BE", "BZ", "SM", "ST",
         raise BhavcopyRefused(f"not a full bhavcopy with delivery (missing {', '.join(sorted(missing))})")
     day = bhavcopy._one_date([bhavcopy._iso_or_text(r.get("DATE1", "")) for r in rows], "DATE1")
     rank = {s.upper(): i for i, s in enumerate(series)}
-    skipped: Dict[str, int] = {}
-    seen: Dict[str, DeliveryRow] = {}
+    skipped: dict[str, int] = {}
+    seen: dict[str, DeliveryRow] = {}
     for r in rows:
         symbol, ser = r.get("SYMBOL", "").upper(), r.get("SERIES", "").upper()
         if not symbol:
@@ -90,7 +90,7 @@ async def store(session: AsyncSession, parsed: ParsedDelivery, *, now: datetime)
 
 
 # --- reading ---------------------------------------------------------------------------------------------------------
-async def on_day(session: AsyncSession, keys: Sequence[str], day: date) -> Dict[str, R]:
+async def on_day(session: AsyncSession, keys: Sequence[str], day: date) -> dict[str, R]:
     """{instrument_key: row} for `day` (missing keys are simply absent)."""
     if not keys:
         return {}
@@ -98,14 +98,14 @@ async def on_day(session: AsyncSession, keys: Sequence[str], day: date) -> Dict[
     return {r.instrument_key: r for r in got}
 
 
-async def series_of(session: AsyncSession, key: str, start: date, end: date) -> List[R]:
+async def series_of(session: AsyncSession, key: str, start: date, end: date) -> list[R]:
     """One instrument's rows from `start` to `end`, oldest first (no look-ahead: nothing after `end`)."""
     got = await session.scalars(select(R).where(R.instrument_key == key, R.trade_date >= start, R.trade_date <= end)
                                 .order_by(R.trade_date))
     return list(got)
 
 
-async def latest_day(session: AsyncSession, on_or_before: Optional[date] = None) -> Optional[date]:
+async def latest_day(session: AsyncSession, on_or_before: date | None = None) -> date | None:
     from sqlalchemy import func
     q = select(func.max(R.trade_date))
     if on_or_before is not None:

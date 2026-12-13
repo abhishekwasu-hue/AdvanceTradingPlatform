@@ -113,4 +113,6 @@ README_HISTORY.md. INBOX.md (every instruction, verbatim) and DECISIONS.md are a
 Other closed rows (Upstox OAuth redirect, broker field map, `users.ai_language`): README_HISTORY.md.
 | - | Investing repo audit: which ideas / code can come into ATP (12 Dec) | INBOX 12 Dec; docs/research/INVESTING_AUDIT.md | INV-A | owner: build all 5 in order (12 Dec); all 5 merged (#1300-#1304), backfill command #1305; waits for deploy |
 | - | Volume profile + OI profile on the chart, copied from the Trade code (13 Dec) | INBOX 13 Dec | VP-OI | in progress |
-| - | AMW A1 in the Copilot chart reader (13 Dec) | INBOX 13 Dec | CP-AMW | in progress |
+| - | AMW A1 in the Copilot chart reader (13 Dec) | INBOX 13 Dec | CP-AMW | merged #1311; waits for deploy |
+| - | AMW A1 in the Copilot reader: the AI read as a second option, "keep both" (13 Dec) | INBOX 13 Dec | CP-AMW-AI | in progress |
+| ATP_ORDER_TPL_CLEAN.md | Strategy templates production grade and book-based (13 Dec) | INBOX 13 Dec | TPL-CLEAN | Step 0 report |

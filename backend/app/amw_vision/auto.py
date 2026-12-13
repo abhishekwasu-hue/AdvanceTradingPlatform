@@ -576,13 +576,19 @@ def base_group(r: Any) -> str:
 
 async def day_summary(s: Any, tenant_id: int, d: date) -> str | None:
     """The day's vision trades for the daily line: entries, closed P&L, open positions (None when no vision trade)."""
+    from datetime import UTC
+
     from sqlalchemy import select
 
     from app.amw_vision.watcher import ist
     from app.db.models import TradeRecord
+
+    def on_day(t: Any) -> bool:                            # stored UTC; a driver without tz support returns it naive
+        return ist(t if t.tzinfo is not None else t.replace(tzinfo=UTC)).date() == d
+
     rows = list(await s.scalars(select(TradeRecord).where(TradeRecord.tenant_id == tenant_id, TradeRecord.strategy_id == STRATEGY_ID)))
-    today = [r for r in rows if r.entry_time is not None and ist(r.entry_time).date() == d]
-    closed = [r for r in rows if r.exit_time is not None and ist(r.exit_time).date() == d and r.pnl is not None]
+    today = [r for r in rows if r.entry_time is not None and on_day(r.entry_time)]
+    closed = [r for r in rows if r.exit_time is not None and on_day(r.exit_time) and r.pnl is not None]
     still = {base_group(r) for r in rows if r.exit_time is None}
     if not today and not closed and not still:
         return None

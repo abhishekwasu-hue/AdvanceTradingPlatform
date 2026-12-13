@@ -22,6 +22,7 @@ Nothing here places an order.
 """
 from __future__ import annotations
 
+from bisect import bisect_left
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from typing import Iterable, List, Optional
@@ -86,8 +87,26 @@ def _utc(ts: datetime) -> datetime:
 
 def replace_volume(bars: Iterable[OHLCVBar], future_bars: Iterable[OHLCVBar]) -> List[OHLCVBar]:
     """Each bar with the volume of the future's bar at the same instant (0 where the future has none)."""
+    future_bars = list(future_bars)
     volumes = {_utc(b.timestamp): float(b.volume or 0.0) for b in future_bars}
-    return [b.model_copy(update={"volume": volumes.get(_utc(b.timestamp), 0.0)}) for b in bars]
+    # VP-OI: the future's open interest rides along (the index has none of its own); None where the future has no bar.
+    ois = {_utc(b.timestamp): b.oi for b in future_bars if b.oi is not None}
+    return [b.model_copy(update={"volume": volumes.get(_utc(b.timestamp), 0.0), "oi": ois.get(_utc(b.timestamp))}) for b in bars]
+
+
+def carry_oi(bars: list[OHLCVBar], source: Iterable[OHLCVBar]) -> list[OHLCVBar]:
+    """VP-OI: each shaped bar (resampled up, or a week / month) with the open interest of the LAST source bar inside it
+    (from its start up to the next bar's start) - OI is a level, not a sum. Unchanged when the source holds no OI."""
+    src = sorted((_utc(b.timestamp), float(b.oi)) for b in source if b.oi is not None)
+    if not src:
+        return bars
+    keys = [t for t, _ in src]
+    out: list[OHLCVBar] = []
+    for i, bar in enumerate(bars):
+        start = _utc(bar.timestamp)
+        j = (bisect_left(keys, _utc(bars[i + 1].timestamp)) if i + 1 < len(bars) else len(keys)) - 1
+        out.append(bar.model_copy(update={"oi": src[j][1]}) if j >= 0 and keys[j] >= start else bar)
+    return out
 
 
 def replace_frame_volume(frame: pd.DataFrame, future_frame: pd.DataFrame | None) -> pd.DataFrame:

@@ -173,13 +173,16 @@ def future_volume(bars: list[OHLCVBar], fut_bars: list[OHLCVBar]) -> list[OHLCVB
     """Each index bar with the volume of the future's bar at the same instant; NONE where the future has no bar (never
     0 - a missing bar is missing)."""
     vols = {b.timestamp.astimezone(UTC): b.volume for b in fut_bars}
-    return [b.model_copy(update={"volume": vols.get(b.timestamp.astimezone(UTC), float("nan"))}) for b in bars]
+    ois = {b.timestamp.astimezone(UTC): b.oi for b in fut_bars if b.oi is not None}     # VP-OI: the future's OI rides along
+    return [b.model_copy(update={"volume": vols.get(b.timestamp.astimezone(UTC), float("nan")),
+                                 "oi": ois.get(b.timestamp.astimezone(UTC))}) for b in bars]
 
 
 def to_json(bars: list[OHLCVBar]) -> list[dict[str, Any]]:
     """The broker path's JSON form of a bar; a missing volume is null, never 0."""
     return [{"timestamp": b.timestamp.isoformat(), "open": float(b.open), "high": float(b.high), "low": float(b.low),
-             "close": float(b.close), "volume": None if _nan(b.volume) else float(b.volume)} for b in bars]
+             "close": float(b.close), "volume": None if _nan(b.volume) else float(b.volume),
+             **({"oi": float(b.oi)} if b.oi is not None else {})} for b in bars]          # VP-OI: only where held
 
 
 def _trim_cut_period(bars: list[OHLCVBar], first: date, period: str) -> list[OHLCVBar]:

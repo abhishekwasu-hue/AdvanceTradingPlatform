@@ -62,6 +62,11 @@ export const MENU_ITEMS: readonly MenuItem[] = [
   // Owner 8 Dec (flag amw_vision): the vision analyst's stored NIFTY plan - on by default, off when the trader turns it off.
   { id: "vision_plan", group: "layers", label: "Vision plan", note: "The current NIFTY plan: its areas, the invalid and deciding levels and the next levels.",
     flag: "amw_vision", defaultOn: true, keywords: "vision plan nifty areas invalid decides next levels" },
+  // VP-OI (owner 13 Dec, from the Trade chart): horizontal bars by price - volume from the left, open interest from the right.
+  { id: "volume_profile", group: "layers", label: "Volume profile", note: "Volume traded at each price over the loaded bars.",
+    flag: "ui_v2", keywords: "volume profile price histogram point of control vpvr" },
+  { id: "oi_profile", group: "layers", label: "OI profile", note: "Open interest at each price over the loaded bars.",
+    flag: "ui_v2", keywords: "oi open interest profile price histogram futures options" },
   // M96 N1: the expected move the nearest expiry's option prices imply (ATM straddle and ATM IV), off until turned on.
   { id: "options_expected_move", group: "layers", label: "Expected move (from the option prices)",
     note: "The range the nearest expiry's ATM straddle and ATM IV imply around the spot.", flag: "ui_v2", keywords: "expected move straddle iv option range" },

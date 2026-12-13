@@ -31,7 +31,7 @@ from app.brokers.models import (
 from app.brokers.timestamps import parse_broker_timestamp
 from app.core import config
 from app.core.enums import OrderSide
-from app.core.models import OHLCVBar
+from app.core.models import OHLCVBar, candle_oi
 from app.execution.order_safety import apply_market_protection
 
 KITE_INTERVAL_MAP = {
@@ -248,7 +248,7 @@ class ZerodhaBroker(BrokerInterface):
             params={"from": from_date.strftime("%Y-%m-%d %H:%M:%S"), "to": to_date.strftime("%Y-%m-%d %H:%M:%S")},
         )
         return [
-            OHLCVBar(timestamp=c[0], open=c[1], high=c[2], low=c[3], close=c[4], volume=c[5] if len(c) > 5 else 0.0)
+            OHLCVBar(timestamp=c[0], open=c[1], high=c[2], low=c[3], close=c[4], volume=c[5] if len(c) > 5 else 0.0, oi=candle_oi(c))
             for c in data.get("candles", [])
         ]
 

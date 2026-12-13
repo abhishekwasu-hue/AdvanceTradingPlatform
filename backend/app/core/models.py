@@ -1,4 +1,5 @@
 import math
+from collections.abc import Sequence
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Literal, Optional
 
@@ -16,6 +17,20 @@ class OHLCVBar(BaseModel):
     low: float
     close: float
     volume: float = 0.0
+    # VP-OI: open interest at the bar's close, where the broker sends it (futures / options); None elsewhere.
+    oi: float | None = None
+
+
+
+def candle_oi(row: Sequence[Any]) -> float | None:
+    """VP-OI: the open interest of a broker candle row [ts, o, h, l, c, volume, oi] - the 7th field where the broker
+    sends it (Upstox always; Kite when asked), None where it is missing."""
+    if len(row) > 6 and row[6] is not None:
+        try:
+            return float(row[6])
+        except (TypeError, ValueError):
+            return None
+    return None
 
 
 _EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)

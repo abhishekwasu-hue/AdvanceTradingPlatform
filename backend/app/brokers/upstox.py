@@ -33,7 +33,7 @@ from app.brokers.models import (
 from app.brokers.timestamps import parse_broker_timestamp
 from app.core import config
 from app.core.enums import OrderSide
-from app.core.models import OHLCVBar
+from app.core.models import OHLCVBar, candle_oi
 from app.execution.order_safety import apply_market_protection
 from app.instruments.master import normalise_expiry
 
@@ -348,7 +348,7 @@ class UpstoxBroker(BrokerInterface):
             "GET", f"/historical-candle/intraday/{safe_instrument_key(instrument.instrument_token)}/{safe_instrument_key(upstox_interval)}"
         )
         bars = [
-            OHLCVBar(timestamp=c[0], open=c[1], high=c[2], low=c[3], close=c[4], volume=c[5] if len(c) > 5 else 0.0)
+            OHLCVBar(timestamp=c[0], open=c[1], high=c[2], low=c[3], close=c[4], volume=c[5] if len(c) > 5 else 0.0, oi=candle_oi(c))
             for c in data.get("candles", [])
         ]
         # Upstox returns newest-first; every consumer here expects ascending time.
@@ -422,7 +422,7 @@ class UpstoxBroker(BrokerInterface):
             f"{to_date.strftime('%Y-%m-%d')}/{from_date.strftime('%Y-%m-%d')}",
         )
         return [
-            OHLCVBar(timestamp=c[0], open=c[1], high=c[2], low=c[3], close=c[4], volume=c[5] if len(c) > 5 else 0.0)
+            OHLCVBar(timestamp=c[0], open=c[1], high=c[2], low=c[3], close=c[4], volume=c[5] if len(c) > 5 else 0.0, oi=candle_oi(c))
             for c in data.get("candles", [])
         ]
 

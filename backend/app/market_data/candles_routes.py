@@ -208,10 +208,12 @@ async def _pick_record(session: AsyncSession, tenant_id: int, broker: Optional[s
 
 def _shape(bars: List[OHLCVBar], timeframe: str) -> List[OHLCVBar]:
     if bars and timeframe in periods.PERIODS:
-        return periods.aggregate(bars, timeframe)          # UI2-4a2: daily bars -> weeks / months, in IST
-    if bars and timeframe not in ("1min", "day"):
-        return _frame_to_bars(build_frames(bars, "1min", [timeframe])[timeframe])
-    return bars
+        shaped = periods.aggregate(bars, timeframe)          # UI2-4a2: daily bars -> weeks / months, in IST
+    elif bars and timeframe not in ("1min", "day"):
+        shaped = _frame_to_bars(build_frames(bars, "1min", [timeframe])[timeframe])
+    else:
+        return bars
+    return index_volume.carry_oi(shaped, bars)              # VP-OI: each bar's last open interest
 
 
 def _shaped(bars: List[OHLCVBar], timeframe: str, future_bars: Optional[List[OHLCVBar]] = None) -> tuple:
@@ -222,7 +224,7 @@ def _shaped(bars: List[OHLCVBar], timeframe: str, future_bars: Optional[List[OHL
     bars = _shape(bars, timeframe)
     if future_bars is not None:
         bars = index_volume.replace_volume(bars, _shape(future_bars, timeframe))
-    return bars, [b.model_dump(mode="json") for b in bars]
+    return bars, [b.model_dump(mode="json", exclude_none=True) for b in bars]   # VP-OI: "oi" only where held
 
 
 def _frame_to_bars(df) -> List[OHLCVBar]:

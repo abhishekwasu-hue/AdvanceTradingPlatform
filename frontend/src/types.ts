@@ -125,6 +125,8 @@ export interface OHLCVBar {
   low: number;
   close: number;
   volume: number;
+  /** VP-OI: open interest at the bar's close, where the broker sends it (an index carries its future's). */
+  oi?: number | null;
 }
 
 export type SignalDirection = "LONG" | "SHORT" | "NO_TRADE";

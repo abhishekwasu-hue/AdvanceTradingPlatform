@@ -50,6 +50,7 @@ import { useChartPrefs } from "./useChartPrefs";
 import { useFullscreen } from "./useFullscreen";
 import { useMarketStatus } from "./useMarketStatus";
 import { useTradesLayer } from "./useTradesLayer";
+import { OI_PROFILE_LAYER_ID, useProfileLayers, VOLUME_PROFILE_LAYER_ID } from "./profileLayer";
 import { ReadChartPanel, useReadChart } from "./ReadChartV2";
 import { DEFAULT_PA_OPTIONS, PA_LAYER_ID, PaBar, usePaLayer, type PaOptions } from "./paLayer";
 import { readTimeframe } from "./readChart";
@@ -273,6 +274,9 @@ export default function ChartsPageV2({ embed }: Partial<PageProps> & { embed?: C
   const [tipBand, setTipBand] = useState<BandRef | null>(null);
   const sdOn = view.layers.includes(SD_LAYER_ID) && features.on("sd_pack") && tab === "chart" && !hubView;
   const sd = useSdZones(engine, `${exchange}:${symbol}`, timeframe, sdOn, last ? Date.parse(last.timestamp) : null, tipBand, prefs.prefs.sd_overlay);
+  // VP-OI: the volume and OI profiles over the loaded bars (drawn in the browser from the bars already here)
+  const profileNote = useProfileLayers(engine, data.candles, view.layers.includes(VOLUME_PROFILE_LAYER_ID) && features.on("ui_v2") && tab === "chart" && !hubView,
+    view.layers.includes(OI_PROFILE_LAYER_ID) && features.on("ui_v2") && tab === "chart" && !hubView);
   const emNote = useOptionsExpectedMove(engine, symbol, view.layers.includes(OPTIONS_EM_LAYER_ID) && tab === "chart" && !hubView, chip ? chip.open : null);   // M96 N1
   // AUD-T5: Read this chart (ui_v2 + read_chart) - the server's reading as of the last closed bar, drawn while it is on.
   const readOn = features.on("read_chart");
@@ -499,7 +503,7 @@ export default function ChartsPageV2({ embed }: Partial<PageProps> & { embed?: C
             {fibEwOn && !fs.on && <FibEwBar state={fibEw} show={fibEwShow} onShow={setFibEwShow} />}
             {paOn && !fs.on && <PaBar state={paLayer} options={paOptions} onChange={setPaOptions} />}
             {readOn && readTf && reading && !fs.on && <ReadChartPanel state={read} onHide={shellAsk ? () => setReading(false) : undefined} />}
-            {(data.error || tradesNote || emNote || data.loadingOlder || drawingText) && (
+            {(data.error || tradesNote || emNote || profileNote || data.loadingOlder || drawingText) && (
               // In the Terminal the panel's height is fixed: the notes lie over the chart's foot, so the chart never shrinks
               // under a drawing being placed (its points would move).
               <div role="status" className={cx("flex flex-wrap items-center gap-x-space-3 gap-y-space-1 border-t border-subtle px-space-3 py-space-2 text-t13 text-fg-muted",
@@ -509,6 +513,7 @@ export default function ChartsPageV2({ embed }: Partial<PageProps> & { embed?: C
                 {data.loadingOlder && <span>Loading older history…</span>}
                 {tradesNote && <span>{tradesNote}</span>}
                 {emNote && <span data-em-note>{emNote}</span>}
+                {profileNote && <span data-profile-note>{profileNote}</span>}
                 {drawingText && <span>{drawingText}</span>}
               </div>
             )}

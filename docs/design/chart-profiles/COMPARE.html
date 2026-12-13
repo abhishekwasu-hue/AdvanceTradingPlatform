@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chart profiles</title>
+<!-- VP-OI (owner order 13 Dec): the Trade chart's Volume profile and OI profile, ported to the Charts page as two layers
+     under Indicators (ui_v2). Before = the chart with both layers off, after = both on (e2e/chart-profiles-v2.e2e.ts with
+     PROFILE_SHOTS). Made-up bars and made-up open interest (e2e/chartsMocks.ts): no real account, price or id. -->
+<style>
+:root { color-scheme: light; --bg: 247 248 250; --fg: 15 23 42; --muted: 91 100 117; --line: 227 230 235; --up: 10 125 85; --down: 210 44 61; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { color-scheme: dark; --bg: 11 14 20; --fg: 226 232 240; --muted: 148 163 184; --line: 37 43 61; --up: 34 197 94; --down: 239 68 68; } }
+:root[data-theme="dark"] { color-scheme: dark; --bg: 11 14 20; --fg: 226 232 240; --muted: 148 163 184; --line: 37 43 61; --up: 34 197 94; --down: 239 68 68; }
+body { margin: 0; padding: 16px; background: rgb(var(--bg)); color: rgb(var(--fg)); font: 14px/1.45 system-ui, sans-serif; }
+main { max-width: 1200px; margin: 0 auto; }
+h1 { font-size: 20px; margin: 0 0 4px; } h2 { font-size: 16px; margin: 24px 0 8px; }
+p, li, figcaption { color: rgb(var(--muted)); }
+table { border-collapse: collapse; width: 100%; margin: 8px 0 16px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid rgb(var(--line)); vertical-align: top; }
+.bad { color: rgb(var(--down)); font-weight: 600; } .good { color: rgb(var(--up)); font-weight: 600; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pair.phone { grid-template-columns: repeat(2, minmax(0, 390px)); justify-content: start; }
+figure { margin: 0; } img { max-width: 100%; height: auto; border: 1px solid rgb(var(--line)); border-radius: 6px; }
+@media (max-width: 700px) { .pair, .pair.phone { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Volume profile and OI profile</h1>
+<p>Indicators, then Layers: Volume profile (bars from the left) and OI profile (bars from the right). The price range of the loaded bars is cut into 24 bins; each candle's volume / open interest is spread evenly over the bins its high-low range touches. The strongest bin has its own colour: amber for volume, pink for OI.</p>
+<table>
+<tr><th>Point</th><th>Result</th></tr>
+<tr><td>Same calculation as the Trade chart</td><td>24 bins, even spread over each candle's range, longest bar 25 % of the pane</td></tr>
+<tr><td>Open interest source</td><td>The broker's candles (Upstox; Kite when sent); an index takes its near-month future's OI</td></tr>
+<tr><td>No OI on the bars</td><td>One plain line: "OI profile: no open interest on these bars."</td></tr>
+<tr><td>Phone 390 px</td><td>No sideways scroll; the price axis stays clear</td></tr>
+</table>
+<h2>Desktop 1440</h2>
+<figure><img src="profiles-before-1440.png" alt="Charts page, both profiles off" width="100%"><figcaption>Before: both off</figcaption></figure>
+<figure><img src="profiles-after-1440.png" alt="Charts page, both profiles on" width="100%"><figcaption>After: Volume profile (left) and OI profile (right) on</figcaption></figure>
+<h2>Phone 390</h2>
+<figure><img src="profiles-before-390.png" alt="Phone chart, both profiles off" style="max-width:390px;width:100%"><figcaption>Before</figcaption></figure>
+<figure><img src="profiles-after-390.png" alt="Phone chart, both profiles on" style="max-width:390px;width:100%"><figcaption>After</figcaption></figure>
+</main>
+</body>
+</html>

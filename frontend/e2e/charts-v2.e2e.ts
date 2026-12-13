@@ -337,8 +337,8 @@ test.describe("v2 Charts 1440 desktop", () => {
     await menu.getByRole("textbox", { name: "Search indicators" }).fill("average");
     await expect(menu.getByRole("switch")).toHaveText(["EMA 9", "EMA 21", "SMA 50", "VWAP"]);
     await menu.getByRole("textbox", { name: "Search indicators" }).fill("");
-    await menu.getByRole("switch", { name: "Volume" }).click();
-    await expect(menu.getByRole("switch", { name: "Volume" })).toHaveAttribute("aria-checked", "false");
+    await menu.getByRole("switch", { name: "Volume", exact: true }).click();
+    await expect(menu.getByRole("switch", { name: "Volume", exact: true })).toHaveAttribute("aria-checked", "false");
     await expect.poll(() => calls.prefsPuts.at(-1)?.body).toMatchObject({ indicators: { volume: false, rsi: true } });
     await page.keyboard.press("Escape");                                       // closes, focus back on the button
     await expect(menu).toHaveCount(0);
@@ -350,7 +350,7 @@ test.describe("v2 Charts 1440 desktop", () => {
     await reloadMounted(page, CANDLES_READ);
     await chartReady(page);
     await page.getByRole("button", { name: /^Indicators/ }).click();
-    await expect(page.getByRole("switch", { name: "Volume" })).toHaveAttribute("aria-checked", "false");
+    await expect(page.getByRole("switch", { name: "Volume", exact: true })).toHaveAttribute("aria-checked", "false");
   });
 
   test("the market state chip and the symbol picker", async ({ page }) => {

@@ -8,6 +8,7 @@ import { Combobox } from "../ui/Combobox";
 import { useFeatures } from "../ui/useFeatures";
 import type { LayerBand } from "../charting/engine";
 import { chartReaderApi } from "./api";
+import AmwA1CardV2, { AMW_FLAG } from "./AmwA1CardV2";
 import ConditionChatV2 from "./ConditionChatV2";
 import { AbhiCard, BookCard, RulesList, bookTitle, card, estimateText, type ReadState } from "./ReaderCardsV2";
 import type { ReaderRequest, ReaderSource, ReaderStrategies } from "./types";
@@ -50,6 +51,7 @@ export default function ChartReaderSectionV2({ itemId, symbol: knownSymbol, onMa
 }) {
   const features = useFeatures();
   const on = features.on(READER_FLAG);
+  const amwOn = features.on(AMW_FLAG);                 // CP-AMW: the same rule as the Charts AMW A1 layer
   const [list, setList] = useState<ReaderStrategies | null>(null);
   const [listProblem, setListProblem] = useState<string | null>(null);
   const [off, setOff] = useState(false);
@@ -153,6 +155,8 @@ export default function ChartReaderSectionV2({ itemId, symbol: knownSymbol, onMa
             </InPlaceLink>
           )}
         </div>
+        {/* CP-AMW: AMW A1 needs no Claude key - its free reading of the stored candles still shows */}
+        <div className="mt-space-4"><AmwA1CardV2 symbol={knownSymbol ?? ""} lake on={amwOn} /></div>
       </section>
     );
   }
@@ -196,6 +200,8 @@ export default function ChartReaderSectionV2({ itemId, symbol: knownSymbol, onMa
 
       {ownMethod && <AbhiCard state={abhi} estimateUsd={estimateFor(false)} symbol={abhiSymbol} onRead={() => void readAbhi()}
         disabled={Boolean(blocked) || abhi.phase === "loading"} disabledReason={blocked ?? undefined} />}
+
+      <AmwA1CardV2 symbol={symbol} lake={source === "lake"} on={amwOn} />
 
       <section className={card} aria-labelledby="reader-books-title" data-testid="reader-books">
           <h3 id="reader-books-title" className="text-t15 font-semibold text-fg">Setup</h3>

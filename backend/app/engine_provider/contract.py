@@ -325,7 +325,8 @@ READING_REASONS = ("margin", "inval_side", "trend_mismatch", "target_passed", "c
                    "inval_crossed", "y_not_beyond_w",          # G0 round 2b: a W-X-Y whose Y has not passed W
                    "origin_not_visible", "leg_unchecked", "leg_subdivision",   # G0 round 3 fixes 2 and 3
                    "largest_unresolved",                       # G0 round 4 fix 2: the largest structure has a leg unread
-                   "new_move_corrective", "new_move_unreadable")   # G0 round 6 fix 3: the new move's form (Q1 check)
+                   "new_move_corrective", "new_move_unreadable",   # G0 round 6 fix 3: the new move's form (Q1 check)
+                   "trend_disagree")   # G0 round 7 F4: the larger EW structure and the price structure differ (Q112)
 READING_AREA_SIDES = ("demand", "supply")   # G0 round 3 fix 4: the action area on the trend side only
 NEXT_NOTES = ("passed", "none")             # G0 round 2b fix 5: why there is no next level (every projection passed / none)
 COUNT_DEGREES = (0, 1)                      # 0 = the larger structure, 1 = the forming leg

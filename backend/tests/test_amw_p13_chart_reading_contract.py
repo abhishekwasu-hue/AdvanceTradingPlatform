@@ -80,7 +80,7 @@ def test_every_reason_id_is_accepted():
     assert set(c.READING_REASONS) == {"margin", "inval_side", "trend_mismatch", "target_passed", "complete_or_extending",
                                       "no_invalidation", "inval_crossed", "y_not_beyond_w",
                                       "origin_not_visible", "leg_unchecked", "leg_subdivision", "largest_unresolved",
-                                      "new_move_corrective", "new_move_unreadable"}
+                                      "new_move_corrective", "new_move_unreadable", "trend_disagree"}
 
 
 def test_no_next_level_carries_its_reason():

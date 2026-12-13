@@ -2,7 +2,7 @@
 the track record with real results. PAPER only; the option_fit computation is the same fake as in test_amw_vision_auto."""
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timezone
 
 import pytest
 from sqlalchemy import select
@@ -73,7 +73,7 @@ def test_plan_void_closes_the_open_paper_trade_and_the_track_record_gets_its_rea
             await s.commit()
             mine = {f"auto:{A.base_group(x)}" for x in legs}                                  # this trade only: other modules share the DB
             items = [x for x in await D.track_items(s, A.READ) if x.get("key") in mine]
-            return n1, n2, items, await A.day_summary(s, t["tenant_id"], ist(legs[0].entry_time).date())
+            return n1, n2, items, await A.day_summary(s, t["tenant_id"], ist(legs[0].entry_time.replace(tzinfo=legs[0].entry_time.tzinfo or timezone.utc)).date())
     n1, n2, items, summary = _run(track())
     pnl = round(sum(x.pnl for x in legs), 2)
     assert (n1, n2) == (1, 0) and len(items) == 1

@@ -1,9 +1,9 @@
 """M86 W1 / W2 / W4: one chart read by the private reader (docs/design/M86_PLAN.md, "Public side").
 
 `read(...)`:
-- source "lake": each chart timeframe of the settings is ATP's OWN chart of the stored candles, made exactly as Analyze a
+- source "lake": each chart timeframe of the settings is AiAlgoDesk's OWN chart of the stored candles, made exactly as Analyze a
   chart's hybrid mode makes it (app/chart_analyze/hybrid.read -> build_reading, app/chart_analyze/reading_png.render),
-  and ATP's structure facts of the same readings (hybrid.facts) go with it as plain text lines -> "Advanced analysis".
+  and AiAlgoDesk's structure facts of the same readings (hybrid.facts) go with it as plain text lines -> "Advanced analysis".
 - source "upload": the user's OWN Analyze a chart item (app/chart_analyze/service.own: his tenant and his user only),
   its stored picture alone, no facts -> "AI only".
 - W2: when the strategy has two-chart conditions and the symbol has a pair in the settings, the pair's chart (the main
@@ -19,7 +19,7 @@
   columns hold the fixed placeholder and the hashes are of the placeholder.
 - The API client is `anthropic.Anthropic(api_key=...)` made per call from the server environment variable the settings
   name; the call runs in a worker thread. No key -> a plain "not connected" refusal.
-The result dict the reader returns is passed through unchanged; ATP adds `cached`, `estimate_usd`, `cost_usd`, `label`,
+The result dict the reader returns is passed through unchanged; AiAlgoDesk adds `cached`, `estimate_usd`, `cost_usd`, `label`,
 `source`, `charts` and `pair_attached`. Nothing here places, blocks or changes an order (ADR-0006). Nothing of the
 reader's text is logged.
 """
@@ -190,7 +190,7 @@ def _break_text(b: Any) -> str:
 
 
 def facts_text(label: str, facts: dict[str, Any]) -> str:
-    """ATP's structure facts of one chart (hybrid.facts) as plain lines: structure words and price levels only - no
+    """AiAlgoDesk's structure facts of one chart (hybrid.facts) as plain lines: structure words and price levels only - no
     candle times, no date and no clock (C.4)."""
     lines = [f"Chart: {label}", f"Last close: {_p(facts.get('last_close'))}"]
     for r in facts.get("timeframes") or []:
@@ -344,7 +344,7 @@ async def _render(session: AsyncSession, user: User, symbol: str, tf: str, *, pa
     try:
         png = await run_in_threadpool(reading_png.render, reading)
     except ValueError:
-        raise refused(409, "reading_unavailable", "ATP has no stored candles to draw for this chart yet.") from None
+        raise refused(409, "reading_unavailable", "AiAlgoDesk has no stored candles to draw for this chart yet.") from None
     word = hybrid.tf_label(pick["timeframe"])
     label = f"{pick['symbol']} {word}" + (" (paired chart, same bars)" if paired else "")
     return Chart(label=label, symbol=pick["symbol"], timeframe=pick["timeframe"], paired=paired, png=png,
@@ -354,7 +354,7 @@ async def _render(session: AsyncSession, user: User, symbol: str, tf: str, *, pa
 
 async def lake_charts(session: AsyncSession, user: User, settings: dict[str, Any], symbol: str, *, two_chart: bool,
                       now: datetime) -> list[Chart]:
-    """ATP's own chart of the stored candles for each timeframe; W2: the pair's main-timeframe chart for a two-chart
+    """AiAlgoDesk's own chart of the stored candles for each timeframe; W2: the pair's main-timeframe chart for a two-chart
     strategy (the same as-of minute, so the same bars window)."""
     sym = canonical(symbol)
     timeframes = list(settings["timeframes"])
@@ -400,7 +400,7 @@ def book_bands(read: Any) -> list[dict[str, Any]]:
 
 
 def book_chart(result: dict[str, Any], charts: list[Chart], strategy: str, abhi: str) -> dict[str, Any] | None:
-    """Owner 18 Nov: the book read's levels drawn on ATP's own chart of the stored candles (the main timeframe, the
+    """Owner 18 Nov: the book read's levels drawn on AiAlgoDesk's own chart of the stored candles (the main timeframe, the
     same bars the read saw). Only for a stored-candles book read with at least one level; None otherwise."""
     if strategy == abhi or result.get("status") != "ok":
         return None
@@ -453,7 +453,7 @@ async def read(session: AsyncSession, user: User, tenant: Tenant, settings: dict
                source: str = "lake", item_id: int | None = None, now: datetime | None = None) -> dict[str, Any]:
     now = (now or datetime.now(UTC)).replace(second=0, microsecond=0)
     if source not in SOURCES:
-        raise refused(422, "bad_source", "Pick the chart's source: ATP's stored candles or your own uploaded chart.")
+        raise refused(422, "bad_source", "Pick the chart's source: AiAlgoDesk's stored candles or your own uploaded chart.")
     upload: tuple[Chart, str | None] | None = None
     if source == "upload":
         if item_id is None:

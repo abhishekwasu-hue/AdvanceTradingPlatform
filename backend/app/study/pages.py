@@ -573,7 +573,7 @@ def trade_plan(lay: Layout, snap: Mapping[str, Any]) -> None:
         if greeks:
             rows.append(("Net Greeks", ", ".join(f"{k.capitalize()} {_na(v, 4 if k == 'gamma' else 2)}" for k, v in greeks.items())))
         lay.kv(rows)
-        lay.para(str(margin.get("words") or "Margin: ATP's estimate."), size=SIZE_SMALL, colour=lay.pal.text_muted)
+        lay.para(str(margin.get("words") or "Margin: AiAlgoDesk's estimate."), size=SIZE_SMALL, colour=lay.pal.text_muted)
         if plan.get("engine_reason"):
             lay.para(f"IV, Greeks and the payoff now: not available ({str(plan['engine_reason']).rstrip('.')}).", colour=lay.pal.text_muted)
         payoff = plan.get("payoff")
@@ -602,7 +602,7 @@ def trade_plan(lay: Layout, snap: Mapping[str, Any]) -> None:
 
 
 def pre_trade_check(lay: Layout, snap: Mapping[str, Any]) -> None:
-    """SX-6: the check card(s) the ticket showed, as ATP signed them, with the lines he accepted and when."""
+    """SX-6: the check card(s) the ticket showed, as AiAlgoDesk signed them, with the lines he accepted and when."""
     lay.heading(S.SECTION_TITLES["pre_trade_check"])
     part = _na_reason(lay, snap, "pre_trade_check", S.NOT_BUILT["pre_trade_check"])
     if part is None:
@@ -644,7 +644,7 @@ def scenarios(lay: Layout, snap: Mapping[str, Any]) -> None:
               tints=[lay.pal.seller_tint if r.get("role") == "supply" else lay.pal.buyer_tint if r.get("role") == "demand" else None for r in rows])
     margin = part.get("margin") or {}
     lay.para(f"Margin (estimate) at every price: {_money(margin.get('value')) if margin.get('value') is not None else NOT_AVAILABLE}"
-             f" - {str(margin.get('basis') or margin.get('words') or '').rstrip('.')}. ATP's estimate does not move with the price.",
+             f" - {str(margin.get('basis') or margin.get('words') or '').rstrip('.')}. AiAlgoDesk's estimate does not move with the price.",
              size=SIZE_SMALL, colour=lay.pal.text_muted)
     for key in ("today", "expiry"):
         if part.get(f"{key}_reason"):
@@ -668,6 +668,35 @@ def similar_setups(lay: Layout, snap: Mapping[str, Any]) -> None:
             lay.table([("Entered", 0.22, "left"), ("Closed", 0.22, "left"), ("Outcome", 0.24, "left"), ("How it closed", 0.32, "left")],
                       [[ist(m.get("entered_at")), ist(m.get("closed_at")), str(m.get("outcome")), str(m.get("how_closed"))] for m in matches],
                       size=SIZE_SMALL)
+
+
+def results(lay: Layout, snap: Mapping[str, Any]) -> None:
+    """INV-A item 5: the company's stored results as known at the study's time, printed as stored."""
+    lay.heading(S.SECTION_TITLES["results"])
+    part = _na_reason(lay, snap, "results", S.NOT_BUILT["results"])
+    if part is None:
+        return
+    figures = list(part.get("figures") or [])
+    cols = [("Period", 0.2, "left")] + [(str(f.get("label")), 0.8 / max(1, len(figures)), "right") for f in figures]
+    for title, key in (("Quarters", "quarters"), ("Years", "years")):
+        rows = part.get(key) or []
+        if not rows:
+            continue
+        lay.para(title, colour=lay.pal.text_muted)
+        lay.table(cols, [[f"{r.get('period')}{' (restated)' if r.get('restated') else ''}"] + [_na(r.get(f.get("key"))) for f in figures]
+                         for r in rows], size=SIZE_SMALL)
+    lay.para(f"Figures as stored, in the company's reporting units; known by {ist(part.get('as_of'))}.", colour=lay.pal.text_muted)
+
+
+def news(lay: Layout, snap: Mapping[str, Any]) -> None:
+    """INV-A item 5: the stored headlines naming the symbol, newest first."""
+    lay.heading(S.SECTION_TITLES["news"])
+    part = _na_reason(lay, snap, "news", S.NOT_BUILT["news"])
+    if part is None:
+        return
+    lay.table([("When", 0.2, "left"), ("Headline", 0.6, "left"), ("Source", 0.2, "left")],
+              [[ist(i.get("at")), str(i.get("headline")), f"{i.get('source')}{' (unverified feed)' if i.get('unverified') else ''}"]
+               for i in part.get("items") or []], size=SIZE_SMALL)
 
 
 CHART_H = 620
@@ -745,6 +774,10 @@ def layout(snap: Mapping[str, Any], fp: str, *, cvd: bool = False) -> tuple[list
             scenarios(lay, snap)
         elif section == "similar_setups":
             similar_setups(lay, snap)
+        elif section == "results":
+            results(lay, snap)
+        elif section == "news":
+            news(lay, snap)
         else:
             lay.heading(S.SECTION_TITLES.get(section, section))
             lay.not_available(str(unavailable.get(section) or "not part of a saved study yet"))

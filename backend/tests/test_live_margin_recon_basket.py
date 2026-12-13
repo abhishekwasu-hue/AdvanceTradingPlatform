@@ -294,9 +294,9 @@ def test_closed_at_my_broker_books_his_price_only_when_the_broker_holds_none(mon
 
 
 def test_owner_2_dec_a_position_the_broker_no_longer_holds_is_closed_by_atp_itself_once_confirmed():
-    """Owner 2 Dec ("broker position read kelya nantar ATP ne swatahun changes karayla pahije"): no closing fill in today's
+    """Owner 2 Dec ("broker position read kelya nantar AiAlgoDesk ne swatahun changes karayla pahije"): no closing fill in today's
     book (closed on an earlier day). The first read only notes it; a second read at least MISSING_CONFIRM_SECONDS later that
-    still finds it gone closes it at the last price ATP saw - never while the broker holds a symbol ATP does not know."""
+    still finds it gone closes it at the last price AiAlgoDesk saw - never while the broker holds a symbol AiAlgoDesk does not know."""
     t = _tenant()
     symbol = f"SENSEX{uuid.uuid4().hex[:6].upper()}PE"
     trade_id = _live_trade(t["tenant_id"], t["user_id"], symbol=symbol)
@@ -312,7 +312,7 @@ def test_owner_2_dec_a_position_the_broker_no_longer_holds_is_closed_by_atp_itse
     recon._MISSING_SINCE[trade_id] = datetime.now(timezone.utc) - timedelta(seconds=recon.MISSING_CONFIRM_SECONDS + 1)
     unknown = BrokerPosition(symbol=f"OTHER{uuid.uuid4().hex[:6].upper()}", exchange="BFO", quantity=20, average_price=1.0)
     _, trades = _reconcile(t["tenant_id"], _ReconBroker([], positions=[unknown]))
-    assert trades[trade_id].exit_time is None                         # the broker holds something ATP does not know: left
+    assert trades[trade_id].exit_time is None                         # the broker holds something AiAlgoDesk does not know: left
     report, trades = _reconcile(t["tenant_id"], _ReconBroker([]))
     trade = trades[trade_id]
     assert trade.exit_time is not None and trade.exit_price == 39.2 and trade.exit_reason == recon.CLOSED_AT_BROKER_SEEN

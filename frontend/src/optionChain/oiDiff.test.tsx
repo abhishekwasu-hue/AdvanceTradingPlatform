@@ -96,7 +96,7 @@ describe("M96 L1: Trade's Net Diff table", () => {
     expect(contracts).toContain("+18,000");
     expect(contracts).toContain('aria-label="OI difference by strike, OI in contracts"');
     expect(text(html)).not.toMatch(/\b(buy|sell|should|recommend\w*|advice|target)\b/i);
-    expect(text(html)).not.toMatch(/added more|cut more|buildup|unwinding/i);           // no ATP-invented words or tags
+    expect(text(html)).not.toMatch(/added more|cut more|buildup|unwinding/i);           // no AiAlgoDesk-invented words or tags
   });
 
   it("building on the day's first reading; nothing without a window", () => {
@@ -164,7 +164,7 @@ describe("M96 L1: Trade's banner", () => {
     expect(bannerLines("SENSEX", null, null, "2026-11-11")).toMatchObject({ message: "No OI reading of SENSEX yet today", pcr: "PCR (ATM ± 6): not available" });
   });
 
-  it("owner bug 13 Nov: the banner keeps Trade's calendar days (M96 AS IS); ATP's own labels name their unit, trading days", () => {
+  it("owner bug 13 Nov: the banner keeps Trade's calendar days (M96 AS IS); AiAlgoDesk's own labels name their unit, trading days", () => {
     const fri = { ...live(), expiry: "2026-11-17", summary: { ...live().summary, days_to_expiry: 2 } };
     expect(bannerLines("NIFTY", banner(), fri, "2026-11-13").expiry).toBe("Expiry: 17 Nov 2026 (4 days left)");   // Trade's sentence, unchanged
     expect(tradingDaysText(fri.summary.days_to_expiry)).toBe("2 trading days");        // the context bar's "Expiry in" and the card
@@ -212,7 +212,7 @@ describe("M96 L1: Trade's banner", () => {
     expect(bannerLines("NIFTY", null, live(), "2026-11-11").signal).toBeNull();
     expect(renderToStaticMarkup(<TradeOiBannerView symbol="NIFTY" live={live()} state={{ banner: null, history: null, loaded: true }}
       interval={5} onInterval={noop} now={NOW} />)).not.toContain("data-banner-signal");
-    // no ATP-invented words for the signal (the per-strike Dominance words stay in the Net Diff table only)
+    // no AiAlgoDesk-invented words for the signal (the per-strike Dominance words stay in the Net Diff table only)
     expect(bannerSource).not.toMatch(/"Bulls"|"Bears"|Bullish weakening|Bearish weakening/);
   });
 

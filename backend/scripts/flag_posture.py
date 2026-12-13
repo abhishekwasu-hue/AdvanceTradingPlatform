@@ -8,11 +8,11 @@
      "stored_on": ["byob_data_tier", ...], "deployment_phase": "phase0", "live_owner": {"set": true, "resolved": true}}
 
 `deploy/atp.sh health` / `install` report these. Since LIVE-1 `live_trading` is the ONE live switch (`phase0_paper_only`
-follows it and cannot be set on its own) and since B1 LIVE through ATP's server opens only for the owner's organisation;
+follows it and cannot be set on its own) and since B1 LIVE through AiAlgoDesk's server opens only for the owner's organisation;
 the switch is the owner's decision, so health reports it as a warning, never as an owner action (owner 15 Nov).
 `live_owner` (B1): whether LIVE_OWNER_USER_ID is set to a valid id in the environment (`set`; unset = the default account
 1) and whether it resolves to an active platform administrator with an organisation (`resolved`) - when it does not, LIVE
-through ATP stays closed for every organisation even with the switch ON.
+through AiAlgoDesk stays closed for every organisation even with the switch ON.
 With ATP_DEPLOYMENT_PHASE=phase0 (the Hostinger default) the API seeds both at first boot (app/platform/deployment_phase.py),
 so a fresh install passes with nothing for the owner to set. Defaults follow app/platform/controls.py (kill flags are on
 unless stored off; in Phase 0 mode the two seeded flags default to their seed). It never writes a flag.

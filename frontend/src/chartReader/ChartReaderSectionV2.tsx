@@ -180,7 +180,7 @@ export default function ChartReaderSectionV2({ itemId, symbol: knownSymbol, onMa
         <fieldset className="mt-space-3">
           <legend className="mb-space-2 text-t12 font-medium text-fg-muted">Read from</legend>
           <div className="grid gap-space-2 sm:grid-cols-2">
-            {sourceOption("lake", "ATP's stored candles", LAKE_LABEL, false)}
+            {sourceOption("lake", "AiAlgoDesk's stored candles", LAKE_LABEL, false)}
             {sourceOption("upload", "Your chart picture", itemId ? "AI only" : NEED_CHART, !itemId)}
           </div>
         </fieldset>

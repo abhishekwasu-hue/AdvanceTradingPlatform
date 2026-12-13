@@ -129,7 +129,7 @@ async def _provider(session: AsyncSession, tenant_id: int, user_id: int) -> Any:
         return await ai_resolve.provider_for_user(session, user, tenant, "copilot")
     except HTTPException as exc:
         # The user's own key is at its own limit: a plain hard stop for the AI wording, never the organisation's key
-        # (SR-4). The page still answers from ATP's rules and says why.
+        # (SR-4). The page still answers from AiAlgoDesk's rules and says why.
         if isinstance(exc.detail, dict) and exc.detail.get("code") == ai_resolve.LIMIT_CODE:
             return _AtLimit(str(exc.detail.get("message") or ""))
         raise
@@ -188,13 +188,13 @@ def chat_parts(text: str) -> list[str]:
     return [x.strip() for x in (text or "").splitlines() if x.strip()]
 
 
-AGENT_FALLBACK_NOTE = "The AI could not answer this one, so this answer uses ATP's own sentences."
+AGENT_FALLBACK_NOTE = "The AI could not answer this one, so this answer uses AiAlgoDesk's own sentences."
 
 
 async def _agent_answer(session: AsyncSession, provider: Any, tenant_id: int, user_id: int, question: str,
                         context: dict[str, Any] | None = None, earlier: list[dict[str, str]] | None = None) -> tuple[dict[str, Any] | None, str]:
     """M72 PR-1c (CP-1, F22): the planner first. (the answer in the chat's shape, "") when the AI answered and its answer
-    passed the checks; (None, why) otherwise - the caller then answers from ATP's rules. Never an order (ADR-0006)."""
+    passed the checks; (None, why) otherwise - the caller then answers from AiAlgoDesk's rules. Never an order (ADR-0006)."""
     from app.ai import agent, grounding
     from app.ai.prompt_versions import stamp
     user = await session.get(User, user_id, populate_existing=True)
@@ -262,7 +262,7 @@ async def _chat_ask(body: ChatBody, session: AsyncSession, tenant_id: int, user_
     agent_tried, agent_why = False, ""
     if (body.wording and ai_state["ready"] and getattr(provider, "supports_tools", False) and chat.refusal_kind(body.message) is None
             and await flag_enabled(session, AGENT_FLAG, tenant_id)):
-        # M72 PR-1c: the AI planner first; ATP's rules only when the AI is down or its answer fails the checks (F22).
+        # M72 PR-1c: the AI planner first; AiAlgoDesk's rules only when the AI is down or its answer fails the checks (F22).
         agent_tried = True
         earlier = await chat_history.for_planner(session, tenant_id, user_id, body.session_id, new_chat=body.new_chat)
         planned, agent_why = await _agent_answer(session, provider, tenant_id, user_id, body.message, context, earlier)
@@ -301,7 +301,7 @@ async def _chat_ask(body: ChatBody, session: AsyncSession, tenant_id: int, user_
             result.update(summary=[text, *([named] if named else [])], answer=text, source="ai",
                           numbers=grounding.provenance(text, grounding.allowed_from_text(facts), grounding.allowed_from_text(body.message)))
         else:
-            result["note"] = "The AI wording did not pass ATP's checks, so this answer uses ATP's own sentences."
+            result["note"] = "The AI wording did not pass AiAlgoDesk's checks, so this answer uses AiAlgoDesk's own sentences."
             out.diagnostics["ai_not_used"] = why
         from app.ai import metering
         result["usage"] = metering.spent_by(provider)

@@ -17,7 +17,7 @@ import { ACCOUNT_ID, MAY_TRAIN_ON_FREE_TIER, PICKER_ORDER, PROVIDER_FACTS, PROVI
  * Settings redesign part A ("Connect AI in one paste", behind `ui_v2` + `ai_one_key`): ONE key for every AI feature.
  * - Paste: the key is trimmed and its provider read from its format (src/aiKeys/keyFormats.ts); an unknown format gets a
  *   small picker (Google Gemini, Claude, OpenAI, Mistral, Z.ai GLM - MO2 part A); a sign-in token, an admin key or a
- *   service ATP cannot use gets one line.
+ *   service AiAlgoDesk cannot use gets one line.
  * - Before the first save: the consent line and its checkbox. A free tier that may train on data gets a one-line warning.
  *   MO2 part A: a free-tier provider also shows the privacy notice, every provider its one-line data term, and a
  *   provider that does not read charts says so before it is saved (and once connected).

@@ -1,6 +1,6 @@
 """SCR-FIX A1: one way for every caller to get bars at an interval its broker may not serve as it is.
 
-Each adapter declares the ATP intervals its APIs accept (`BrokerInterface.native_intervals`; Upstox's v2 API, for one,
+Each adapter declares the AiAlgoDesk intervals its APIs accept (`BrokerInterface.native_intervals`; Upstox's v2 API, for one,
 serves only 1minute / 30minute / day / week / month). A caller asks for any interval here:
 
 * `fetch_interval(broker, interval)` - the interval actually sent to the broker: the interval itself when native, else

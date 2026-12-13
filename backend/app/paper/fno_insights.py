@@ -1,4 +1,4 @@
-"""F&O workspace 8b, slice 1 (owner order ATP_SESSION_FNO_WORKSPACE.md, section 8b): the read-only ATP-only reads.
+"""F&O workspace 8b, slice 1 (owner order ATP_SESSION_FNO_WORKSPACE.md, section 8b): the read-only AiAlgoDesk-only reads.
 
 Information only. Nothing here places, proposes, blocks or changes an order, and nothing here picks a strike or a trade
 for the user: every figure is the user's OWN (his risk settings, his own deployments' strike rules).
@@ -9,9 +9,9 @@ for the user: every figure is the user's OWN (his risk settings, his own deploym
   only: it never changes `can_place`, never refuses an order and never touches an exit (ADR-0004).
 * **paper_balance** (8b-d, slice 4): the PAPER balance the margin estimate is set beside - starting capital plus the net
   P&L of his own closed PAPER trades priced from platform quotes (the account summary's rule), read only (no account is
-  created by reading it). The margin his open positions already use is not taken off: ATP does not track it, and the
+  created by reading it). The margin his open positions already use is not taken off: AiAlgoDesk does not track it, and the
   line says so.
-* **event_risk** (8b-d, slice 4): the scheduled events of the events calendar ATP already keeps - the market events
+* **event_risk** (8b-d, slice 4): the scheduled events of the events calendar AiAlgoDesk already keeps - the market events
   (budget, RBI policy, expiry, results, ... - global ones and his organisation's own, the Risk Guardian's table) and,
   for a stock, the company's calendar events (results, board meeting, ... - shared ones and his organisation's own)
   - from today to the contract's expiry. When the calendar holds nothing at all from today on, it says so plainly

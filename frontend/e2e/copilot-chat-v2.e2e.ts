@@ -139,7 +139,7 @@ test.describe("v2 copilot chat 1440 desktop", () => {
     await expect(head.locator("[data-headline-area='above']")).toContainText("750.50 (0.92%) above");
     expect((await head.boundingBox())!.y).toBeLessThan((await answer.locator("[data-summary]").boundingBox())!.y);
     await expect(answer.locator("[data-mini-chart='SENSEX'] [data-embedded-chart='SENSEX']")).toBeVisible();
-    await expect(answer.locator("[data-actions] [data-action]")).toHaveCount(1);   // the mini chart's own "ATP reading" toggle is not an answer action
+    await expect(answer.locator("[data-actions] [data-action]")).toHaveCount(1);   // the mini chart's own "AiAlgoDesk reading" toggle is not an answer action
     await expect(answer.locator("a[data-action='chart']")).toHaveAttribute("href", "/charts/SENSEX?tf=day&exchange=BSE");
     await expect(answer.locator("[data-worked]")).toBeHidden();
     await expect(answer.locator("[data-unknowns], [data-block='table']").first()).toBeHidden();
@@ -155,7 +155,7 @@ test.describe("v2 copilot chat 1440 desktop", () => {
     const answer = page.locator("[data-answer='chart']");
     await expect(answer).toContainText("NIFTY last closed at 24,850.5");
     await answer.locator("[data-details='copilot.answer'] summary").click();
-    await expect(answer).toContainText("Structure reading from ATP's zone layers");
+    await expect(answer).toContainText("Structure reading from AiAlgoDesk's zone layers");
     await expect(answer.locator("[data-block='table']").first()).toBeVisible();
     await expect(answer.locator("[data-step='get_chart_structure']")).toContainText("last close 24850.5");
     await expect(page.locator("[data-page='copilot-v2'] [data-composer-dock] > [data-disclaimer]")).toContainText("not advice");

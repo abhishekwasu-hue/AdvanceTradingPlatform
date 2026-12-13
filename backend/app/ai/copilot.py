@@ -8,7 +8,7 @@
 * `brief` - today's game plan ("today's plan", "game plan")
 * `guide` - anything else: a concept, or what a symbol is doing (the Phase AT guide)
 
-ATP is English only: the reply is in English whatever language the message is written in (only the strategy interview
+AiAlgoDesk is English only: the reply is in English whatever language the message is written in (only the strategy interview
 is trilingual, and only on its own screen).
 
 `answer()` builds the reply from the matching deterministic module (briefing, coach, knowledge)

@@ -49,7 +49,7 @@ function tradeCheck() {
   const a = F.answers["Check my trade idea"];
   const price = BEFORE ? [] : [{ title: "Price", lines: ["Price: 25,118.60 at 12:10"] }];
   const area = BEFORE ? "The price 25,299.35 is inside the demand area 25,213.65 - 25,370.7 (tested)."
-    : "The price 25,118.60 at 12:10 is not inside any of ATP's stored areas.";
+    : "The price 25,118.60 at 12:10 is not inside any of AiAlgoDesk's stored areas.";
   return { ...a, sections: [...price, { title: "Your idea as I read it", lines: ["NIFTY: nothing else stated yet."] },
     { title: "Trend side", lines: ["Daily: the structure reads down (weak).", "Weekly: the structure reads range."] }, { title: "Area", lines: [area] }] };
 }

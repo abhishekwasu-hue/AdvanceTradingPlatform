@@ -2,7 +2,7 @@
 
 Ported from Trade@0df3e09d0aa5942e3352327d5b998c5f6939ac61, order_safety.py (G3): `market_protection_pct` /
 `apply_market_protection`, `is_full_failure`, `pending_order_ids`, `plan_exit_resend`. Trade's JSON state files, fcntl
-locks, Upstox order-book parsing and Telegram alerts are NOT ported: ATP keeps order state in the database
+locks, Upstox order-book parsing and Telegram alerts are NOT ported: AiAlgoDesk keeps order state in the database
 (OrderRecord / TradeRecord) and reconciles against the broker book (app/reconciliation).
 
 Shapes (broker-neutral):

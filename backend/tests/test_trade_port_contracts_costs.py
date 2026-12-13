@@ -1,8 +1,8 @@
 """Trade port, part B: the dated NSE expiry calendar / lot sizes (app.instruments.expiry_calendar) and the dated India
-cost model (app.execution.india_costs) with its ATP integration (PaperBroker, the option backtester's calendar).
+cost model (app.execution.india_costs) with its AiAlgoDesk integration (PaperBroker, the option backtester's calendar).
 
 Tests ported from Trade@0df3e09d0aa5942e3352327d5b998c5f6939ac61, tests/test_elliott_e3.py (calendar / choice / DTE /
-lot / costs), plus ATP integration tests."""
+lot / costs), plus AiAlgoDesk integration tests."""
 import datetime as dt
 
 import pandas as pd
@@ -124,7 +124,7 @@ def test_stt_dates_and_sides():
     sell = CO.leg_cost("2026-10-05", "sell", 40.0, 65)
     buy = CO.leg_cost("2026-10-05", "buy", 40.0, 65)
     assert sell["stt"] == pytest.approx(0.0015 * 40 * 65) and buy["stt"] == 0.0           # Rs 40 x 65 -> ~Rs 3.9
-    # M68 PR-7 (TS1-070): no brokerage of ATP's by default; a trader's own ₹20 is passed by the caller
+    # M68 PR-7 (TS1-070): no brokerage of AiAlgoDesk's by default; a trader's own ₹20 is passed by the caller
     assert buy["stamp"] > 0 and sell["stamp"] == 0.0 and sell["brokerage"] == 0.0
     assert CO.leg_cost("2026-10-05", "sell", 40.0, 65, brokerage_per_order=20.0)["brokerage"] == 20.0
     o = CO.spread_cost("2026-10-05", 20.0, 12.0, 65, opening=True, brokerage_per_order=20.0)
@@ -200,9 +200,9 @@ def test_futures_stt_before_and_after_1_june_2013():
     assert CO.rates("2023-03-31", "FUTURE")["stt_sell"] == 0.0001 and CO.rates("2023-04-01", "FUTURE")["stt_sell"] == 0.000125
 
 
-# --- ATP integration ------------------------------------------------------------------------------------------------------
+# --- AiAlgoDesk integration ------------------------------------------------------------------------------------------------------
 def test_paper_broker_stt_on_the_sold_leg_whichever_side_opened():
-    """The old ATP equity profile charged STT on both legs; now STT follows the executed sell order."""
+    """The old AiAlgoDesk equity profile charged STT on both legs; now STT follows the executed sell order."""
     pb = PaperBroker()
     day = {"entry_date": D("2026-10-05"), "exit_date": D("2026-10-05")}
     long_ = pb.estimate_round_trip_costs(100.0, 110.0, 100, **day)

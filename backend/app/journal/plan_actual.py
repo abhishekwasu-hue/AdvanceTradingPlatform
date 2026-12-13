@@ -74,7 +74,7 @@ def plan_vs_actual(*, direction: str, plan: dict[str, Any], entry_price: float, 
 
 
 def for_trade(trade: Any, plan: dict[str, Any], stop_history: Sequence[dict[str, Any]]) -> list[str]:
-    """The lines of one ATP trade row (a leg of a structure is described by `for_spread`)."""
+    """The lines of one AiAlgoDesk trade row (a leg of a structure is described by `for_spread`)."""
     return plan_vs_actual(direction=trade.direction, plan=plan, entry_price=float(trade.entry_price), quantity=float(trade.quantity),
                           stop_now=trade.stop_loss, stop_history=list(stop_history), exit_price=trade.exit_price,
                           exit_reason=trade.exit_reason, exit_filled_quantity=trade.exit_filled_quantity)

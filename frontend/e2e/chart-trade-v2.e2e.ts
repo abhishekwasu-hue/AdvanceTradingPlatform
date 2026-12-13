@@ -10,7 +10,7 @@ import { mockApi, type MockOptions } from "./mockApi";
  * (round shapes, not market data). CTB_SHOTS=<dir> writes the proof screenshots (CTB_BEFORE=1: only the screenshot, for
  * the build before this change).
  * Follow-up 15 Nov: a LIVE position gets Exit (all its lots through the existing LIVE exit, "Exit part") when his
- * organisation may go LIVE through ATP (the Terminal's `live_allowed`), else "Close a live position in your broker's
+ * organisation may go LIVE through AiAlgoDesk (the Terminal's `live_allowed`), else "Close a live position in your broker's
  * app"; an NSE share's chart (made-up "BANKBEES" of e2e/chartsMocks.ts) gets Buy / Sell opening the equity ticket, an
  * index chart none.
  */
@@ -212,7 +212,7 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
 test.describe("follow-up 15 Nov: LIVE Exit on the chart (B1) and Buy / Sell on a share's chart", () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
 
-  test("his organisation may go LIVE through ATP: Exit closes all lots through the existing LIVE exit", async ({ page }) => {
+  test("his organisation may go LIVE through AiAlgoDesk: Exit closes all lots through the existing LIVE exit", async ({ page }) => {
     const calls = await open(page, { live: true, liveAllowed: true });
     const pe = page.locator("[data-option-side='PE']");
     await expect(pe.locator("[data-chart-trade-held='42']")).toContainText("Long");

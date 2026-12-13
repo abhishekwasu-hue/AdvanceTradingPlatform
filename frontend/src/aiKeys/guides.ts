@@ -1,7 +1,7 @@
 import { PROVIDER_FACTS, type AiProviderName } from "./keyFormats";
 
 /**
- * MO2 part B: the beginner guides to getting an AI key, one per provider ATP takes (Settings → AI). Google Gemini first
+ * MO2 part B: the beginner guides to getting an AI key, one per provider AiAlgoDesk takes (Settings → AI). Google Gemini first
  * and recommended: it has a free tier and reads charts.
  * MO2 part A: OpenRouter, Groq, Mistral and Z.ai GLM too - shown only where the Connect AI panel takes them (behind
  * `ai_one_key`); the Vision card's guides (without it) stay the three it takes (`VISION_CARD_GUIDES`). Each guide's

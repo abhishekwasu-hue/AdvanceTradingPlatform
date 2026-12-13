@@ -24,7 +24,7 @@ function useIdle(): boolean {
   return idle;
 }
 
-/** ATP review 10: the 3D core has its own error boundary - a WebGL scene that throws while rendering, or a 3D chunk
+/** AiAlgoDesk review 10: the 3D core has its own error boundary - a WebGL scene that throws while rendering, or a 3D chunk
  * that fails to load, shows the SVG core in its place; the page and the app-level boundary never see it. */
 export class CoreBoundary extends Component<{ fallback: ReactNode; onError?: () => void; children: ReactNode }, { failed: boolean }> {
   state = { failed: false };

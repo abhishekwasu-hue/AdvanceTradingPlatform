@@ -64,7 +64,7 @@ describe("Analyze a chart - owner review 3 Nov", () => {
 import { readingOverlay } from "./HybridResultV2";
 import { fixtureHybrid } from "./fixtures";
 
-describe("CA-Q1: ATP's reading on ATP's own chart", () => {
+describe("CA-Q1: AiAlgoDesk's reading on AiAlgoDesk's own chart", () => {
   it("the reading's protected level, break, swings and areas become chart lines and bands (same values as the picture)", () => {
     const r = fixtureHybrid(false).reading;
     const { levels, areas } = readingOverlay(r);

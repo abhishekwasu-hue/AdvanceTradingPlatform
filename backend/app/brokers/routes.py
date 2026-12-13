@@ -371,7 +371,7 @@ async def _write_if_unchanged(session: AsyncSession, record: BrokerCredentialRec
 async def broker_field_specs(request: Request, user: User = Depends(get_current_user)) -> Dict[str, Any]:
     """UI2-5: the broker field map (app/brokers/field_specs.py) for the Connect flow - per broker its fields (label,
     kind, who supplies it, format, required), how the daily login works, the read-only values to copy (the Redirect URL
-    of ATP's callback and the server's egress IP) and the daily expiry. Read-only; it never contains a stored value."""
+    of AiAlgoDesk's callback and the server's egress IP) and the daily expiry. Read-only; it never contains a stored value."""
     server_ip = getattr(app_config, "SERVER_EGRESS_IP", "") or None
     brokers = []
     for name in available_brokers():
@@ -418,7 +418,7 @@ async def save_credentials(session: AsyncSession, user: User, name: str, account
     if taking_over and not credentials.api_key:
         raise HTTPException(status_code=400, detail=f"This {name} connection was linked by another member: enter all of your own "
                                                     "credentials (at least the API key) to replace it - nothing of theirs is kept.")
-    # UI2-5: the same field map the Connect form reads (GET /api/broker/specs) - unknown fields, values ATP fills in itself,
+    # UI2-5: the same field map the Connect form reads (GET /api/broker/specs) - unknown fields, values AiAlgoDesk fills in itself,
     # bad formats and missing required fields are refused in plain English, without repeating any value.
     problems = validate_credentials(name, sent, credentials.model_dump(exclude_none=True),
                                     check_required=session_fields_sent) if validate else []
@@ -585,8 +585,8 @@ async def smoke_test_broker(
         from app.market_data.data_terms import terms_for
         terms = terms_for(name)
         if not terms.tier_a_allowed:
-            # BT1b: this broker's market data may not be shown in ATP - the probe's outcome stays, its prices do not.
-            hidden = f"details hidden: {terms.display_name} market data may not be shown in ATP"
+            # BT1b: this broker's market data may not be shown in AiAlgoDesk - the probe's outcome stays, its prices do not.
+            hidden = f"details hidden: {terms.display_name} market data may not be shown in AiAlgoDesk"
             for step in out.get("steps", []):
                 if step.get("name") in SMOKE_PRICE_STEPS:
                     step["detail"] = hidden
@@ -1014,7 +1014,7 @@ async def upstox_oauth_callback(
 
 # --- Zerodha (Kite) and Fyers OAuth callbacks (UI2-5) ---------------------------------------------
 #
-# The same daily login as the paste-the-code flow above, without the paste: with ATP's callback registered as the app's
+# The same daily login as the paste-the-code flow above, without the paste: with AiAlgoDesk's callback registered as the app's
 # Redirect URL on the broker's console, the broker sends the browser straight back here with the one-time code. The
 # signed state carries a single-use nonce (app/brokers/token_lifecycle.py) so a callback is accepted once, only for the
 # user who started that login, within ten minutes. Codes and tokens never reach a log line, an audit entry or the
@@ -1178,7 +1178,7 @@ async def zerodha_oauth_callback(
     login_status: Optional[str] = Query(None, alias="status"),
     session: AsyncSession = Depends(get_session), within_limit: bool = Depends(oauth_callback_rate_limit),
 ) -> RedirectResponse:
-    """Kite's redirect: `?action=login&status=success&request_token=...` plus the `state` ATP passed as redirect_params."""
+    """Kite's redirect: `?action=login&status=success&request_token=...` plus the `state` AiAlgoDesk passed as redirect_params."""
     if not within_limit:
         return _frontend_redirect(broker="zerodha", error="too_many_attempts")
     refused = login_status is not None and login_status.lower() != "success"

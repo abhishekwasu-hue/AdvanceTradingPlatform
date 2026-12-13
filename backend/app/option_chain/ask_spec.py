@@ -74,7 +74,7 @@ FUNCTIONS = {**ROW_FUNCTIONS, **{name: 1 for name in WINDOW_FUNCTIONS}}
 KEYWORDS = ("and", "or")
 COMPARISONS = ("<", "<=", ">", ">=", "==", "!=")
 
-# Words a label or a title may not use: a buy / sell instruction, advice or a promise (ATP shows no advice anywhere).
+# Words a label or a title may not use: a buy / sell instruction, advice or a promise (AiAlgoDesk shows no advice anywhere).
 _ADVICE = re.compile(r"\b(?:buy\w*|bought|sell\w*|sold|recommend\w*|advi[cs]e\w*|guarantee\w*|assured|sure|sure[- ]?shot|risk[- ]?free|"
                      r"profit\w*|target\w*|stop[- ]?loss\w*|entry|entries|enter\w*|exit\w*|best|should|must|safe\w*|hold\w*|"
                      r"accumulat\w*|avoid\w*|add more|book\w*|jackpot\w*|winner\w*|winning|tips?|will|bullish|bearish|trapped|"

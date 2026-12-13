@@ -1,7 +1,7 @@
 # Abhi's standing preferences — binding in EVERY session, read FIRST: OWNER_RULES.md
 @OWNER_RULES.md
 
-# CLAUDE.md - standing rules for every Claude Code session on ATP
+# CLAUDE.md - standing rules for every Claude Code session on AiAlgoDesk
 
 Owner: Abhi. Read at the START of every task and AFTER every compaction (≤ 15 KB): this file and docs/ROADMAP.md
 (rules + status), then ONLY the order section the roadmap item points to (README.md is the short index of orders). Full rules:
@@ -39,7 +39,7 @@ docs/WORKING_RULES.md. Begin each report with "Rules re-read: CLAUDE.md, roadmap
 - Exits are never blocked (ADR-0004). AI never places, blocks or changes orders (ADR-0006).
 - Public repo: no secrets, server addresses, credentials or strategy-sensitive content (that lives in atp-private).
 - Never run anything on the server; Abhi runs ONE command. Say whether a migration is needed (any time until practice starts; then after
-  15:30 IST - DECISIONS 25 Oct). ATP uses its OWN Upstox app, never the Trade bot's.
+  15:30 IST - DECISIONS 25 Oct). AiAlgoDesk uses its OWN Upstox app, never the Trade bot's.
 
 ## 5. Trading logic (Trade reader port)
 - Price action by structure, one continuous unit; no day / session / clock framing; numbers only in settings; RSI

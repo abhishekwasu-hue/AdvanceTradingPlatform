@@ -1,4 +1,4 @@
-"""P2-8 J1-2: the stored chart picture of an ATP trade at its entry and at its exit.
+"""P2-8 J1-2: the stored chart picture of an AiAlgoDesk trade at its entry and at its exit.
 
 `entries.chart_png` draws the picture from the stored bars that END at the instant (nothing after it is drawn, so the
 picture is the same whenever it is drawn). The first draw is stored in the private store (`app/chart_analyze/storage`,

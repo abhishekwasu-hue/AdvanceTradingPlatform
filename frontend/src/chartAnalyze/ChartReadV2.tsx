@@ -6,17 +6,17 @@ import type { ChartRead, HybridNeed, HybridOverride, HybridResult, PickField } f
 
 /**
  * M84 (owner order): Advanced analysis starts from the uploaded picture alone. The symbol and timeframe are read from
- * what is printed on the chart (the server's AI picture read, mapped to ATP's instruments and timeframes); the user's
+ * what is printed on the chart (the server's AI picture read, mapped to AiAlgoDesk's instruments and timeframes); the user's
  * own value, when he types one, wins. This file holds the three places the user sees or changes them, in place:
  * - `PickFields`: the optional fields (the form's "Change symbol / timeframe", the ask, the result's "Change");
  * - `NeedsCard`: a value that could not be read or does not map - its exact reason, and the one field to fill;
  * - `ChartReadLine`: "Read from your chart: NIFTY 50 · 15m" on the result, with "Change" and "Re-run" in place.
- * No price is ever read from the picture: every number comes from ATP's stored candles.
+ * No price is ever read from the picture: every number comes from AiAlgoDesk's stored candles.
  */
 
 export const CHANGE_LABEL = "Change symbol / timeframe";
-export const OPTIONAL_NOTE = "ATP reads the symbol and timeframe from your chart. Set them here only to change what it reads.";
-export const PRICES_NOTE = "No price is read from your picture: every number comes from ATP's stored candles for this symbol and timeframe.";
+export const OPTIONAL_NOTE = "AiAlgoDesk reads the symbol and timeframe from your chart. Set them here only to change what it reads.";
+export const PRICES_NOTE = "No price is read from your picture: every number comes from AiAlgoDesk's stored candles for this symbol and timeframe.";
 const input = "h-11 w-full min-w-0 rounded-control border border-border bg-surface-2 px-space-3 text-t14 uppercase text-fg focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand md:h-9";
 const card = "rounded-panel border border-subtle bg-surface-1 p-space-4 shadow-card md:p-space-5";
 
@@ -74,7 +74,7 @@ export function NeedsCard({ needs, read, timeframes, running, onRun }: {
   return (
     <section className={card} aria-labelledby="hy-needs" data-testid="hybrid-needs">
       <h2 id="hy-needs" className="flex items-center gap-space-2 text-t15 font-semibold text-fg">
-        <ScanText size={18} aria-hidden className="shrink-0 text-brand" />{needs.length === 1 ? needs[0].ask : "Tell ATP the chart's symbol and timeframe to continue."}
+        <ScanText size={18} aria-hidden className="shrink-0 text-brand" />{needs.length === 1 ? needs[0].ask : "Tell AiAlgoDesk the chart's symbol and timeframe to continue."}
       </h2>
       {line && <p className="mt-space-1 text-t13 text-fg" data-testid="chart-read">{line}</p>}
       <ul className="mt-space-2 space-y-space-1">

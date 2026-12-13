@@ -1,4 +1,4 @@
-"""Analyze a chart, hybrid mode (M59 CR-4): ATP's reading drawn by code on a server-rendered chart of the stored candles.
+"""Analyze a chart, hybrid mode (M59 CR-4): AiAlgoDesk's reading drawn by code on a server-rendered chart of the stored candles.
 
 The picture the user uploaded has no known price axis, so nothing is drawn on it; this chart is drawn from the candles
 the reading was made from (stored with the result), with the reading's annotations:
@@ -46,12 +46,12 @@ def _outline(canvas: _Canvas, x0: int, y0: int, x1: int, y1: int, color: Color, 
 
 
 def render(reading: dict[str, Any], *, width: int = WIDTH, height: int = HEIGHT,
-           bands: list[dict[str, Any]] | None = None, caption: str = "ATP READING OF THE STORED CANDLES") -> bytes:
-    """The PNG bytes of ATP's reading. Raises ValueError without candles.
+           bands: list[dict[str, Any]] | None = None, caption: str = "AiAlgoDesk READING OF THE STORED CANDLES") -> bytes:
+    """The PNG bytes of AiAlgoDesk's reading. Raises ValueError without candles.
 
     `bands` (owner 18 Nov, a book strategy's levels on the chart): when given, ONLY these are drawn - each a dict with
     `low`, `high` and a short `tag` ("L1") - coloured by where they sit against the last close (above red, below green,
-    at the price amber); ATP's own areas, lines and trigger box are left out, so a book read never mixes with ATP's
+    at the price amber); AiAlgoDesk's own areas, lines and trigger box are left out, so a book read never mixes with AiAlgoDesk's
     reading."""
     if bands is not None:
         last = float(reading.get("last_close") or 0) or None

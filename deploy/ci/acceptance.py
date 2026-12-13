@@ -238,7 +238,7 @@ def connect_upstox(flow: Flow) -> str:
     ok(api.post("/api/broker/upstox/credentials", {"api_key": "ci000000-0000-0000-0000-000000000001", "api_secret": "ci-upstox-secret"}), 204)
     url = ok(api.get("/api/broker/upstox/oauth/start"))["authorization_url"]
     check(urlsplit(url).hostname == "api.upstox.com", f"authorization URL {url}")
-    # The browser: Upstox's login page (the fake broker inside the stack) sends it back to ATP's callback with a code.
+    # The browser: Upstox's login page (the fake broker inside the stack) sends it back to AiAlgoDesk's callback with a code.
     login_page = httpx.get(url, follow_redirects=False, timeout=30.0)
     check(login_page.status_code == 302, f"the login page answered {login_page.status_code}")
     callback = login_page.headers["location"]
@@ -301,7 +301,7 @@ def proposals(flow: Flow) -> str:
     out = []
     for who in "AB":
         u = flow.ctx["users"][who]
-        # M68: ATP pre-chooses no order value - each user saves his own order defaults first, as a new trader does
+        # M68: AiAlgoDesk pre-chooses no order value - each user saves his own order defaults first, as a new trader does
         ok(u["api"].put("/api/me/trade-settings", {"values": ORDER_DEFAULTS}))
         ltp = fake_quote(u["symbol"], u["broker"])
         plan = {"symbol": u["symbol"], "direction": "LONG", "setup": "PULLBACK_AT_LEVEL", "entry": ltp, "stop_loss": round(ltp * 0.98, 1),

@@ -157,7 +157,7 @@ def test_an_exit_never_tries_to_cancel_a_rejected_stop(monkeypatch):
                 return await close_position(session, trade, 97.0, "Stop Loss", broker=broker), broker
         return _run(go())
     outcome, broker = close()
-    # ATP review: a REJECTED stop is never cancelled, switches or not (the cancel can only fail and blocked the exit)
+    # AiAlgoDesk review: a REJECTED stop is never cancelled, switches or not (the cancel can only fail and blocked the exit)
     assert outcome.closed and [(o.order_type, o.transaction_type) for o in broker.placed] == [("MARKET", OrderSide.SELL)]
     monkeypatch.setattr(config, "LIVE_EXIT_IF_NO_STOP", True)
     outcome, broker = close()

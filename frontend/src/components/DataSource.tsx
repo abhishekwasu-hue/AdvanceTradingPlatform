@@ -19,7 +19,7 @@ export type CandleMode = "sample" | "broker";
 
 /**
  * M55 T3 (data honesty): sample data is never the default. Mode "broker" - the default for everyone - is the server's
- * own candles for the chosen symbol / timeframe: the broker session when one is usable, else ATP's stored Daily history
+ * own candles for the chosen symbol / timeframe: the broker session when one is usable, else AiAlgoDesk's stored Daily history
  * where the page allows it (flag backtest_stored_history), else one plain sentence. Sample candles only behind the
  * labelled switch SAMPLE_TOGGLE (never for a user under ui_v2, see sampleHiddenFor), and everything built on them shows
  * the SAMPLE chip. A backtest / scan / S&R request names symbol + timeframe and the server loads the bars itself
@@ -79,7 +79,7 @@ export interface CandleSourceState {
   dataTier?: DataTierBadgeInfo;
   /** UX3 fix 7: no sample data for this user (sampleHiddenFor). */
   sampleHidden?: boolean;
-  /** Owner order 23 Oct (flag backtest_stored_history, ui_v2): no usable broker, so a backtest page runs on ATP's stored
+  /** Owner order 23 Oct (flag backtest_stored_history, ui_v2): no usable broker, so a backtest page runs on AiAlgoDesk's stored
    * Daily history (the server picks the bars; intraday is refused with a plain sentence). */
   stored?: boolean;
   /** Day-one fix 3: the stored Daily history a run reads, in days (its own choice: the broker's lookback is not touched). */
@@ -220,7 +220,7 @@ export function dataRequestFor(source: Pick<CandleSourceState, "mode" | "usable"
 /** M55 T3: the chip on every chart or table built on sample data. */
 export function SampleChip({ className = "" }: { className?: string }) {
   return (
-    <span data-sample-chip title="Practice prices made up by ATP - not real market prices"
+    <span data-sample-chip title="Practice prices made up by AiAlgoDesk - not real market prices"
       className={`inline-flex items-center rounded border border-warn/40 bg-warn/10 px-1.5 py-0.5 text-t12 font-semibold tracking-wide text-warn ${className}`}>
       {SAMPLE_CHIP}
     </span>
@@ -307,7 +307,7 @@ export function DataSourceBar({ source, note }: { source: CandleSourceState; not
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-warn/30 bg-warn/[0.07] px-3 py-2 text-sm text-fg" data-sample-bar>
           <FlaskConical size={16} aria-hidden className="shrink-0 text-warn" />
           <SampleChip />
-          <span className="min-w-0 flex-1 text-fg-muted">Practice prices made up by ATP, not real market prices.{note ? " " + note : ""}</span>
+          <span className="min-w-0 flex-1 text-fg-muted">Practice prices made up by AiAlgoDesk, not real market prices.{note ? " " + note : ""}</span>
         </div>
       ) : (
         <>

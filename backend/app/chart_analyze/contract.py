@@ -36,7 +36,7 @@ from typing import Any, Dict, List, Optional
 
 IMAGE_ONLY_LABEL = "Image-only analysis: prices and volume are read from the picture and may be approximate"
 DISCLAIMER = ("Educational only. This describes the situation on the chart and the possibilities, as the method reads "
-              "them. It is not investment advice or a recommendation to buy or sell, and ATP places no order from it.")
+              "them. It is not investment advice or a recommendation to buy or sell, and AiAlgoDesk places no order from it.")
 WITHHELD = "(This text was withheld: it read as advice rather than a description.)"
 CONTRACT_VERSION = 1
 

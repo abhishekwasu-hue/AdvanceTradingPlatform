@@ -1,4 +1,4 @@
-"""Causal AMW level candidates from existing ATP price-action readers."""
+"""Causal AMW level candidates from existing AiAlgoDesk price-action readers."""
 from __future__ import annotations
 
 from datetime import datetime

@@ -69,7 +69,7 @@
         {
           "heading": "Connect your own broker for live prices and real trading",
           "lines": [
-            "This step is optional. ATP reads prices through your own broker account. Your broker login stays with your broker.",
+            "This step is optional. AiAlgoDesk reads prices through your own broker account. Your broker login stays with your broker.",
             "Real trading goes through your own broker, and you place every order yourself."
           ],
           "image": null
@@ -132,7 +132,7 @@
         },
         {
           "question": "Is my money safe?",
-          "answer": "ATP never holds your money. Practice runs on paper with pretend money, and no order reaches your broker without you."
+          "answer": "AiAlgoDesk never holds your money. Practice runs on paper with pretend money, and no order reaches your broker without you."
         },
         {
           "question": "What is paper trading?",

@@ -1,6 +1,6 @@
 /**
  * M68 PR-4 (TS1-035 to 040, 042): the trader's own Options settings for the bot form and the backtest form, and the one
- * check of what an option / future choice still needs. ATP pre-selects no expiry, strike, distance, side, width, ratio or
+ * check of what an option / future choice still needs. AiAlgoDesk pre-selects no expiry, strike, distance, side, width, ratio or
  * custom leg: a form starts "Not set"; his own Settings › Trade settings › Options pre-fill it (marked "From your
  * defaults"); a field still Not set is asked for at the field ("Needs your setting: ...") before anything is sent.
  * A structure's own definition is not a choice (a straddle sells at the money, a credit structure writes).
@@ -40,7 +40,7 @@ export interface OptionDefaults {
 
 const KEY = (name: string) => `options.${name}`;
 
-/** His own saved Options (only the ones he saved; nothing is ever filled in by ATP). */
+/** His own saved Options (only the ones he saved; nothing is ever filled in by AiAlgoDesk). */
 export function optionDefaultsOf(view: TradeSettingsView | null | undefined): OptionDefaults {
   const out: OptionDefaults = {};
   const v = (name: string) => view?.sections.flatMap((s) => s.fields).find((f) => f.key === KEY(name) && f.saved)?.value;
@@ -126,7 +126,7 @@ export function optionsMissing(c: OptionChoice, ids: { [K in "kind" | "position"
 }
 
 /** A one-tap bot request with his own saved Options filled where it names none (side of a single option, expiry, strike);
- * a request that already names one keeps it. Nothing of ATP's own is ever added. */
+ * a request that already names one keeps it. Nothing of AiAlgoDesk's own is ever added. */
 export function withOwnOptions<T extends { instrument_kind?: InstrumentKind; option_strategy?: OptionStrategy; option_position?: OptionPosition | null;
   expiry_rule?: ExpiryRule | null; strike_rule?: StrikeRule | null; strike_offset?: number }>(req: T, own: OptionDefaults): T {
   if (req.instrument_kind !== "OPTION" && req.instrument_kind !== "FUTURE") return req;

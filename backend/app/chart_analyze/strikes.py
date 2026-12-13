@@ -10,7 +10,7 @@ Which deployments count (CLAUDE.md §3: no rule nobody stated, so nothing is inv
 - whose structure fits the setup's side: a single option on either side, the bull put spread and the call ratio spread
   on the bull-put side, the bear call spread and the put ratio spread on the bear-call side. Neutral structures
   (iron condor, straddles, strangles, butterflies, calendars) and free-form legs are not listed (OPEN_QUESTIONS CA-9).
-The strike ladder comes from ATP's instrument master (no broker call); without it the settings are shown without
+The strike ladder comes from AiAlgoDesk's instrument master (no broker call); without it the settings are shown without
 strikes.
 
 Text uses structure words only (signal_language): "main strike", "wing", never buy / sell / target / stop.

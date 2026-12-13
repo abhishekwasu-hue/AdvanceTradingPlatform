@@ -1,14 +1,14 @@
 """M96 L1 proof (owner: the OI difference, its signal and the banner taken from the Trade repo AS IS): Trade's OWN code and
-ATP's port run on the same made-up chain sequences, and every displayed number and label must agree.
+AiAlgoDesk's port run on the same made-up chain sequences, and every displayed number and label must agree.
 
 * Trade side: `oi_analysis.fetch_and_save_oi_snapshot` (the banner: diff, the stable Signal, the Put / Call classes, the
   direction and message, PCR and its zone) on a temporary SQLite file, and the dashboard's chain-table block (the "Net
   Diff" table with its day baseline and TOTAL row) executed from page_dashboard.py's source with a stand-in for the
   Streamlit calls; plus `compute_max_pain` (whole chain) and `compute_dte`.
-* ATP side: snapshots.replay / oi_regime (Trade's rotation rule only: the structural flip off), net_diff.py,
+* AiAlgoDesk side: snapshots.replay / oi_regime (Trade's rotation rule only: the structural flip off), net_diff.py,
   oi_words.trade_fact_message, analysis.compute_max_pain on the whole chain (the /live summary), oi_regime.compute_dte.
-* With ATP's default settings (the structural flip ON, owner AUD-V5) every first difference in a sequence is a flip
-  Trade does not have: Trade still holds the old side "Weakening", ATP has the new side.
+* With AiAlgoDesk's default settings (the structural flip ON, owner AUD-V5) every first difference in a sequence is a flip
+  Trade does not have: Trade still holds the old side "Weakening", AiAlgoDesk has the new side.
 
 The Trade checkout is read only and named by ATP_TRADE_REPO (unset: skipped with the reason, as the public CI). Nothing
 of Trade is committed: its code is read at run time, its outputs live only in memory. The inputs are synthetic, seeded,
@@ -310,12 +310,12 @@ def test_with_the_structural_flip_on_every_first_difference_is_that_flip(trade, 
     for seed in SEEDS:
         strikes, seq = _sequence(seed)
         theirs = _trade_run(oa, block, strikes, seq, _trade_db(tmp_path / f"flip_{seed}.db"))
-        ours = _atp_banner(strikes, seq, OIRegimeSettings())                    # ATP default: the AUD-V5 flip ON
+        ours = _atp_banner(strikes, seq, OIRegimeSettings())                    # AiAlgoDesk default: the AUD-V5 flip ON
         for i, (t, e) in enumerate(zip(theirs, ours)):
             trade_signal = OISignal.parse(t["snap"]["signal"])
             if e.state.stable_signal == trade_signal:
                 continue
-            # Trade holds the old side "Weakening"; ATP's flip already took the new side, the diff's own sign.
+            # Trade holds the old side "Weakening"; AiAlgoDesk's flip already took the new side, the diff's own sign.
             assert trade_signal.strength == oi_regime.Strength.WEAKENING, (seed, i)
             assert e.state.stable_signal.direction != trade_signal.direction, (seed, i)
             assert (e.state.diff > 0) == (e.state.stable_signal.direction == oi_regime.Direction.BULLISH), (seed, i)

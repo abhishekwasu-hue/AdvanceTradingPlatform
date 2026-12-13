@@ -4,7 +4,7 @@ import { formatPrice } from "../ui/format";
 /**
  * PW5 "Trade in your broker app": turns a proposal's closing-order facts (the server's `ticket`, sent only with the
  * `broker_app_links` flag on) into a link that opens a pre-filled order in the user's own broker app. The user reviews
- * and confirms it there; ATP sends nothing to any broker API (Phase 0: no order from ATP).
+ * and confirms it there; AiAlgoDesk sends nothing to any broker API (Phase 0: no order from AiAlgoDesk).
  *
  * Only brokers whose link format is documented in docs/BROKER_DATA_TERMS.md are implemented - today Zerodha's Kite
  * Publisher basket (an HTML form POST of `api_key` + a JSON `data` array to kite.zerodha.com/connect/basket), which
@@ -13,8 +13,8 @@ import { formatPrice } from "../ui/format";
  */
 export const KITE_BASKET_URL = "https://kite.zerodha.com/connect/basket";
 
-/** Phase 0 scope: cash equity on NSE/BSE, where ATP's symbol is the exchange's trading symbol. Derivatives need the
- * broker's own contract symbol, which ATP's instrument master does not carry for Kite - no link rather than a wrong one. */
+/** Phase 0 scope: cash equity on NSE/BSE, where AiAlgoDesk's symbol is the exchange's trading symbol. Derivatives need the
+ * broker's own contract symbol, which AiAlgoDesk's instrument master does not carry for Kite - no link rather than a wrong one. */
 const KITE_EXCHANGES = new Set(["NSE", "BSE"]);
 const KITE_SYMBOL = /^[A-Z0-9&-]{1,40}$/;
 
@@ -111,7 +111,7 @@ export function openBrokerAppLink(link: BrokerAppLink, doc: Document = document)
 /**
  * One row per broker. `home` is the broker's own official address (its company domain only - never a guessed order
  * URL). `prefill` is "verified" only where a documented pre-filled order format is implemented above (Kite Publisher);
- * every other broker opens its own home and ATP shows the order facts to copy (BIZ1-Q3 default). The same table, with
+ * every other broker opens its own home and AiAlgoDesk shows the order facts to copy (BIZ1-Q3 default). The same table, with
  * the sources, is in docs/BROKER_DATA_TERMS.md "Trade in your broker app: brokers".
  */
 export interface BrokerRow { id: string; label: string; home: string; prefill: "verified" | "not verified" }
@@ -126,7 +126,7 @@ export const BROKER_TABLE: readonly BrokerRow[] = [
 ];
 const BROKER_ALIASES: Record<string, string> = { angel: "angelone", angel_one: "angelone", kotak_neo: "kotak", kotakneo: "kotak" };
 
-/** The table row of a broker name as ATP stores it ("zerodha", "angelone", "angel_one", ...), or null. */
+/** The table row of a broker name as AiAlgoDesk stores it ("zerodha", "angelone", "angel_one", ...), or null. */
 export function brokerRow(name: string | null | undefined): BrokerRow | null {
   const key = (name || "").trim().toLowerCase();
   const id = BROKER_ALIASES[key] ?? key;

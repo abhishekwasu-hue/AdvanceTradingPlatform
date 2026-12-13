@@ -1,6 +1,6 @@
 """Master Order 4 slice 4 (docs/owner-orders/ATP_SESSION_GROWTH_MASTER.md PART 2 items 3, 5, 9, 10, 11): the "ready-made
 dish" at the top of Signals, My positions, the Journal, Charts and Find setups - a few plain lines, prepared from what
-ATP already holds for this user, the moment the page opens.
+AiAlgoDesk already holds for this user, the moment the page opens.
 
 Every dish is built on demand from rows that already exist (no migration, no sample figure, nothing stored):
 

@@ -1,4 +1,4 @@
-"""N4 CH3b golden parity harness: the same calls run through Trade@1e6c9ac (read-only) and through the ATP ports, both
+"""N4 CH3b golden parity harness: the same calls run through Trade@1e6c9ac (read-only) and through the AiAlgoDesk ports, both
 normalised to one JSON shape.
 
 Ports checked: opportunity_engine/structure.py -> app/price_action/structure_tracker.py (BOS / CHoCH / sweeps / states),
@@ -8,7 +8,7 @@ app/price_action/liquidity.py.
 
 Fixtures: the frozen synthetic bars of tests/fixtures/zones (seeded, BANKNIFTY-like; no real data, nothing from the
 sealed NIFTY holdout). GOLDEN (tests/fixtures/price_action/golden_trade_1e6c9ac_ch3b.json.gz) is Trade's output, so
-ATP == Trade is checked without Trade on disk. Normalisation only drops Trade's Marathi `reasons` texts (ATP's are English).
+AiAlgoDesk == Trade is checked without Trade on disk. Normalisation only drops Trade's Marathi `reasons` texts (AiAlgoDesk's are English).
 
 Regenerate (only on a deliberate Trade re-sync), from backend/:
     ATP_PRIVATE_FIXTURES=<store> TRADE_REPO_PATH=/path/to/trade python -m tests.ch3b_golden --write

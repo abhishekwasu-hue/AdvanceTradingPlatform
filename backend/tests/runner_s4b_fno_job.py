@@ -2,7 +2,7 @@
 
 Run as a separate process by tests/test_runner_s4b_fno.py with the runner folder as argv[1] (runner mode, the folder's
 SQLite file, no Redis - as `python -m app.runner` does). The contracts reach the store through S4's own
-`sync.apply_reference` (ATP's instrument master spelling); a PAPER-only fake feed serves the underlying bars, the
+`sync.apply_reference` (AiAlgoDesk's instrument master spelling); a PAPER-only fake feed serves the underlying bars, the
 premiums and the index's Daily bars. Deployments (one saved DSL strategy: CLOSE crosses above SMA(5), his own ATR stop):
   A  index option, single leg: buy the ATM CE, nearest expiry, his own premium stop, INTRADAY;
   B  index bull put spread (two legs), width 2 steps, INTRADAY - smart execution ON in the local store (hedge first);

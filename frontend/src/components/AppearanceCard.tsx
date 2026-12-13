@@ -13,7 +13,7 @@ const THEMES: { value: ThemeChoice; label: string }[] = [
 
 /** P1.2: theme and the colour-blind option, saved in this browser. Copilot redesign: reduce motion. Item 1: the text
  * size, saved for the user on the server so every device shows the same size. UI-H-DM DM4: High contrast, saved the same
- * way, beside the text size. ATP is English only:
+ * way, beside the text size. AiAlgoDesk is English only:
  * the strategy interview's second-language line is switched on the interview screen, not here. */
 export default function AppearanceCard() {
   const [a, save] = useAppearance();

@@ -67,7 +67,7 @@ MODE = "PAPER"                         # by construction: no request field sets 
 ENTRIES = "APPROVAL"
 SHARED_SOURCES = ("nse_bhav:", "vendor:", "r2:")   # as app/charts/price_action_layer.py (never stream:* / broker:*)
 DAILY_LABELS = ("day", "1d")
-SYSTEM_LIST_GROUPS = ("INDEX_STOCKS", "SECTORS", "FNO")   # lists of shares (the Indices list is not a list of shares)
+SYSTEM_LIST_GROUPS = ("INDEX_STOCKS", "SECTORS", "THEMES", "FNO")   # lists of shares (the Indices list is not a list of shares)
 
 STATES = ("new", "armed", "recent", "watching", "warmup", "no_data", "not_read")
 STATE_ORDER = {s: i for i, s in enumerate(STATES)}

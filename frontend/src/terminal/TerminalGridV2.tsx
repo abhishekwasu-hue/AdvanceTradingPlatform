@@ -7,7 +7,7 @@ import {
 } from "./layoutModel";
 
 /**
- * Trading Terminal T1 (TT-17): ATP's own 12-column panel grid - no grid library. A panel moves by its title bar (drag) and
+ * Trading Terminal T1 (TT-17): AiAlgoDesk's own 12-column panel grid - no grid library. A panel moves by its title bar (drag) and
  * resizes by its corner (drag); with the keyboard, its move button takes the arrow keys (move) and Shift + the arrow keys
  * (resize). A move or resize that would cover another panel or leave the grid is refused (the layout model's rule), so
  * the panels never overlap. Close is the panel's own ×; the toolbar opens panels again. Desktop only: the phone shows the

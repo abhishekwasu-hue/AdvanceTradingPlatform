@@ -119,7 +119,7 @@ async def update_risk_settings(
     violations = controls.ceiling_violations(config, await controls.risk_ceilings(session, user.tenant_id))
     if violations:
         raise HTTPException(status_code=400, detail="; ".join(violations))
-    if not math.isfinite(config.min_risk_reward) or config.min_risk_reward < 0:   # M68 PR-5 (TS1-050): no ATP top
+    if not math.isfinite(config.min_risk_reward) or config.min_risk_reward < 0:   # M68 PR-5 (TS1-050): no AiAlgoDesk top
         raise HTTPException(status_code=400, detail="min_risk_reward must be 0 (not set) or more")
     if config.dd_level_1_pct is not None and config.dd_level_2_pct is not None and config.dd_level_1_pct > config.dd_level_2_pct > 0:
         raise HTTPException(status_code=400, detail="dd_level_1_pct must not exceed dd_level_2_pct")

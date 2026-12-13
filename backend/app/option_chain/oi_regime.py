@@ -454,7 +454,7 @@ def compute_oi_price_matrix(total_oi: Optional[float], prev_total_oi: Optional[f
 
 
 def max_pain(rows: Sequence[OptionChainRow]) -> Optional[float]:
-    """ATP's max pain (app.option_chain.analysis), over the strikes in ascending order so a tie resolves to the
+    """AiAlgoDesk's max pain (app.option_chain.analysis), over the strikes in ascending order so a tie resolves to the
     lowest strike as in the source."""
     return compute_max_pain(sorted(rows, key=lambda r: r.strike))
 

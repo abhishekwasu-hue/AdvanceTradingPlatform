@@ -18,7 +18,7 @@ type Conn = { broker: string; account_label: string; name: string; status: strin
 const UPSTOX_DATA: Conn = { broker: "upstox", account_label: "primary", name: "Upstox", status: "connected",
   message: "Connected for market data, charts, the scanner, the option chain and paper trading.", data_only: true, renew: false };
 const ZERODHA_LOGIN: Conn = { broker: "zerodha", account_label: "primary", name: "Zerodha (Kite)", status: "needs_login",
-  message: "Zerodha (Kite) is not logged in today; press Log in and sign in on Zerodha (Kite) - ATP finishes the login by itself.", data_only: false, renew: true };
+  message: "Zerodha (Kite) is not logged in today; press Log in and sign in on Zerodha (Kite) - AiAlgoDesk finishes the login by itself.", data_only: false, renew: true };
 const DHAN_BROKEN: Conn = { broker: "dhan", account_label: "primary", name: "Dhan", status: "not_working",
   message: "Dhan did not accept this token; generate a new one and paste it here.", data_only: false, renew: true };
 const UPSTOX_LOGIN: Conn = { broker: "upstox", account_label: "primary", name: "Upstox", status: "needs_login",
@@ -223,14 +223,14 @@ test.describe("desktop 1440", () => {
     await expect(page.locator("[data-broker-dialog='prompt']")).toHaveCount(0);   // that was this sign-in's prompt
   });
 
-  test("BRK-1 B Zerodha: Connect saves the key, then ONE Log in - Kite returns to ATP, the panel reads Connected ✓", async ({ page }) => {
+  test("BRK-1 B Zerodha: Connect saves the key, then ONE Log in - Kite returns to AiAlgoDesk, the panel reads Connected ✓", async ({ page }) => {
     let connected = false;
     let started = "";
     await open(page, "/broker", { session: LATER, before: async (p) => {
-      await p.route(/\/api(?:\/v1)?\/broker\/zerodha\/connect$/, (r) => r.fulfill({ json: { status: "needs_login", message: "Saved; now press Log in and sign in to Zerodha (Kite) - ATP finishes the login by itself." } }));
+      await p.route(/\/api(?:\/v1)?\/broker\/zerodha\/connect$/, (r) => r.fulfill({ json: { status: "needs_login", message: "Saved; now press Log in and sign in to Zerodha (Kite) - AiAlgoDesk finishes the login by itself." } }));
       await p.route(/\/api(?:\/v1)?\/broker\/zerodha\/oauth\/start/, (r) => {
         started = new URL(r.request().url()).searchParams.get("account_label") ?? "";
-        connected = true;                                      // the broker's callback reaches ATP while the user signs in
+        connected = true;                                      // the broker's callback reaches AiAlgoDesk while the user signs in
         return r.fulfill({ json: { authorization_url: "https://kite.example/connect/login" } });
       });
       await p.route(/\/api(?:\/v1)?\/broker\/connections$/, (r) => r.fulfill({ json: connected
@@ -250,7 +250,7 @@ test.describe("desktop 1440", () => {
     await panel.getByRole("button", { name: "Log in" }).click();
     await (await popup).close();
     expect(started).toBe("primary");
-    await page.evaluate(() => window.dispatchEvent(new Event("focus")));   // back on ATP's tab
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));   // back on AiAlgoDesk's tab
     await expect(panel.getByText("Connected ✓")).toBeVisible();
   });
 

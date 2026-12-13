@@ -1,4 +1,4 @@
-"""M68 PR-5 (owner order M68, Risk limits; TS1-041, TS1-048 to 059): ATP pre-chooses no risk limit, ceiling or pause.
+"""M68 PR-5 (owner order M68, Risk limits; TS1-041, TS1-048 to 059): AiAlgoDesk pre-chooses no risk limit, ceiling or pause.
 
 Owner decisions on their provisional defaults: D2 (M68Q-2) no platform ceilings unless an admin sets them (for every
 organisation or one team); D3 (M68Q-3) opposite positions Not set = allowed. A limit blocks NEW entries only when the user
@@ -153,7 +153,7 @@ def test_opposite_positions_not_set_is_allowed_and_only_a_saved_deny_holds_an_en
     assert _limits(me, {"checks": {}, "opposite_positions": "maybe"}).status_code == 422
 
 
-# --- TS1-053 / TS1-050: no 0 sentinel stored, no ATP caps on a user's limit ------------------------------------------------
+# --- TS1-053 / TS1-050: no 0 sentinel stored, no AiAlgoDesk caps on a user's limit ------------------------------------------------
 
 def test_input_bounds_are_only_finite_and_positive_and_min_rr_not_set_is_null():
     me = _me("bounds")

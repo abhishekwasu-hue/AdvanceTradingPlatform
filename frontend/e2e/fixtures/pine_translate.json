@@ -140,6 +140,6 @@
     "maps_to": "a long-side signal"
    }
   ],
-  "note": "Translated from the Pine Script subset; the script itself is never run. Values follow ATP's own indicator code, so they match ATP's charts, screens and backtests and converge to, but are not promised to equal, TradingView's."
+  "note": "Translated from the Pine Script subset; the script itself is never run. Values follow AiAlgoDesk's own indicator code, so they match AiAlgoDesk's charts, screens and backtests and converge to, but are not promised to equal, TradingView's."
  }
 }

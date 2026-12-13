@@ -10,7 +10,7 @@
     python -m app.runner.keys status angel_one               the line the heartbeat reports
 
 All take `--home <folder>` (default $ATP_RUNNER_HOME or ~/.atp-runner, the S2 runner folder). Nothing typed here is
-echoed, printed, logged or sent to ATP. Once the S2 entry point (`python -m app.runner`) is merged it dispatches its
+echoed, printed, logged or sent to AiAlgoDesk. Once the S2 entry point (`python -m app.runner`) is merged it dispatches its
 `keys` command here. The prompts are parameters so tests drive them without a terminal.
 """
 from __future__ import annotations

@@ -40,7 +40,7 @@ const TF_WORDS: Record<string, string> = {
   "1m": "1-minute", "3m": "3-minute", "5m": "5-minute", "15m": "15-minute", "30m": "30-minute", "1h": "1-hour",
   "1d": "daily", "1w": "weekly", "1M": "monthly",
 };
-export const DONE = "Alert on. ATP tells you when a symbol matches this scan.";
+export const DONE = "Alert on. AiAlgoDesk tells you when a symbol matches this scan.";
 
 /** "checks each time a daily bar closes" / "checks while each 15-minute bar is forming". */
 export function whenLine(tf: string, fireOn: "bar_close" | "intrabar"): string {
@@ -105,7 +105,7 @@ export default function ScanAlertPanel({ name, symbols, scanTf, screenId, save, 
       ) : (
         <>
           <p className="text-fg">
-            ATP {whenLine(scanTf, canIntrabar ? fireOn : "bar_close")} for “{name.trim() || "My scan"}” on {universeName ? <>{universeName} ({symbols.length} {symbols.length === 1 ? "stock" : "stocks"})</>
+            AiAlgoDesk {whenLine(scanTf, canIntrabar ? fireOn : "bar_close")} for “{name.trim() || "My scan"}” on {universeName ? <>{universeName} ({symbols.length} {symbols.length === 1 ? "stock" : "stocks"})</>
               : <>your {symbols.length} {symbols.length === 1 ? "symbol" : "symbols"}</>}, and tells you when one matches.
           </p>
           {universeName && universeTotal != null && universeTotal > symbols.length && (

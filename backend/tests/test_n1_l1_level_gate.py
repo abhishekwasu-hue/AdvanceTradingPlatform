@@ -121,7 +121,7 @@ def test_settings_are_trades_defaults():
     same(golden()["settings"]["gate"], norm(LS.GATE_DEFAULTS), "gate")
     same(golden()["settings"]["method"], norm(LS.METHOD_DEFAULTS), "method")
     same(golden()["settings"]["breaks"], norm(LS.BREAK_DEFAULTS), "breaks")
-    # The other ATP break callers keep their rule: no time acceptance in their settings.
+    # The other AiAlgoDesk break callers keep their rule: no time acceptance in their settings.
     assert "break_accept_closes" not in pa_settings.DEFAULTS
     for key in ("median_range_n", "break_buffer_mr", "break_displacement_confirm", "break_close_loc", "strength_min", "break_no_reclaim_bars"):
         assert pa_settings.DEFAULTS[key] == LS.BREAK_DEFAULTS[key], key

@@ -11,7 +11,7 @@ import { hybridPick, type ChatAnswer, type StructureCard } from "./model";
 
 /**
  * M72 PR-5 (CP-4): the chart reading in the Copilot - an attached chart is read in "Advanced analysis" only on the symbol
- * and timeframe the page's own context names (never guessed from the picture), the thread shows ATP's annotated reading
+ * and timeframe the page's own context names (never guessed from the picture), the thread shows AiAlgoDesk's annotated reading
  * beside the picture without the page-only buttons, and a planner answer that read a chart keeps its checked headline
  * line above the code-drawn card. Made-up data.
  */
@@ -36,7 +36,7 @@ describe("M72 PR-5: the hybrid pick comes from the page's context only", () => {
 });
 
 describe("M72 PR-5: a hybrid chart in the thread", () => {
-  it("shows ATP's annotated reading beside the picture, without Download / Delete", () => {
+  it("shows AiAlgoDesk's annotated reading beside the picture, without Download / Delete", () => {
     const item = { ...fixtureItem(7, null), mode: "hybrid" as const, result: null, hybrid: fixtureHybrid(false) };
     const html = render(<ChartTurnV2 chart={{ status: "done", item, imageSrc: "blob:mine", readingSrc: "blob:atp" }} />);
     expect(html).toContain('data-testid="hybrid-result"');

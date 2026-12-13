@@ -28,7 +28,7 @@ CODES: dict[str, str] = {
     "opposite_position": "Another of your bots holds the other direction on this symbol",
     "exit_read": "The open trade closed on this bar's exit reading",
     "risk_setting": "Your risk settings held the entry back",
-    # M68 PR-1: a setting the entry needs is Not set (e.g. Holding, Order type) - ATP does not choose one; the detail
+    # M68 PR-1: a setting the entry needs is Not set (e.g. Holding, Order type) - AiAlgoDesk does not choose one; the detail
     # names the field and where to set it (Settings › Trade settings).
     "needs_setting": "Needs your setting in Trade settings - nothing was placed",
     "oi_gate": "Your OI checks held the entry back",

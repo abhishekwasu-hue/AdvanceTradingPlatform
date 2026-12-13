@@ -1,10 +1,10 @@
-"""M66 EN-2: the engine's input frames built from ATP's own bars, and every gap in them (pure: no I/O).
+"""M66 EN-2: the engine's input frames built from AiAlgoDesk's own bars, and every gap in them (pure: no I/O).
 
 Generic by design: this file shapes data (bar times, buckets, marks, gaps); it holds no reading rule of any engine.
-The I/O that fetches the bars from ATP's stores and the user's broker is in `sources.py`; both feed `build_request`.
+The I/O that fetches the bars from AiAlgoDesk's stores and the user's broker is in `sources.py`; both feed `build_request`.
 
 Rules every function here follows (CLAUDE.md sections 3-5; contract.py):
-- Times: a bar has a START and an END (its close), both in India time (`IST`). ATP's lake labels a bar by its END; a
+- Times: a bar has a START and an END (its close), both in India time (`IST`). AiAlgoDesk's lake labels a bar by its END; a
   broker labels it by its START - both are converted here, nowhere else.
 - Closed bars only: a bar whose END is after the read time is never handed in (no look-ahead). A bucket rebuilt from
   1-minute bars counts once its own END has passed (a bucket cut short by the session close ends at that close).
@@ -15,10 +15,10 @@ Rules every function here follows (CLAUDE.md sections 3-5; contract.py):
   day), only from bars the caller fetched live from the user's broker, never two contracts summed. A bar whose span the
   future's bars do not fully cover gets None, and a gap.
 - Closing-auction marks (`Bar.closing_auction`): an intraday bar that starts at or after the day's close (the
-  exchange's closing-auction stretch) or that ATP flagged `post_close` (DH3). Continuous and auction minutes are never
-  put in one bucket. `Bar.extended_session` on a Daily bar: True when ATP flagged its range as set in the closing
+  exchange's closing-auction stretch) or that AiAlgoDesk flagged `post_close` (DH3). Continuous and auction minutes are never
+  put in one bucket. `Bar.extended_session` on a Daily bar: True when AiAlgoDesk flagged its range as set in the closing
   auction (DH3 `auction_high` / `auction_low`) or when that day's complete continuous 1-minute bars show it; None when
-  ATP cannot tell. Bars are handed in as stored - the marks say what they are, the engine decides what to do.
+  AiAlgoDesk cannot tell. Bars are handed in as stored - the marks say what they are, the engine decides what to do.
 - Deterministic: the same inputs give the same frames and the same gaps, in the same order.
 Nothing here places, blocks or changes an order.
 """
@@ -49,12 +49,12 @@ GAP_KINDS = (MISSING_SOURCE, MISSING_BARS, INCOMPLETE_BARS, MISSING_FUTURES_VOLU
 
 
 def _ist(ts: datetime) -> datetime:
-    """Any datetime in India time; a naive one is UTC (what ATP's stores hold)."""
+    """Any datetime in India time; a naive one is UTC (what AiAlgoDesk's stores hold)."""
     return (ts if ts.tzinfo is not None else ts.replace(tzinfo=UTC)).astimezone(IST)
 
 
 def is_index_key(key: str) -> bool:
-    """An index key of ATP's lake (`NSE_INDEX:NIFTY50`, `BSE_INDEX:SENSEX`): an index has no volume of its own."""
+    """An index key of AiAlgoDesk's lake (`NSE_INDEX:NIFTY50`, `BSE_INDEX:SENSEX`): an index has no volume of its own."""
     return key.upper().startswith(INDEX_KEY_PREFIXES)
 
 
@@ -63,7 +63,7 @@ def is_index_key(key: str) -> bool:
 def market_calendar(exchange: str, holidays: Iterable[date], first: date, last: date,
                     early_closes: Iterable[EarlyClose] = ()) -> MarketCalendar:
     """The contract's calendar for [first, last]: the exchange family's regular hours (app.market_data.calendar) and
-    the holidays / early closes inside the window, sorted. ATP's calendar keeps no early closes today: the caller hands
+    the holidays / early closes inside the window, sorted. AiAlgoDesk's calendar keeps no early closes today: the caller hands
     them in when it has them (an early close not handed in shows up as missing bars after it - never hidden)."""
     spec = EXCHANGE_SESSIONS[session_family(exchange)]
     days = tuple(sorted({d for d in holidays if first <= d <= last}))
@@ -129,9 +129,9 @@ def _bar_start(end: datetime, timeframe: str, cal: MarketCalendar) -> datetime:
 
 def from_lake_rows(rows: Sequence[Sequence[Any]], timeframe: str, cal: MarketCalendar, *, source: str,
                    own_volume: bool = True, post_close: Iterable[datetime] = ()) -> SourceBars:
-    """ATP lake rows (END, version, open, high, low, close, volume, ...), ordered so the winning row of each END comes
+    """AiAlgoDesk lake rows (END, version, open, high, low, close, volume, ...), ordered so the winning row of each END comes
     last (the lake readers' order) -> one RawBar per END. `own_volume` False (an index): volume None.
-    `post_close`: the ENDs ATP flagged as after continuous trading (DH3) - marked, never dropped."""
+    `post_close`: the ENDs AiAlgoDesk flagged as after continuous trading (DH3) - marked, never dropped."""
     flagged = {_ist(t) for t in post_close}
     best: dict[datetime, Sequence[Any]] = {}
     for row in rows:
@@ -170,7 +170,7 @@ def from_broker_bars(bars: Sequence[Any], timeframe: str, cal: MarketCalendar, *
 
 
 def _auction(start: datetime, timeframe: str, cal: MarketCalendar, flagged: bool) -> bool | None:
-    """Intraday: True when the bar starts at or after its day's close (the closing-auction stretch) or ATP flagged it;
+    """Intraday: True when the bar starts at or after its day's close (the closing-auction stretch) or AiAlgoDesk flagged it;
     else False. Daily: None (a Daily bar carries `extended_session` instead)."""
     if timeframe == DAILY:
         return None
@@ -399,14 +399,14 @@ def _grouped(symbol: str, timeframe: str, kind: str, starts: Iterable[datetime],
 
 @dataclass(frozen=True)
 class SymbolData:
-    """Everything ATP fetched for one symbol, before shaping.
+    """Everything AiAlgoDesk fetched for one symbol, before shaping.
 
-    symbol: ATP's instrument key; exchange: its exchange (the session clock and calendar).
+    symbol: AiAlgoDesk's instrument key; exchange: its exchange (the session clock and calendar).
     minutes: 1-minute bars (one source) that intraday timeframes without bars of their own are rebuilt from.
     minutes_by_timeframe: {timeframe: 1-minute bars of another source} for timeframes rebuilt from that source instead
         (e.g. 15m / 1h from the stored index history while 5m comes from the user's broker).
     native: {timeframe: bars of that timeframe} from one source each (they win over a rebuild).
-    daily: the Daily bars (one source). extended_days: the days ATP flagged as auction-extended (DH3).
+    daily: the Daily bars (one source). extended_days: the days AiAlgoDesk flagged as auction-extended (DH3).
     futures: for an index, the futures contracts fetched live from the user's broker (none = not fetched).
     futures_expected: True for an index with listed futures - its futures timeframes then need the futures volume.
     sources_tried: plain words of every source looked at, for the missing-source text.
@@ -484,8 +484,8 @@ def _to_bars(raw: Iterable[RawBar], as_of: datetime, extended: Mapping[date, boo
 
 
 def extended_marks(daily: SourceBars, minutes: SourceBars | None, flagged: Iterable[date], cal: MarketCalendar) -> dict[date, bool | None]:
-    """Per Daily bar's day: True when ATP flagged it (DH3), else - when that day's continuous 1-minute bars are all
-    there - whether the Daily high is above / low below their extremes; else None (ATP cannot tell)."""
+    """Per Daily bar's day: True when AiAlgoDesk flagged it (DH3), else - when that day's continuous 1-minute bars are all
+    there - whether the Daily high is above / low below their extremes; else None (AiAlgoDesk cannot tell)."""
     flagged_days = set(flagged)
     closes = _closes(cal)
     by_day: dict[date, list[RawBar]] = {}

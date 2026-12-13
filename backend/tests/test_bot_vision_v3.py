@@ -1,6 +1,6 @@
 """BOT-VISION V3 (owner 2 Dec, docs/plans/BOT-VISION-PLAN.md): the Vision button's AI step.
 
-- the answer is cleaned and snapped: a cancel level is one of the chart's own swings (S-id -> ATP's price), an unknown id is
+- the answer is cleaned and snapped: a cancel level is one of the chart's own swings (S-id -> AiAlgoDesk's price), an unknown id is
   dropped, digits never pass, a note that instructs is withheld;
 - the report: the AI's reading, its view of the bot, the scenarios, the plan on HIS levels (no setup: reading only);
 - end to end on a mocked provider: POST queues one request per bot and bar (pressing again returns the same), the drain
@@ -42,7 +42,7 @@ def test_parse_snaps_swings_drops_digits_and_withholds_instructions():
     p = AI.parse("Here you go: " + _answer(), SW)
     assert p["reading"]["trend"] == "down" and "3" not in p["reading"]["pattern"]
     prim, alt = p["scenarios"]
-    assert (prim["cancel_swing"], prim["cancel_price"]) == ("S1", 24410.5)          # ATP's own price for the named swing
+    assert (prim["cancel_swing"], prim["cancel_price"]) == ("S1", 24410.5)          # AiAlgoDesk's own price for the named swing
     assert (alt["cancel_swing"], alt["cancel_price"]) == (None, None)              # S9 is not on the chart: dropped
     assert p["plan"]["stop"]["note"] == AI.WITHHELD                                 # "place the order now" instructs
     assert p["compare"]["verdict"] == "agree"

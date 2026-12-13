@@ -160,7 +160,7 @@ export function savedExits(fields: { key: string; value: unknown; saved: boolean
 
 /**
  * The margin line of an equity plan: always a labelled estimate. Delivery holds the whole value; anything else only the
- * broker can say (ATP never invents a leverage).
+ * broker can say (AiAlgoDesk never invents a leverage).
  */
 export function equityValue(entry: SingleEntry | null): number | null {
   return entry ? Math.round(entry.price * entry.units * 100) / 100 : null;

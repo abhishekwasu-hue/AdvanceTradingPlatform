@@ -1,6 +1,6 @@
 """M76 MP-3 (owner order M76 W-1 + amendment 1-5; docs/design/M76_REVIEW.md sections 1 W-1, 9; OPEN_QUESTIONS M76Q-7): the
 check card's structure lines - the ticket's order set beside the SAME reading the Copilot's chart workspace shows (M75 W-3,
-app/charts/workspace_reading.py): the signal engine's when it reads this chart for him (flag `trade_engine`), else ATP's
+app/charts/workspace_reading.py): the signal engine's when it reads this chart for him (flag `trade_engine`), else AiAlgoDesk's
 own chart readers. Each line says which of the two it comes from; the two are never mixed in one line.
 
 Which timeframes (M76Q-7 default): the workspace's open timeframe when the ticket opens while the workspace shows the same
@@ -16,7 +16,7 @@ bearish. Line types (each its own switch, ON as information - never an extra cli
   area_conflict   the last close sits inside an area of the other side;
   strike_in_area  a sold option's strike lies inside an area;
   room            the nearest area of the other side in the order's direction, in points from the last close.
-A false-break state has no public phrase in either source today (M75Q-4: ATP's states fresh / tested / flipped, the
+A false-break state has no public phrase in either source today (M75Q-4: AiAlgoDesk's states fresh / tested / flipped, the
 engine's public tokens fresh / tested / broken / flipped), so that type does not exist yet (amendment 1).
 
 No advice: one line of facts with numbers, no judgement word. No look-ahead: closed bars only, as the workspace reads them.
@@ -33,7 +33,7 @@ from typing import Any
 FLAG = "copilot_workspace"
 STRUCTURE_IDS: tuple[str, ...] = ("counter_trend", "trend_conflict", "area_conflict", "strike_in_area", "room")
 DAILY = "1d"
-SOURCE_LABEL = {"atp": "ATP chart readers", "engine": "your signal engine"}
+SOURCE_LABEL = {"atp": "AiAlgoDesk chart readers", "engine": "your signal engine"}
 SETUP_OF: dict[tuple[str, str], str] = {("BUY", "CE"): "bullish", ("SELL", "PE"): "bullish", ("BUY", "FUT"): "bullish",
                                         ("SELL", "CE"): "bearish", ("BUY", "PE"): "bearish", ("SELL", "FUT"): "bearish"}
 _TF_ALIASES = {"60m": "1h", "day": "1d", "week": "1w"}

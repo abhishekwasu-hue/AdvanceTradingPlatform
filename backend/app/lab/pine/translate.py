@@ -19,7 +19,7 @@ Look-ahead is refused for the whole script (no signal is offered): `barmerge.loo
 history offset `x[-1]`, a negative `offset=` and `request.security(..., lookahead=...)` other than `lookahead_off`.
 
 Order sizing, stops and targets in the script (`qty`, `default_qty_*`, `strategy.exit`, `stop=` / `limit=`) are reported
-and ignored: the signal is ATP's; lots, exits and the number of trades come from the user's own settings (CLAUDE.md §3).
+and ignored: the signal is AiAlgoDesk's; lots, exits and the number of trades come from the user's own settings (CLAUDE.md §3).
 """
 from __future__ import annotations
 
@@ -261,7 +261,7 @@ UNSUPPORTED_FUNCTIONS: Dict[str, str] = {
     "ta.median": "ta.sma(src, len)",
     "ta.mode": "ta.sma(src, len)",
     "ta.range": "ta.highest(src, len) - ta.lowest(src, len)",
-    "ta.cum": "not available: ATP does not sum the whole history",
+    "ta.cum": "not available: AiAlgoDesk does not sum the whole history",
     "ta.dev": "ta.stdev(src, len)",
     "ta.variance": "ta.stdev(src, len)",
     "ta.cog": "ta.rsi(close, len) is the supported oscillator",
@@ -278,9 +278,9 @@ UNSUPPORTED_FUNCTIONS: Dict[str, str] = {
     "math.sum": "ta.sma(src, len) * len",
     "math.avg": "(a + b) / 2",
     "math.sign": "compare with 0",
-    "nz": "not needed: ATP never matches a bar where a value is missing",
-    "na": "not needed: ATP never matches a bar where a value is missing",
-    "fixnan": "not needed: ATP never matches a bar where a value is missing",
+    "nz": "not needed: AiAlgoDesk never matches a bar where a value is missing",
+    "na": "not needed: AiAlgoDesk never matches a bar where a value is missing",
+    "fixnan": "not needed: AiAlgoDesk never matches a bar where a value is missing",
     "request.security": "the Pine subset reads the chart's own timeframe; a ScreenQL screen can read a higher one with @1w",
     "request.security_lower_tf": "the Pine subset reads the chart's own timeframe",
     "request.financial": "the fundamentals functions in a ScreenQL screen (EPSGrowthYoY, ReturnOnCapital...)",
@@ -297,7 +297,7 @@ UNSUPPORTED_FUNCTIONS: Dict[str, str] = {
     "str.contains": "the subset has no text rules",
 }
 UNSUPPORTED_NAMES: Dict[str, str] = {
-    "na": "not needed: ATP never matches a bar where a value is missing",
+    "na": "not needed: AiAlgoDesk never matches a bar where a value is missing",
     "bar_index": "the subset has no bar counter; use a history reference (x[1]) instead",
     "last_bar_index": "the subset has no bar counter",
     "time": "TimeOfDay(start, end) in a ScreenQL screen",
@@ -313,11 +313,11 @@ UNSUPPORTED_NAMES: Dict[str, str] = {
     "ta.tr": "ta.atr(len) (the average true range)",
     "ta.vwap": "VWAP() in a ScreenQL screen (session VWAP)",
     "ta.obv": "volume compared with ta.sma(volume, len)",
-    "barstate.islast": "ATP reads closed bars only; barstate.isconfirmed is accepted",
-    "barstate.isrealtime": "ATP reads closed bars only; barstate.isconfirmed is accepted",
-    "barstate.isnew": "ATP reads closed bars only; barstate.isconfirmed is accepted",
-    "barstate.ishistory": "ATP reads closed bars only; barstate.isconfirmed is accepted",
-    "barstate.isfirst": "ATP reads closed bars only",
+    "barstate.islast": "AiAlgoDesk reads closed bars only; barstate.isconfirmed is accepted",
+    "barstate.isrealtime": "AiAlgoDesk reads closed bars only; barstate.isconfirmed is accepted",
+    "barstate.isnew": "AiAlgoDesk reads closed bars only; barstate.isconfirmed is accepted",
+    "barstate.ishistory": "AiAlgoDesk reads closed bars only; barstate.isconfirmed is accepted",
+    "barstate.isfirst": "AiAlgoDesk reads closed bars only",
     "syminfo.tickerid": "the screen runs on the symbols you pick",
     "syminfo.ticker": "the screen runs on the symbols you pick",
     "timeframe.period": "the screen's timeframe is picked when it runs",
@@ -417,11 +417,11 @@ class _Translator:  # noqa: PLR0904 - one method per construct family
                           "write it as a number, or declare it with input.float on its own line", node)
 
     def close_source(self, v: V, node: Any, fn: str) -> int:
-        """RSI and the Bollinger bands in ATP read the close: the source must be `close` (or close[k]); returns k."""
+        """RSI and the Bollinger bands in AiAlgoDesk read the close: the source must be `close` (or close[k]); returns k."""
         x = v.node if v.kind == "num" else None
         if isinstance(x, n.Field) and x.name == "close" and x.tf is None:
             return x.offset
-        raise self.refuse("source", f"{fn} in ATP reads the close; another source is not translated",
+        raise self.refuse("source", f"{fn} in AiAlgoDesk reads the close; another source is not translated",
                           f"use close as the source of {fn}", node)
 
     # --- expressions ---
@@ -474,7 +474,7 @@ class _Translator:  # noqa: PLR0904 - one method per construct family
         if name in ("strategy.long", "strategy.short"):
             return V("side", text=name.split(".")[1])
         if name == "barstate.isconfirmed":
-            self.construct(e.line, name, "supported", "TRUE (ATP reads closed bars only)")
+            self.construct(e.line, name, "supported", "TRUE (AiAlgoDesk reads closed bars only)")
             return _bool(n.Bool(True))
         if name == "barmerge.lookahead_on":
             raise _Refuse("look_ahead", "barmerge.lookahead_on reads a higher-timeframe bar before it has closed (look-ahead)",
@@ -592,7 +592,7 @@ class _Translator:  # noqa: PLR0904 - one method per construct family
         size, depth = _grow(e.line, e.col, a, b)
         return _bool(n.Compare(op, a.node, b.node), size, depth)
 
-    # Supertrend direction: Pine's `dir` is -1 while the trend is up and +1 while it is down. ATP's Supertrend line is
+    # Supertrend direction: Pine's `dir` is -1 while the trend is up and +1 while it is down. AiAlgoDesk's Supertrend line is
     # below the close in an up trend and above it in a down trend, so `dir < 0` on bar k is `close[k] > Supertrend[k]`.
     def _dir_state(self, v: V, value: int) -> Any:
         st = shift(v.node, v.offset)
@@ -824,7 +824,7 @@ class _Translator:  # noqa: PLR0904 - one method per construct family
     def ta_stdev(self, e: p.PCall) -> Tuple[V, str]:
         src_e, len_e, biased_e = self.args(e, ("source", "length", "biased"), 2)
         if biased_e is not None and not (isinstance(biased_e, p.PBool) and biased_e.value):
-            raise self.refuse("stdev_biased", "ATP's standard deviation is the population one (biased=true)",
+            raise self.refuse("stdev_biased", "AiAlgoDesk's standard deviation is the population one (biased=true)",
                               "leave biased at its default (true)", e)
         src = self.need_num(self.tx(src_e), src_e, "ta.stdev's source")        # type: ignore[arg-type]
         length = self.window(self.tx(len_e), len_e, e.name, "length")          # type: ignore[arg-type]
@@ -858,7 +858,7 @@ class _Translator:  # noqa: PLR0904 - one method per construct family
         di = self.window(self.tx(di_e), di_e, e.name, "diLength")              # type: ignore[arg-type]
         sm = self.window(self.tx(adx_e), adx_e, e.name, "adxSmoothing")        # type: ignore[arg-type]
         if n.to_text(di) != n.to_text(sm):
-            raise self.refuse("dmi", "ATP's DMI uses one length for the DI and the ADX smoothing",
+            raise self.refuse("dmi", "AiAlgoDesk's DMI uses one length for the DI and the ADX smoothing",
                               "give ta.dmi the same length twice: ta.dmi(14, 14)", e)
         return V("tuple", items=(_num(n.Call("PlusDI", [di]), 2), _num(n.Call("MinusDI", [di]), 2), _num(n.Call("ADX", [di]), 2))), \
             "[PlusDI(length), MinusDI(length), ADX(length)]"
@@ -1113,7 +1113,7 @@ class _Translator:  # noqa: PLR0904 - one method per construct family
             self.diag(e.line, e.col, "warning", "sizing_ignored", f"order size ({', '.join(sizing)}) is ignored: lots and quantity come from "
                       "your own deployment settings", "")
         if prices:
-            self.diag(e.line, e.col, "warning", "order_ignored", f"order settings ({', '.join(prices)}) are ignored: ATP generates the "
+            self.diag(e.line, e.col, "warning", "order_ignored", f"order settings ({', '.join(prices)}) are ignored: AiAlgoDesk generates the "
                       "signal; entries and exits follow your own settings", "")
 
     def header(self, e: p.PCall, conds: List[Tuple[V, int]]) -> None:
@@ -1128,10 +1128,10 @@ class _Translator:  # noqa: PLR0904 - one method per construct family
         sizing = sorted(k for k in e.kwargs if k in SIZING_KWARGS)
         if sizing:
             self.diag(e.line, e.col, "warning", "sizing_ignored", f"strategy settings ({', '.join(sizing)}) are ignored: lots, capital "
-                      "and costs come from your own settings and ATP's cost model", "")
+                      "and costs come from your own settings and AiAlgoDesk's cost model", "")
         tick = e.kwargs.get("calc_on_every_tick")
         if isinstance(tick, p.PBool) and tick.value:
-            self.diag(e.line, e.col, "warning", "closed_bars", "calc_on_every_tick is ignored: ATP evaluates closed bars only", "")
+            self.diag(e.line, e.col, "warning", "closed_bars", "calc_on_every_tick is ignored: AiAlgoDesk evaluates closed bars only", "")
 
     def add_signal(self, kind: str, label: str, e: p.PCall, cond_e: Optional[p.PExpr], conds: List[Tuple[V, int]],
                    failed: Optional[Tuple[str, int]]) -> None:

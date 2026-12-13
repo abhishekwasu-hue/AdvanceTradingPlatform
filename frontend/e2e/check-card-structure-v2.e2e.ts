@@ -11,11 +11,11 @@ import { open, placeAndMeasure, ticketToReview, type CardOptions, type Measured 
  * dark) are written only when set, for the milestone's proof page.
  */
 const COUNTER = { id: "counter_trend", severity: "fact" as const,
-  text: "Daily trend: down · last structure event: BOS down at 24380.00 · your setup: bullish · ATP chart readers" };
+  text: "Daily trend: down · last structure event: BOS down at 24380.00 · your setup: bullish · AiAlgoDesk chart readers" };
 const AREA = { id: "area_conflict", severity: "fact" as const,
-  text: "Last close 24500.00 inside a seller area (daily, 24480.00 - 24560.00) · your setup: bullish · ATP chart readers" };
+  text: "Last close 24500.00 inside a seller area (daily, 24480.00 - 24560.00) · your setup: bullish · AiAlgoDesk chart readers" };
 const ROOM = { id: "room", severity: "fact" as const,
-  text: "Next seller area (daily, 24700.00 - 24760.00): 200.00 points above the last close 24500.00 · ATP chart readers" };
+  text: "Next seller area (daily, 24700.00 - 24760.00): 200.00 points above the last close 24500.00 · AiAlgoDesk chart readers" };
 const STRUCTURE: CardOptions = { findings: [ROOM, COUNTER, AREA] };
 const RESULTS: Measured[] = [];
 const card = (t: Locator) => t.locator("[data-check-card]");

@@ -8,11 +8,11 @@ order path imports this module (tests/test_z10c_order_paths.py stays unchanged).
 
 - `today`: what was booked today (closed PAPER trades since midnight IST, after the estimated charges) plus the open
   positions' profit or loss at their last marked price. A position carried from an earlier day counts from its entry
-  price (ATP keeps no previous close per position): said in `note`.
+  price (AiAlgoDesk keeps no previous close per position): said in `note`.
 - `open`: the open positions' profit or loss at the last marked price, how many have a mark, and when the newest was taken.
 - `funds`: the practice balance (starting capital plus the net result of closed PAPER trades, as the paper account shows)
   minus the margin estimate below.
-- `margin`: ATP's labelled estimate (TT-19), never the broker's number: legs placed together (one basket, one structure)
+- `margin`: AiAlgoDesk's labelled estimate (TT-19), never the broker's number: legs placed together (one basket, one structure)
   with the Options Builder's rule and the hedge benefit, a bought option its premium, a cash position its full value. A
   sold option or a future on its own needs the broker's SPAN and exposure margin, which practice mode does not have, so it
   is counted in `not_estimated` and left out of the sum - nothing is made up.
@@ -34,7 +34,7 @@ from app.market_data.calendar import IST
 
 FLAG = "terminal"
 PAGE_FLAG = "ui_v2"
-MARGIN_NOTE = ("ATP's estimate, not your broker's number. Sold options and futures on their own need your broker's margin, "
+MARGIN_NOTE = ("AiAlgoDesk's estimate, not your broker's number. Sold options and futures on their own need your broker's margin, "
                "which practice mode does not have.")
 TODAY_NOTE = "Booked today plus your open positions' profit or loss since entry, at their last price."
 
@@ -123,7 +123,7 @@ async def _own_trades(session: AsyncSession, user: User) -> List[TradeRecord]:
 
 async def _starting_capital(session: AsyncSession, user: User) -> float | None:
     """The paper account's starting capital, read without creating the account (a GET never writes). M68 PR-7 (TS1-065):
-    his own (the account's, else his saved Trade settings value); None = Not set, never a capital ATP chose."""
+    his own (the account's, else his saved Trade settings value); None = Not set, never a capital AiAlgoDesk chose."""
     from app.paper import paper_settings
     return await paper_settings.capital_of(session, user)
 
@@ -144,7 +144,7 @@ async def _kill_switch(session: AsyncSession, user: User) -> Dict[str, Any]:
     platform = await checks.get_switch(session, KillSwitchScope.GLOBAL, None)
     account = await checks.get_switch(session, KillSwitchScope.TENANT, user.tenant_id)
     if platform is not None and platform.engaged:
-        return {"engaged": True, "scope": "platform", "message": "New orders are stopped for everyone by ATP. Exits still work."}
+        return {"engaged": True, "scope": "platform", "message": "New orders are stopped for everyone by AiAlgoDesk. Exits still work."}
     if account is not None and account.engaged:
         return {"engaged": True, "scope": "account", "message": "New orders are stopped for your account. Exits still work."}
     return {"engaged": False, "scope": None, "message": "New orders are allowed."}
@@ -152,8 +152,8 @@ async def _kill_switch(session: AsyncSession, user: User) -> Dict[str, Any]:
 
 # LIVE-2: the words of the mode line by the one switch (never "LIVE unavailable" while it is ON).
 PAPER_ONLY_MESSAGE = "Paper only - live trading is switched off by the admin."
-# B1 (owner 14 Nov): the switch is ON but LIVE through ATP's server is for the owner's organisation only.
-NOT_OWNER_MESSAGE = "Paper here. Live orders from ATP are for the platform owner only. Use Trade in your broker app."
+# B1 (owner 14 Nov): the switch is ON but LIVE through AiAlgoDesk's server is for the owner's organisation only.
+NOT_OWNER_MESSAGE = "Paper here. Live orders from AiAlgoDesk are for the platform owner only. Use Trade in your broker app."
 LIVE_ON_MESSAGE = "Live trading is on: each order and bot uses the mode you pick on it (Paper unless you pick Live)."
 
 

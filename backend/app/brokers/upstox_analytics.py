@@ -1,7 +1,7 @@
 """Upstox Analytics Token: an optional, data-only credential next to the daily login.
 
 Upstox lets an account generate one long-lived (one year), read-only, GET-only token in Developer Apps -> Analytics.
-ATP stores it as `analytics_token` inside the Upstox credential's encrypted payload (the same per-tenant encryption as
+AiAlgoDesk stores it as `analytics_token` inside the Upstox credential's encrypted payload (the same per-tenant encryption as
 every other credential field; the value is never returned or logged) and uses it for market data only, so charts, the
 scanner and the option chain keep working without the daily login. Orders, and anything that is not a GET, always go
 with the daily login token.
@@ -45,7 +45,7 @@ VALIDITY_DAYS = 365
 WARN_DAYS = 7
 MAX_TOKEN_LENGTH = 4096
 
-# The five endpoint classes ATP's market data uses (app/brokers/upstox.py, app/market_data/stream.py).
+# The five endpoint classes AiAlgoDesk's market data uses (app/brokers/upstox.py, app/market_data/stream.py).
 HISTORICAL = "historical_candles"
 INTRADAY = "intraday_candles"
 QUOTES = "quotes_ltp"

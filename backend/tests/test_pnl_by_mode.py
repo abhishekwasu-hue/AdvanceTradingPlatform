@@ -37,3 +37,22 @@ def test_no_live_trades_no_live_figure():
     _, me = _owner("pnl-mode-paper@example.com")
     _seed_trade(me["tenant_id"], me["id"], pnl=500.0, closed=True)
     assert _status(me["id"])["live_today"] is None
+
+
+def test_a_trade_seeded_just_after_midnight_ist_still_counts_as_today(monkeypatch):
+    """CI flake (a suite running across 00:00 IST): a trade closed "5 minutes ago" fell into the previous IST day."""
+    from datetime import datetime as real_datetime
+    from datetime import timedelta
+
+    import tests.test_phase_m_closure as closure
+    from app.portfolio.engine import _ist_day_start
+
+    class _JustAfterMidnight(real_datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return _ist_day_start() + timedelta(minutes=2)
+    monkeypatch.setattr(closure, "datetime", _JustAfterMidnight)
+    headers, me = _owner("pnl-mode-midnight@example.com")
+    _seed_trade(me["tenant_id"], me["id"], pnl=750.0, closed=True)
+    body = client.get("/api/portfolio/exposure?mine=true", headers=headers).json()
+    assert body["realised_today_by_mode"] == {"PAPER": 750.0}

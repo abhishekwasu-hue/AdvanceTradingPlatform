@@ -4,7 +4,7 @@ Replaces the structural stub. Dhan is JSON REST at one host; every call carries 
 `client-id` headers. Two official ways to get the day's token (docs/brokers/EASIEST_LOGIN.md section 2):
 - BRK-1 B, the TOTP login (the default): the client id, the Dhan PIN and the TOTP secret are stored once (`client_id`,
   `pin`, `totp_secret`); `authenticate()` asks Dhan's auth host for a fresh token (`POST /app/generateAccessToken` with
-  `dhanClientId`, `pin` and the current TOTP code), valid 24 hours - one click, or ATP's own morning login;
+  `dhanClientId`, `pin` and the current TOTP code), valid 24 hours - one click, or AiAlgoDesk's own morning login;
 - the fallback: the user generates the token on the Dhan web console and stores it with the client id (`access_token`,
   `client_id`); the platform keeps it encrypted and re-uses it until its daily expiry.
 

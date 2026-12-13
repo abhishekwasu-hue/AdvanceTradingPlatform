@@ -35,7 +35,7 @@ export interface RollTarget {
   label: string;
 }
 
-/** `POST /api/paper/fno/contracts` row. `known` false: not a contract ATP can read (shown as a plain row). */
+/** `POST /api/paper/fno/contracts` row. `known` false: not a contract AiAlgoDesk can read (shown as a plain row). */
 export type ContractFacts =
   | { symbol: string; exchange: string; known: false }
   | {

@@ -59,7 +59,7 @@ import { readMask, writeMask } from "./statusModel";
  * Trading Terminal T1 (docs/owner-orders/ATP_SESSION_TRADING_TERMINAL.md T1; review TT-15..TT-19): the chart, the option
  * chain, the order panel, positions, orders and the basket on one screen. Shown only with `ui_v2` and `terminal` on.
  *
- * - Desktop (from 1024 px): ATP's own 12-column grid of panels (TerminalGridV2) the user moves, resizes, opens and
+ * - Desktop (from 1024 px): AiAlgoDesk's own 12-column grid of panels (TerminalGridV2) the user moves, resizes, opens and
  *   closes; a ready layout to start from (Option seller - the default for a new user, T-D1 -, Quick trade, Multi-chart)
  *   and up to 10 of his own, saved on the server (prefs `terminal`), so a layout follows him to another device.
  * - Phone and tablet: the panels as tabs, one at a time (PhoneTabsV2).

@@ -5,7 +5,7 @@ ticket, it needs a stop-loss on either side.
 
 * **evaluate** - the combined payoff (at expiry and today / T+0), max profit and loss, breakevens, PoP, net premium and
   the Greeks of the whole basket, from the Options Builder's engine (`app.options_builder.routes._evaluate`, the same
-  numbers the builder shows), with the lot sizes from the instrument master. The margin is ATP's ESTIMATE, labelled so,
+  numbers the builder shows), with the lot sizes from the instrument master. The margin is AiAlgoDesk's ESTIMATE, labelled so,
   WITH the hedge benefit: the builder's rule on the whole basket (a defined-risk basket needs at least its max loss),
   beside the same rule on the short legs alone (which, uncovered, need the broker's SPAN margin - never invented). No
   broker's margin API is called (open question FNO-2-1).
@@ -98,7 +98,7 @@ def hedge_margin(builder_legs: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
     benefit = None
     if without is not None and with_hedge["value"] is not None and without["value"] is not None:
         benefit = round(without["value"] - with_hedge["value"], 2)
-    note = ("ATP's estimate, not your broker's number: the broker's margin API is not used in practice mode. "
+    note = ("AiAlgoDesk's estimate, not your broker's number: the broker's margin API is not used in practice mode. "
             "With the hedge legs placed first, the broker sees the protection before the short.")
     return {"with_hedge": with_hedge, "without_hedge": without, "benefit": benefit, "hedged": hedged, "source": "estimate",
             "note": note}
@@ -302,7 +302,7 @@ async def practice_balance(session: AsyncSession, user: User) -> float | None:
 async def smart_view(session: AsyncSession, user: User, legs: Sequence[LegAsk], rows: Sequence[dict[str, Any]], product: str | None) -> dict[str, Any]:
     """The confirm step's smart-execution block: the legs in the order they go (hedges first, each with its slices), the
     exit order, and the margin - the broker's with the hedge benefit through his own session where the adapter has a
-    basket margin call, else ATP's labelled estimate - with the free balance before and after."""
+    basket margin call, else AiAlgoDesk's labelled estimate - with the free balance before and after."""
     from app.brokers.models import BrokerOrderRequest
     from app.core.enums import OrderSide
     from app.execution import smart_execution
@@ -583,7 +583,7 @@ async def _execute(session: AsyncSession, user: User, legs: Sequence[LegAsk], *,
 # --- "Trade in your broker app" ---------------------------------------------------------------------------------------
 
 async def broker_link(session: AsyncSession, user: User, legs: Sequence[LegAsk]) -> Dict[str, Any]:
-    """The legs as a pre-filled basket for the user's own broker app, hedge legs first - or why not. ATP sends nothing
+    """The legs as a pre-filled basket for the user's own broker app, hedge legs first - or why not. AiAlgoDesk sends nothing
     to any broker: the browser opens the broker's page and the user places (or not) there. Only Kite's Publisher basket
     is documented (docs/BROKER_DATA_TERMS.md), and it needs Kite's own contract symbols from the instrument master."""
     from app.ai import proposal_card

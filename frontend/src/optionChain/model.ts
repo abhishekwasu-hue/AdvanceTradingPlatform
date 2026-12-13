@@ -237,7 +237,7 @@ export function daysText(days: number | null | undefined): string {
   return days === 0 ? "Today" : days === 1 ? "1 day" : `${days} days`;
 }
 
-/** Owner bug 13 Nov: the server's days to expiry are TRADING days (B3), so ATP's own labels say so ("2 trading days");
+/** Owner bug 13 Nov: the server's days to expiry are TRADING days (B3), so AiAlgoDesk's own labels say so ("2 trading days");
  * the Trade OI banner keeps Trade's own calendar-day sentence (M96, AS IS). */
 export function tradingDaysText(days: number | null | undefined): string {
   if (typeof days !== "number" || !Number.isFinite(days) || days < 0) return EMPTY;

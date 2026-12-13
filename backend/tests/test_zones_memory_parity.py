@@ -1,7 +1,7 @@
-"""Z7a-2 golden parity: the ATP level-memory port (app.price_action.zones.memory) == Trade@eafc872 level_memory.py.
+"""Z7a-2 golden parity: the AiAlgoDesk level-memory port (app.price_action.zones.memory) == Trade@eafc872 level_memory.py.
 
 Two checks per section, as tests/test_zones_parity.py does for detection:
-  * ATP output == the frozen Trade output (when the private fixtures store is mounted, ATP_PRIVATE_FIXTURES - the host
+  * AiAlgoDesk output == the frozen Trade output (when the private fixtures store is mounted, ATP_PRIVATE_FIXTURES - the host
     or a private runner; the public CI skips it with the reason, tests/private_fixtures.py);
   * the frozen file == Trade run live (only when the read-only Trade checkout is on disk, TRADE_REPO_PATH or
     /home/user/trade; skipped with the reason otherwise).

@@ -8,7 +8,7 @@ G templates on three months of 15-minute bars gave 0 trades for this reason.
 
 What this module does (the route / data layer; the backtest engines are unchanged):
 
-* `fetch_history` - when the window's candles came from a server source (the organisation's broker, ATP's stored Daily
+* `fetch_history` - when the window's candles came from a server source (the organisation's broker, AiAlgoDesk's stored Daily
   history), the same source is asked again for `history_days` (R6) more calendar days before the window;
 * `prepare` - the warm-up bars (strictly before the window's first bar) are put in front of the window and the strategy
   is wrapped so it gives NO signal on a bar before the window's first bar (`WindowStart`): warm-up bars are read, never
@@ -151,7 +151,7 @@ def note(needed: int, had: int, window_days: int, blocked_days: int) -> str:
 async def fetch_history(session: Any, user: Any, data_source: str | None, symbol: str, timeframe: str,
                         window: pd.DataFrame, strategy: Any, now: datetime | None = None) -> pd.DataFrame | None:
     """R6: the template's `history_days` of candles before the window, from the source the window came from (the
-    organisation's broker, or ATP's stored Daily history). None when the window was uploaded / sample candles, the
+    organisation's broker, or AiAlgoDesk's stored Daily history). None when the window was uploaded / sample candles, the
     strategy is not a template, or the source cannot serve it (the result's note then says what the test lacked)."""
     source = str(data_source or "")
     if recipe_of(strategy) is None or not len(window) or not source.startswith(SERVER_SOURCES) or user is None:

@@ -169,6 +169,7 @@ def test_flag_is_registered_off_by_default():
 
 # --- worker: a signal becomes a proposal, never an order ---------------------------------------------------------------
 
+@pytest.mark.usefixtures("redis_required")   # entries are held while Redis is unreachable (worker replica lock, M55 A18)
 def test_worker_raises_one_entry_proposal_and_places_nothing_until_approved(monkeypatch):
     t = _tenant(_email("worker"))
     _flag_for(t["tenant_id"])
@@ -205,6 +206,7 @@ def test_worker_raises_one_entry_proposal_and_places_nothing_until_approved(monk
     assert [o.idempotency_key for o in orders] == [f"approval:{row.id}"] and orders[0].mode == "PAPER"
 
 
+@pytest.mark.usefixtures("redis_required")   # entries are held while Redis is unreachable (worker replica lock, M55 A18)
 def test_live_and_derived_deployments_are_not_proposed_in_phase_0(monkeypatch):
     t = _tenant(_email("live"))
     _flag_for(t["tenant_id"])
@@ -213,7 +215,7 @@ def test_live_and_derived_deployments_are_not_proposed_in_phase_0(monkeypatch):
     worker = _worker(monkeypatch, _FakeBroker(ltp=100.0))
     _run(worker.run_cycle(now=OPEN_NOW))
     assert _trades(t["tenant_id"]) == [] and _actions(t["tenant_id"], "ENTRY") == []
-    assert "ATP places no LIVE entry" in (_get(StrategyDeploymentRecord, dep_id).last_error or "")
+    assert "AiAlgoDesk places no LIVE entry" in (_get(StrategyDeploymentRecord, dep_id).last_error or "")
 
 
 def test_deployment_entry_mode_approval_binds_without_the_flag(monkeypatch):
@@ -310,7 +312,19 @@ def test_every_order_entry_point_is_reviewed_for_approval():
                                    "app/paper/fno_ticket.py": {"execute_signal_for_user"},
                                    "app/execution/core/dispatcher.py": {"execute_signal_for_user"},
                                    "app/runner/loop.py": {"execute_signal_for_user", "execute_structure"},
-                                   "app/workers/amw_a1_bot.py": {"execute_signal_for_user"}}
+                                   "app/workers/amw_a1_bot.py": {"execute_signal_for_user"},
+                                   "app/amw_vision/auto.py": {"execute_structure"}}
+    # Owner order "automatic trading on the vision decision" + AT-Q1 answer: a CHECK TRADE_NOW places the plan's structure
+    # with origin "vision" (his approval-only / "Ask me first" setting is for his other bots, not this path; LIVE only on
+    # an APPROVED plan, checked in auto.py), in the vision bot's OWN mode (default PAPER, never the account LIVE switch)
+    # Owner "Live cha part bandhun ghe": Vision mode LIVE uses his own broker session (auto.live_broker) only after the
+    # account LIVE switch + owner-organisation rule (live_switch.live_refusal) and an APPROVED plan. The executor honours
+    # "vision" only for the vision strategy id without a deployment.
+    auto = (BACKEND / "app" / "amw_vision" / "auto.py").read_text()
+    assert "origin=ORIGIN_VISION" in auto and "approval_action_id" not in auto and "broker=broker" in auto
+    assert "mode=a.mode" in auto and "live_switch.live_refusal" in auto and "live_allowed" not in auto
+    ml = (BACKEND / "app" / "execution" / "multileg.py").read_text()
+    assert "strategy_id == approval_gate.VISION_STRATEGY and deployment_id is None" in ml
     # Runner S2 / S4b: the user's own runner calls the same two pipelines with their default (refusing) origin - it never
     # passes "approval" or "manual" - so under approval-only mode (his organisation's flag, synced into the runner's
     # store by S4c, his bot's entry mode or his own Automation setting, synced by S4) both refuse the entry; proposals

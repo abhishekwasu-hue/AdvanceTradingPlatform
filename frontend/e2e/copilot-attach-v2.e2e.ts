@@ -96,7 +96,7 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
   test.describe(`v2 copilot - M59 CR-2 a chart in the Ask box, ${width}`, () => {
     test.use(width === 390 ? { viewport: { width, height }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : { viewport: { width, height } });
 
-    test("upload: the annotated chart and the reading, then ATP's own structure card - in one thread turn", async ({ page }) => {
+    test("upload: the annotated chart and the reading, then AiAlgoDesk's own structure card - in one thread turn", async ({ page }) => {
       const seen = await open(page);
       await upload(page);
       const turn = page.locator("[data-turn]").last();

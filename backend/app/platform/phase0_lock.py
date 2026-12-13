@@ -7,7 +7,7 @@ default) = locked, no new LIVE entry is sent anywhere; `live_trading` ON = unloc
 The shared decision is app/platform/live_switch.py (`live_allowed`); this module keeps the layers that enforce it.
 Before LIVE-1 the lock was the flag `phase0_paper_only` (M55 S1: ON by default, the owner alone could turn it off).
 
-B1 (owner decision 14 Nov, LIVE-1 amended): LIVE orders through ATP's server are for the owner's organisation only - the
+B1 (owner decision 14 Nov, LIVE-1 amended): LIVE orders through AiAlgoDesk's server are for the owner's organisation only - the
 organisation of the owner account (`LIVE_OWNER_USER_ID`, resolved as `live_owner.is_owner` does). So the lock holds for an
 organisation when `live_trading` is OFF (for everyone, as before) OR the organisation is not the owner's (also while the
 switch is ON). Other organisations trade PAPER here and use "Trade in your broker app". The switch stays ONE switch.
@@ -40,7 +40,7 @@ REFUSAL = "phase0_paper_only"
 # LIVE-1: one plain sentence (the switch, not a flag name) - the same words as live_switch.LIVE_OFF.
 ENTRY_REASON = "Live trading is switched off by the admin: new LIVE entries are refused - exits still run"
 # B1 (owner 14 Nov): the plain sentence when the switch is ON but the organisation is not the owner's.
-NOT_OWNER_REASON = "Live orders from ATP are for the platform owner only. Use Trade in your broker app."
+NOT_OWNER_REASON = "Live orders from AiAlgoDesk are for the platform owner only. Use Trade in your broker app."
 # What a LIVE deployment says while the lock is on: the trading worker does not evaluate it (no LIVE entry path is started).
 WORKER_NOT_EVALUATED = ENTRY_REASON + " (LIVE deployment not evaluated)"
 WORKER_NOT_OWNER = NOT_OWNER_REASON + " (LIVE deployment not evaluated)"
@@ -77,9 +77,9 @@ async def owner_tenant_id(session: AsyncSession) -> int | None:
 
 async def is_on(session: AsyncSession, tenant_id: Optional[int]) -> bool:
     """Reads the flag and the owner's organisation fresh (and refreshes the process state the broker chokepoint reads).
-    Runner S4c: in the user's runner process the lock follows ATP's signed LIVE state for his organisation
-    (`core/runtime_mode.live_open`, computed by ATP with this module's B1 rule), never the runner's local store (it holds
-    no switch of ATP's)."""
+    Runner S4c: in the user's runner process the lock follows AiAlgoDesk's signed LIVE state for his organisation
+    (`core/runtime_mode.live_open`, computed by AiAlgoDesk with this module's B1 rule), never the runner's local store (it holds
+    no switch of AiAlgoDesk's)."""
     if runtime_mode.is_runner():
         return locked(tenant_id)
     from app.platform.controls import feature_flags
@@ -104,8 +104,8 @@ def switch_locked() -> bool:
 def locked(tenant_id: Optional[int]) -> bool:
     """From the last read: on for everyone (`live_trading` OFF), or (B1) for every organisation that is not the owner's,
     or for this tenant through the allow-list. With no tenant known, or no owner resolved, the lock holds (refusing an
-    entry is always safe; exits never come here). Runner S4c: in the runner process, locked unless ATP's fresh signed
-    answer opened LIVE for this organisation (`runtime_mode.live_open`; ATP computes it with the B1 rule below)."""
+    entry is always safe; exits never come here). Runner S4c: in the runner process, locked unless AiAlgoDesk's fresh signed
+    answer opened LIVE for this organisation (`runtime_mode.live_open`; AiAlgoDesk computes it with the B1 rule below)."""
     if runtime_mode.is_runner():
         return tenant_id is None or int(tenant_id) not in runtime_mode.live_open()
     if _state["on"]:
@@ -120,7 +120,7 @@ def locked(tenant_id: Optional[int]) -> bool:
 def reason(tenant_id: int | None) -> str:
     """The plain sentence for a refused LIVE entry, from the last read: the switch is off (`ENTRY_REASON`), else the
     organisation is not the owner's (`NOT_OWNER_REASON`). Runner S4c: in the runner process the switch is never read
-    here (the lock follows ATP's signed `live_open`), so the lock's own sentence stays `ENTRY_REASON` as before B1; ATP's
+    here (the lock follows AiAlgoDesk's signed `live_open`), so the lock's own sentence stays `ENTRY_REASON` as before B1; AiAlgoDesk's
     plain reason for his organisation is shown by the runner loop from the signed state (`live_reason`)."""
     if runtime_mode.is_runner():
         return ENTRY_REASON

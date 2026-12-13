@@ -1,7 +1,7 @@
 """BOT-VISION R6 / T6 / T7 (owner 2 Dec: "give the AI responsibility", "it saves its own analysis and makes fewer mistakes";
 docs/plans/BOT-VISION-PLAN.md).
 
-* `save` (T7.1): every AI reading of a bot's chart is kept with its scenarios' cancel swings (ATP's own prices).
+* `save` (T7.1): every AI reading of a bot's chart is kept with its scenarios' cancel swings (AiAlgoDesk's own prices).
 * `judge` (T7.2): the market decides each reading on the closed bars AFTER its own bar (no look-ahead): a close beyond the
   ALTERNATE's cancel swing first proves the primary right, a close beyond the PRIMARY's cancel swing first proves it wrong;
   neither within JUDGE_MAX_BARS bars -> undecided. A reading without both cancel swings stays undecided.

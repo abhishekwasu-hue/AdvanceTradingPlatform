@@ -36,7 +36,7 @@ from app.risk_engine.routes import get_tenant_risk_config
 
 TTL_HOURS = 24
 # M68 PR-8 (TS1-079): the losing-streak and day-drawdown nudges use the trader's OWN limits (risk settings: losses in a
-# row, daily loss limit); none set = no nudge. ATP picks no streak length or drawdown for him. ERROR_STREAK counts code /
+# row, daily loss limit); none set = no nudge. AiAlgoDesk picks no streak length or drawdown for him. ERROR_STREAK counts code /
 # data failures of the bot (operational, not a trading choice) and stays.
 ERROR_STREAK = 3       # below the worker's own auto-pause (5) so the human hears first
 STALE_POSITION_MINUTES = 120

@@ -73,7 +73,7 @@ function numbers(): BasketNumbers {
     margin: { ...bullPut().margin, hedge: {
       with_hedge: { value: 7500, estimated: true, basis: "Defined risk: at least the max loss." },
       without_hedge: { value: null, estimated: true, basis: "Short options not covered by long ones: needs the broker's margin." },
-      benefit: null, hedged: true, source: "estimate", note: "ATP's estimate, not your broker's number.",
+      benefit: null, hedged: true, source: "estimate", note: "AiAlgoDesk's estimate, not your broker's number.",
     } },
   };
 }
@@ -334,7 +334,7 @@ describe("FNO-2 basket: save / load, broker app, Options Builder", () => {
     expect(fetcher.mock.calls[0][0]).toBe("/me/prefs/fno_baskets?version=4");
   });
 
-  it("Trade in your broker app: a Kite basket of the server's legs (hedge first), nothing sent by ATP", () => {
+  it("Trade in your broker app: a Kite basket of the server's legs (hedge first), nothing sent by AiAlgoDesk", () => {
     const link = kiteFnoBasketLink([{ tradingsymbol: "NIFTY26N0324300PE", exchange: "NFO", transaction_type: "BUY", quantity: 75 },
       { tradingsymbol: "NIFTY26N0324500PE", exchange: "NFO", transaction_type: "SELL", quantity: 75 }], "pubkey");
     expect(link?.action).toBe(KITE_BASKET_URL);

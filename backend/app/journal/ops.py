@@ -5,7 +5,7 @@ journal-status` and `deploy/atp.sh journal-backfill [--tenant ID]`, run inside t
     python -m app.journal.ops backfill [--tenant ID]
 
 `status` is READ-ONLY: whether `discipline_engine` is on (for everyone, or for which organisations), and per
-organisation the journal rows, the manual (outside-ATP) entries, the closed trades and the closed trades that have no
+organisation the journal rows, the manual (outside-AiAlgoDesk) entries, the closed trades and the closed trades that have no
 journal row yet. Only counts, organisation ids and names - never a secret, a price or a person's data.
 
 `backfill` creates the missing journal rows of CLOSED trades with the same rebuild the journal uses on every read

@@ -244,7 +244,7 @@ def _two_sessions():
 
 
 def _bt(frame, **kw):
-    # M68 PR-3 (D1): a user who saved "new entries until 15:00" and "square-off 15:15" (none is ATP's own any more)
+    # M68 PR-3 (D1): a user who saved "new entries until 15:00" and "square-off 15:15" (none is AiAlgoDesk's own any more)
     kw = {"entries_until": time(15, 0), "square_off_at": time(15, 15), **kw}
     cfg = OptionBacktestConfig(option_strategy=OptionStrategy.BULL_PUT_SPREAD, implied_volatility=0.14, max_lots=1, **kw)
     return run_option_backtest(_OneShot(), frame, "NIFTY 50", "1min", RiskConfig(capital=5_000_000, risk_per_trade_pct=1.0), cfg)

@@ -1,4 +1,4 @@
-"""M71 PL-1b / PL-4: the worker's market-data feed for the active universe -> ATP's own 1-minute (and 5m / 15m / 60m)
+"""M71 PL-1b / PL-4: the worker's market-data feed for the active universe -> AiAlgoDesk's own 1-minute (and 5m / 15m / 60m)
 bars, with feed health. Off unless MARKET_FEED_ENABLED.
 
 What it extends (no second feed): the Phase S `TickStream` (Upstox Market Data Feed V3 / Kite ticker; connect, subscribe,
@@ -167,7 +167,7 @@ async def owner_credential(session: AsyncSession, now: datetime) -> tuple[int, A
         return None
     found = await intraday_history.owner_session(session, tenant_id, now)
     if found is None:
-        feed_health.health.note = "no usable broker session of the data owner today (the owner logs in to the broker in ATP)"
+        feed_health.health.note = "no usable broker session of the data owner today (the owner logs in to the broker in AiAlgoDesk)"
         return None
     return tenant_id, found[0], found[1]
 

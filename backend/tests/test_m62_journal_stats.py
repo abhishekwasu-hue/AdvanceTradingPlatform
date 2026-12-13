@@ -31,7 +31,7 @@ def _fixture() -> list[Decision]:
         Decision("t:3", "S2", "15m", datetime(2026, 10, 26, 19, 30, tzinfo=UTC), 200.0, 0.0),
         Decision("t:4", "S2", "15m", MON + timedelta(days=2), -50.0, 50.0),
         Decision("t:5", "S2", "15m", MON + timedelta(days=3), None, 40.0),                       # open
-        Decision("m:1", "S1", None, MON + timedelta(days=1), 0.0, 10.0, outside_atp=True),       # flat, outside ATP
+        Decision("m:1", "S1", None, MON + timedelta(days=1), 0.0, 10.0, outside_atp=True),       # flat, outside AiAlgoDesk
     ]
 
 
@@ -141,7 +141,7 @@ def test_stats_own_org_manual_included_and_labelled(world):
 def test_entries_list_filters(world):
     a, q = world["a"], f"date_from={world['from']}"
     body = client.get(f"/api/journal/entries?{q}", headers=a).json()
-    assert body["total"] == 4                     # 3 ATP entries (P2-8 J1-3: the structure's 2 legs are one) + 1 manual
+    assert body["total"] == 4                     # 3 AiAlgoDesk entries (P2-8 J1-3: the structure's 2 legs are one) + 1 manual
     (structure,) = [e for e in body["entries"] if e.get("spread")]
     assert len(structure["legs"]) == 2 and structure["pnl"] == 60.0 and structure["outcome"] == "win"
     manual = [e for e in body["entries"] if e["kind"] == "manual"]
@@ -168,7 +168,7 @@ def test_export_csv_and_pdf(world):
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv") and "attachment" in r.headers["content-disposition"]
     rows = list(csv.DictReader(io.StringIO(r.content.decode("utf-8-sig"))))
     assert len(rows) == 5 and r.headers["x-export-rows"] == "5"
-    assert {row["source"] for row in rows} == {"ATP", "Outside ATP"}
+    assert {row["source"] for row in rows} == {"AiAlgoDesk", "Outside AiAlgoDesk"}
     assert sum(float(row["net_pnl"]) for row in rows) == 140.0
     assert "99999" not in r.text
     pdf = client.get(f"/api/journal/export?format=pdf&{q}", headers=a)

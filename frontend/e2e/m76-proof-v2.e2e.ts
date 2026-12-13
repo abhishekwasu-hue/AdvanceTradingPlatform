@@ -26,7 +26,7 @@ const area = (role: "supply" | "demand", low: number, high: number, state: strin
   state_words: state, tests, words: `${role === "demand" ? "Buyer" : "Seller"} area ${low.toFixed(2)} - ${high.toFixed(2)} (15-minute): ${state}.` });
 const AREAS = [area("supply", 24700, 24780, "fresh", 0), area("demand", 24000, 24060, "tested", 2), area("demand", 23450, 23520, "fresh", 0)];
 const READING = { ...READING_WITH_AREAS, tf: "5m", annotations: {
-  source: "atp", source_words: "Drawn from ATP's chart readers on this chart's closed bars.", timeframe: "5m", as_of: "2026-10-19T05:25:00+00:00",
+  source: "atp", source_words: "Drawn from AiAlgoDesk's chart readers on this chart's closed bars.", timeframe: "5m", as_of: "2026-10-19T05:25:00+00:00",
   last_close: 24030, areas: AREAS, swings: [], events: [],
   trend: [{ timeframe: "1d", direction: "up", words: "daily: up" }, { timeframe: "5m", direction: "up", words: "5-minute: up" }],
   next_areas: { above: AREAS[0], below: AREAS[2], inside: AREAS[1] }, divergence: null, level: null,

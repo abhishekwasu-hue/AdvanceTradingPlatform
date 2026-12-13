@@ -113,7 +113,7 @@ class _WrongInterface(FakeEngine):
     ({}, "the private package has no get_provider()"),
     ({"get_provider": "not callable"}, "the private package has no get_provider()"),
     ({"get_provider": _boom}, "the engine failed to start (RuntimeError)"),
-    ({"get_provider": object}, "the engine does not match ATP's engine interface"),
+    ({"get_provider": object}, "the engine does not match AiAlgoDesk's engine interface"),
     ({"get_provider": _WrongInterface}, f"the engine implements interface {c.INTERFACE_VERSION + 1}, this release supports {c.INTERFACE_VERSION}"),
 ])
 def test_each_refusal_is_unavailable_with_its_reason(monkeypatch, attrs, reason):

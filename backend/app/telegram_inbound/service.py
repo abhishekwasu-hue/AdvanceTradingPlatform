@@ -444,7 +444,7 @@ def help_text(lang: str) -> str:
 
 
 def _lang(text: str) -> str:
-    """ATP is English only: every reply is English, whatever script the message is written in."""
+    """AiAlgoDesk is English only: every reply is English, whatever script the message is written in."""
     return "en"
 
 
@@ -583,7 +583,7 @@ async def _status_text(session: AsyncSession, tenant: Tenant, user: User) -> str
 
 
 async def _manual_paper(session: AsyncSession, tenant: Tenant, user: User, text: str) -> str:
-    """Trade `paper/manual.py::handle`, ATP flow: validate against the live price, then raise an ENTRY proposal (source
+    """Trade `paper/manual.py::handle`, AiAlgoDesk flow: validate against the live price, then raise an ENTRY proposal (source
     "manual"); its Approve / Reject / Snooze buttons follow as a separate message. Nothing is placed here."""
     from app.ai.worker_bridge import NoLivePrice, price_lookup_for_user
     from app.core.enums import SignalDirection, SignalGrade
@@ -788,6 +788,9 @@ async def handle_update(session: AsyncSession, tenant: Tenant, cfg: TelegramConf
                 logger.warning("Telegram callback from non-whitelisted chat %s ignored (tenant %s)", chat_id, tenant.id)
             return {"handled": "ignored", "reason": "chat not whitelisted"}
         data = str(callback.get("data") or "")
+        from app.amw_vision import inbound as vision_inbound
+        if vision_inbound.is_vision_callback(data):     # VISION LIVE: the owner's plan / Vision buttons (owner chat only)
+            return await vision_inbound.on_callback(session, tenant, cfg, callback, chat_id, from_id, client=client, now=now)
         from app.srv2bot import inbox as srv2_inbox
         if srv2_inbox.is_bot_callback(data) and await srv2_inbox.forward(session, tenant.id, update):
             return {"handled": "srv2"}          # owner 26 Nov: the 15M SRv2 bot's own button - its Telegram service answers it
@@ -841,6 +844,10 @@ async def handle_update(session: AsyncSession, tenant: Tenant, cfg: TelegramConf
                 await session.commit()
             await reply(cfg, chat_id, "You are not an authorised user of this bot - ask the owner to add your Telegram user id under Settings > Advanced > Your own Telegram bot.", client, parse_mode=None)
             return {"handled": "refused", "reason": "sender not an approver"}
+        from app.amw_vision import inbound as vision_inbound
+        vision = await vision_inbound.on_message(session, tenant, cfg, message, chat_id, from_id, client=client, now=now)
+        if vision is not None:                          # VISION LIVE: /vision, a voice note, or the owner's correction
+            return vision
         from app.srv2bot import inbox as srv2_inbox
         if not text.startswith("/") and await srv2_inbox.forward_text(session, tenant.id, update, from_id):
             return {"handled": "srv2"}          # owner 26 Nov audit: the bot waits for this typed reply (✏️ / 📝 / ❌ other)

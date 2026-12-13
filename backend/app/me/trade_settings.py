@@ -1,7 +1,7 @@
 """M68 PR-0 (owner order M68, TS-2): Settings > Trade settings - ONE registry of every trading choice a user makes.
 
-The rule (M68, binding): ATP never pre-chooses, caps or silently changes a trading choice. Every field below starts
-"Not set" (None); no value is pre-filled by ATP. What stays fixed is only what the exchange or the broker enforces; those
+The rule (M68, binding): AiAlgoDesk never pre-chooses, caps or silently changes a trading choice. Every field below starts
+"Not set" (None); no value is pre-filled by AiAlgoDesk. What stays fixed is only what the exchange or the broker enforces; those
 are listed here too, as facts (`fact=True`): shown as information, never stored, never a control.
 
 The registry (`FIELDS`) declares each field once: its section (the seven TS-2 sections), key, plain-English label, an
@@ -10,7 +10,7 @@ rows it closes (docs/design/M68_TS1_AUDIT.md), the fix PR that moves the value o
 `wired` is False until that PR makes an order path, a bot, the paper account or a form read the field: until then nothing
 reads it (no behaviour change in PR-0), the user does not see it (no dead control), and only a platform admin
 (SUPER_ADMIN) sees and may save it, on the page's Advanced part. Bounds are only "a real number of the right sign" (and a
-% at most 100): the audit's ATP-imposed caps (TS1-034, 046, 050, 068) are not carried over.
+% at most 100): the audit's AiAlgoDesk-imposed caps (TS1-034, 046, 050, 068) are not carried over.
 
 Storage: the per-user prefs store (app/me/prefs.py), namespace `trade_settings`, as ``{"values": {key: value}}``. The
 saved marker (TS-6): a key present in `values` is a value the user saved himself; an absent key is "Not set". No table,
@@ -261,8 +261,8 @@ FIELDS: tuple[SettingField, ...] = (
     _f(X, "time_exit_at", "Close at a time", "time", "A position is closed at this time.", 3, 33,
        today="trading_defaults.exit_rules.time_exit_at"),
     _f(X, "square_off_time", "Square-off time", "time",
-       "Intraday positions are closed at this time. Not set: ATP closes nothing by itself.", 3, 26, 27,
-       today="was fixed 15:15 (MCX 23:15, CDS 16:45); D1: Not set = ATP closes nothing", wired=True),
+       "Intraday positions are closed at this time. Not set: AiAlgoDesk closes nothing by itself.", 3, 26, 27,
+       today="was fixed 15:15 (MCX 23:15, CDS 16:45); D1: Not set = AiAlgoDesk closes nothing", wired=True),
     _f(X, "incomplete_legs_action", "A multi-leg order fills only in part", "choice",
        "What happens to the filled legs when you do not answer in time.", 3, 30,
        choices=(("CLOSE_FILLED", "Close the filled legs"), ("KEEP", "Keep them")), today="smart_execution.on_no_answer", wired=True),
@@ -379,15 +379,15 @@ FIELDS: tuple[SettingField, ...] = (
        "ticket's Place into a request you approve.", 6, 60, 61,
        choices=(("AUTO", "Placed automatically"), ("APPROVAL", "Ask me first")), today="trading_defaults.entry_mode; bot entry_mode",
        wired=True),
-    # M75 W-8 (M75Q-2): a trigger plan's own choice wins; Not set here = the plan form asks (no ATP default).
+    # M75 W-8 (M75Q-2): a trigger plan's own choice wins; Not set here = the plan form asks (no AiAlgoDesk default).
     _f(A, "plan_trigger_action", "When a plan triggers", "choice",
        "Whether a trigger plan places its orders at once or asks you first. A plan can choose for itself.", 6, 60,
        choices=(("AUTO", "Place at once"), ("APPROVAL", "Ask me first")), wired=True),
-    # M75 W-10 (M75Q-1 / TM-23): his own opt-in; Not set = ATP's trigger engine. LIVE accounts only, flag `broker_gtt`.
+    # M75 W-10 (M75Q-1 / TM-23): his own opt-in; Not set = AiAlgoDesk's trigger engine. LIVE accounts only, flag `broker_gtt`.
     _f(A, "plan_broker_gtt", "Simple price plans", "choice",
-       "Whether a simple price plan waits at your broker as a GTT order (it then fires even while ATP is down) or in "
-       "ATP's trigger engine. Live accounts only; a plan that asks you first always stays with ATP.", 6, 60,
-       choices=(("BROKER", "Use my broker's GTT"), ("ATP", "ATP's trigger engine")), wired=True),
+       "Whether a simple price plan waits at your broker as a GTT order (it then fires even while AiAlgoDesk is down) or in "
+       "AiAlgoDesk's trigger engine. Live accounts only; a plan that asks you first always stays with AiAlgoDesk.", 6, 60,
+       choices=(("BROKER", "Use my broker's GTT"), ("ATP", "AiAlgoDesk's trigger engine")), wired=True),
     _f(A, "approval_entry_minutes", "An entry request waits", "whole", "Minutes an entry waiting for your answer stays open.", 6, 62,
        **_count("minutes"), today="operator setting (15 minutes)", wired=True),
     _f(A, "approval_exit_minutes", "An exit request waits", "whole", "Minutes an exit waiting for your answer stays open.", 6, 62,
@@ -460,7 +460,7 @@ def _legs_ok(v: Any) -> str | None:
             return "each leg needs right, side, strike_rule, offset and ratio"
         if leg["right"] not in ("CE", "PE") or leg["side"] not in ("BUY", "SELL") or leg["strike_rule"] not in ("ATM", "ITM", "OTM"):
             return "a leg has a value that is not allowed"
-        for k, low in (("offset", 0), ("ratio", 1)):     # TS1-047: no ATP ceiling - only a listed strike can be traded
+        for k, low in (("offset", 0), ("ratio", 1)):     # TS1-047: no AiAlgoDesk ceiling - only a listed strike can be traded
             n = leg[k]
             if isinstance(n, bool) or not isinstance(n, int) or n < low:
                 return f"a leg's {k} is not allowed"

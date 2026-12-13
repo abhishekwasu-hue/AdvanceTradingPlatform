@@ -340,7 +340,7 @@ async def owner(session: AsyncSession, now: datetime) -> Tuple[int, Any, Any]:
         raise BackfillConfigError(str(exc)) from None
     found = await intraday_history.owner_session(session, tenant_id, now)
     if found is None:
-        raise BackfillConfigError("no usable broker session of the owner's own today (log in to the broker in ATP; no other "
+        raise BackfillConfigError("no usable broker session of the owner's own today (log in to the broker in AiAlgoDesk; no other "
                                   "user's session is ever used)")
     return tenant_id, found[0], found[1]
 
@@ -495,7 +495,7 @@ async def run_pass(session_factory: Any, *, now: Optional[datetime] = None, name
                 except BrokerAuthenticationError:
                     report.status = "login_refused"
                     report.remaining = len(todo) - i
-                    report.notes.append("the broker refused the owner's login - log in to the broker in ATP again")
+                    report.notes.append("the broker refused the owner's login - log in to the broker in AiAlgoDesk again")
                     break
                 except Exception as exc:  # noqa: BLE001 - one window's broker error is recorded and retried later
                     report.requests += 1

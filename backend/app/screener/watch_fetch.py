@@ -11,7 +11,7 @@ Only while `lean()` is active (the check route sets it); every other caller of `
   bars natively, the 1-minute window is cut to what the finer timeframes need, and the coarser timeframe's older
   sessions come from 30-minute history (closed bars only); the sessions the 1-minute window holds are built from it
   exactly as before, so the newest bars are the same bars.
-- Daily context from ATP's own NSE daily store (`stored_daily`) instead of the broker, where the store has the symbol.
+- Daily context from AiAlgoDesk's own NSE daily store (`stored_daily`) instead of the broker, where the store has the symbol.
 
 Nothing here decides anything about a trade; it only chooses where closed bars come from.
 """

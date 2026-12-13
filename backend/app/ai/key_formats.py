@@ -6,7 +6,7 @@ the authority. The order of `PREFIXES` matters (first match wins):
 1. Things people paste that are not API keys are refused first: sign-in sessions, OAuth access / refresh tokens and
    cookies (a subscription such as Claude Pro cannot be used by another app), JWTs, and organisation admin keys.
 2. Master Order 2 part A: OpenRouter `sk-or-` and Groq `gsk_` are providers of their own (OpenAI-compatible APIs) -
-   matched BEFORE the plain `sk-` row, so they are never read as an OpenAI key. Keys of services ATP does not take
+   matched BEFORE the plain `sk-` row, so they are never read as an OpenAI key. Keys of services AiAlgoDesk does not take
    (xAI `xai-`) are refused with a plain "not supported" line.
 3. `sk-ant-` is Anthropic; `sk-proj-`, `sk-svcacct-` and any other `sk-` is OpenAI; `AIza` is Google Gemini.
 4. Mistral and Z.ai keys have no fixed prefix: they come out "unknown" and the panel's small picker asks which service
@@ -18,7 +18,7 @@ the authority. The order of `PREFIXES` matters (first match wins):
 
 `PROVIDER_FACTS` is the one table of what the Connect AI panel and the key guides say about each provider: the plain
 name, the "Free tier" and "Reads charts (vision)" tags, whether its free tier may train on what it is sent (R4 / SR-2:
-ATP's private-method features refuse such a key until the user confirms a paid plan) and the one-line data term.
+AiAlgoDesk's private-method features refuse such a key until the user confirms a paid plan) and the one-line data term.
 
 `backend/tests/fixtures/key_formats.json` holds the same table and the test cases; the frontend's
 `src/aiKeys/keyFormats.ts` reads a byte-identical copy (`src/aiKeys/__fixtures__/key_formats.json`), so the two sides
@@ -64,7 +64,7 @@ SESSION_MARKERS = ("session", "cookie", "oauth", "refresh_token", "access_token"
 # Master Order 2 part A: what each provider is, in the words the panel and the guides use. Sources and the day they were
 # checked are on each provider's request shape in app/ai/providers.py (OPENAI_COMPATIBLE) and in the key guides
 # (frontend/src/aiKeys/guides.ts `checked_on`).
-# - free_tier: a key works without paying (with low limits). vision: ATP sends chart images to it.
+# - free_tier: a key works without paying (with low limits). vision: AiAlgoDesk sends chart images to it.
 # - may_train: its free tier may use what it is sent to improve or train models (unknown counts as yes).
 PROVIDER_FACTS: Dict[str, Dict[str, Any]] = {
     "gemini": {"name": "Google Gemini", "free_tier": True, "vision": True, "may_train": True,
@@ -87,7 +87,7 @@ PROVIDER_FACTS: Dict[str, Dict[str, Any]] = {
                    "privacy": "Cloudflare says it does not keep what you send after answering and does not train models on it."},
 }
 PROVIDER_NAMES = {provider: str(facts["name"]) for provider, facts in PROVIDER_FACTS.items()}
-# Review R4 / SR-2: a provider whose free tier may use what is sent to train its models. ATP's private method prompts
+# Review R4 / SR-2: a provider whose free tier may use what is sent to train its models. AiAlgoDesk's private method prompts
 # (chart analysis) never go to such a key until the user confirms the key is on a paid plan.
 MAY_TRAIN_ON_FREE_TIER = {provider: bool(facts["may_train"]) for provider, facts in PROVIDER_FACTS.items()}
 # The providers the Connect AI panel takes (behind `ai_one_key`), in the order the picker and the guides show them:

@@ -23,7 +23,7 @@ describe("M68 PR-7: the starting capital is asked, never filled in", () => {
     expect(needsCapital(["Something else"])).toBe(false);
     expect(needsCapital(undefined)).toBe(false);
     expect(capitalOf("2,50,000")).toBe(250000);
-    expect(capitalOf("5000")).toBe(5000);                          // no ATP floor
+    expect(capitalOf("5000")).toBe(5000);                          // no AiAlgoDesk floor
     expect(capitalOf("0")).toBeNull();
     expect(capitalOf("")).toBeNull();
     expect(capitalOf("abc")).toBeNull();
@@ -54,7 +54,7 @@ describe("M68 PR-7: the starting capital is asked, never filled in", () => {
     await expect(saveCapital(50000, true, { setPaperCapital: locked, saveDefault: keep })).rejects.toBeInstanceOf(ApiError);
   });
 
-  it("Setup starts the capital empty unless his account has one (no ₹1,00,000 of ATP's)", () => {
+  it("Setup starts the capital empty unless his account has one (no ₹1,00,000 of AiAlgoDesk's)", () => {
     expect(RISK_DEFAULTS).toEqual({});
     expect(riskStart(null, null).capital).toBe("");
     expect(riskStart(null, 250000).capital).toBe("2,50,000");

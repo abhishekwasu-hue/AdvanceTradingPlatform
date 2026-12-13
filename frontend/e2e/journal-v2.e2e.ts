@@ -5,7 +5,7 @@ import { UPSTOX } from "./settingsMocks";
 
 /**
  * M62 JN-3 / JN-4 / JN-5 (`ui_v2` + `discipline_engine`), on made-up answers (src/journal/journal.fixture.ts): the
- * Journal page at 390 and 1440 - the list first, the entry editor sheet, the outside-ATP form, the Stats tab, the
+ * Journal page at 390 and 1440 - the list first, the entry editor sheet, the outside-AiAlgoDesk form, the Stats tab, the
  * weekly review and the CSV export, with no sideways scroll. `JOURNAL_SHOTS=<dir>` also saves each screen as a PNG
  * there (the before / after comparison; nothing is committed).
  */
@@ -65,14 +65,14 @@ for (const size of SIZES) {
   test.describe(`journal v2 ${size.width}`, () => {
     test.use({ viewport: size, isMobile: phone, hasTouch: phone, deviceScaleFactor: 1 });
 
-    test("list, editor, outside-ATP form, stats, weekly review and export", async ({ page }) => {
+    test("list, editor, outside-AiAlgoDesk form, stats, weekly review and export", async ({ page }) => {
       const asked = await openJournal(page);
       const list = page.locator("[data-block='journal-list']");
       await expect(list).toBeVisible();
       await expect(list.locator("[data-journal-row]")).toHaveCount(4);
       await expect(list.locator(phone ? "[data-journal-cards]" : "[data-journal-table]")).toBeVisible();
       await expect(list).toContainText("+₹1,23,457");
-      await expect(list).toContainText("Outside ATP");
+      await expect(list).toContainText("Outside AiAlgoDesk");
       await expect(page.locator("[data-page-subtitle]")).toHaveCount(0);           // no page-top help
       await noSidewaysScroll(page);
       await shot(page, `after-list-${size.width}`);

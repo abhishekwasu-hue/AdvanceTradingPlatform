@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { ApiError, api } from "../api/client";
 import { ThemeToggle } from "../components/AppearanceCard";
+import { COPYRIGHT_LINE } from "../site/company";
 import { LEGAL_SLUGS, LEGAL_TITLES, isLegalSlug, legalPath, type LegalDocument } from "./legal";
 import { Markdown } from "./markdown";
 
@@ -74,6 +75,7 @@ export default function LegalPage() {
             <div className="h-64 animate-pulse rounded-xl bg-panel2/70" />
           </div>
         )}
+        <p className="pt-space-2 text-center text-t12 text-fg-muted" data-copyright>{COPYRIGHT_LINE}</p>
       </main>
     </div>
   );

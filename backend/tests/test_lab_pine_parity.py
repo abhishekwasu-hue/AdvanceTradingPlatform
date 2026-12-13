@@ -1,5 +1,5 @@
 """Handover 11c-1: translation parity - the ScreenQL a Pine script translates to gives the same signal bars as a
-hand-written ScreenQL screen (and, where ATP has a second implementation, as that one) on synthetic fixtures.
+hand-written ScreenQL screen (and, where AiAlgoDesk has a second implementation, as that one) on synthetic fixtures.
 
 The fixtures are seeded random walks (no market data), long enough for every warm-up. Every case also checks that the
 signal is not trivially all-false or all-true, so a broken translation cannot pass by matching nothing."""
@@ -97,7 +97,7 @@ def test_ema_cross_matches_an_independent_pandas_cross():
 
 
 def test_supertrend_direction_matches_the_indicator_trend_column():
-    """Pine's dir < 0 (up) is ATP's supertrend trend == 1; the flip template is the bar where the trend turns."""
+    """Pine's dir < 0 (up) is AiAlgoDesk's supertrend trend == 1; the flip template is the bar where the trend turns."""
     from app.indicators.volatility import supertrend
     src = _head("[st, dir] = ta.supertrend(3, 10)\nalertcondition(dir < 0, 'up')\nalertcondition(dir > 0, 'down')\n")
     result = translate(src)

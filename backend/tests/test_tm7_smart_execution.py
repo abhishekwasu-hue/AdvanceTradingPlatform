@@ -7,7 +7,7 @@ TM-10, TM-11 of 23 Oct).
 - freeze slicing: whole lots strictly below the exchange's freeze quantity; the slices add up; unknown limit = one order;
   the exchange's own file overrides the maintained table;
 - TM-3: a marketable limit with the user's own band where market orders are not allowed;
-- TM-10: the broker's basket margin through the user's own session where the adapter has one, else ATP's estimate,
+- TM-10: the broker's basket margin through the user's own session where the adapter has one, else AiAlgoDesk's estimate,
   labelled so; the free balance after the order;
 - the physical-settlement warning: thresholds from the user's settings (no fixed number), stock F&O only, the delivery
   value in rupees, once a day per position as a notification;

@@ -9,12 +9,12 @@ caller's organisation every route below answers the platform's standard 503 with
 - `GET    /api/chart-analyze/items`               the caller's history (newest first)
 - `GET    /api/chart-analyze/items/{id}`          one item with its result
 - `GET    /api/chart-analyze/items/{id}/image`    the stored (cleaned) image, private, never cached by a proxy
-- `POST   /api/chart-analyze/items/{id}/analyze`  runs the analysis: AI only, or hybrid (M59 CR-4: ATP's own structure
+- `POST   /api/chart-analyze/items/{id}/analyze`  runs the analysis: AI only, or hybrid (M59 CR-4: AiAlgoDesk's own structure
                                                   reading of the stored candles for the pick, then the engine's AI part
                                                   when it has the hybrid entry point). M84: an optional JSON body
                                                   `{symbol, timeframe}` fills a value asked for, or changes one on a
                                                   finished analysis (a new analysis of the same picture)
-- `GET    /api/chart-analyze/items/{id}/reading.png` a hybrid item's annotated chart of ATP's reading (the download),
+- `GET    /api/chart-analyze/items/{id}/reading.png` a hybrid item's annotated chart of AiAlgoDesk's reading (the download),
                                                   drawn by code from the candles stored with the result
 - `GET    /api/chart-analyze/items/{id}/strikes`  the option strikes the caller's OWN deployment settings work out to
                                                   at the setup's trigger level (flagged "from your settings"; reads only;
@@ -183,7 +183,7 @@ async def add_item(file: Optional[UploadFile] = File(default=None), link: Option
             raise HTTPException(status_code=422, detail={"message": str(exc), "code": exc.code}) from None
     has_file = file is not None and bool(file.filename or file.size)
     has_link = bool((link or "").strip())
-    # AN-1 (owner 5 Nov): a symbol and timeframe picked by search, with no picture - ATP draws its own candle chart.
+    # AN-1 (owner 5 Nov): a symbol and timeframe picked by search, with no picture - AiAlgoDesk draws its own candle chart.
     atp_chart = not has_file and not has_link and bool((symbol or "").strip()) and bool((timeframe or "").strip())
     if not atp_chart and has_file == has_link:
         raise HTTPException(status_code=422, detail={"message": "Send one chart: an image file, a link, or a symbol and timeframe.",
@@ -226,7 +226,7 @@ async def add_item(file: Optional[UploadFile] = File(default=None), link: Option
 
 
 async def _atp_picture(session: AsyncSession, user: User, pick: dict[str, str | None]) -> bytes:
-    """AN-1: ATP's own candle chart of the picked symbol / timeframe (the stored candles, else the user's own broker
+    """AN-1: AiAlgoDesk's own candle chart of the picked symbol / timeframe (the stored candles, else the user's own broker
     candles - the Advanced analysis' own read), drawn plain: candles, price scale and the title only, no reading on it,
     so "AI only" reads the picture as it would read an upload. Unreadable -> 422 with the read's own sentence."""
     from app.chart_analyze import reading_png
@@ -238,7 +238,7 @@ async def _atp_picture(session: AsyncSession, user: User, pick: dict[str, str | 
     try:
         return await run_in_threadpool(reading_png.render, plain)
     except ValueError:
-        raise HTTPException(status_code=422, detail={"message": "ATP holds no candles of this symbol and timeframe yet.",
+        raise HTTPException(status_code=422, detail={"message": "AiAlgoDesk holds no candles of this symbol and timeframe yet.",
                                                      "code": "reading_unavailable"}) from None
 
 
@@ -292,7 +292,7 @@ async def analyze(item_id: int, body: ChangeBody | None = Body(default=None), us
 
 @router.get("/items/{item_id}/reading.png")
 async def reading_image(item_id: int, user: User = Depends(get_current_user), session: AsyncSession = Depends(get_session)) -> Response:
-    """The caller's own hybrid analysis: ATP's reading drawn by code on the candles stored with the result (the same
+    """The caller's own hybrid analysis: AiAlgoDesk's reading drawn by code on the candles stored with the result (the same
     picture as on the page). Reads only; the flag chart_analyze_hybrid as well."""
     await _gate(session, user)
     await _hybrid_gate(session, user)
@@ -303,12 +303,12 @@ async def reading_image(item_id: int, user: User = Depends(get_current_user), se
     try:
         png = await run_in_threadpool(reading_png.render, done["reading"])
     except ValueError:
-        raise HTTPException(status_code=410, detail={"message": "ATP's reading has no candles to draw.", "code": "image_gone"}) from None
+        raise HTTPException(status_code=410, detail={"message": "AiAlgoDesk's reading has no candles to draw.", "code": "image_gone"}) from None
     symbol = "".join(ch for ch in str(done["reading"].get("symbol") or "chart") if ch.isalnum())[:20] or "chart"
     tf = "".join(ch for ch in str(done["reading"].get("timeframe") or "") if ch.isalnum())[:4]
     return Response(content=png, media_type="image/png",
                     headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
-                             "Content-Disposition": f'inline; filename="atp-reading-{symbol}-{tf}-{row.id}.png"'})
+                             "Content-Disposition": f'inline; filename="aialgodesk-reading-{symbol}-{tf}-{row.id}.png"'})
 
 
 @router.get("/items/{item_id}/strikes")

@@ -63,8 +63,8 @@ def _fresh_limits():
 
 # ------------------------------------------------------------------------------------------------------------ content
 def test_the_library_holds_t1_to_t8_in_the_orders_groups():
-    assert [i.id for i in LIB.ideas] == ["T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8"]
-    assert [g.name for g in LIB.groups] == ["Trend", "Range", "Reversal at areas", "Patterns", "Options sellers"]
+    assert [i.id for i in LIB.ideas] == ["T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9"]
+    assert [g.name for g in LIB.groups] == ["Trend", "Range", "Reversal at areas", "Patterns", "Options sellers", "Investing (daily)"]
     groups = {i.id: i.group for i in LIB.ideas}
     assert groups["T1"] == "trend" and groups["T2"] == "range" and groups["T7"] == "patterns" and groups["T8"] == "options"
     assert {groups["T3"], groups["T4"]} == {"reversal"}
@@ -238,7 +238,7 @@ def test_a_scan_is_available_once_every_flag_it_needs_is_on():
     assert not any(s["available"] for s in by_id["T1"]["scans"])      # market zones: still off
     one = client.get("/api/ideas/T5", headers=org["headers"])
     assert one.status_code == 200 and one.json()["scans"][0]["params"] == {"retest_of": "swing", "retest_max_bars": 10}
-    assert client.get("/api/ideas/T9", headers=org["headers"]).status_code == 404
+    assert client.get("/api/ideas/T0", headers=org["headers"]).status_code == 404
 
 
 def test_try_as_a_scan_opens_in_the_screener_builder():
@@ -277,7 +277,7 @@ def test_every_idea_is_either_mapped_honestly_or_says_why_not():
     # slice 3 (the second review, families A-G on main): T2 -> A2 and T5 -> A5 only (IDEA-10, IDEA-13)
     assert {i.id: i.adopt.template for i in LIB.ideas if i.adopt} == {"T2": "A2", "T5": "A5"}
     assert c.adopt_templates(LIB) == ["A2", "A5"]
-    assert set(c.ADOPT_REVIEW) == {"T1", "T3", "T4", "T6", "T7", "T8"}
+    assert set(c.ADOPT_REVIEW) == {"T1", "T3", "T4", "T6", "T7", "T8", "T9"}
 
 
 def test_a_mapping_is_checked_against_the_real_template_library():

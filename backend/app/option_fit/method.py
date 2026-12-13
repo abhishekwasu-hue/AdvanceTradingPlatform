@@ -298,6 +298,11 @@ METHOD: tuple[Structure, ...] = (
 )
 BY_NAME = {s.name: s for s in METHOD}
 
+# Owner rule (vision prompt v1.9): only hedged, net-credit option-selling structures - every sold option has a bought option
+# of the same type further out of the money, and the position receives a net credit. The default allowed set when the owner
+# lists none for a DTE bucket; IV changes the strike distance and the credit, never the structure.
+HEDGED_CREDIT = ("Bull Put Spread", "Bear Call Spread", "Iron Condor", "Iron Butterfly")
+
 # Other names the vision answer (or a person) may use for the same structure; compared lower-case, letters and digits.
 ALIASES = {
     "sellput": "Short Put", "nakedput": "Short Put", "shortputs": "Short Put", "putcreditspread": "Bull Put Spread",

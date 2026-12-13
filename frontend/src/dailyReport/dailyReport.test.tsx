@@ -32,6 +32,19 @@ describe("daily market report", () => {
     expect(html).toContain("No close stored for this day.");
   });
 
+  it("INV-A item 4: each sector's change in its up share against the previous report, and the most improved one", () => {
+    const report = { ...REPORT, most_improved_sector: "Financial Services", previous_trade_date: "2026-12-10",
+      sectors: [{ ...REPORT.sectors[0], adv_pct: 100, prev_adv_pct: 50, adv_pct_change: 50 }, { ...REPORT.sectors[1], adv_pct_change: null }] };
+    const html = renderToStaticMarkup(<ReportBody report={report} onOpen={() => undefined} />);
+    expect(html.match(/data-sector-change/g)?.length).toBe(1);
+    expect(html).toContain("+50.0 pts");
+    expect(html).toContain("data-most-improved");
+    expect(html).toContain("Most improved since 2026-12-10");
+    const old = renderToStaticMarkup(<ReportBody report={REPORT} onOpen={() => undefined} />);     // a report stored before the change
+    expect(old).not.toContain("data-sector-change");
+    expect(old).not.toContain("data-most-improved");
+  });
+
   it("sorts the stock table, a missing value last", () => {
     expect(sortRows(REPORT.stocks, "change_pct", true).map((r) => r.symbol)).toEqual(["TESTAAA", "TESTCCC", "TESTBBB", "TESTDDD"]);
     expect(sortRows(REPORT.stocks, "change_pct", false).map((r) => r.symbol)).toEqual(["TESTBBB", "TESTCCC", "TESTAAA", "TESTDDD"]);

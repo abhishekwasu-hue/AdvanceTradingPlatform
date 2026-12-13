@@ -12,7 +12,7 @@ import type { GoalMetric, GoalProgress, JournalPlan, PlanBody, PlanTrigger } fro
 
 /**
  * P2-8 J5: his own if-then plans ("If I feel unease after entry, then I check the stop and wait 5 minutes") and process
- * goals ("plan followed on 90% of trades this month"). His words only: ATP never writes a plan for him and never blocks
+ * goals ("plan followed on 90% of trades this month"). His words only: AiAlgoDesk never writes a plan for him and never blocks
  * anything because of one. A plan can come back after a stop hit or a loss (his choice); goals show progress as a count,
  * and as a share once he has enough trades.
  */

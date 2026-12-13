@@ -1,8 +1,8 @@
-"""ATP review 11: the Copilot's banned-word check, applied on the server to what a model wrote before anyone reads it.
+"""AiAlgoDesk review 11: the Copilot's banned-word check, applied on the server to what a model wrote before anyone reads it.
 
 The same list the frontend lints its own UI strings with (`frontend/src/copilot/compliance.test.ts`, BANNED) - words
 that make an explanation sound like advice or a promise: recommend, best, "for you", match %, guarantee, assured,
-risk-free, sure-shot, profit claims. ATP is English only: the list is English, and text in another script never reaches
+risk-free, sure-shot, profit claims. AiAlgoDesk is English only: the list is English, and text in another script never reaches
 the trader (`output_filter` withholds it). A model's disclaimer is not a claim: a word negated in its own clause ("not a
 recommendation", "no guarantee", "no strategy is risk-free", "guarantees nothing") passes - but never through "no doubt" / "without question" / "isn't it", which strengthen a claim. "Best bid / ask /
 practice / effort" and "at best" are ordinary phrases.

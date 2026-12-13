@@ -11,12 +11,15 @@ import { handles } from "./tools";
 
 /** The slice of CanvasRenderingContext2D the painter uses (structural, so tests can record calls). */
 export type PaintContext = Pick<CanvasRenderingContext2D,
-  "save" | "restore" | "beginPath" | "moveTo" | "lineTo" | "arcTo" | "closePath" | "stroke" | "fill" | "fillRect" | "strokeRect" | "fillText" | "setLineDash"
+  "save" | "restore" | "beginPath" | "moveTo" | "lineTo" | "arcTo" | "arc" | "closePath" | "stroke" | "fill" | "fillRect" | "strokeRect" | "fillText" | "setLineDash"
 > & { strokeStyle: unknown; fillStyle: unknown; lineWidth: number; font: string; textAlign: CanvasTextAlign; textBaseline: CanvasTextBaseline };
 
 const labelFont = (px: number = LABEL_FONT_PX, bold = false) => canvasFont(px, bold);
 /** The canvas dash pattern of each `style.line`. */
 export const DASH: Record<string, number[]> = { solid: [], dashed: [6, 4], dotted: [2, 3] };
+
+/** CH-EW: the ring around a circled wave label: wide enough for the text, at least the font size. */
+export const ringRadius = (text: string, size = LABEL_FONT_PX) => Math.max(size * 0.85, text.length * size * 0.38);
 
 export function paint(ctx: PaintContext, list: readonly Shape[]): void {
   ctx.save();
@@ -66,6 +69,14 @@ export function paint(ctx: PaintContext, list: readonly Shape[]): void {
         ctx.textAlign = s.align;
         ctx.textBaseline = s.baseline;
         ctx.fillText(s.text, s.x, s.y);
+        if (s.ring) {                                          // CH-EW: a circled wave degree (the label is centred)
+          ctx.beginPath();
+          ctx.setLineDash([]);
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = s.color;
+          ctx.arc(s.x, s.y, ringRadius(s.text, s.size), 0, Math.PI * 2);
+          ctx.stroke();
+        }
       }
     }
   } finally {

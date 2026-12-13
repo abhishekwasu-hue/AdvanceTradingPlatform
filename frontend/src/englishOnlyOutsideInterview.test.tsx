@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import AppearanceCard from "./components/AppearanceCard";
 
 /**
- * ATP is English only; the Copilot strategy interview is the one trilingual screen (the owner's ruling, Oct 2026). The
+ * AiAlgoDesk is English only; the Copilot strategy interview is the one trilingual screen (the owner's ruling, Oct 2026). The
  * repo-wide Devanagari check (scripts/check_english_only.py) cannot see a Latin-script language name, a "Read in
  * Marathi" link, a language toggle or a browser-language hand-off, so this test reads every UI source file outside the
  * interview for them. A file that legitimately belongs to the interview goes in INTERVIEW_FILES.

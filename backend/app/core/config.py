@@ -276,7 +276,7 @@ STREAMING_QUOTES_ENABLED = os.environ.get("STREAMING_QUOTES_ENABLED", "false").l
 # Part B2: streamed ticks -> 1-minute bars in the market data lake (md_candles, source stream:<broker>). Needs the stream.
 LAKE_TICK_WRITER_ENABLED = os.environ.get("LAKE_TICK_WRITER_ENABLED", "false").lower() in ("1", "true", "yes")
 # M71 PL-1b / PL-4 (app/market_data/universe_feed.py): the worker's market-data feed for the active universe (indices,
-# F&O stocks, every watchlist symbol) -> closed 1-minute bars (and 5m / 15m / 60m) in ATP's own store. Off by default.
+# F&O stocks, every watchlist symbol) -> closed 1-minute bars (and 5m / 15m / 60m) in AiAlgoDesk's own store. Off by default.
 MARKET_FEED_ENABLED = os.environ.get("MARKET_FEED_ENABLED", "false").lower() in ("1", "true", "yes")
 # Whose broker data feeds it: "owner" = HB2's owner session (HISTORY_OWNER_TENANT_ID + _NAME, HISTORY_OWNER_USER_ID);
 # "off" = no feed. The bars are stored as that user's own (holder source), visible to that user only (M71Q-2).
@@ -376,7 +376,7 @@ HISTORY_BACKFILL_RETRY_MINUTES = max(5, int(os.environ.get("HISTORY_BACKFILL_RET
 # backfilled indices (LAKE_BACKFILL_INDICES) into the history owner's PRIVATE store (app/market_lake/provisional_daily.py),
 # read until NSE's index file for the day lands. Operational time only (never reading logic). "off": not written.
 DAILY_PROVISIONAL_AT_IST = _ist_clock("DAILY_PROVISIONAL_AT_IST", "15:45")
-# Pre-open charts (owner 4 Nov, app/workers/preopen_charts.py, flag preopen_charts): when ATP's job sends the Daily / 1H /
+# Pre-open charts (owner 4 Nov, app/workers/preopen_charts.py, flag preopen_charts): when AiAlgoDesk's job sends the Daily / 1H /
 # 15M pre-open charts (the Trade pre-open ran at 09:00 IST) and for how long a late worker may still send them that day.
 # Operational time only (never reading logic). "off": not sent.
 PREOPEN_CHARTS_AT_IST = _ist_clock("PREOPEN_CHARTS_AT_IST", "09:00")
@@ -469,7 +469,7 @@ DAILY_EXIT_READ_RESERVE_SHARE = min(0.5, max(0.0, float(os.environ.get("DAILY_EX
 EXIT_REJECT_RETRIES = max(0, min(5, int(os.environ.get("EXIT_REJECT_RETRIES") or "0")))
 EXIT_REJECT_RETRY_SPACING_SECONDS = max(0.0, min(5.0, float(os.environ.get("EXIT_REJECT_RETRY_SPACING_SECONDS") or "1.0")))
 # BT1 (beta spec §2/§4): bring-your-own-broker data tier, read only with the `byob_data_tier` flag on (off by default).
-# The ATP budget of symbols one user's broker session carries (positions > open charts > watchlist > screener universe);
+# The AiAlgoDesk budget of symbols one user's broker session carries (positions > open charts > watchlist > screener universe);
 # the broker's own per-connection cap (app/market_data/broker_data_terms.json) applies on top when it is recorded.
 # 50 is the per-session figure of the beta capacity model (§4), not a broker limit.
 BYOB_SESSION_SYMBOL_CAP = max(1, int(os.environ.get("BYOB_SESSION_SYMBOL_CAP", "50")))
@@ -729,7 +729,7 @@ UNIVERSE_SYNC_HOUR_IST = int(os.environ.get("UNIVERSE_SYNC_HOUR_IST", "18") or 1
 UNIVERSE_MIN_ROWS_RATIO = float(os.environ.get("UNIVERSE_MIN_ROWS_RATIO", "0.9") or 0.9)
 # U1-b: an index file that would change more than this share of the members held in one day is refused for review.
 UNIVERSE_MAX_CHURN_RATIO = float(os.environ.get("UNIVERSE_MAX_CHURN_RATIO", "0.2") or 0.2)
-UNIVERSE_USER_AGENT = os.environ.get("UNIVERSE_USER_AGENT", "Mozilla/5.0 (compatible; ATP-reference-sync/1.0)")
+UNIVERSE_USER_AGENT = os.environ.get("UNIVERSE_USER_AGENT", "Mozilla/5.0 (compatible; AiAlgoDesk-reference-sync/1.0)")
 _UNIVERSE_FILE_URLS_DEFAULT = {
     "equity_list": "https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv",
     "sme_equity_list": "https://nsearchives.nseindia.com/emerge/corporates/content/SME_EQUITY_L.csv",
@@ -776,7 +776,7 @@ GOOGLE_OAUTH_CLIENT_SECRET = os.environ.get("GOOGLE_OAUTH_CLIENT_SECRET", "").st
 FACEBOOK_APP_ID = os.environ.get("FACEBOOK_APP_ID", "").strip()
 FACEBOOK_APP_SECRET = os.environ.get("FACEBOOK_APP_SECRET", "").strip()
 FACEBOOK_GRAPH_VERSION = os.environ.get("FACEBOOK_GRAPH_VERSION", "v21.0").strip() or "v21.0"
-# M74: "Continue with your broker" sign-in through ATP's OWN platform app at each broker (docs/design/M74_BROKER_SIGNIN.md).
+# M74: "Continue with your broker" sign-in through AiAlgoDesk's OWN platform app at each broker (docs/design/M74_BROKER_SIGNIN.md).
 # Per broker (upstox, zerodha, fyers): the platform app's key and secret, and APPROVED=1 once the broker has approved the
 # app for other clients - only the owner knows that. All three set = the broker is offered on the sign-in page; any one
 # empty = it is not shown at all. The redirect URL registered on the app is PUBLIC_BASE_URL + /api/auth/broker/<id>/callback.
@@ -791,7 +791,7 @@ BROKER_SIGNIN_APPS = {
 }
 # PW5: the Zerodha Kite Publisher api_key for "Trade in your broker app" basket links (docs/BROKER_DATA_TERMS.md). A
 # public per-app identifier that sits in the page's HTML form, not a secret - but never committed with a value. Empty =
-# no Zerodha link. Only read when the `broker_app_links` flag is on (off by default). ATP places no order with it.
+# no Zerodha link. Only read when the `broker_app_links` flag is on (off by default). AiAlgoDesk places no order with it.
 KITE_PUBLISHER_API_KEY = os.environ.get("KITE_PUBLISHER_API_KEY", "").strip()
 
 def _json_object(name: str) -> dict:
@@ -1033,7 +1033,7 @@ VIX_GATE_MAX_AGE_MINUTES = _bounded_int("VIX_GATE_MAX_AGE_MINUTES", 45, 1, 24 * 
 VIX_GATE_CHECK_AT = os.environ.get("VIX_GATE_CHECK_AT", "09:20").strip() or "09:20"
 VIX_GATE_GRACE_MINUTES = _bounded_int("VIX_GATE_GRACE_MINUTES", 10, 0, 240)
 VIX_GATE_CAPTURE_MINUTES = _bounded_int("VIX_GATE_CAPTURE_MINUTES", 15, 1, 240)
-# M68 PR-3 (TS1-033): a ticket's time stop must only be later than now (IST); the old 5-minute lead was ATP's own.
+# M68 PR-3 (TS1-033): a ticket's time stop must only be later than now (IST); the old 5-minute lead was AiAlgoDesk's own.
 VIX_GATE_UNDERLYINGS = tuple(s.strip().upper() for s in os.environ.get("VIX_GATE_UNDERLYINGS", "NIFTY,BANKNIFTY,SENSEX").split(",") if s.strip())
 
 # AUD-G1.1 (owner audit 28 Oct; DPDP): a user's own "Delete my account" takes effect after this many days; until then
@@ -1098,19 +1098,19 @@ EXIT_CLAIM_INFLIGHT_SECONDS = _bounded_int("EXIT_CLAIM_INFLIGHT_SECONDS", 120, 1
 EXIT_ADOPT_CLOCK_SKEW_SECONDS = _bounded_int("EXIT_ADOPT_CLOCK_SKEW_SECONDS", 5, 0, 120)
 EXIT_WAIT_ALERT_CHECKS = _bounded_int("EXIT_WAIT_ALERT_CHECKS", 5, 1, 1000)
 EXIT_ALERT_COOLDOWN_SECONDS = _bounded_int("EXIT_ALERT_COOLDOWN_SECONDS", 1800, 60, 86400)
-# Owner 1 Dec: a LIVE position closed by hand in the broker app must not stay open in ATP. While a tenant holds an open LIVE
+# Owner 1 Dec: a LIVE position closed by hand in the broker app must not stay open in AiAlgoDesk. While a tenant holds an open LIVE
 # position, reconciliation runs at most this often (seconds) even when nothing is uncertain (operational setting).
 RECONCILE_LIVE_EVERY_SECONDS = _bounded_int("RECONCILE_LIVE_EVERY_SECONDS", 180, 60, 3600)
 # - STOP_GUARD_ALERT_COOLDOWN_SECONDS: the stop guard's failure alerts repeat at most once per this many seconds.
 # - STOP_GUARD_MAX_EXIT_ATTEMPTS: immediate exits the stop guard sends for one position before it stops and alerts.
 STOP_GUARD_ALERT_COOLDOWN_SECONDS = _bounded_int("STOP_GUARD_ALERT_COOLDOWN_SECONDS", 1800, 60, 86400)
 STOP_GUARD_MAX_EXIT_ATTEMPTS = _bounded_int("STOP_GUARD_MAX_EXIT_ATTEMPTS", 3, 1, 20)
-# - BROKER_DAILY_CAP_SHARE: of a broker's per-day call cap (rate_budget.DAILY_CAPS), ATP spends at most this share.
+# - BROKER_DAILY_CAP_SHARE: of a broker's per-day call cap (rate_budget.DAILY_CAPS), AiAlgoDesk spends at most this share.
 # - BROKER_DAILY_ORDER_EXIT_RESERVE_SHARE: of the per-day order cap, this share is kept for exits (entries stop before it).
 BROKER_DAILY_CAP_SHARE = _bounded_float("BROKER_DAILY_CAP_SHARE", 0.9, 0.1, 1.0)
 BROKER_DAILY_ORDER_EXIT_RESERVE_SHARE = _bounded_float("BROKER_DAILY_ORDER_EXIT_RESERVE_SHARE", 0.1, 0.0, 0.5)
 # M71 PL-2 (operational settings, not trading values; app/brokers/broker_limits.py):
-# - BROKER_BUDGET_SAFETY_MARGIN: ATP stays this share below every published broker limit (all windows).
+# - BROKER_BUDGET_SAFETY_MARGIN: AiAlgoDesk stays this share below every published broker limit (all windows).
 # - BROKER_ORDER_EXIT_RESERVE_SHARE: of every order-pool window, this share is kept for exits, stops, changes and cancels.
 # - BROKER_DATA_PRIORITY_RESERVE_SHARE: of every data-pool window, this share is kept for an exit's own reads.
 # - BROKER_DATA_MAX_WAIT_SECONDS: a data call waits at most this long for a slot, then gets a plain "busy" error.

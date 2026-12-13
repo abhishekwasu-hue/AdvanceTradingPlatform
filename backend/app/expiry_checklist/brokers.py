@@ -1,7 +1,7 @@
 """AUD-T2: each broker's own rule for stock F&O held into expiry, in one place (data, not scattered through the code).
 
 Each note is a short plain summary of the broker's own help page, and the link goes to that page - the broker's text is the
-source, ATP never states the rule on its own. Index F&O is cash-settled at every broker, so these notes are shown only for
+source, AiAlgoDesk never states the rule on its own. Index F&O is cash-settled at every broker, so these notes are shown only for
 stock F&O. Keys are the platform's broker names (BrokerCredentialRecord.broker_name).
 Sources (checked 29 Oct 2026): each URL below.
 """
@@ -37,7 +37,7 @@ BROKER_HELP: Dict[str, BrokerHelp] = {
 
 
 def notes_for(brokers: Optional[List[str]]) -> List[Dict[str, str]]:
-    """The notes of the user's own brokers that ATP knows; when he has none of them, every known broker's (sorted)."""
+    """The notes of the user's own brokers that AiAlgoDesk knows; when he has none of them, every known broker's (sorted)."""
     mine = [b.lower() for b in (brokers or []) if b and b.lower() in BROKER_HELP]
     keys = sorted(set(mine)) or sorted(BROKER_HELP)
     return [{"broker": k, "name": BROKER_HELP[k].name, "note": BROKER_HELP[k].note, "url": BROKER_HELP[k].url} for k in keys]

@@ -1,36 +1,36 @@
 """M75 W-10 (owner order M75 CW-6; DECISIONS 23 Oct TM-23 and 1 Nov M75Q-1 default confirmed): the broker GTT path of
 trigger plans - flag `broker_gtt` (OFF), LIVE only, tested on a fake broker.
 
-TM-23 stays the rule: ATP's own trigger engine by default (the kill switch, the risk checks, the PAPER lock and "ask me
+TM-23 stays the rule: AiAlgoDesk's own trigger engine by default (the kill switch, the risk checks, the PAPER lock and "ask me
 first" all run at fire time). A plan waits at the broker as a GTT ("good till triggered") only when ALL of these hold
 (`route_reasons` names each one that does not, in plain words):
 
 * the flag `broker_gtt` is on for his organisation;
-* his own Trade settings > Automation > "Simple price plans" is "Use my broker's GTT" (Not set = ATP's engine);
+* his own Trade settings > Automation > "Simple price plans" is "Use my broker's GTT" (Not set = AiAlgoDesk's engine);
 * the plan is a SIMPLE price plan: a touch of his level, no time window (a broker GTT has neither a candle close nor a
   window), "place at once" - a plan that asks him first never goes to a GTT, and neither does any plan while his
   organisation's approval-only mode (or his own "Ask me first" for new entries) is on;
 * the broker can watch what the plan watches: a GTT triggers on the ORDERED contract's own price, so the plan must watch
-  that contract (M75Q-8; a plan on the underlying stays with ATP's engine);
+  that contract (M75Q-8; a plan on the underlying stays with AiAlgoDesk's engine);
 * a filled GTT can be recorded as his position with the plan's exits (`FILL_RECORDING`, M75Q-9): that needs the LIVE
   manual path (TT-1), which is not built - until then no GTT is created, so a broker fill can never be a position
-  without ATP's exits;
+  without AiAlgoDesk's exits;
 * his own broker session offers GTT (`BrokerInterface.supports_gtt`).
 
 Creating a GTT is a new LIVE entry, so it meets the order chokepoints first: the Phase 0 PAPER-only lock refuses it
 (`phase0_lock.is_on`, and again in `RateLimitedBroker.place_gtt`) and any engaged kill switch refuses it. PAPER plans
-never come here (PAPER = ATP's engine with the same plan states). Each GTT carries the plan order's own key
+never come here (PAPER = AiAlgoDesk's engine with the same plan states). Each GTT carries the plan order's own key
 `plan-<id>-<n>`; its id is kept on the plan's results (no new column).
 
 Kill switch: ANY kill switch that engages cancels the GTTs in its scope FIRST (`cancel_all`, called by
 `kill_switch.checks.engage` before the switch is stored) - a cancel always passes every chokepoint. Pausing, editing,
-cancelling or expiring a plan cancels its GTTs too; the plan then waits in ATP's engine again (or ends). The change goes
+cancelling or expiring a plan cancels its GTTs too; the plan then waits in AiAlgoDesk's engine again (or ends). The change goes
 ahead only once no GTT waits at his broker: a cancel the broker did not confirm leaves the plan as it is, and a GTT the
-broker had already triggered is recorded as sent and settled (`took_over`: the plan moves to TRIGGERED; ATP never places
+broker had already triggered is recorded as sent and settled (`took_over`: the plan moves to TRIGGERED; AiAlgoDesk never places
 that order again and places only the orders the broker did not send, through the ticket with every check again).
 Reconciliation (`sync`, worker): a GTT the broker TRIGGERED moves the plan ARMED -> TRIGGERED once (the same
-conditional move as ATP's engine) and records the broker's order (by the GTT's order id, from the broker's own book);
-a GTT the broker cancelled, rejected or expired returns the plan to ATP's engine, saying so. Exits are never blocked:
+conditional move as AiAlgoDesk's engine) and records the broker's order (by the GTT's order id, from the broker's own book);
+a GTT the broker cancelled, rejected or expired returns the plan to AiAlgoDesk's engine, saying so. Exits are never blocked:
 nothing here touches an exit. The AI never reaches this module (ADR-0006).
 """
 from __future__ import annotations
@@ -66,7 +66,7 @@ def _results(row: TriggerPlanRecord) -> dict[str, dict[str, Any]]:
 
 
 def gtts(row: TriggerPlanRecord) -> dict[int, dict[str, Any]]:
-    """The plan's GTTs by order number (id, status, broker) - empty when the plan waits in ATP's engine."""
+    """The plan's GTTs by order number (id, status, broker) - empty when the plan waits in AiAlgoDesk's engine."""
     return {int(n): r["gtt"] for n, r in _results(row).items() if isinstance(r, dict) and r.get("gtt")}
 
 
@@ -75,7 +75,7 @@ def active(row: TriggerPlanRecord) -> dict[int, dict[str, Any]]:
 
 
 def fired(row: TriggerPlanRecord) -> dict[int, dict[str, Any]]:
-    """The plan's GTTs the broker already TRIGGERED (their order was sent at the broker: ATP never places them again)."""
+    """The plan's GTTs the broker already TRIGGERED (their order was sent at the broker: AiAlgoDesk never places them again)."""
     return {n: g for n, g in gtts(row).items() if g.get("status") == TRIGGERED}
 
 
@@ -105,25 +105,25 @@ async def enabled(session: AsyncSession, tenant_id: int) -> bool:
 
 
 async def his_choice(session: AsyncSession, user: User) -> str | None:
-    """His Trade settings > Automation > "Simple price plans" (None = Not set = ATP's engine)."""
+    """His Trade settings > Automation > "Simple price plans" (None = Not set = AiAlgoDesk's engine)."""
     from app.execution import automation
     return (await automation.load(session, user)).plan_broker_gtt
 
 
 async def route_reasons(session: AsyncSession, user: User, row: TriggerPlanRecord) -> list[str]:
-    """Why this plan waits in ATP's engine and not at his broker (empty = it may go to his broker's GTT)."""
+    """Why this plan waits in AiAlgoDesk's engine and not at his broker (empty = it may go to his broker's GTT)."""
     from app.execution import approval, trigger_plans
     from app.trading.trigger_rules import TOUCH
     reasons: list[str] = []
     if not await enabled(session, row.tenant_id):
         reasons.append("Broker GTT is not switched on for your account.")
     if await his_choice(session, user) != BROKER:
-        reasons.append("Your Trade settings keep simple price plans in ATP's trigger engine.")
+        reasons.append("Your Trade settings keep simple price plans in AiAlgoDesk's trigger engine.")
     c = trigger_plans.condition_of(row)
     if c.kind != trigger_plans.PRICE or c.mode != TOUCH or c.window_start or c.window_end:
         reasons.append("Only a touch of a price level with no time window can wait at the broker.")
     if row.approval != trigger_plans.AUTO or await approval.required(session, row.tenant_id, None, row.user_id):
-        reasons.append("A plan that asks you first always stays with ATP.")
+        reasons.append("A plan that asks you first always stays with AiAlgoDesk.")
     if row.watch_exchange not in FNO_EXCHANGES:
         reasons.append(f"Your broker's GTT watches the ordered contract's own price; this plan watches {row.watch_symbol}.")
     if not FILL_RECORDING:
@@ -166,13 +166,13 @@ def _request(row: TriggerPlanRecord, o: Any, n: int, contract: Any, last_price: 
 
 async def arm(session: AsyncSession, row: TriggerPlanRecord, user: User, adapter: Any, last_price: float, now: datetime) -> bool:
     """Creates the plan's GTT(s) at his broker (once: an order that already has a GTT is skipped). True when every order
-    of the plan now waits at the broker; False leaves the plan in ATP's engine (the reason is on the plan)."""
+    of the plan now waits at the broker; False leaves the plan in AiAlgoDesk's engine (the reason is on the plan)."""
     from app.execution import trigger_plans
     from app.kill_switch.checks import active_kill_switch_reasons
     from app.paper import fno_ticket
     from app.platform import phase0_lock
     if await phase0_lock.is_on(session, row.tenant_id):
-        row.note = "Live orders are switched off for your account, so the plan waits in ATP's trigger engine."
+        row.note = "Live orders are switched off for your account, so the plan waits in AiAlgoDesk's trigger engine."
         return False
     stopped = await active_kill_switch_reasons(session, row.tenant_id, trigger_plans.STRATEGY_ID)
     if stopped:
@@ -183,20 +183,20 @@ async def arm(session: AsyncSession, row: TriggerPlanRecord, user: User, adapter
         if n in current and current[n].get("status") in (ACTIVE, TRIGGERED):
             continue
         if n in current and current[n].get("status") == REJECTED:
-            return False                                        # his broker refused it once: ATP's engine watches
+            return False                                        # his broker refused it once: AiAlgoDesk's engine watches
         try:
             contract = await fno_ticket.find_contract(session, row.underlying, datetime.fromisoformat(o.expiry).date(), o.strike, o.right)
             status = await adapter.place_gtt(_request(row, o, n, contract, last_price))
-        except Exception as exc:  # noqa: BLE001 - not created: ATP's engine keeps watching
+        except Exception as exc:  # noqa: BLE001 - not created: AiAlgoDesk's engine keeps watching
             _store(row, n, {"id": None, "status": REJECTED, "broker": getattr(adapter, "name", ""), "message": str(exc)[:200]}, now)
-            row.note = "Your broker did not take the GTT, so the plan waits in ATP's trigger engine."
+            row.note = "Your broker did not take the GTT, so the plan waits in AiAlgoDesk's trigger engine."
             return False
         state = (status.status or "").upper()
         _store(row, n, {"id": status.gtt_id or None, "status": ACTIVE if state == ACTIVE and status.gtt_id else REJECTED,
                         "broker": getattr(adapter, "name", ""), "message": (status.message or "")[:200] or None}, now)
         if state != ACTIVE or not status.gtt_id:
-            row.note = "Your broker did not take the GTT, so the plan waits in ATP's trigger engine."
-            await cancel(session, row, adapter, now, note=None)       # never half at the broker, half in ATP
+            row.note = "Your broker did not take the GTT, so the plan waits in AiAlgoDesk's trigger engine."
+            await cancel(session, row, adapter, now, note=None)       # never half at the broker, half in AiAlgoDesk
             return False
     row.note = "Waiting at your broker as a GTT."
     return True
@@ -224,7 +224,7 @@ async def cancel(session: AsyncSession, row: TriggerPlanRecord, adapter: Any, no
 
 async def sync(session: AsyncSession, row: TriggerPlanRecord, adapter: Any, now: datetime) -> str:
     """Reads the plan's GTTs at the broker. "TRIGGERED": the broker sent an order (the plan moved ARMED -> TRIGGERED once
-    and the broker's order is recorded); "ENDED": the broker ended a GTT (the plan waits in ATP's engine again);
+    and the broker's order is recorded); "ENDED": the broker ended a GTT (the plan waits in AiAlgoDesk's engine again);
     "WAITING": still at the broker; "UNKNOWN": no answer this pass."""
     from app.execution import trigger_plans
     seen: dict[int, Any] = {}
@@ -249,14 +249,14 @@ async def sync(session: AsyncSession, row: TriggerPlanRecord, adapter: Any, now:
         for n, s in ended.items():
             _store(row, n, None, now)
         await cancel(session, row, adapter, now)                  # the rest too: the plan is one unit
-        row.note = "Your broker ended the GTT; the plan waits in ATP's trigger engine again."
+        row.note = "Your broker ended the GTT; the plan waits in AiAlgoDesk's trigger engine again."
         await session.commit()
         return "ENDED"
     return "WAITING"
 
 
 async def _record_fired(row: TriggerPlanRecord, n: int, g: dict[str, Any], order_id: str | None, adapter: Any, now: datetime) -> None:
-    """A GTT the broker triggered: its order is recorded as sent by the broker and settled (ATP never places it)."""
+    """A GTT the broker triggered: its order is recorded as sent by the broker and settled (AiAlgoDesk never places it)."""
     book = await _broker_order(adapter, order_id)
     _store(row, n, {**g, "status": TRIGGERED, "order_id": order_id}, now, status="SENT_BY_BROKER", broker_order_id=order_id,
            broker_status=book.get("status"), filled_quantity=book.get("filled_quantity"), average_price=book.get("average_price"),
@@ -265,7 +265,7 @@ async def _record_fired(row: TriggerPlanRecord, n: int, g: dict[str, Any], order
 
 async def took_over(session: AsyncSession, row: TriggerPlanRecord, now: datetime) -> bool:
     """An armed or paused plan whose broker GTT already triggered (seen by a cancel) moves to TRIGGERED once: the
-    condition was met at the broker, so the plan finishes from there and is never armed or fired again by ATP."""
+    condition was met at the broker, so the plan finishes from there and is never armed or fired again by AiAlgoDesk."""
     from app.execution import trigger_plans
     if not fired(row) or row.status not in (trigger_plans.ARMED, trigger_plans.PAUSED):
         return False
@@ -292,8 +292,8 @@ async def _broker_order(adapter: Any, order_id: str | None) -> dict[str, Any]:
 
 async def handle(session: AsyncSession, row: TriggerPlanRecord, prices: Any, now: datetime,
                  adapter_for: AdapterFn | None = None) -> bool:
-    """The worker's step for one ARMED plan before ATP's engine reads it. True: the broker handles it this pass (waiting
-    or just triggered - ATP's engine does not read it); False: ATP's engine reads it as usual."""
+    """The worker's step for one ARMED plan before AiAlgoDesk's engine reads it. True: the broker handles it this pass (waiting
+    or just triggered - AiAlgoDesk's engine does not read it); False: AiAlgoDesk's engine reads it as usual."""
     from app.execution import trigger_plans
     user = await session.get(User, row.user_id)
     if user is None:
@@ -303,11 +303,11 @@ async def handle(session: AsyncSession, row: TriggerPlanRecord, prices: Any, now
         await trigger_plans.fire(session, row, prices, now)
         return True
     triggered = row.status == trigger_plans.TRIGGERED
-    if triggered and not waiting:                                     # the broker's part is settled: ATP's engine places only
+    if triggered and not waiting:                                     # the broker's part is settled: AiAlgoDesk's engine places only
         await trigger_plans.fire(session, row, prices, now)          # the orders the broker did not send (every check again)
         return True
     if not waiting and not triggered and not await enabled(session, row.tenant_id):
-        return False                                             # the flag is off: ATP's engine, nothing else read
+        return False                                             # the flag is off: AiAlgoDesk's engine, nothing else read
     reasons = [] if triggered else await route_reasons(session, user, row)
     if not waiting and reasons:
         return False
@@ -315,8 +315,8 @@ async def handle(session: AsyncSession, row: TriggerPlanRecord, prices: Any, now
     if adapter is None:
         return bool(waiting) or triggered                         # his session is gone: the GTT still waits at his broker
     if waiting:
-        if reasons:                                              # no longer his choice / the flag went off: back to ATP
-            await cancel(session, row, adapter, now, note="The plan moved back to ATP's trigger engine.")
+        if reasons:                                              # no longer his choice / the flag went off: back to AiAlgoDesk
+            await cancel(session, row, adapter, now, note="The plan moved back to AiAlgoDesk's trigger engine.")
             await session.commit()
             if await took_over(session, row, now):
                 await trigger_plans.fire(session, row, prices, now)

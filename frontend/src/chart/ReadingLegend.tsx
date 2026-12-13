@@ -3,9 +3,9 @@ import type { AtpReading } from "./atpReading";
 
 const TONE = { up: "bg-up-tint text-up", down: "bg-down-tint text-down", sideways: "bg-surface-2 text-fg" } as const;
 
-/** Owner 15 Nov: the small legend under a chart that shows ATP's reading - the trend per timeframe as coloured chips
+/** Owner 15 Nov: the small legend under a chart that shows AiAlgoDesk's reading - the trend per timeframe as coloured chips
  * (green up, red down, neutral sideways), in the answer's own words ("Weekly ▼ Down · weak"). Read-only. */
-export function ReadingLegend({ reading, label = "ATP reading" }: { reading: AtpReading; label?: string }) {
+export function ReadingLegend({ reading, label = "AiAlgoDesk reading" }: { reading: AtpReading; label?: string }) {
   if (reading.trends.length === 0) return null;
   return (
     <section aria-label={label} data-testid="atp-reading-legend" className="border-t border-subtle px-space-3 py-space-2">

@@ -19,7 +19,7 @@ for every trend case. Recorded, from Trade's functions:
 * edge cases: volume partly zero / NaN, an overnight gap through the far edge at the session start, a one-session series
   (median range not yet finite), `describe` of the ERROR state, `commitment` / `reversal_form` at t = 0, `break_from` with
   `break_no_reclaim_bars` = 3 (time acceptance can only complete when the window is at least 3 bars);
-* the defaults of the three settings modules for the keys ATP ports.
+* the defaults of the three settings modules for the keys AiAlgoDesk ports.
 
 Trade's few non-English texts are translated with TRANSLATE below (the only place they appear); generation fails if any
 non-ASCII letter outside the known symbols is left, so a new Trade message is noticed, not copied.
@@ -46,8 +46,8 @@ from decision3 import settings as S3  # noqa: E402
 from elliott import breaks as BR  # noqa: E402
 from elliott import settings as ES  # noqa: E402
 
-# The reference implementation (Trade) writes these reasons in Marathi; ATP is English only, so they are mapped to English.
-# The Marathi side is written with \u escapes (no Devanagari in ATP source - scripts/check_english_only.py).
+# The reference implementation (Trade) writes these reasons in Marathi; AiAlgoDesk is English only, so they are mapped to English.
+# The Marathi side is written with \u escapes (no Devanagari in AiAlgoDesk source - scripts/check_english_only.py).
 TRANSLATE = [
     ("entry \u0935\u0947\u0933-\u0916\u093f\u0921\u0915\u0940\u092c\u093e\u0939\u0947\u0930", "outside the entry time window"),
     ("doji level \u0935\u0930 — \u092a\u0941\u0922\u091a\u094d\u092f\u093e candle \u091a\u0940 \u0935\u093e\u091f", "doji at the level - waiting for the next candle"),

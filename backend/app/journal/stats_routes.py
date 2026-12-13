@@ -1,7 +1,7 @@
 """M62 JN-3: `/api/journal/entries`, `/api/journal/stats` and `/api/journal/export` (behind `discipline_engine`).
 
-The logged-in trader's own entries only (tenant and user): his ATP trades and, unless `include_manual=false`, his
-manual (outside-ATP) entries, labelled as such. Numbers only; nothing here places, changes or blocks an order.
+The logged-in trader's own entries only (tenant and user): his AiAlgoDesk trades and, unless `include_manual=false`, his
+manual (outside-AiAlgoDesk) entries, labelled as such. Numbers only; nothing here places, changes or blocks an order.
 """
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ def _common(setup: str | None = Query(default=None, max_length=100), tag: str | 
             outcome: str | None = Query(default=None, pattern=OUTCOME_PATTERN),
             date_from: date | None = Query(default=None, description="IST calendar day, inclusive"),
             date_to: date | None = Query(default=None, description="IST calendar day, inclusive"),
-            include_manual: bool = Query(default=True, description="include the trader's outside-ATP entries (labelled)")) -> stats.Filters:
+            include_manual: bool = Query(default=True, description="include the trader's outside-AiAlgoDesk entries (labelled)")) -> stats.Filters:
     return _filters(setup, tag, outcome, date_from, date_to, include_manual)
 
 

@@ -91,7 +91,7 @@ export const journalApi = {
   addManual: (body: ManualTradeBody) => request<JournalEntryFull>("/journal/manual", { method: "POST", body: JSON.stringify(body) }),
   removeManual: (id: number) => request<{ deleted: number }>(`/journal/manual/${id}`, { method: "DELETE" }),
 
-  // M88: import outside-ATP trades from a file (a preview first; nothing is stored until Import), each on its own chart
+  // M88: import outside-AiAlgoDesk trades from a file (a preview first; nothing is stored until Import), each on its own chart
   importPreview: async (file: Blob, name: string, mapping?: ImportMapping): Promise<ImportPreview> =>
     (await authed("/journal/import/preview", { method: "POST", body: importForm(file, name, mapping) })).json() as Promise<ImportPreview>,
   importFile: async (file: Blob, name: string, mapping?: ImportMapping): Promise<ImportResult> =>

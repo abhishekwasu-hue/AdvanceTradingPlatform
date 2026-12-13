@@ -12,10 +12,10 @@ describe("the LIVE pause card", () => {
 
   it("says what is paused and why, and what a check found", () => {
     expect(plainPauseText({ broker_uncertain_since: null })).toBe(
-      "New LIVE orders are paused: an earlier LIVE order failed, so ATP checks your broker's positions first.");
+      "New LIVE orders are paused: an earlier LIVE order failed, so AiAlgoDesk checks your broker's positions first.");
     expect(plainPauseText({ broker_uncertain_since: "2026-11-19T05:18:59+00:00" })).toMatch(/^New LIVE orders are paused since .+: an earlier/);
     const base = { broker_name: "upstox", items: [], checked_at: "", accounts: [] } as unknown as Parameters<typeof reportText>[0];
-    expect(reportText({ ...base, mismatched_count: 0 })).toBe("Your broker's positions match ATP's. LIVE orders are open again.");
+    expect(reportText({ ...base, mismatched_count: 0 })).toBe("Your broker's positions match AiAlgoDesk's. LIVE orders are open again.");
     expect(reportText({ ...base, mismatched_count: 2 })).toBe("2 position(s) differ from your broker: close or record them, then check again.");
   });
 });

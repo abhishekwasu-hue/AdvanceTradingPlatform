@@ -1,0 +1,161 @@
+{
+ "_comment": "INV-A item 3 (owner 12 Dec): the system 'Themes' watchlists - the owner's theme baskets from the earlier investing research (investment_master_mapping.csv), NSE symbols as listed there, with two later exchange symbol changes applied (MCDOWELL-N -> UNITDSPR, ADANITRANS -> ADANIENSOL). A symbol the instrument master does not list as an NSE equity is left out and reported as unmapped, never guessed. A list of names only: nothing here is advice or places an order.",
+ "lists": [
+  {
+   "name": "Defence",
+   "symbols": [
+    "HAL",
+    "MAZDOCK",
+    "BEL",
+    "COCHINSHIP",
+    "BDL",
+    "GRSE",
+    "DATAPATTNS",
+    "ASTRAZEN",
+    "MTARTECH",
+    "PARAS"
+   ]
+  },
+  {
+   "name": "Railways",
+   "symbols": [
+    "RVNL",
+    "IRCON",
+    "IRFC",
+    "RAILTEL",
+    "TITAGARH",
+    "TEXRAIL",
+    "BEML",
+    "CONCOR"
+   ]
+  },
+  {
+   "name": "Infrastructure and capital goods",
+   "symbols": [
+    "LT",
+    "SIEMENS",
+    "ABB",
+    "CUMMINSIND",
+    "BEL",
+    "HAVELLS",
+    "POLYCAB",
+    "KEI",
+    "KEC",
+    "VOLTAS"
+   ]
+  },
+  {
+   "name": "Green energy and power",
+   "symbols": [
+    "NTPC",
+    "POWERGRID",
+    "TATAPOWER",
+    "ADANIGREEN",
+    "ADANIENSOL",
+    "JSWENERGY",
+    "NHPC",
+    "SJVN",
+    "SUZLON",
+    "IREDA"
+   ]
+  },
+  {
+   "name": "Energy",
+   "symbols": [
+    "RELIANCE",
+    "ONGC",
+    "OIL",
+    "BPCL",
+    "HPCL",
+    "IOC",
+    "GAIL"
+   ]
+  },
+  {
+   "name": "Metals and mining",
+   "symbols": [
+    "TATASTEEL",
+    "JSWSTEEL",
+    "HINDALCO",
+    "VEDL",
+    "NMDC",
+    "NATIONALUM",
+    "SAIL",
+    "JINDALSTEL",
+    "HINDZINC"
+   ]
+  },
+  {
+   "name": "Automobile and EV",
+   "symbols": [
+    "TATAMOTORS",
+    "MARUTI",
+    "M&M",
+    "BAJAJ-AUTO",
+    "EICHERMOT",
+    "HEROMOTOCO",
+    "TVSMOTOR",
+    "ASHOKLEY",
+    "SONACOMS",
+    "BALKRISIND"
+   ]
+  },
+  {
+   "name": "Large banks",
+   "symbols": [
+    "HDFCBANK",
+    "ICICIBANK",
+    "SBIN",
+    "AXISBANK",
+    "KOTAKBANK",
+    "INDUSINDBK",
+    "BANKBARODA",
+    "PNB",
+    "CANBK",
+    "IDFCFIRSTB",
+    "FEDERALBNK"
+   ]
+  },
+  {
+   "name": "Large IT",
+   "symbols": [
+    "TCS",
+    "INFY",
+    "WIPRO",
+    "HCLTECH",
+    "TECHM",
+    "LTIM",
+    "PERSISTENT",
+    "COFORGE",
+    "KPITTECH"
+   ]
+  },
+  {
+   "name": "Sugar",
+   "symbols": [
+    "RENUKA",
+    "BALRAMCHIN",
+    "BAJAJHIND",
+    "DHAMPURSUG",
+    "TRIVENI",
+    "DALMIASUG",
+    "UTTAMSUGAR",
+    "DWARKESH",
+    "AVADHSUGAR",
+    "MAGADHSUG"
+   ]
+  },
+  {
+   "name": "Alcoholic beverages",
+   "symbols": [
+    "RADICO",
+    "UNITDSPR",
+    "SULA",
+    "TI",
+    "GLOBUSSPR",
+    "GOCL",
+    "SOMDIST"
+   ]
+  }
+ ]
+}

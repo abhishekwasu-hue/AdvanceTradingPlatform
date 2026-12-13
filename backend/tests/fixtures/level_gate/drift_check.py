@@ -1,4 +1,4 @@
-"""Drift check: does a newer Trade revision still give the outputs ATP's level-gate port is pinned to?
+"""Drift check: does a newer Trade revision still give the outputs AiAlgoDesk's level-gate port is pinned to?
 
     git -C /path/to/trade archive <new rev> | tar -x -C /tmp/trade_new        # a read-only export, never the repo itself
     python drift_check.py /tmp/trade_new <the full 40-character SHA of that rev>

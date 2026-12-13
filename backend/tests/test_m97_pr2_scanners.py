@@ -161,7 +161,7 @@ def test_the_detector_settings_are_his_parameters_with_reference_values():
         for p in sds.SETTINGS:
             assert f"{p.name}=${p.name}" in sc.text
         for p in sc.params:
-            assert p.as_dict()["note"] == ("Not set" if p.value is None else sds.REF_LABEL if p.ref else "ATP default")
+            assert p.as_dict()["note"] == ("Not set" if p.value is None else sds.REF_LABEL if p.ref else "AiAlgoDesk default")
     assert sds.REF_LABEL == "Reference value - edit before use"
     # his own value changes the read: a weak leg-out is a zone once he lowers out_mult
     assert _match(sds.Z3, [LEG_DOWN, *BASE, WEAK_OUT], out_mult=1.0).matched

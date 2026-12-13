@@ -27,7 +27,7 @@ from tests.test_chart_analyze_hybrid import SYMBOL, F, _allow, _isolated, _lake,
 BASE = "/api/chart-reader"
 PAIR_SYMBOL = f"HYP{uuid.uuid4().hex[:6].upper()}"
 PAIR_KEY = f"NSE:{PAIR_SYMBOL}"
-FAKE_PROMPT = "FAKE-PRIVATE-PROMPT-m86-zq91"         # what the fake reader "sends"; must never reach ATP's DB or logs
+FAKE_PROMPT = "FAKE-PRIVATE-PROMPT-m86-zq91"         # what the fake reader "sends"; must never reach AiAlgoDesk's DB or logs
 FAKE_ANSWER = "FAKE-PRIVATE-ANSWER-m86-zq92"
 
 

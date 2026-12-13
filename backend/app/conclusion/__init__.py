@@ -1,6 +1,6 @@
 """TERM-CON: the Terminal's Conclusion panel (docs/plans/terminal-conclusion-PLAN.md).
 
-One read for the Terminal's symbol + expiry that lines up what ATP already computes - the chart reading, the OI banner,
+One read for the Terminal's symbol + expiry that lines up what AiAlgoDesk already computes - the chart reading, the OI banner,
 the caller's own positions, today's orders and the broker state - each line with its source and time.
 
 Read only. Nothing here places, changes or blocks an order, no order path imports this package, and the AI is never

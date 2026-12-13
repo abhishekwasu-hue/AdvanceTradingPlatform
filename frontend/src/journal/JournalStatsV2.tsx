@@ -84,7 +84,7 @@ export function JournalStatsV2({ state, onRetry }: { state: StatsState; onRetry:
   return (
     <div className="space-y-space-4" data-journal-stats-v2>
       <CardV2 title="Statistics" testId="journal-stats"
-        badge={d.totals.outside_atp ? <span className={chipClass({ tone: "warn" })} data-outside-count>{formatNumber(d.totals.outside_atp)} outside ATP</span> : undefined}>
+        badge={d.totals.outside_atp ? <span className={chipClass({ tone: "warn" })} data-outside-count>{formatNumber(d.totals.outside_atp)} outside AiAlgoDesk</span> : undefined}>
         {d.totals.trades === 0 ? <EmptyStateV2 text="No trades match these filters." /> : <StatsTilesV2 t={d.totals} />}
       </CardV2>
       {d.risk_metrics && d.risk_metrics.closed > 0 && <RiskMetricsV2 m={d.risk_metrics} />}

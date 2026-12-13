@@ -3,7 +3,7 @@
 The question the model answers: "a short strike this far away - how likely is the price to be beyond it at expiry (or to
 touch it before)?" and its inverse "how far away must the strike be for a breach risk of X %?". It is a logistic
 regression fitted in the Trade repo on NIFTY daily data (in-sample 2015-2021, calibrated on 2022 to 2024-03, sealed
-holdout untouched). ATP does not refit: the frozen coefficients of Trade's full model on z_rv are copied below (Trade
+holdout untouched). AiAlgoDesk does not refit: the frozen coefficients of Trade's full model on z_rv are copied below (Trade
 `docs/reports/strike_breach_model_coef.json`, models "close" and "touch", the full z_rv model), and the inputs are built
 exactly as Trade builds them:
 
@@ -12,7 +12,7 @@ exactly as Trade builds them:
 * regime from ADX14 (Wilder) of the previous days: above 25 a trend - "with" when the +DI/-DI direction times the side
   is positive (an uptrend for a short put), "against" when negative; below 20 a range; else mid.
 * the entry weekday, the 0-DTE flag, the side (put / call) and the daily market structure (with / against / neutral).
-  ATP has no port of Trade's StructureTracker yet and nothing in ATP computes the structure today: the builder's
+  AiAlgoDesk has no port of Trade's StructureTracker yet and nothing in AiAlgoDesk computes the structure today: the builder's
   `evaluate` accepts it in the request (`structure`, default 0) and the proposal card shows what was stored when the
   proposal was raised. Neutral (0) is what Trade's own distance table uses.
 * outcome "close": beyond the strike at the expiry close (expires in the money - the main one); "touch": beyond it at

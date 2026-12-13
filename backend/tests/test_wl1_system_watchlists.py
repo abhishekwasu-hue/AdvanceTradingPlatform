@@ -374,7 +374,7 @@ def test_the_admin_sees_the_last_refresh_the_changes_and_the_unmapped_symbols():
     assert last["finished_at"] and last["lists_changed"] == 10 and last["unmapped_count"] == len(last["unmapped"])
     assert {"list": "Indices", "symbol": "BANKEX", "reason": "no index row in the instrument master"} in last["unmapped"]
     assert {c["key"] for c in last["changes"]} == set(_lists())
-    assert view["groups"] == {"INDICES": 1, "INDEX_STOCKS": 3, "SECTORS": 5, "FNO": 1}
+    assert view["groups"] == {"INDICES": 1, "INDEX_STOCKS": 3, "SECTORS": 5, "THEMES": 0, "FNO": 1}   # no theme symbol in this master
     assert len(view["history"]) == 1 and "unmapped" not in view["history"][0]
 
 
@@ -409,3 +409,27 @@ def test_the_worker_refresh_gate_runs_at_start_and_every_evening():
     assert due(hour=20) == (True, True)                                    # an evening deploy: one run, it is the day's
     assert due(nse_open=True) == (False, False)                            # never while NSE is open
     assert due(nse_open=True, hour=19, started=True) == (False, False)
+
+
+# --- INV-A item 3: the theme baskets ---------------------------------------------------------------------------------
+
+def test_theme_lists_take_the_file_symbols_that_map_and_report_the_rest(monkeypatch, tmp_path):
+    themes = tmp_path / "themes.json"
+    themes.write_text(json.dumps({"lists": [{"name": "Test basket", "symbols": ["GAMMA", "ALPHAIND", "NOPESYM", "GAMMA"]},
+                                            {"name": "Nothing maps", "symbols": ["NOPESYM"]}]}), encoding="utf-8")
+    monkeypatch.setattr(system, "THEMES_FILE", themes)
+    report = _refresh()
+    listed = _lists()
+    assert listed["theme-test-basket"]["group"] == "THEMES" and listed["theme-test-basket"]["name"] == "Test basket"
+    assert _symbols(listed, "theme-test-basket") == ["GAMMA", "ALPHAIND"]                 # the file's order, each once
+    assert "theme-nothing-maps" not in listed
+    groups = [v["group"] for v in listed.values()]
+    assert groups.index("THEMES") > groups.index("SECTORS") and groups.index("THEMES") < groups.index("FNO")
+    assert report.unmapped >= 2
+
+
+def test_the_shipped_theme_file_holds_the_eleven_baskets():
+    specs = system.theme_specs()
+    assert len(specs) == 11 and sum(len(s["symbols"]) for s in specs) == 101
+    assert all(s["symbols"] and all(service.ITEM_SYMBOL_RE.match(x) for x in s["symbols"]) for s in specs)
+    assert len({system.slug(s["name"]) for s in specs}) == 11

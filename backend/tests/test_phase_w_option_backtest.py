@@ -241,7 +241,7 @@ def test_single_options_mirror_the_live_exits_and_expiry_settles_at_intrinsic():
                                entries_until=time(15, 0), square_off_at=time(15, 15))
     result = run_option_backtest(_OneShot(), flat, "NIFTY 50", "1min", RISK, cfg)
     assert result.trades and result.trades[0].exit_reason.startswith("Square-off")
-    # M68 PR-3 (D1): nothing saved - no square-off by ATP.
+    # M68 PR-3 (D1): nothing saved - no square-off by AiAlgoDesk.
     cfg.square_off_at = cfg.entries_until = None
     result = run_option_backtest(_OneShot(), flat, "NIFTY 50", "1min", RISK, cfg)
     assert result.trades and not result.trades[0].exit_reason.startswith("Square-off")
@@ -392,7 +392,7 @@ def test_worker_records_chains_for_active_option_deployments_once_per_interval(m
 
 
 def test_bars_past_the_expiry_data_are_skipped_as_stale_and_counted():
-    """ATP review 4: a NIFTY bar more than STALE_GRACE_DAYS after the file's last day gets no guessed expiry - the
+    """AiAlgoDesk review 4: a NIFTY bar more than STALE_GRACE_DAYS after the file's last day gets no guessed expiry - the
     bar is skipped and counted (never a silent 'no expiry')."""
     from app.instruments import expiry_data
     _, end = expiry_data.coverage()

@@ -44,7 +44,8 @@ class Venue:
 
 
 VENUES: Tuple[Venue, ...] = (
-    Venue("NSE", "NSE cash equities", ("NSE",), BAR_FIELDS, frozenset({"zones", "rankings", "reference", "ownership", "option_chain", "price_band"}), "NSE"),
+    Venue("NSE", "NSE cash equities", ("NSE",), BAR_FIELDS, frozenset({"zones", "rankings", "reference", "ownership", "option_chain", "price_band",
+                                                                   "delivery"}), "NSE"),
     Venue("BSE", "BSE cash equities", ("BSE",), BAR_FIELDS, frozenset({"zones", "rankings", "reference", "option_chain", "price_band"}), "NSE",
           note="ownership and events are keyed by NSE symbol"),
     Venue("NFO", "NSE equity derivatives", ("NFO",), BAR_FIELDS | {"oi"}, frozenset({"zones", "rankings", "option_chain", "price_band"}), "NSE"),

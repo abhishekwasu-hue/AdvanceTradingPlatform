@@ -1,5 +1,5 @@
 """H-C1 c, Phase 0 gap fix: trade calls aimed at an instrument are blocked - and descriptive analysis still passes. A
-corpus of both sides, in English: ATP answers in English only, and AI text with Devanagari is withheld outright."""
+corpus of both sides, in English: AiAlgoDesk answers in English only, and AI text with Devanagari is withheld outright."""
 import re
 
 import pytest

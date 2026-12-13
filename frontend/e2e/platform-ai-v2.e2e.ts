@@ -12,7 +12,7 @@ import { expectPhoneLayout } from "./phoneLayout";
 
 const ROOM = { in_use: true, available: true, reason: null, message: null, today_inr: 4.5, cap_inr: 10, operator_cap_inr: 10, own_cap_inr: null };
 const LIMIT = { ...ROOM, available: false, reason: "daily_cap", today_inr: 10,
-  message: "You reached your AI limit for today. Answers come from ATP's rules until it starts again tomorrow." };
+  message: "You reached your AI limit for today. Answers come from AiAlgoDesk's rules until it starts again tomorrow." };
 
 async function open(page: Page, theme: "light" | "dark", usage: Record<string, unknown>): Promise<unknown[]> {
   const saved: unknown[] = [];

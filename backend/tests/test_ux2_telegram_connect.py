@@ -105,7 +105,7 @@ def test_connect_links_the_chat_that_pressed_start_and_stores_no_token(_platform
     assert TOKEN not in json.dumps(raw)
     assert decrypt_config(record).bot_token == TOKEN                                             # filled in from the server's setting
     listed = client.get("/api/alert-channels", headers=t["headers"]).json()
-    assert listed[0]["config"] == {"chat_id": "5150", "platform_bot": True, "bot_token_hint": "ATP bot"}
+    assert listed[0]["config"] == {"chat_id": "5150", "platform_bot": True, "bot_token_hint": "AiAlgoDesk bot"}
 
     bot.updates.append(_start_update(13, 6160, code))                                           # a code works once
     client.post("/api/alerts/telegram/connect", headers=t["headers"])                            # (a pending code makes the check poll)

@@ -1,7 +1,7 @@
 """Runner S5: the local encrypted keystore (docs/design/USER_RUNNER.md section 5, step S5).
 
 The user's broker details - API key, client code, PIN, TOTP secret - and the day's broker session tokens live ONLY on his
-runner, in ONE encrypted file of the runner's folder. Nothing here is ever sent to ATP, printed or logged: the CLI
+runner, in ONE encrypted file of the runner's folder. Nothing here is ever sent to AiAlgoDesk, printed or logged: the CLI
 (`keys.py`) prompts for secrets without echo and lists only which fields are set; errors are fixed sentences.
 
 File format (`<home>/keystore.enc`, mode 600, written atomically): one JSON object

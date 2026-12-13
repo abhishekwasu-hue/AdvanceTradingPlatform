@@ -2,7 +2,7 @@
  * Trading Terminal T1 (docs/owner-orders/ATP_SESSION_TRADING_TERMINAL.md, review TT-16, TT-17): the workspace's layout
  * model - pure functions, unit-tested (terminal.test.tsx).
  *
- * - ATP's own 12-column grid (no grid library, TT-17): a panel sits at column `x`, row `y`, `w` columns wide and `h` rows
+ * - AiAlgoDesk's own 12-column grid (no grid library, TT-17): a panel sits at column `x`, row `y`, `w` columns wide and `h` rows
  *   high. Open panels never overlap and always fit inside the 12 columns; a move or resize that would break either is
  *   refused (the panel stays where it was).
  * - Four presets in code ("Option seller" - the default for a new user, owner decision T-D1 -, "Option buyer",

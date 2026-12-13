@@ -1,10 +1,10 @@
 """AMW-2 (docs/design/AMW_PORT.md §4.1): personal named watchlists behind the `watchlists` flag (off by default).
 
-Behaviour specifications ported from the AMW reference tests (re-written on ATP's API and fixtures, no AMW code):
+Behaviour specifications ported from the AMW reference tests (re-written on AiAlgoDesk's API and fixtures, no AMW code):
 - `test_platform.py::test_tenant_isolation_and_roles`: a list saved by one user is not visible to another
   (`watchlists(b) == []`); here: neither another organisation nor another member of the same organisation;
 - AMW's save semantics: a list is named, unique by name per user, and its symbols are upper-case.
-ATP-specific: flag off -> 404 with `X-Feature-Disabled`; another organisation or member gets 404 and changes nothing;
+AiAlgoDesk-specific: flag off -> 404 with `X-Feature-Disabled`; another organisation or member gets 404 and changes nothing;
 the plan's `max_watchlists` (AMW-1) applies only while `plan_limits_v2` exists and is on.
 """
 import asyncio

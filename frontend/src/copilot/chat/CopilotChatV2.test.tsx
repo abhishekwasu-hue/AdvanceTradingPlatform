@@ -52,7 +52,7 @@ const ANSWER: ChatAnswer = {
   worked: [{ tool: "get_chart_structure", label: "NIFTY structure per timeframe", ok: true, as_of: "2026-10-21T03:30:00+00:00", source: "price_action_layer",
              numbers: [{ label: "last_close", value: 24850.5 }], note: null, args: { symbol: "NIFTY" } },
            { tool: "get_market_zones", label: "NIFTY market zones", ok: false, as_of: null, source: "market_zones", numbers: [], note: "no zones for this instrument", args: {} }],
-  action: null, refused: null, starters: [], concepts: [], notes: ["Structure reading from ATP's zone layers (the full Price Action reader is not in ATP yet)."],
+  action: null, refused: null, starters: [], concepts: [], notes: ["Structure reading from AiAlgoDesk's zone layers (the full Price Action reader is not in AiAlgoDesk yet)."],
   disclaimer: HOME.disclaimer, source: "rules", tool_calls: ["get_chart_structure", "get_market_zones"],
 };
 const HEADLINED: ChatAnswer = {
@@ -82,11 +82,11 @@ const CARDED: ChatAnswer = {
 const RULE_TEXTS = ["The 20 EMA crosses above the 50 EMA.", "RSI (14) is above 50."];
 const STRATEGY: ChatAnswer = {
   ...ANSWER, job: "strategy", job_number: 6, title: "Strategy builder", blocks: [], unknowns: [], notes: [],
-  summary: ["Your idea as a draft paper strategy, built only from ATP's own building blocks."],
+  summary: ["Your idea as a draft paper strategy, built only from AiAlgoDesk's own building blocks."],
   sections: [{ title: "Long side: all of these hold on the 15-minute chart", lines: RULE_TEXTS },
     { title: "Your settings", lines: ["Where the idea is wrong: 1.5 x ATR (14) from the entry.", "Profit objective: 2R."] },
     { title: "Values you decide", lines: ["The size: the Trading bot page starts with one lot or your own saved default; change it there."] },
-    { title: "How I build it", lines: ["I use only ATP's own building blocks."] }],
+    { title: "How I build it", lines: ["I use only AiAlgoDesk's own building blocks."] }],
   action: { label: "Review it on the Trading bot page", to: "/deployments" }, followup: { label: "Test it on past data", question: "x. Test it on past data." },
   draft: { rules: RULE_TEXTS.map((text) => ({ side: "long", text })) } as unknown as ChatAnswer["draft"],
 };
@@ -122,7 +122,7 @@ describe("owner 8 Nov: a conversation already open", () => {
     expect(text(earlier)).toMatch(/Asked earlier · 1 Nov/);
     const mine = /<li[^>]*data-turn="2"[^>]*>[\s\S]*?<\/li>/.exec(html)?.[0] ?? "";
     expect(mine).not.toContain("data-turn-at");
-    expect(text(mine)).toContain("Reading ATP's data");
+    expect(text(mine)).toContain("Reading AiAlgoDesk's data");
   });
 
   it("while a question is read the four quick buttons are disabled AND look it", () => {
@@ -262,14 +262,14 @@ describe("the chat-first Copilot page", () => {
     const html = render(<AnswerV2 answer={ANSWER} />);
     const t = text(html);
     expect(t).toContain("NIFTY last closed at 24,850.5.");
-    expect(t).toContain("Structure reading from ATP's zone layers");
+    expect(t).toContain("Structure reading from AiAlgoDesk's zone layers");
     expect(html).toContain('data-block="table"');
     expect(html).toContain('data-chart="bar"');
     expect(t).toContain("I don't know the NIFTY key areas");
     expect(t).toContain("How I worked this out");
     expect(t).toContain("NIFTY structure per timeframe: last close 24850.5");
     expect(t).toContain("NIFTY market zones: no answer (no zones for this instrument)");
-    expect(t).toContain("ATP's own sentences");
+    expect(t).toContain("AiAlgoDesk's own sentences");
     expect(html).toContain('data-disclaimer');
     const details = html.slice(html.indexOf('data-details="copilot.answer"'));
     for (const part of ["data-unknowns", "data-worked", "data-note="]) expect(details).toContain(part);

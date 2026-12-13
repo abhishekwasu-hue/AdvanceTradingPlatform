@@ -122,7 +122,7 @@ def test_the_runner_package_imports_only_its_manifest_and_the_server_never_impor
     for path in (BACKEND / "app").rglob("*.py"):
         if "runner" in path.relative_to(BACKEND / "app").parts[:1]:
             continue
-        # the runner package itself (app.runner, app.runner.*) - not ATP's own server side of the link, app.runner_link (S3)
+        # the runner package itself (app.runner, app.runner.*) - not AiAlgoDesk's own server side of the link, app.runner_link (S3)
         assert not re.search(r"\bapp\.runner(?![A-Za-z0-9_])", path.read_text()), path
 
 
@@ -135,7 +135,7 @@ def spike(tmp_path_factory) -> dict:
     db = tmp_path_factory.mktemp("runner") / "runner.db"
     env = {k: v for k, v in os.environ.items() if not k.startswith(("DATABASE_URL", "MIGRATION_DATABASE_URL", "REDIS_URL"))}
     env.update(DATABASE_URL=f"sqlite+aiosqlite:///{db}", REDIS_URL="redis://127.0.0.1:1/0", PYTHONPATH=str(BACKEND),
-               ATP_RUNNER_MODE="1")   # S2: runner mode (billing meter off, the ban list from ATP)
+               ATP_RUNNER_MODE="1")   # S2: runner mode (billing meter off, the ban list from AiAlgoDesk)
     run = subprocess.run([sys.executable, "tests/runner_s1_spike_job.py"], cwd=BACKEND, env=env, capture_output=True,
                          text=True, timeout=300)
     assert run.returncode == 0, run.stderr[-3000:]

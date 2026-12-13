@@ -26,6 +26,8 @@ export const SECTIONS = [
   { id: "pre_trade_check", label: "Pre-trade check" },
   { id: "scenarios", label: "Scenarios" },
   { id: "similar_setups", label: "Similar past setups" },
+  { id: "results", label: "Results (company shares)" },
+  { id: "news", label: "News naming the symbol" },
   { id: "notes", label: "Your notes and checklist" },
 ] as const;
 export type SectionId = (typeof SECTIONS)[number]["id"];
@@ -119,7 +121,7 @@ export function sheetProblem(s: SheetState, format: DownloadFormat, openTf: stri
   if ((format === "png" || format === "png-one") && !s.sections.includes("charts")) return "An image needs the Charts section ticked.";
   if (format === "png-one" && !(openTf && s.timeframes.includes(openTf))) return "Tick the timeframe of the chart you have open for its image.";
   if (format === "csv" && !s.sections.some((x) => x === "structure" || x === "areas" || x === "charts" || x === "notes" || x === "ai_card" || x === "option_context"
-    || x === "trade_plan" || x === "pre_trade_check" || x === "scenarios" || x === "similar_setups"))
+    || x === "trade_plan" || x === "pre_trade_check" || x === "scenarios" || x === "similar_setups" || x === "results" || x === "news"))
     return "CSV needs a section with a table.";
   return null;
 }

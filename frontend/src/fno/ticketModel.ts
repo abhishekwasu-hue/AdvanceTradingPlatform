@@ -124,7 +124,7 @@ export function unitsText(lots: number | null, lotSize: number | null | undefine
 
 export function clampLots(value: number): number {
   if (!Number.isFinite(value)) return 1;
-  return Math.max(1, Math.round(value));       // M68 PR-4 (TS1-046): no ATP ceiling; the freeze quantity splits a large order
+  return Math.max(1, Math.round(value));       // M68 PR-4 (TS1-046): no AiAlgoDesk ceiling; the freeze quantity splits a large order
 }
 
 /** The price fields an order type needs: Limit a limit price, SL both, SL-M the trigger only, Market none. */
@@ -159,7 +159,7 @@ export function draftProblems(d: Draft, _right: ContractRight = "CE"): string[] 
   return out;
 }
 
-/** Owner 24 Nov: a PAPER Limit / SL / SL-M waits for its price (a LIVE order never waits in ATP). */
+/** Owner 24 Nov: a PAPER Limit / SL / SL-M waits for its price (a LIVE order never waits in AiAlgoDesk). */
 export function waits(d: Pick<Draft, "mode" | "orderType">): boolean {
   return (d.mode ?? "PAPER") === "PAPER" && d.orderType !== null && d.orderType !== "MARKET";
 }

@@ -1,7 +1,7 @@
 """`/api/copilot-memory` (M72 PR-11, CP-11) - what the Copilot remembers about the caller (flags `ui_v2` + `copilot_memory`
 for reading and saving; 404 while either is off; Delete always works - deleting one's own data is never switched off).
 
-* `GET`    - his saved memory (instruments, timeframes, style) and ATP's suggestions from his own watchlists, trades and
+* `GET`    - his saved memory (instruments, timeframes, style) and AiAlgoDesk's suggestions from his own watchlists, trades and
              Copilot questions (each with its source; nothing is stored until he saves).
 * `PUT`    - replaces his memory (the `ai_memory` namespace's schema; a bad value is refused with 422).
 * `DELETE` - deletes it (also done by "Delete my Copilot conversation").

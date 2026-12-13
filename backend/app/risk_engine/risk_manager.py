@@ -82,7 +82,7 @@ class RiskManager:
     M64 (Settings > Risk limits): each check here runs only when the trader switched it on - a switched-off check reaches
     this class as "not set" (app/risk_engine/risk_limits.apply_switches). With every check off the size is the trader's
     own (`requested_quantity`: the order's, the bot's or his Trade settings > Position size). M68 PR-2 (TS1-017): with no
-    size of his own and no risk per trade the entry is refused with "Needs your setting: Lots" - ATP no longer picks one
+    size of his own and no risk per trade the entry is refused with "Needs your setting: Lots" - AiAlgoDesk no longer picks one
     lot. `one_lot_if_unsized` keeps the old one lot for a backtest only (a test on past prices that places nothing,
     M68Q-PR2-1). Every refusal is one plain sentence with its numbers (`reasons`) and the same as data (`blocks`) for the
     block message. Exits never come here (ADR-0004)."""

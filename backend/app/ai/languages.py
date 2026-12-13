@@ -1,6 +1,6 @@
 """M72 PR-10 (CP-10, findings F4 / F16 / F17; M72Q-2 confirmed): the Copilot planner's answers in the user's language.
 
-Scope (owner, M72Q-2): Copilot chat ANSWERS only. The interface, code, alerts, the rule answers (ATP's own fallback) and
+Scope (owner, M72Q-2): Copilot chat ANSWERS only. The interface, code, alerts, the rule answers (AiAlgoDesk's own fallback) and
 every other AI surface stay English; the strategy interview keeps its own fixed translations (untouched).
 
 * The choice lives in the user's own `user_prefs` namespace `ai` (`language`: en / mr / hi; `voice` for the browser's

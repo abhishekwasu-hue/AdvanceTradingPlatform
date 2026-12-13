@@ -57,7 +57,7 @@
 #                                                  private store, resumable; then the bars per index per timeframe.
 #                                                  --check: what is missing + the stored vs the broker's last close
 #   /opt/atp/deploy/atp.sh import-trade-data [--check]
-#   /opt/atp/deploy/atp.sh vision-proof [runs]     # orders 15-16 AMW vision re-proof: NIFTY read, SENSEX trade (no sends, no orders); detached
+#   /opt/atp/deploy/atp.sh vision-proof [runs|review] # orders 15-16 AMW vision re-proof (review: the v2.9 REVIEW proof); no sends, no orders; detached
 #                                                  M71 PL-7: fetches the owner's PRIVATE data repository (its own read-only
 #                                                  deploy key ~/.ssh/trade_data_ro, ATP_TRADE_DATA_REPO / ATP_TRADE_DATA_REF
 #                                                  in .env; only the market-data folders) into ATP_TRADE_DATA_DIR (default
@@ -67,6 +67,8 @@
 #   /opt/atp/deploy/atp.sh journal-status          M62 JN-1, read-only: is discipline_engine on (everyone / which
 #                                                  organisations), journal rows and manual entries per organisation,
 #                                                  closed trades without a journal row. Counts only; nothing written
+#   /opt/atp/deploy/atp.sh delivery-backfill [DAYS]  INV-A: the NSE delivery % / number of trades of the last DAYS
+#                                                  calendar days (default 200; resumable, only what is missing); detached
 #   /opt/atp/deploy/atp.sh journal-backfill [--tenant ID]
 #                                                  M62 JN-1: creates the missing journal rows of closed trades from the
 #                                                  trade rows (organisations the flag is on for, or only ID); a re-run
@@ -109,7 +111,7 @@
 #     phase0_paper_only ON); the host runs with ATP_DEPLOYMENT_PHASE=phase0 (default; .env may name another mode only
 #     when the owner ends Phase 0), so a fresh install starts PAPER-only with nothing for the owner to set; `health`
 #     and `install` report the ONE live switch (LIVE-1: live_trading; phase0_paper_only follows it) as a warning while
-#     it is ON - LIVE through ATP then opens for the owner's organisation only (B1) - never as an owner action, since
+#     it is ON - LIVE through AiAlgoDesk then opens for the owner's organisation only (B1) - never as an owner action, since
 #     the switch is the owner's decision (owner 15 Nov); profiles
 #     come only from COMPOSE_PROFILES in .env;
 #   * A3 (review R3): `deploy` refuses a commit whose checks did not pass on main - CI lint, backend,
@@ -921,7 +923,7 @@ check_key_live() {
 }
 
 # Flags as the running release resolves them (scripts/flag_posture.py, read-only). LIVE-1: `live_trading` is the ONE live
-# switch (`phase0_paper_only` follows it; the API refuses to set it on its own) and B1: with it ON, LIVE through ATP opens
+# switch (`phase0_paper_only` follows it; the API refuses to set it on its own) and B1: with it ON, LIVE through AiAlgoDesk opens
 # for the owner's organisation only. The switch is the owner's decision (owner 15 Nov): reported, a warning while it is ON,
 # never an owner action - and a clear line when it is ON but LIVE_OWNER_USER_ID does not resolve to the owner account.
 report_flags() {
@@ -945,13 +947,13 @@ print(int(bool(lt.get("on", True))), int(lt.get("tenants") or 0), int(bool(po.ge
   esac
   if [ "$live" = "1" ]; then
     case "$owner_ok" in
-      1) warn "Live trading is ON - LIVE through ATP is open for the owner's organisation only (B1); every other organisation stays PAPER. The switch is the owner's decision (Admin > Controls)." ;;
+      1) warn "Live trading is ON - LIVE through AiAlgoDesk is open for the owner's organisation only (B1); every other organisation stays PAPER. The switch is the owner's decision (Admin > Controls)." ;;
       0) if [ "$owner_set" = "1" ]; then
-           warn "Live trading is ON, but LIVE_OWNER_USER_ID in .env does not name an active platform administrator with an organisation - LIVE through ATP stays closed for every organisation (B1)"
+           warn "Live trading is ON, but LIVE_OWNER_USER_ID in .env does not name an active platform administrator with an organisation - LIVE through AiAlgoDesk stays closed for every organisation (B1)"
          else
-           warn "Live trading is ON, but LIVE_OWNER_USER_ID is not set to a valid account id in .env (the default account 1 is not an active platform administrator) - LIVE through ATP stays closed for every organisation (B1)"
+           warn "Live trading is ON, but LIVE_OWNER_USER_ID is not set to a valid account id in .env (the default account 1 is not an active platform administrator) - LIVE through AiAlgoDesk stays closed for every organisation (B1)"
          fi ;;
-      *) warn "Live trading is ON - LIVE through ATP is open for the owner's organisation only (B1). The switch is the owner's decision (Admin > Controls)." ;;
+      *) warn "Live trading is ON - LIVE through AiAlgoDesk is open for the owner's organisation only (B1). The switch is the owner's decision (Admin > Controls)." ;;
     esac
     [ "$owner_set" != "0" ] || [ "$owner_ok" != "1" ] || info "LIVE_OWNER_USER_ID is not set in .env: the owner account is the default account 1"
   else
@@ -1083,7 +1085,7 @@ private_repo() {
   if [ -z "$r" ]; then owner="$(gate_repo)"; owner="${owner%%/*}"; [ -z "$owner" ] || r="git@github.com:$owner/atp-private.git"; fi
   printf '%s' "$r"
 }
-private_version() {   # its own .git only: $ATP_DIR/private sits inside ATP's checkout, whose HEAD must never be read here
+private_version() {   # its own .git only: $ATP_DIR/private sits inside AiAlgoDesk's checkout, whose HEAD must never be read here
   local v=""
   [ ! -d "$PRIVATE_DIR/.git" ] || v="$(git -C "$PRIVATE_DIR" rev-parse -q --verify HEAD 2>/dev/null || true)"
   if [ -n "$v" ]; then printf '%s' "${v:0:12}"; else printf 'none'; fi
@@ -1243,6 +1245,7 @@ cmd_deploy() {
   RESTORE_CHECKOUT="${prev:-$head_before}"
   run git -C "$ATP_DIR" checkout -q --detach "$sha"
   private_install
+  vision_live_install
 
   step "images atp-*:$RELEASE (built from the commit, reused by a rollback; nothing running is touched)"
   if [ "$DRY_RUN" != "1" ] && images_exist "$RELEASE"; then ok "images for $RELEASE already built"
@@ -2966,6 +2969,26 @@ cmd_lake_backfill() {
   esac
 }
 
+# INV-A item 1 (owner, investing audit): the full bhavcopy's delivery % and number of trades of the last DAYS calendar
+# days into md_delivery_daily (backend app/market_lake/bhavcopy_backfill.py, segment deliv), in the backend container.
+# Resumable: a re-run asks only for the days not done yet. The nightly job keeps it current afterwards.
+cmd_delivery_backfill() {
+  [ "$(id -u)" != "0" ] || die "run as the deploy user (atp), not root" 2
+  local days="${1:-200}" from to rc=0
+  [ $# -le 1 ] || die "usage: atp.sh delivery-backfill [DAYS]" 2
+  case "$days" in ''|*[!0-9]*) die "usage: atp.sh delivery-backfill [DAYS] (a whole number of calendar days)" 2 ;; esac
+  [ "$days" -ge 1 ] && [ "$days" -le 1000 ] || die "DAYS must be 1-1000" 2
+  from="$(date -u -d "-$days days" +%F)"; to="$(date -u +%F)"
+  if [ "$DRY_RUN" = "1" ]; then printf 'dry-run: would load the delivery figures %s to %s in the backend container\n' "$from" "$to"; return 0; fi
+  check_tools
+  dc exec -T backend python -m app.market_lake.bhavcopy_backfill run --from "$from" --to "$to" --segments deliv --skip-weekends || rc=$?
+  case "$rc" in
+    0) ok "delivery figures loaded for $from to $to" ;;
+    1) warn "some days were not loaded (see above); run it again later - it asks only for what is missing" ;;
+    *) die "the delivery backfill did not answer (is the backend running? $ATP_DIR/deploy/atp.sh health)" 1 ;;
+  esac
+}
+
 # M71 PL-7 (owner, 1 Nov): the owner's private data (docs/deploy/TRADE_DATA_SEED.md) -> HIS private store. Mirrors the
 # private package (A1): a read-only checkout fetched with the host's OWN read-only deploy key for that repository
 # (ATP_TRADE_DATA_KEY, default ~/.ssh/trade_data_ro, through GIT_SSH_COMMAND with IdentitiesOnly), the branch or tag
@@ -3031,6 +3054,46 @@ cmd_import_trade_data() {
   esac
 }
 
+# The amw_vision folder of the private data checkout: added to a sparse checkout when ATP_TRADE_DATA_FOLDERS leaves it out
+# (shared by vision-proof and the VISION LIVE install below). Returns non-zero when it could not be checked out.
+amw_vision_sparse() {
+  local dir="$1" ssh_cmd
+  if [ -f "$dir/.git/info/sparse-checkout" ] && ! grep -qx '/amw_vision/' "$dir/.git/info/sparse-checkout"; then
+    printf '/amw_vision/\n' >> "$dir/.git/info/sparse-checkout"
+    ssh_cmd="ssh -i $(trade_data_key) -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new"
+    (umask 022 && GIT_SSH_COMMAND="$ssh_cmd" GIT_TERMINAL_PROMPT=0 git -C "$dir" sparse-checkout reapply >/dev/null 2>&1 \
+      && find "$dir/amw_vision" -exec chmod go+rX,go-w {} + 2>/dev/null) || return 1
+  fi
+  return 0
+}
+
+# VISION LIVE (app/amw_vision/live.py, flag amw_vision, owner only): on every deploy the amw_vision folder (prompts) of the
+# owner's private data (the read-only checkout vision-proof uses) is copied to $ATP_DIR/amw-vision (git-ignored), which
+# docker-compose.hostinger.yml mounts READ-ONLY into the backend and the worker as AMW_VISION_DIR. Never fatal: without the
+# private data key / repository the folder stays as it is (empty on a new host) and the vision reads say so on Telegram.
+VISION_LIVE_DIR="$ATP_DIR/amw-vision"
+vision_live_install() {
+  local dir
+  step "vision prompts (private data folder amw_vision, read-only)"
+  if [ "$DRY_RUN" = "1" ]; then info "would copy the amw_vision folder of the private data into $VISION_LIVE_DIR"; return 0; fi
+  mkdir -p "$VISION_LIVE_DIR"                     # the mount source exists even before the first copy
+  if [ ! -f "$(trade_data_key)" ] || [ -z "$(env_get ATP_TRADE_DATA_REPO)" ]; then
+    warn "vision prompts: not set up - the private data deploy key / ATP_TRADE_DATA_REPO is not set (docs/runbooks/vision_live.md)"; return 0
+  fi
+  dir="$(trade_data_dir)"
+  if ! (trade_data_fetch && amw_vision_sparse "$dir"); then
+    warn "vision prompts: could not fetch the private data - $VISION_LIVE_DIR kept as it was"; return 0
+  fi
+  if [ ! -d "$dir/amw_vision/prompts" ]; then warn "vision prompts: the private data has no amw_vision/prompts folder - $VISION_LIVE_DIR kept"; return 0; fi
+  if [ ! -w "$VISION_LIVE_DIR" ]; then             # e.g. created by root (docker makes a missing bind-mount source as root)
+    warn "vision prompts: $VISION_LIVE_DIR is not writable by $(id -un) - the owner runs once, as root: chown -R $(id -un):$(id -gn) $VISION_LIVE_DIR (then deploy again)"; return 0
+  fi
+  if (umask 022 && find "$VISION_LIVE_DIR" -mindepth 1 -delete && cp -R "$dir/amw_vision/." "$VISION_LIVE_DIR/" \
+      && chmod -R go+rX,go-w "$VISION_LIVE_DIR"); then
+    ok "vision prompts copied to $VISION_LIVE_DIR (mounted read-only as AMW_VISION_DIR)"
+  else warn "vision prompts: could not copy into $VISION_LIVE_DIR (check: ls -ld $VISION_LIVE_DIR; df -h $ATP_DIR)"; fi
+}
+
 # Order 15 (AMW vision round 2 re-proof): N vision reads per instrument (default 3; NIFTY and SENSEX) on fresh closed bars,
 # a live option chain snapshot and the owner's own settings, in a one-off backend container (app/amw_vision/proof.py).
 # The private prompt files come from the read-only trade-data checkout (folder amw_vision, mounted read-only). Nothing is
@@ -3040,25 +3103,26 @@ cmd_import_trade_data() {
 # ~/.ssh/trade_data_rw); otherwise the owner sends the .tar.gz. Long (several minutes per read): run it detached.
 cmd_vision_proof() {
   [ "$(id -u)" != "0" ] || die "run as the deploy user (atp), not root" 2
-  local runs="${1:-3}" rc=0 dir out stamp key ssh_cmd repo tmp
-  case "$runs" in [1-5]) ;; *) die "usage: atp.sh vision-proof [runs 1-5]" 2 ;; esac
-  [ $# -le 1 ] || die "usage: atp.sh vision-proof [runs 1-5]" 2
+  local runs="${1:-3}" rc=0 dir out stamp key ssh_cmd repo tmp extra=""
+  # owner 11 Dec (prompt v2.9 0b): "vision-proof review" = the REVIEW proof: one real reviewed FULL read, then its answer
+  # broken on purpose (wave-4 overlap, stale zone, net-debit structure) replayed; REVIEW and FIX on the real model.
+  case "$runs" in [1-5]) ;; review) runs=1; extra="--review-test" ;; *) die "usage: atp.sh vision-proof [runs 1-5 | review]" 2 ;; esac
+  [ $# -le 1 ] || die "usage: atp.sh vision-proof [runs 1-5 | review]" 2
   if [ "$DRY_RUN" = "1" ]; then printf 'dry-run: would fetch the private data read-only and run %s vision proof reads per instrument\n' "$runs"; return 0; fi
   check_tools
+  # the deployed release's image (the same code and private package as the live app), never a stale atp-backend:latest
+  RELEASE="$(release_of "$(current_sha)")"
+  images_exist "$RELEASE" || die "no images for the deployed release $RELEASE - run atp.sh deploy first" 1
+  info "vision proof on release $RELEASE"
   trade_data_fetch
   dir="$(trade_data_dir)"
-  if [ -f "$dir/.git/info/sparse-checkout" ] && ! grep -qx '/amw_vision/' "$dir/.git/info/sparse-checkout"; then
-    printf '/amw_vision/\n' >> "$dir/.git/info/sparse-checkout"
-    ssh_cmd="ssh -i $(trade_data_key) -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new"
-    (umask 022 && GIT_SSH_COMMAND="$ssh_cmd" GIT_TERMINAL_PROMPT=0 git -C "$dir" sparse-checkout reapply >/dev/null 2>&1 \
-      && find "$dir/amw_vision" -exec chmod go+rX,go-w {} + 2>/dev/null) || die "could not check out the amw_vision folder" 1
-  fi
+  amw_vision_sparse "$dir" || die "could not check out the amw_vision folder" 1
   [ -d "$dir/amw_vision/prompts" ] || die "the private data has no amw_vision/prompts folder at $(env_get ATP_TRADE_DATA_REF)" 10
   stamp="$(date -u +%Y%m%dT%H%MZ)"; out="$ATP_DIR/state/vision-proof-$stamp"
   { mkdir -p "$out" && chmod 777 "$out"; } || die "could not create $out" 1
   step "vision proof: $runs reads per instrument (several minutes each)"
   dc run --rm --no-deps -T -v "$dir/amw_vision:/amw_vision:ro" -e AMW_VISION_DIR=/amw_vision -v "$out:/out" backend \
-    python -m app.amw_vision.proof --runs "$runs" --out /out || rc=$?
+    python -m app.amw_vision.proof --runs "$runs" --out /out ${extra:+"$extra"} || rc=$?
   case "$rc" in
     0) ;;
     2) exit 2 ;;            # it printed why (no owner / broker session / AI key / private package)
@@ -3073,17 +3137,18 @@ cmd_vision_proof() {
   step "push to the private data repository (research/amw_a1/vision_round2/runs/$stamp)"
   ssh_cmd="ssh -i $key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new"
   tmp="$(mktemp -d)"
-  if GIT_SSH_COMMAND="$ssh_cmd" GIT_TERMINAL_PROMPT=0 git clone -q --depth 1 --filter=blob:none --no-checkout "$repo" "$tmp/td" >/dev/null 2>&1 \
+  if GIT_SSH_COMMAND="$ssh_cmd" GIT_TERMINAL_PROMPT=0 git clone -q --depth 1 --filter=blob:none --no-checkout "$repo" "$tmp/td" >/dev/null 2>"$tmp/err" \
      && git -C "$tmp/td" sparse-checkout set --no-cone /research/amw_a1/vision_round2/ >/dev/null 2>&1 \
      && GIT_SSH_COMMAND="$ssh_cmd" git -C "$tmp/td" checkout -q >/dev/null 2>&1 \
      && mkdir -p "$tmp/td/research/amw_a1/vision_round2/runs" \
      && cp -r "$out" "$tmp/td/research/amw_a1/vision_round2/runs/$stamp" \
-     && git -C "$tmp/td" add --sparse --ignore-removal "research/amw_a1/vision_round2/runs/$stamp" \
-     && git -C "$tmp/td" -c user.name="atp host" -c user.email="atp-host@localhost" commit -q -m "vision round 2 proof $stamp" \
-     && GIT_SSH_COMMAND="$ssh_cmd" GIT_TERMINAL_PROMPT=0 git -C "$tmp/td" push -q origin HEAD >/dev/null 2>&1; then
+     && GIT_SSH_COMMAND="$ssh_cmd" GIT_TERMINAL_PROMPT=0 git -C "$tmp/td" add --sparse --ignore-removal "research/amw_a1/vision_round2/runs/$stamp" 2>"$tmp/err" \
+     && GIT_SSH_COMMAND="$ssh_cmd" GIT_TERMINAL_PROMPT=0 git -C "$tmp/td" -c user.name="atp host" -c user.email="atp-host@localhost" commit -q -m "vision round 2 proof $stamp" >/dev/null 2>"$tmp/err" \
+     && GIT_SSH_COMMAND="$ssh_cmd" GIT_TERMINAL_PROMPT=0 git -C "$tmp/td" push -q origin HEAD >/dev/null 2>"$tmp/err"; then
     ok "pushed research/amw_a1/vision_round2/runs/$stamp"
   else
     ok "push failed (is the write key added to the private data repository?): send $out.tar.gz instead"
+    [ -s "$tmp/err" ] && ok "git said: $(tail -n 2 "$tmp/err" | tr '\n' ' ')"   # e.g. Permission denied / read-only key
   fi
   rm -rf "$tmp"
 }
@@ -3221,6 +3286,7 @@ main() {
     lists-sync)     cmd_lists_sync "$@" ;;
     probe-candles)  cmd_probe_candles "$@" ;;
     lake-backfill)  cmd_lake_backfill "$@" ;;
+    delivery-backfill) cmd_delivery_backfill "$@" ;;
     import-trade-data) cmd_import_trade_data "$@" ;;
     vision-proof) cmd_vision_proof "$@" ;;
     journal-status) cmd_journal_status "$@" ;;

@@ -57,7 +57,7 @@ TEMPLATES: Dict[str, Template] = {
         subject="Connect your broker to see live prices",
         lines=(
             "Welcome to AiAlgoDesk.",
-            "Your first step is to connect your broker, so ATP can read prices for your charts, scans and trading bots.",
+            "Your first step is to connect your broker, so AiAlgoDesk can read prices for your charts, scans and trading bots.",
             "Your broker login stays with your broker. It takes a couple of minutes.",
         ),
         link_label="Connect a broker",

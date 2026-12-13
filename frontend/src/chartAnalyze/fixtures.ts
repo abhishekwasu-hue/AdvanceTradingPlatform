@@ -9,7 +9,7 @@ export const FIXTURE_WIDTH = 640;
 export const FIXTURE_HEIGHT = 360;
 export const IMAGE_ONLY_LABEL = "Image-only analysis: prices and volume are read from the picture and may be approximate";
 export const DISCLAIMER = "Educational only. This describes the situation on the chart and the possibilities, as the method reads them. "
-  + "It is not investment advice or a recommendation to buy or sell, and ATP places no order from it.";
+  + "It is not investment advice or a recommendation to buy or sell, and AiAlgoDesk places no order from it.";
 
 export function fixtureResult(status: SetupStatus): AnalysisResult {
   const forming = status === "forming";
@@ -115,7 +115,7 @@ export function fixtureSharedResult(): AnalysisResult {
   };
 }
 
-/** M59 CR-4 / ADV-2: a made-up "Advanced analysis" result - ATP's reading of made-up candles for the made-up DEMO 1-hour,
+/** M59 CR-4 / ADV-2: a made-up "Advanced analysis" result - AiAlgoDesk's reading of made-up candles for the made-up DEMO 1-hour,
  * with the ADV-2 fields (source, candles read, swings, state, protected %, higher degree, scenarios, what to watch,
  * distance %). `fixtureHybridOld` is the same result as stored before ADV-2 (none of those fields). */
 export function fixtureHybrid(withAi = true): HybridResult {
@@ -152,7 +152,7 @@ export function fixtureHybridOld(withAi = true): HybridResult {
     contract_version: 1, mode: "hybrid", method: withAi ? "code_ai" : "code",
     label: withAi ? "Advanced analysis (code + AI)" : "Advanced analysis (code)", disclaimer: DISCLAIMER,
     pick: { symbol: "DEMO", timeframe: "1h" },
-    side_by_side_note: "ATP does not know your picture's price scale, so nothing is drawn on it. ATP's reading is drawn on its own chart of the stored candles for this symbol and timeframe, shown beside your chart.",
+    side_by_side_note: "AiAlgoDesk does not know your picture's price scale, so nothing is drawn on it. AiAlgoDesk's reading is drawn on its own chart of the stored candles for this symbol and timeframe, shown beside your chart.",
     reading: {
       symbol: "DEMO", timeframe: "1h", timeframe_label: "1-hour", as_of: "2026-01-01T10:00:00+00:00", last_close: 106.2, bars,
       table: [
@@ -171,7 +171,7 @@ export function fixtureHybridOld(withAi = true): HybridResult {
         { name: "Trend on the 1-hour chart", present: true, reason: "Up (weak)" },
         { name: "Protected level", present: true, reason: "101.25" },
         { name: "Last break of structure", present: true, reason: "Swing break at 104.50" },
-        { name: "Trigger candle marked", present: true, reason: "The candle of the last break is marked on ATP's chart" },
+        { name: "Trigger candle marked", present: true, reason: "The candle of the last break is marked on AiAlgoDesk's chart" },
         { name: "Area of interest nearby", present: true, reason: "1 above, 1 below" },
         { name: "Price inside an area of interest", present: false, reason: "Between areas" },
         { name: "Higher and lower timeframes read", present: false, reason: "Data not ready: Weekly" },

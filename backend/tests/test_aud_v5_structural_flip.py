@@ -2,7 +2,7 @@
 flat. The owner's 28 Oct numbers: Call 488.61 L, Put 369.53 L, delta -57.38 L.
 
 Trade's rotation rule needs puts to FALL >= 2 % (twice); the structural flip (settings.structural_flip_min_rise_pct, on by
-default in ATP's banner) flips on the diff moving towards the new side on each of the last `confirm_count` snapshots with
+default in AiAlgoDesk's banner) flips on the diff moving towards the new side on each of the last `confirm_count` snapshots with
 the new side's OI up >= that %. The pure function keeps Trade's rule when the parameter is None (golden parity)."""
 from app.option_chain import oi_regime as oi
 from app.option_chain.oi_regime import Direction, OIRegimeSettings, OISignal, SnapshotPoint, Strength

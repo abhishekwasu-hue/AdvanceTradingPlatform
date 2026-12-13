@@ -18,7 +18,7 @@ import { useCopilotT } from "../i18n";
  * big actions: Approve (PAPER; a LIVE deployment or position keeps today's flow, the server asks for the authenticator
  * and the step-up dialog retries), Reject (optional note) and Snooze (15 min / 1 h / 09:00 IST; never past the expiry).
  * An exit proposal may also offer "Trade in your broker app" (flag broker_app_links): the broker's own page opens with
- * the order pre-filled and the user confirms there - ATP places no order. The agent never acts on its own (ADR-0006).
+ * the order pre-filled and the user confirms there - AiAlgoDesk places no order. The agent never acts on its own (ADR-0006).
  */
 const ACTION_BUTTON = "min-h-[44px] w-full px-2 text-sm";
 

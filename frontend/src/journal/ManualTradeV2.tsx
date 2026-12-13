@@ -11,9 +11,9 @@ import { EMPTY_MANUAL, manualBody, manualProblems, type ManualForm } from "./jou
 import type { JournalEntryFull } from "./types";
 
 /**
- * M62 JN-3: "Add a trade done outside ATP" - his own record of a trade taken elsewhere. Only symbol, side, quantity,
+ * M62 JN-3: "Add a trade done outside AiAlgoDesk" - his own record of a trade taken elsewhere. Only symbol, side, quantity,
  * entry time and entry price are needed; the rest is his to fill or leave empty. Journal data only: no order, no
- * position, no broker call; the entry is labelled "Outside ATP" everywhere it shows.
+ * position, no broker call; the entry is labelled "Outside AiAlgoDesk" everywhere it shows.
  */
 
 type Field = keyof Omit<ManualForm, "direction">;
@@ -93,7 +93,7 @@ export function ManualTradeSheetV2({ open, api, onClose, onSaved }: {
 }) {
   const phone = useMediaQuery(PHONE_QUERY);
   return (
-    <Sheet open={open} onOpenChange={(o) => { if (!o) onClose(); }} side={phone ? "bottom" : "right"} title="Add a trade done outside ATP">
+    <Sheet open={open} onOpenChange={(o) => { if (!o) onClose(); }} side={phone ? "bottom" : "right"} title="Add a trade done outside AiAlgoDesk">
       {open && <ManualTradeFormV2 api={api} onCancel={onClose} onSaved={(e) => { onSaved(e); onClose(); }} />}
     </Sheet>
   );

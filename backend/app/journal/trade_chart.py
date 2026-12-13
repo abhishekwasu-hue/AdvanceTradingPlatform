@@ -1,4 +1,4 @@
-"""M88: an outside-ATP trade (imported or typed in) drawn on its own chart - the candles around it with the entry and the
+"""M88: an outside-AiAlgoDesk trade (imported or typed in) drawn on its own chart - the candles around it with the entry and the
 exit marked at their own times and prices.
 
 * Candles: the licensed end-of-day exchange files (the same Daily bars every user sees, `eod_routes.daily_bars`; never

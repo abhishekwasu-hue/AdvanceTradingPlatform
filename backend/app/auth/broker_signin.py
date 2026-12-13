@@ -4,7 +4,7 @@ One `BrokerSignInProvider` per broker whose documentation allows a redirect logi
 Zerodha Kite, Fyers). Each is a provider of kind `broker:<id>` for the M73 provider registry; this module adds no
 second provider layer - it holds only what is broker-specific:
 
-* `configured()` - ATP's own platform app for that broker is set AND approved (`config.BROKER_SIGNIN_APPS`); a broker
+* `configured()` - AiAlgoDesk's own platform app for that broker is set AND approved (`config.BROKER_SIGNIN_APPS`); a broker
   that is not configured is simply absent from `configured_brokers()`, so the sign-in page never shows it (BL-1).
 * `authorization_url()` - the broker's login page, carrying the `state` the M73 flow cookie holds.
 * `identity_for_code()` - the one-time code exchanged with the EXISTING adapter (`authenticate()` + `get_profile()`),
@@ -67,7 +67,7 @@ class PlatformApp:
 @dataclass(frozen=True)
 class BrokerIdentity:
     """What the broker said about the person who logged in. `subject` is the broker's own user id (one broker identity
-    -> one ATP account, M73 `user_identities`); `email` is lower-cased, or None when the broker returned none."""
+    -> one AiAlgoDesk account, M73 `user_identities`); `email` is lower-cased, or None when the broker returned none."""
 
     kind: str
     broker: str
@@ -95,7 +95,7 @@ class BrokerSignInProvider:
         return CALLBACK_PATH.format(broker=self.broker)
 
     def platform_app(self) -> PlatformApp | None:
-        """ATP's platform app at this broker, only when its key, its secret and the owner's approval are all set."""
+        """AiAlgoDesk's platform app at this broker, only when its key, its secret and the owner's approval are all set."""
         app = (getattr(config, "BROKER_SIGNIN_APPS", {}) or {}).get(self.broker) or {}
         key, secret = (app.get("api_key") or "").strip(), (app.get("api_secret") or "").strip()
         if not (key and secret and app.get("approved")):

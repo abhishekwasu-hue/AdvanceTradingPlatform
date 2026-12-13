@@ -1,7 +1,7 @@
-"""M66 EN-2: the I/O half of the engine data adapter - reads ATP's own bars and hands them to `frames.py`.
+"""M66 EN-2: the I/O half of the engine data adapter - reads AiAlgoDesk's own bars and hands them to `frames.py`.
 
 Sources (read only; nothing here writes a row, places an order or reads one):
-- ATP's lake: the shared market history (`md_candles`, the shared-licensed sources the chart layer reads) and the
+- AiAlgoDesk's lake: the shared market history (`md_candles`, the shared-licensed sources the chart layer reads) and the
   reader's own stored history (`md_tenant_candles` through `own_bars`; M55 T4: the shared index intraday history of
   the history owner for every reader while the data-tier rules allow it). One source per frame, the one holding more
   bars (`own_bars.prefer_own`). The rows are read AS STORED (`own_bars.fetch_rows(..., dh3=False)`): the DH3 flags
@@ -10,12 +10,12 @@ Sources (read only; nothing here writes a row, places an order or reads one):
   serves the running day from a separate endpoint): 1-minute and Daily bars of the symbol, and - for an index - the
   near-month future's 1-minute bars (owner decision: futures volume comes only live from the broker; the zero-filled
   chart path `app.market_data.index_volume.replace_volume` is not used - only its contract lookup `near_future`).
-- ATP's market calendar (`market_holidays` through `app.market_data.calendar.family_holidays`).
+- AiAlgoDesk's market calendar (`market_holidays` through `app.market_data.calendar.family_holidays`).
 A source that fails or holds nothing is listed in plain words; `frames.build_frame` turns that into a gap. No new
 table and no migration. EN-3 (the runner) calls `collect` + `frames.build_request`; `probe` is the admin's gap list.
 
 M71 W2-C (flag `market_store_reads`, the runner hands `store=StoreRead(...)`; OFF = no `store`, exactly the path above):
-the broker's 1-minute bars of the symbol and of an index's near-month future are read through ATP's own store
+the broker's 1-minute bars of the symbol and of an index's near-month future are read through AiAlgoDesk's own store
 (`app.market_store.read_bars(..., dh3=False)`): the reader's own stored 1-minute rows, then only the newest missing
 bars through his OWN broker session (M71Q-2, paced by the credential's data budget, kept until the next bar closes, so
 a second run makes no history call). The rows stay AS STORED and the DH3 flags become marks, as in `lake_bars`. The
@@ -64,7 +64,7 @@ def _utc(ts: datetime) -> datetime:
 
 async def load_calendar(session: AsyncSession, exchange: str, first: date, last: date,
                         early_closes: Sequence[EarlyClose] = ()) -> MarketCalendar:
-    """The contract's calendar of [first, last] from ATP's holiday table (early closes: only as handed in)."""
+    """The contract's calendar of [first, last] from AiAlgoDesk's holiday table (early closes: only as handed in)."""
     from app.market_data.calendar import family_holidays
     days: set[date] = set()
     for year in range(first.year, last.year + 1):
@@ -199,7 +199,7 @@ async def collect(session: AsyncSession, *, key: str, exchange: str, timeframes:
                   now: datetime, cal: MarketCalendar, scope: Any = None, broker: Any = None, broker_symbol: str | None = None,
                   lake_timeframes: Sequence[str] = LAKE_TIMEFRAMES, store: StoreRead | None = None,
                   required: Mapping[str, datetime] | None = None) -> tuple[F.SymbolData, list[str]]:
-    """Everything ATP has for one symbol: the user's broker 1-minute bars (1m / 5m / ... timeframes), the stored
+    """Everything AiAlgoDesk has for one symbol: the user's broker 1-minute bars (1m / 5m / ... timeframes), the stored
     history's 1-minute bars for `lake_timeframes` (15m / 1h; the broker's when the store has none), the Daily bars
     (stored history first, else the broker's), the DH3 marks and, for an index, the near-month future's live bars.
     `store` (M71 W2-C, flag `market_store_reads`): the broker's 1-minute bars and the future's come through the own
@@ -303,7 +303,7 @@ async def history_bars(session: AsyncSession, key: str, timeframe: str, start: d
 
 @dataclass(frozen=True)
 class ProbeItem:
-    """One symbol to probe: ATP's lake key, its exchange and the broker's name of it (e.g. "NIFTY 50")."""
+    """One symbol to probe: AiAlgoDesk's lake key, its exchange and the broker's name of it (e.g. "NIFTY 50")."""
     key: str
     exchange: str
     broker_symbol: str | None = None

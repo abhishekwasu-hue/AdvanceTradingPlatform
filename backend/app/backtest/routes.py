@@ -63,7 +63,7 @@ class ExitRulesBody(BaseModel):
 class CustomLegBody(BaseModel):
     right: str = Field(pattern="^(CE|PE|ce|pe)$")
     role: str = Field(pattern="^(SHORT|LONG|short|long)$")
-    # M68 PR-4 (TS1-038 / 047): each leg names its own strike (no ATM pre-pick); no ATP ceiling on its distance or ratio.
+    # M68 PR-4 (TS1-038 / 047): each leg names its own strike (no ATM pre-pick); no AiAlgoDesk ceiling on its distance or ratio.
     strike_rule: StrikeRule
     strike_offset: int = Field(default=0, ge=0)
     ratio: int = Field(default=1, ge=1)
@@ -73,7 +73,7 @@ class OptionBacktestBody(BaseModel):
     """Phase W: trade the signals as options. The deployment fields (structure, expiry/strike
     rules, width, exit percentages, custom legs, max lots) plus the simulation's own knobs."""
     option_strategy: OptionStrategy = OptionStrategy.SINGLE
-    # M68 PR-4 (TS1-039 / 042 / 047): no pre-chosen side, expiry, strike, distance, width or ratio and no ATP ceiling on
+    # M68 PR-4 (TS1-039 / 042 / 047): no pre-chosen side, expiry, strike, distance, width or ratio and no AiAlgoDesk ceiling on
     # them - not sent = the user's own Trade settings > Options (`own_options`), Not set there either = a 422 at the field.
     option_position: OptionPosition | None = None
     expiry_rule: ExpiryRule | None = None
@@ -86,7 +86,7 @@ class OptionBacktestBody(BaseModel):
     underlying_breach_exit: bool = False
     premium_stop_pct: Optional[float] = Field(default=None, ge=5, le=95)
     custom_legs: Optional[List[CustomLegBody]] = Field(default=None, max_length=MAX_CUSTOM_LEGS)
-    max_lots: int | None = Field(default=None, ge=1)               # M68 PR-4 (TS1-046): no ATP ceiling
+    max_lots: int | None = Field(default=None, ge=1)               # M68 PR-4 (TS1-046): no AiAlgoDesk ceiling
     # Conventions: None = the exchange's current one for the underlying.
     lot_size: Optional[int] = Field(default=None, ge=1, le=10000)
     strike_step: Optional[float] = Field(default=None, gt=0)
@@ -490,7 +490,7 @@ class BacktestBarsBody(BaseModel):
 
 @router.post("/api/backtest/bars")
 async def backtest_bars(body: BacktestBarsBody, user: User = Depends(get_current_user), session: AsyncSession = Depends(get_session)) -> dict:
-    """Your broker's bars when its session is usable, else ATP's stored Daily history (flag `backtest_stored_history`),
+    """Your broker's bars when its session is usable, else AiAlgoDesk's stored Daily history (flag `backtest_stored_history`),
     else 409 with what is missing - plus where the prices came from and the date range, in plain words. Reads only: the
     caller's own organisation's broker session, or the shared Daily lake (never another organisation's private store);
     M55 T4: for a backfilled index's 15M / 30M / 1H also the stored index history while the data tier is off

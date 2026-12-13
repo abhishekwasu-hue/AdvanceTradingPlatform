@@ -818,7 +818,7 @@ async def run(session_factory: Any, *, data_dir: str | None = None, now: datetim
 
 def check(data_dir: str | None = None, *, now: datetime | None = None, holidays: set[date] | None = None) -> Report:
     """Dry run without a database: what each file would give. Holidays: none unless given (a gap list may then hold a
-    holiday; the real run uses ATP's holiday calendar)."""
+    holiday; the real run uses AiAlgoDesk's holiday calendar)."""
     now = now or datetime.now(UTC)
     report = Report()
     root = data_root(data_dir)

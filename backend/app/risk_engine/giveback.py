@@ -6,7 +6,7 @@ never checked (ADR-0004): nothing here is asked on an exit, a close or a square-
 
 * Today's P&L is the one the daily loss limit reads (app/trading/persistence.day_pnl): closed today + open today at its
   last mark, per organisation, the Indian trading day.
-* Today's peak is the highest of those values ATP saw today - on every worker cycle (`sweep`, stored) and every entry
+* Today's peak is the highest of those values AiAlgoDesk saw today - on every worker cycle (`sweep`, stored) and every entry
   check (`state_for`, through `build_trading_day_state`: the value now counts for that check). It only moves up. No
   minimum peak: a give-back needs a profit (a peak above 0). A peak stored on another day reads as no peak - it starts
   afresh each trading day (M94-Q8).

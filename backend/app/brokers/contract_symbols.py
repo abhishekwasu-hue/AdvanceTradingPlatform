@@ -261,8 +261,8 @@ async def _send_unmatched_exit_notice(tenant_id: int, user_id: int | None, key: 
                 NotificationRecord.tenant_id == tenant_id, NotificationRecord.metadata_json == marker).limit(1))
             if seen is not None:
                 return
-            await notify(session, tenant_id, NotificationType.EXIT, title=f"Exit sent under ATP's name: {symbol}",
-                         message=(f"Exit for {symbol} was sent under ATP's name because {label}'s list didn't match it - "
+            await notify(session, tenant_id, NotificationType.EXIT, title=f"Exit sent under AiAlgoDesk's name: {symbol}",
+                         message=(f"Exit for {symbol} was sent under AiAlgoDesk's name because {label}'s list didn't match it - "
                                   f"check it in your {label} app."),
                          severity=NotificationSeverity.CRITICAL, user_id=user_id, metadata_json=marker)
     except Exception:  # noqa: BLE001 - a notice never breaks anything; the ERROR log line is already written

@@ -62,9 +62,11 @@ def _get(trade_id: int) -> TradeRecord:
 
 
 def _settle(who: dict, now: datetime = AFTER) -> X.SettleReport:
+    from app.paper.own_expiry_close import own_expiry_close  # as the server's worker passes it
+
     async def go():
         async with _session_factory() as session:
-            return await X.settle_expired(session, now, tenant_id=who["tenant_id"])
+            return await X.settle_expired(session, now, tenant_id=who["tenant_id"], own_close_of=own_expiry_close)
     return _run(go())
 
 
@@ -224,3 +226,84 @@ def test_the_order_book_carries_each_exit_and_lists_an_earlier_days_position_clo
     assert o_old2 not in by and o_held not in by                    # one row per closed trade; an open old one is not listed
     plain = {o["id"] for o in client.get("/api/orders", headers=who["headers"], params={"mine": "true"}).json()}
     assert {o_today, o_old, o_old2, o_held} <= plain                # the full ledger is unchanged
+
+
+# --- Owner bug report (11 Dec): a BSE index (SENSEX) PAPER position stayed open after its expiry -----------------------
+# NSE's close files never carry SENSEX, so the shared lake has no expiry-day bar for it; the settlement now reads the
+# position owner's OWN stored Daily bar of that day (his broker's Daily, else his provisional Daily) - never another user's.
+
+SENSEX = "BSE_INDEX:SENSEX"
+SENSEX_EXPIRY = date(2031, 11, 6)
+SENSEX_PE = "SENSEX 84400 PE 06 NOV 31"
+SENSEX_PE_LOW = "SENSEX 84100 PE 06 NOV 31"
+SENSEX_CLOSE = 84000.0                # 84400 PE is 400 in the money, 84100 PE 100 in the money
+SENSEX_AFTER = datetime(2031, 11, 7, 1, 45, tzinfo=UTC)   # 07:15 IST the next morning
+
+
+def _own_bars(who: dict, rows: list[tuple[date, float]], *, label: str = "day", user_id: int | None = None) -> None:
+    from app.db.models import MdTenantCandleRecord
+    uid = user_id if user_id is not None else who["user_id"]
+
+    async def go():
+        async with _session_factory() as session:
+            await session.execute(delete(MdTenantCandleRecord).where(MdTenantCandleRecord.tenant_id == who["tenant_id"],
+                                                                     MdTenantCandleRecord.instrument_key == SENSEX))
+            for d, c in rows:
+                end = bar_end(d)
+                session.add(MdTenantCandleRecord(tenant_id=who["tenant_id"], instrument_key=SENSEX, timeframe=label, ts=end,
+                                                 source=f"broker:upstox:u{uid}", version=1, open=c - 10, high=c + 20,
+                                                 low=c - 30, close=c, volume=0, ingested_at=end))
+            await session.commit()
+    _run(go())
+
+
+def _sensex(who: dict, symbol: str = SENSEX_PE, **over) -> int:
+    row = dict(exchange="BFO", expiry=SENSEX_EXPIRY, lot_size=20, quantity=100.0, entry_price=151.0, underlying_symbol="SENSEX",
+               entry_time=datetime(2031, 11, 5, 5, 0, tzinfo=UTC))
+    row.update(over)
+    return _option(who, symbol, **row)
+
+
+def test_a_sensex_option_settles_from_the_owners_own_daily_bar():
+    who = _who("sensex")
+    _own_bars(who, [(SENSEX_EXPIRY - timedelta(days=1), 83000.0), (SENSEX_EXPIRY, SENSEX_CLOSE)])
+    short = _sensex(who, direction="SHORT", option_position="SELL")
+    long_ = _sensex(who, SENSEX_PE_LOW, entry_price=69.4)
+    report = _settle(who, SENSEX_AFTER)
+    assert set(report.settled) == {short, long_}
+    s, lg = _get(short), _get(long_)
+    assert (s.exit_reason, s.exit_price) == ("Expired - settled", 400.0)
+    assert (lg.exit_reason, lg.exit_price) == ("Expired - settled", 100.0)
+    assert _utc(s.exit_time) == datetime(2031, 11, 6, 10, 0, tzinfo=UTC)      # 15:30 IST on the expiry day
+
+
+def test_a_sensex_option_settles_from_the_owners_provisional_daily_bar():
+    who = _who("sensexprov")
+    _own_bars(who, [(SENSEX_EXPIRY, SENSEX_CLOSE)], label="dayprov")
+    pe = _sensex(who)
+    assert _settle(who, SENSEX_AFTER).settled == [pe]
+    assert _get(pe).exit_price == 400.0
+
+
+def test_a_sensex_option_waits_without_the_expiry_days_own_bar_and_never_reads_a_later_one():
+    who = _who("sensexwait")
+    _own_bars(who, [(SENSEX_EXPIRY + timedelta(days=1), 99999.0)])            # only a LATER day's bar
+    pe = _sensex(who)
+    report = _settle(who, SENSEX_AFTER + timedelta(days=1))
+    assert pe not in report.settled and (pe, "expiry-day close not stored yet") in report.waiting
+    assert _get(pe).exit_time is None
+
+
+def test_a_sensex_option_never_settles_from_another_users_broker_bar():
+    who = _who("sensexother")
+    _own_bars(who, [(SENSEX_EXPIRY, SENSEX_CLOSE)], user_id=who["user_id"] + 100000)   # someone else's broker session
+    pe = _sensex(who)
+    report = _settle(who, SENSEX_AFTER)
+    assert pe not in report.settled and _get(pe).exit_time is None
+
+
+def test_a_sensex_live_position_is_never_touched():
+    who = _who("sensexlive")
+    _own_bars(who, [(SENSEX_EXPIRY, SENSEX_CLOSE)])
+    live = _sensex(who, mode="LIVE")
+    assert live not in _settle(who, SENSEX_AFTER).settled and _get(live).exit_time is None

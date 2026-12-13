@@ -1,5 +1,5 @@
 """M62 JN-1 / JN-2 / JN-5 (backend): capture on PAPER entry and exit, the trader's own journal layer (notes, own tags,
-rule checklist, image attachments with the size limit), manual (outside-ATP) trades, the server-drawn chart snapshots,
+rule checklist, image attachments with the size limit), manual (outside-AiAlgoDesk) trades, the server-drawn chart snapshots,
 tenant isolation (another organisation gets 404) and the journal-status / journal-backfill logic (idempotent).
 """
 import asyncio
@@ -226,7 +226,7 @@ def test_attachments_crud_size_limit_and_isolation(flag_on, store):
     assert list(store.rglob("*.png")) == [] and client.get(f"/api/journal/attachments/{att['id']}", headers=a).status_code == 404
 
 
-# --- JN-2: manual (outside-ATP) trades ---------------------------------------------------------------------------------
+# --- JN-2: manual (outside-AiAlgoDesk) trades ---------------------------------------------------------------------------------
 
 def test_manual_trade_is_journal_data_only(flag_on, store):
     token_a, a_id, tenant_a = _run(_register_user_and_get_id("m62-manual-a@example.com"))
@@ -243,7 +243,7 @@ def test_manual_trade_is_journal_data_only(flag_on, store):
     entry_at = (datetime.now(UTC) - timedelta(hours=3)).isoformat()
     exit_at = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
     body = {"symbol": "reliance", "direction": "SHORT", "quantity": 4, "entry_time": entry_at, "entry_price": 2500.0, "stop_loss": 2520.0,
-            "exit_time": exit_at, "exit_price": 2480.0, "charges": 20, "setup": "Seller area", "timeframe": "15min", "notes": "Outside ATP"}
+            "exit_time": exit_at, "exit_price": 2480.0, "charges": 20, "setup": "Seller area", "timeframe": "15min", "notes": "Outside AiAlgoDesk"}
     r = client.post("/api/journal/manual", headers=a, json=body)
     assert r.status_code == 201, r.text
     m = r.json()

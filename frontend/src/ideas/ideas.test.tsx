@@ -37,7 +37,7 @@ function readable(html: string): string {
 
 describe("the helpers", () => {
   it("groups: all, or one group in the library's order", () => {
-    expect(ideasIn(LIB.ideas, ALL_GROUPS).map((i) => i.id)).toEqual(["T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8"]);
+    expect(ideasIn(LIB.ideas, ALL_GROUPS).map((i) => i.id)).toEqual(["T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9"]);
     expect(ideasIn(LIB.ideas, "trend").map((i) => i.id)).toEqual(["T1", "T5", "T6"]);
     expect(ideasIn(LIB.ideas, "options").map((i) => i.id)).toEqual(["T8"]);
   });
@@ -56,7 +56,7 @@ describe("the helpers", () => {
   it("Try as a scan: the Screener address and its reading round-trip; anything else is ignored", () => {
     expect(screenerPathFor("T5", "above")).toBe("/screener?idea=T5&scan=above");
     expect(ideaScanFromSearch("?idea=T5&scan=above")).toEqual({ idea: "T5", scan: "above" });
-    expect(ideaScanFromSearch("?idea=T9&scan=above")).toBeNull();
+    expect(ideaScanFromSearch("?idea=T0&scan=above")).toBeNull();
     expect(ideaScanFromSearch("?idea=T1&scan=../x")).toBeNull();
     expect(ideaScanFromSearch("")).toBeNull();
     expect(scanName({ name: "Range edges" }, { label: "Upper edge" })).toBe("Range edges - Upper edge");
@@ -170,8 +170,8 @@ describe("the education guard on what the page shows", () => {
     const rest = text
       .replace(/starts at [\d.]+( \([\d.]+ to [\d.]+\))?/g, "")         // the user's settings, labelled as his
       .replace(/\b\d{1,2}-(minute|hour)\b/g, "")
-      .replace(/\bT[1-8]\b/g, "")
-      .replace(/(All ideas|Trend|Range|Reversal at areas|Patterns|Options sellers) \d\b/g, "$1");   // the group counts
+      .replace(/\bT[1-9]\b/g, "")
+      .replace(/(All ideas|Trend|Range|Reversal at areas|Patterns|Options sellers|Investing \(daily\)) \d\b/g, "$1");   // the group counts
     expect(rest).not.toMatch(/\d/);
   });
 

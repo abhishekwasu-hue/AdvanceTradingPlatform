@@ -5,7 +5,7 @@ falling or both rising does not.
 
 Trade source (read-only audit): Trade has the definition but no alert on it - `oi_analysis.is_genuine_rotation` (calls
 and puts moving in opposite directions, each by at least `min_change_pct` = 2.0 % of the earlier reading, else None),
-used only inside the OI Diff hysteresis. ATP's port of it is `oi_regime.is_genuine_rotation`, called here AS IS, on
+used only inside the OI Diff hysteresis. AiAlgoDesk's port of it is `oi_regime.is_genuine_rotation`, called here AS IS, on
 the closes of Trade's History buckets (`oi_regime.aggregate_history` = Trade `aggregate_oi_history`: the 5 / 10 / 15
 minute View interval, each bucket's last reading). What this module adds, each a user setting (OIAlertSettings
 `opposite_*`), never a rule nobody stated:

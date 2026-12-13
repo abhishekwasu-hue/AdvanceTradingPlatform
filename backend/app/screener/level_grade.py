@@ -8,7 +8,7 @@ each one point (the grade is 0-5), every number the user's setting:
 * recent      - the last visit at most `recent` bars ago (the level is still in play);
 * source      - the level's kind is at or above `tier`: 1 the previous close, 2 the previous session's high / low,
   3 the pre-open and the session's own high / low (the ranking of the M94 study's level list);
-* round       - the level sits within the band of a round number: multiples of `step`, or with step 0 the ATP's own round
+* round       - the level sits within the band of a round number: multiples of `step`, or with step 0 the AiAlgoDesk's own round
   steps of the symbol (`level_strength.round_distance`, the zone strength's round-number feature);
 * confluence  - at least one other key level lies within the band.
 

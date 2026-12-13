@@ -29,7 +29,7 @@ export const systemListsAdminApi = {
   refresh: () => request<unknown>("/admin/system-watchlists/refresh", { method: "POST" }),
 };
 
-const GROUP_NAMES: Record<string, string> = { INDICES: "Indices", INDEX_STOCKS: "Index stocks", SECTORS: "Sectors", FNO: "F&O stocks" };
+const GROUP_NAMES: Record<string, string> = { INDICES: "Indices", INDEX_STOCKS: "Index stocks", SECTORS: "Sectors", THEMES: "Themes", FNO: "F&O stocks" };
 const KIND_TONE: Record<SystemListChange["kind"], string> = { created: "text-up", changed: "text-fg", dropped: "text-down", held: "text-warn" };
 const SHOWN = 12;   // symbols shown per change before "+N more"
 

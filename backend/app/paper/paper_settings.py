@@ -1,7 +1,7 @@
 """M68 PR-7 (owner order M68, TS-1 rows TS1-064 to 071, owner decision D4 - provisional default M68Q-4): the user's own
 Paper account settings - the starting capital and the charges model - read for every paper fill, cost line and backtest.
 
-The rule (M68, binding): ATP never pre-chooses a starting capital, a brokerage or a slippage. Each is the user's own:
+The rule (M68, binding): AiAlgoDesk never pre-chooses a starting capital, a brokerage or a slippage. Each is the user's own:
 
 * **Starting capital** - his paper account's own (`paper_accounts.starting_capital`, with `capital_saved` = he chose it),
   else his Settings > Trade settings > Paper account > Starting capital (the value a new account starts with). Not set:
@@ -81,7 +81,7 @@ async def saved_capital(session: AsyncSession, user: User) -> float | None:
 
 async def capital_of(session: AsyncSession, user: User | None) -> float | None:
     """The capital his paper figures are measured from: his paper account's own, else his saved Trade settings value;
-    None = Not set (never a value ATP chose). Reads only - no account is created."""
+    None = Not set (never a value AiAlgoDesk chose). Reads only - no account is created."""
     if user is None or getattr(user, "id", None) is None:
         return None
     row = await session.scalar(select(PaperAccountRecord.starting_capital).where(
@@ -110,6 +110,6 @@ __all__ = ["PaperCharges", "STATUTORY_ONLY", "charges_from", "capital_from", "ch
 
 async def backtest_inputs(session: AsyncSession, user: User | None, risk: Any) -> tuple[Any, PaperCharges]:
     """TS1-066 (parity: backtest = live paper): a backtest's risk config with HIS capital (his own `risk.capital` first,
-    else his paper account's / saved Trade settings value; Not set stays None - never a capital ATP chose) and his paper
+    else his paper account's / saved Trade settings value; Not set stays None - never a capital AiAlgoDesk chose) and his paper
     charges (Not set: statutory charges only)."""
     return risk.with_capital(await capital_of(session, user)), await charges_for(session, user)

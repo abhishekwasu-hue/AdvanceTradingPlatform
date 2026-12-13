@@ -43,7 +43,7 @@ UPSTOX_INTERVAL_MAP = {
 
 # Static, unauthenticated per-exchange instrument master published by Upstox.
 INSTRUMENTS_URL_TEMPLATE = "https://assets.upstox.com/market-quote/instruments/exchange/{exchange}.json.gz"
-# The derivatives "exchanges" ATP names (instruments/master.py) -> the Upstox file that holds them and their segment.
+# The derivatives "exchanges" AiAlgoDesk names (instruments/master.py) -> the Upstox file that holds them and their segment.
 _DERIVATIVE_FILES: Dict[str, Tuple[str, str]] = {"NFO": ("NSE", "NSE_FO"), "BFO": ("BSE", "BSE_FO")}
 # TODAY-GIFT (owner 7 Dec): Upstox's global instruments (GIFT NIFTY, world indices) are one lower-case file,
 # "global.json.gz" ("GLOBAL.json.gz" is refused); GIFT NIFTY is its row "GIFT NIFTY" (key GLOBAL_INDEX|SGX NIFTY).
@@ -58,13 +58,13 @@ _INSTRUMENT_CACHE_TTL_SECONDS = 6 * 3600
 # never matches a platform product - an untagged order is then not taken for this platform's exit).
 _UPSTOX_PRODUCT_BACK = {"I": "MIS"}
 # Upstox's place-order API takes only "I" (intraday), "D" (delivery / carry-forward: NRML for F&O, CNC for cash) and
-# "MTF". ATP's order carries the trader's own product word (MIS / NRML / CNC); sending "NRML" as is gets "The 'product'
+# "MTF". AiAlgoDesk's order carries the trader's own product word (MIS / NRML / CNC); sending "NRML" as is gets "The 'product'
 # is invalid" back (owner's LIVE order, 19 Nov). The margin calls below already map it the same way.
 _UPSTOX_PRODUCT = {"MIS": "I", "I": "I", "NRML": "D", "CNC": "D", "D": "D", "MTF": "MTF"}
 
 
 def upstox_product(product: str | None) -> str:
-    """ATP's product word -> Upstox's code. An unknown or empty word is carry-forward ("D"), the same rule the margin
+    """AiAlgoDesk's product word -> Upstox's code. An unknown or empty word is carry-forward ("D"), the same rule the margin
     calls use (`"I" if MIS else "D"`)."""
     return _UPSTOX_PRODUCT.get(str(product or "").strip().upper(), "D")
 

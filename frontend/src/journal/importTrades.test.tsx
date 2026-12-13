@@ -12,7 +12,7 @@ import type { ImportPreview, TradeChart } from "./types";
 
 /**
  * M88: the Journal's "Import from a file" (the preview, the column choices, the counts, the problems, the trades) and
- * "Show on chart" for an outside-ATP trade, on made-up answers. No DOM: parts are rendered to markup and their pure
+ * "Show on chart" for an outside-AiAlgoDesk trade, on made-up answers. No DOM: parts are rendered to markup and their pure
  * helpers called directly.
  */
 
@@ -44,12 +44,12 @@ const PREVIEW: ImportPreview = {
 };
 
 describe("M88 import from a file", () => {
-  it("the Trades list has the import button beside the outside-ATP one, only when wired", () => {
+  it("the Trades list has the import button beside the outside-AiAlgoDesk one, only when wired", () => {
     const base = { state: { status: "ok" as const, data: DEMO_LIST }, filters: {}, onFilters: () => undefined, onOpen: () => undefined,
       onAddManual: () => undefined, onRetry: () => undefined, onMore: () => undefined, api: { image: vi.fn() }, exportButtons: null };
     const on = html(<JournalListV2 {...base} onImport={() => undefined} />);
     expect(on).toContain("data-import-trades");
-    expect(text(on)).toMatch(/Add a trade done outside ATP\s+Import from a file/);
+    expect(text(on)).toMatch(/Add a trade done outside AiAlgoDesk\s+Import from a file/);
     expect(html(<JournalListV2 {...base} />)).not.toContain("data-import-trades");
   });
 
@@ -148,7 +148,7 @@ describe("M88 show on chart", () => {
     expect(lines).toEqual([]);
   });
 
-  it("an outside-ATP entry has 'Show on chart' in its Charts section; an ATP trade does not", () => {
+  it("an outside-AiAlgoDesk entry has 'Show on chart' in its Charts section; an AiAlgoDesk trade does not", () => {
     const charts = { ...DEMO_ENTRY.charts, trade: "/api/journal/manual/9/trade-chart", trade_image: "/api/journal/manual/9/trade-chart.png" };
     const manual = html(<EntryEditorV2 entry={{ ...DEMO_ENTRY, kind: "manual", manual: true, imported: true, id: 9, charts }} api={journalApi}
       customTags={[]} onChanged={() => undefined} onRemoved={() => undefined} />);

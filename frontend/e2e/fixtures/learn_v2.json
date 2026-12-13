@@ -22,7 +22,7 @@
     },
     {
       "id": "atp",
-      "name": "How ATP works"
+      "name": "How AiAlgoDesk works"
     }
   ],
   "lessons": [
@@ -127,7 +127,7 @@
         "Every idea has a point where it is no longer valid. Find it on the chart before you enter.",
         "Decide how much of your capital one trade may lose. Keep it small and the same every time.",
         "Your lot size follows from those two answers, not from how sure you feel.",
-        "These are your own settings. ATP never sets them for you."
+        "These are your own settings. AiAlgoDesk never sets them for you."
       ],
       "glossary": [
         "lot"
@@ -142,7 +142,7 @@
       "id": "risk-daily-limit",
       "group": "risk",
       "title": "Your daily loss limit",
-      "summary": "A daily loss limit protects you on a bad day. You choose it; ATP keeps to it.",
+      "summary": "A daily loss limit protects you on a bad day. You choose it; AiAlgoDesk keeps to it.",
       "points": [
         "Set the most you are willing to lose in one day.",
         "When your losses reach it, new entries pause until the next day.",
@@ -190,7 +190,7 @@
         "Paper trading shows how an idea behaves without putting money at risk.",
         "Treat it like real money: the same lot size, the same risk, the same rules.",
         "Run an idea for many trades before you judge it. A few trades say very little.",
-        "ATP is paper only today. Real-money trading is not switched on."
+        "AiAlgoDesk is paper only today. Real-money trading is not switched on."
       ],
       "glossary": [
         "paper"
@@ -222,10 +222,10 @@
     {
       "id": "atp-how",
       "group": "atp",
-      "title": "How ATP works",
+      "title": "How AiAlgoDesk works",
       "summary": "You connect a broker for prices, pick an idea, set your own settings and practise it on paper.",
       "points": [
-        "Connect your broker so ATP can read prices. Your broker login stays with your broker.",
+        "Connect your broker so AiAlgoDesk can read prices. Your broker login stays with your broker.",
         "Pick an idea from the library, or build your own, and choose its settings.",
         "Start a trading bot. It watches the market for the structure you chose.",
         "When the structure appears, you get a signal in plain words. You decide what to do."

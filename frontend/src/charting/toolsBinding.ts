@@ -21,6 +21,9 @@ export interface ToolEngine {
   pricePaneHeight?(): number | null;
   addDrawing(id: string, drawing: DrawingV1): void;
   removeDrawing(id: string): void;
+  /** CH-EW Magnet: a point moved to the nearer of the high and the low of the candle under it (optional: an engine
+   * without it never snaps). */
+  snapToCandle?(pt: DataPoint): DataPoint | null;
   /** The selected drawing's anchor handles (optional: an engine without it shows no handles). */
   setSelectedDrawing?(id: string | null): void;
 }
@@ -90,6 +93,7 @@ export function bindTools(engine: ToolEngine, ctl: DrawingController, surface: S
   let held = false;
   let cursor = "";
   ctl.useBarTimes(() => engine.candleTimes());
+  ctl.useSnapper(engine.snapToCandle ? (pt) => engine.snapToCandle?.(pt) ?? null : null);
 
   const local = (e: PointerLike) => {
     const r = surface.getBoundingClientRect();

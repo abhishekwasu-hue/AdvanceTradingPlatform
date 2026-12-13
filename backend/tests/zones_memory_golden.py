@@ -2,15 +2,15 @@
 app.price_action.zones.memory, on the Z7a-1 zone fixtures (tests/fixtures/zones), same style as tests/zones_golden.py.
 
   * `trade_outputs(LM, SD)` - Trade's level_memory (LM) and sr_dynamic (SD) on the fixtures;
-  * `atp_outputs()`         - the ATP port on the same fixtures with the equivalent settings;
+  * `atp_outputs()`         - the AiAlgoDesk port on the same fixtures with the equivalent settings;
   * GOLDEN                  - the frozen Trade output (tests/fixtures/zones/golden_level_memory_eafc872.json.gz in the private
-                              fixtures store, tests/private_fixtures.py), so ATP == Trade is checked without the Trade
+                              fixtures store, tests/private_fixtures.py), so AiAlgoDesk == Trade is checked without the Trade
                               repository on disk; the public CI skips that check with the reason.
 
 Sections: zone_tolerance (ATR-scaled, bounded), last_touch_time, merge walks (day after day: today's dynamic S/R merged
 with yesterday's remembered levels - carry, retire, distance, cap, role by price or kept), remember_dyn_sr and the
-nightly apply over zone rows (Trade DataFrames vs ATP row dicts, other zone types untouched). Normalisation absorbs only
-the documented differences: ATP timeframe labels and zone rows without the timeframe suffix in the type.
+nightly apply over zone rows (Trade DataFrames vs AiAlgoDesk row dicts, other zone types untouched). Normalisation absorbs only
+the documented differences: AiAlgoDesk timeframe labels and zone rows without the timeframe suffix in the type.
 Regenerate (after a deliberate Trade re-sync) from backend/ with:
     ATP_PRIVATE_FIXTURES=<store> python -m tests.zones_memory_golden --write
 The golden file is Trade output, so it lives only in the private fixtures store (owner decision PR-2,
@@ -172,7 +172,7 @@ def trade_outputs(T: types.SimpleNamespace) -> Dict[str, Any]:
     return out
 
 
-# --- ATP side -----------------------------------------------------------------------------------------------------------
+# --- AiAlgoDesk side -----------------------------------------------------------------------------------------------------------
 def atp_outputs() -> Dict[str, Any]:
     from app.price_action.zones import levels as L
     from app.price_action.zones import memory as M

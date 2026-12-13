@@ -7,7 +7,7 @@ import type { Annotations } from "../copilot/workspace/annotations";
 
 /**
  * AUD-T5 (owner audit 28 Oct; flags `ui_v2` + `read_chart`): "Read this chart" - the server reads the open chart with
- * the readers ATP already has, as of its last closed bar (`GET /api/charts/read`, 404 while the flag is off). Every
+ * the readers AiAlgoDesk already has, as of its last closed bar (`GET /api/charts/read`, 404 while the flag is off). Every
  * word and number comes from the server; nothing here reads the candles.
  */
 

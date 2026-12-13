@@ -1,23 +1,23 @@
-"""Runner S4: the runner's side of the link to ATP (docs/design/USER_RUNNER.md section 4).
+"""Runner S4: the runner's side of the link to AiAlgoDesk (docs/design/USER_RUNNER.md section 4).
 
-Outbound HTTPS only: the runner calls ATP; nothing on the user's machine listens. The design's WSS channel is a later
+Outbound HTTPS only: the runner calls AiAlgoDesk; nothing on the user's machine listens. The design's WSS channel is a later
 transport; S4 uses the HTTPS polling route the design names as its fallback (one signed heartbeat per period).
 
 - Pairing (`pair`, CLI `python -m app.runner pair <code> --atp <address>`): the runner makes its own Ed25519 key HERE
   (`device.key`, mode 600, never sent), presents the user's one-time code with the public key and a proof signature
-  (S3 `POST /api/runner/pair`), and keeps the device id, the user it is paired to and ATP's command key (`link.json`).
-- Every later request is signed with the device key over the same canonical bytes ATP checks
+  (S3 `POST /api/runner/pair`), and keeps the device id, the user it is paired to and AiAlgoDesk's command key (`link.json`).
+- Every later request is signed with the device key over the same canonical bytes AiAlgoDesk checks
   (app/runner_link/signing.py, ONE module both sides import), with a timestamp newer than the last one sent.
 - Heartbeat (every `heartbeat_seconds`): run state, version, the kill switch state, the daily broker login line (S5
   `status_line`), open positions. The answer carries the user's mirror choice (rule R-8), the user's own commands and
   the etag of his saved rules.
-- Commands (rule R-1): applied only when signed with the pinned ATP command key, for THIS device and the user it was
+- Commands (rule R-1): applied only when signed with the pinned AiAlgoDesk command key, for THIS device and the user it was
   paired to, with the one origin "user_signed" and an id newer than the last applied. Anything else is refused and
   logged. Today the only command is his kill switch, which stops new entries only (exits always run, ADR-0004).
 - Rules sync (rules R-2 / R-3): when the etag changes the runner pulls his saved strategies, deployments and settings
   into its local store (`sync.apply_rules`); reference data (F&O ban list, contracts) once per day.
-- Mirror (rule R-8): only while his mirror choice is ON; idempotent on ATP; paged.
-- Offline: exits, stops and square-offs never wait for ATP. New entries pause once ATP has not answered for
+- Mirror (rule R-8): only while his mirror choice is ON; idempotent on AiAlgoDesk; paged.
+- Offline: exits, stops and square-offs never wait for AiAlgoDesk. New entries pause once AiAlgoDesk has not answered for
   `link_grace_minutes` (a plain line in `link.log` and the audit log) and resume when it answers again.
 Nothing here places, changes or cancels an order.
 """
@@ -53,16 +53,16 @@ HEARTBEAT_PATH = "/api/runner/device/heartbeat"
 MIRROR_PATH = "/api/runner/device/mirror"
 RULES_PATH = "/api/runner/device/rules"
 REFERENCE_PATH = "/api/runner/device/reference"
-HTTP_TIMEOUT_SECONDS = 15.0          # one request to ATP (operational); exits never wait for it
+HTTP_TIMEOUT_SECONDS = 15.0          # one request to AiAlgoDesk (operational); exits never wait for it
 _LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
 _IST = ZoneInfo("Asia/Kolkata")         # the reference data's day (operational)
 
-NOT_REACHED = "ATP has not answered since {since} - new entries pause until the link returns; exits continue"
-NEVER_REACHED = "ATP has not answered since this runner started - new entries pause until the link returns; exits continue"
+NOT_REACHED = "AiAlgoDesk has not answered since {since} - new entries pause until the link returns; exits continue"
+NEVER_REACHED = "AiAlgoDesk has not answered since this runner started - new entries pause until the link returns; exits continue"
 
 
 class LinkError(Exception):
-    """A plain reason for the user (never a key, a signature or ATP's raw error text)."""
+    """A plain reason for the user (never a key, a signature or AiAlgoDesk's raw error text)."""
 
 
 # --- files ---------------------------------------------------------------------------------------------------------
@@ -102,7 +102,7 @@ class Pairing:
     atp_url: str
     device_id: str
     user_ref: int
-    command_key: str          # ATP's command key (public, 64 hex), pinned at pairing
+    command_key: str          # AiAlgoDesk's command key (public, 64 hex), pinned at pairing
     name: str
 
     @classmethod
@@ -119,13 +119,13 @@ class Pairing:
 
 
 def check_atp_url(url: str) -> str:
-    """ATP's address: https, or http only to this machine (a local test server)."""
+    """AiAlgoDesk's address: https, or http only to this machine (a local test server)."""
     parts = urlsplit((url or "").strip())
     if parts.scheme == "https" and parts.hostname:
         return f"https://{parts.netloc}"
     if parts.scheme == "http" and parts.hostname in _LOCAL_HOSTS:
         return f"http://{parts.netloc}"
-    raise LinkError("ATP's address must start with https:// (as shown on My runner)")
+    raise LinkError("AiAlgoDesk's address must start with https:// (as shown on My runner)")
 
 
 def default_name() -> str:
@@ -136,7 +136,7 @@ def default_name() -> str:
 # --- the signed client -----------------------------------------------------------------------------------------------
 
 class LinkClient:
-    """Signed requests from this device. `http` is an httpx.Client with ATP's address as base_url (tests: ATP's
+    """Signed requests from this device. `http` is an httpx.Client with AiAlgoDesk's address as base_url (tests: AiAlgoDesk's
     TestClient)."""
 
     def __init__(self, http: httpx.Client, key: Ed25519PrivateKey, device_id: str) -> None:
@@ -147,7 +147,7 @@ class LinkClient:
 
     def _stamp(self) -> int:
         now_ms = int(time.time() * 1000)
-        self._last_ms = max(now_ms, self._last_ms + 1)          # ATP accepts only a newer request than the last
+        self._last_ms = max(now_ms, self._last_ms + 1)          # AiAlgoDesk accepts only a newer request than the last
         return self._last_ms
 
     def request(self, method: str, path: str, payload: Any = None) -> httpx.Response:
@@ -173,16 +173,16 @@ def pair(home: Path, code: str, *, atp_url: str, name: str | None = None, http: 
     try:
         resp = client.post(PAIR_PATH, json=body)
     except httpx.HTTPError as exc:
-        raise LinkError(f"ATP did not answer at {base} ({type(exc).__name__}) - check the address and this machine's network") from exc
+        raise LinkError(f"AiAlgoDesk did not answer at {base} ({type(exc).__name__}) - check the address and this machine's network") from exc
     finally:
         if http is None:
             client.close()
     if resp.status_code != 201:
-        raise LinkError(_plain_error(resp, "ATP refused the pairing"))
+        raise LinkError(_plain_error(resp, "AiAlgoDesk refused the pairing"))
     answer = resp.json()
     command_key = str(answer.get("command_key") or "")
     if signing.load_public_key(command_key) is None:
-        raise LinkError("ATP's answer is missing its command key - update the runner and pair again")
+        raise LinkError("AiAlgoDesk's answer is missing its command key - update the runner and pair again")
     pairing = Pairing(atp_url=base, device_id=str(answer["device_id"]), user_ref=int(answer["user_ref"]),
                       command_key=command_key.lower(), name=str(answer.get("name") or body["name"]))
     pairing.save(link_file)
@@ -208,7 +208,7 @@ def verify_command(command: Any, pairing: Pairing, last_applied: int) -> tuple[d
         return None, "not a command"
     payload: dict[str, Any] = command["payload"]
     if not signing.verify(pairing.command_key, str(command.get("signature") or ""), signing.command_message(payload)):
-        return None, "signature does not match ATP's key pinned at pairing (pair the runner again if ATP changed it)"
+        return None, "signature does not match AiAlgoDesk's key pinned at pairing (pair the runner again if AiAlgoDesk changed it)"
     if payload.get("v") != 1 or payload.get("kind") not in signing.COMMAND_KINDS:
         return None, "unknown command"
     if payload.get("device_id") != pairing.device_id:
@@ -227,24 +227,24 @@ def verify_command(command: Any, pairing: Pairing, last_applied: int) -> tuple[d
     return payload, None
 
 
-# --- S4c: ATP's state (LIVE for his organisation, his organisation's flags) ---------------------------------------------
+# --- S4c: AiAlgoDesk's state (LIVE for his organisation, his organisation's flags) ---------------------------------------------
 
-STATE_STALE = ("LIVE needs ATP's answer: ATP has not confirmed LIVE for your organisation in the last {minutes} minutes - "
+STATE_STALE = ("LIVE needs AiAlgoDesk's answer: AiAlgoDesk has not confirmed LIVE for your organisation in the last {minutes} minutes - "
                "nothing was placed; exits continue")
-STATE_NEVER = ("LIVE needs ATP's answer: ATP has not sent the LIVE state for your organisation to this runner yet - "
+STATE_NEVER = ("LIVE needs AiAlgoDesk's answer: AiAlgoDesk has not sent the LIVE state for your organisation to this runner yet - "
                "nothing was placed; exits continue")
-STATE_CLOSED = "LIVE is not open for your organisation in ATP: {reason} - nothing was placed; exits continue"
+STATE_CLOSED = "LIVE is not open for your organisation in AiAlgoDesk: {reason} - nothing was placed; exits continue"
 PLAN_NO_RUNNER = "Your plan does not include the runner - no new entries; exits continue"
 
 
 def verify_state(state: Any, pairing: Pairing, last_issued: str | None) -> tuple[dict[str, Any] | None, str | None]:
-    """(payload, None) when ATP's state answer may be applied; (None, reason) when it is refused: not signed with ATP's key
+    """(payload, None) when AiAlgoDesk's state answer may be applied; (None, reason) when it is refused: not signed with AiAlgoDesk's key
     pinned at pairing, for another runner or user, not newer than the last one applied, or malformed."""
     if not isinstance(state, dict) or not isinstance(state.get("payload"), dict):
         return None, "no state"
     payload: dict[str, Any] = state["payload"]
     if not signing.verify(pairing.command_key, str(state.get("signature") or ""), signing.state_message(payload)):
-        return None, "signature does not match ATP's key pinned at pairing (pair the runner again if ATP changed it)"
+        return None, "signature does not match AiAlgoDesk's key pinned at pairing (pair the runner again if AiAlgoDesk changed it)"
     if payload.get("v") != 1 or payload.get("kind") != "state":
         return None, "unknown state"
     if payload.get("device_id") != pairing.device_id:
@@ -267,12 +267,12 @@ def verify_state(state: Any, pairing: Pairing, last_issued: str | None) -> tuple
 
 @dataclass
 class LinkState:
-    last_ok_at: str | None = None          # when ATP last answered a signed request
+    last_ok_at: str | None = None          # when AiAlgoDesk last answered a signed request
     last_command_id: int = 0               # the newest command applied (replay guard)
     rules_etag: str | None = None          # the etag of the rules last applied to the local store
     mirror_since: str | None = None        # the newest order / position time mirrored
     mirror_audit_seq: int = 0              # the last audit row mirrored
-    state_issued_at: str | None = None     # S4c: ATP's time on the newest state applied (replay guard)
+    state_issued_at: str | None = None     # S4c: AiAlgoDesk's time on the newest state applied (replay guard)
 
     @classmethod
     def load(cls, path: Path) -> LinkState:
@@ -288,7 +288,7 @@ class LinkState:
 
 
 class Link:
-    """One runner's link to ATP, driven by the loop once per cycle (`tick`). Network calls run in a worker thread with a
+    """One runner's link to AiAlgoDesk, driven by the loop once per cycle (`tick`). Network calls run in a worker thread with a
     timeout; any failure leaves the runner running on its own (exits never wait)."""
 
     def __init__(self, settings: Any, pairing: Pairing, client: LinkClient, sessions: Callable[[], Any], *,
@@ -307,7 +307,7 @@ class Link:
         self._refused: set[int] = set()
         self._paused_reason: str | None = None
         self._revoked = False
-        # S4c: ATP's last signed state (in memory: a restart waits for the next answer, so LIVE starts closed)
+        # S4c: AiAlgoDesk's last signed state (in memory: a restart waits for the next answer, so LIVE starts closed)
         self.atp_state: dict[str, Any] | None = None
         self.state_received_at: datetime | None = None
         self._flags_written: dict[str, bool] | None = None
@@ -334,7 +334,7 @@ class Link:
         last = datetime.fromisoformat(self.state.last_ok_at) if self.state.last_ok_at else None
         grace = timedelta(minutes=max(0, int(self.settings.link_grace_minutes)))
         if self._revoked:
-            reason: str | None = "This runner was removed from your account in ATP - pair it again; exits continue"
+            reason: str | None = "This runner was removed from your account in AiAlgoDesk - pair it again; exits continue"
         elif last is None:
             reason = NEVER_REACHED
         elif now - last > grace:
@@ -342,7 +342,7 @@ class Link:
         else:
             reason = None
         if reason != self._paused_reason:
-            self._log(now, reason or "ATP answers again - new entries resume")
+            self._log(now, reason or "AiAlgoDesk answers again - new entries resume")
             if self.audit is not None:
                 self.audit.write("link_entries", paused=reason is not None, reason=reason)
             self._paused_reason = reason
@@ -376,11 +376,11 @@ class Link:
             return
         if resp.status_code == 401 and "removed" in _plain_error(resp, ""):
             if not self._revoked:
-                self._log(now, "ATP says this runner was removed from your account - pair it again; exits continue")
+                self._log(now, "AiAlgoDesk says this runner was removed from your account - pair it again; exits continue")
             self._revoked = True
             return
         if resp.status_code != 200:
-            self._log(now, f"heartbeat not accepted: {_plain_error(resp, 'ATP refused it')}")
+            self._log(now, f"heartbeat not accepted: {_plain_error(resp, 'AiAlgoDesk refused it')}")
             return
         answer = resp.json()
         self._ok(now)
@@ -403,7 +403,7 @@ class Link:
             payload, refusal = verify_command(command, self.pairing, self.state.last_command_id)
             cid = command.get("id") if isinstance(command, dict) else None
             if refusal == "already applied" and isinstance(cid, int):
-                acks.append(cid)                                     # ATP missed the ack: say it again, apply nothing
+                acks.append(cid)                                     # AiAlgoDesk missed the ack: say it again, apply nothing
                 continue
             if payload is None:
                 if isinstance(cid, int) and cid in self._refused:
@@ -418,25 +418,25 @@ class Link:
             self.settings.set_killed(on, origin=signing.COMMAND_ORIGIN)   # his own action, relayed and signed for him
             self.state.last_command_id = int(payload["command_id"])
             acks.append(int(payload["command_id"]))
-            self._log(now, "kill switch " + ("ON from your ATP button: no new entries; exits continue" if on
-                                             else "OFF from your ATP button"))
+            self._log(now, "kill switch " + ("ON from your AiAlgoDesk button: no new entries; exits continue" if on
+                                             else "OFF from your AiAlgoDesk button"))
             if self.audit is not None:
                 self.audit.write("kill_switch_command", command_id=payload["command_id"], on=on, origin=payload["origin"])
         self._acks = acks
         self._save()
 
-    # --- S4c: ATP's state ------------------------------------------------------------------------------------------
+    # --- S4c: AiAlgoDesk's state ------------------------------------------------------------------------------------------
     def _fresh(self, now: datetime) -> bool:
         grace = timedelta(minutes=max(0, int(self.settings.link_grace_minutes)))
         return self.state_received_at is not None and now - self.state_received_at <= grace
 
     async def _apply_state(self, now: datetime, state: Any) -> None:
-        """Verify ATP's signed state; keep it with its receive time; write his organisation's flags into the local store
-        (only when they changed) and follow ATP's F&O ban check setting. Never raises; a refused state changes nothing."""
+        """Verify AiAlgoDesk's signed state; keep it with its receive time; write his organisation's flags into the local store
+        (only when they changed) and follow AiAlgoDesk's F&O ban check setting. Never raises; a refused state changes nothing."""
         payload, refusal = verify_state(state, self.pairing, self.state.state_issued_at)
         if payload is None:
             if refusal != "no state":
-                self._log(now, f"ATP state refused: {refusal}")
+                self._log(now, f"AiAlgoDesk state refused: {refusal}")
                 if self.audit is not None:
                     self.audit.write("state_refused", reason=refusal)
             return
@@ -454,8 +454,8 @@ class Link:
             except Exception as exc:  # noqa: BLE001 - written again on the next answer
                 logger.warning("Runner link: flags not written (%s)", type(exc).__name__)
         if changed:
-            line = ("ATP: LIVE open for your organisation" if payload["live_open"] else
-                    f"ATP: LIVE not open for your organisation ({payload.get('live_reason') or 'closed'})")
+            line = ("AiAlgoDesk: LIVE open for your organisation" if payload["live_open"] else
+                    f"AiAlgoDesk: LIVE not open for your organisation ({payload.get('live_reason') or 'closed'})")
             self._log(now, line + "; flags " + ", ".join(f"{k} {'on' if v else 'off'}" for k, v in sorted(flags.items())))
             if self.audit is not None:
                 self.audit.write("atp_state", live_open=payload["live_open"], live_reason=payload.get("live_reason"),
@@ -463,7 +463,7 @@ class Link:
 
     async def _write_flags(self, flags: dict[str, bool]) -> None:
         """His organisation's answers into the local store's flag row (the row `platform.controls.feature_flags` reads), so
-        the pipeline's own flag reads give ATP's answer. Only the flags ATP sent; nothing else is kept."""
+        the pipeline's own flag reads give AiAlgoDesk's answer. Only the flags AiAlgoDesk sent; nothing else is kept."""
         import app.platform.controls as controls
         async with self.sessions() as session:
             stored = {name: {"on": on, "tenants": []} for name, on in sorted(flags.items())}
@@ -471,7 +471,7 @@ class Link:
             await session.commit()
 
     def live_refusal(self, now: datetime, tenant_id: int | None) -> str | None:
-        """Why ATP's side does not allow a LIVE entry for this organisation now, or None: open only when ATP's last signed
+        """Why AiAlgoDesk's side does not allow a LIVE entry for this organisation now, or None: open only when AiAlgoDesk's last signed
         state says so for this organisation and it was received within his grace setting (`link_grace_minutes`). Also sets
         the process state the PAPER-only lock reads (`runtime_mode.live_open`), so the pipeline and the broker chokepoint
         agree. Entries only - exits never read it."""
@@ -492,7 +492,7 @@ class Link:
         return STATE_CLOSED.format(reason=str(payload.get("live_reason") or "closed").rstrip(". "))
 
     def plan_refusal(self) -> str | None:
-        """His plan's `runner` field as ATP sent it: False = no new entries (exits continue); None / True = no refusal."""
+        """His plan's `runner` field as AiAlgoDesk sent it: False = no new entries (exits continue); None / True = no refusal."""
         return PLAN_NO_RUNNER if self.atp_state is not None and self.atp_state.get("plan_runner") is False else None
 
     async def _pull_rules(self, now: datetime) -> None:
@@ -500,7 +500,7 @@ class Link:
         resp = await self._call("GET", RULES_PATH)
         if resp is None or resp.status_code != 200:
             if resp is not None:
-                self._log(now, f"rules not pulled: {_plain_error(resp, 'ATP refused it')}")
+                self._log(now, f"rules not pulled: {_plain_error(resp, 'AiAlgoDesk refused it')}")
             return
         snapshot = resp.json()
         if snapshot.get("user_ref") != self.pairing.user_ref:
@@ -509,7 +509,7 @@ class Link:
         async with self.sessions() as session:
             counts = await sync.apply_rules(session, snapshot)
         self.state.rules_etag = snapshot.get("etag")
-        self._log(now, "your saved rules synced from ATP: " + ", ".join(f"{k} {v}" for k, v in counts.items()))
+        self._log(now, "your saved rules synced from AiAlgoDesk: " + ", ".join(f"{k} {v}" for k, v in counts.items()))
         if self.audit is not None:
             self.audit.write("rules_synced", etag=self.state.rules_etag, **counts)
 
@@ -521,7 +521,7 @@ class Link:
         async with self.sessions() as session:
             counts = await sync.apply_reference(session, resp.json())
         self.reference_day = day
-        self._log(now, "reference data from ATP: " + ", ".join(f"{k} {v}" for k, v in counts.items()))
+        self._log(now, "reference data from AiAlgoDesk: " + ", ".join(f"{k} {v}" for k, v in counts.items()))
 
     async def _mirror(self, now: datetime) -> None:
         from app.runner import sync
@@ -537,7 +537,7 @@ class Link:
             self.mirror_upload = False                               # his choice is OFF: nothing is sent
             return
         if resp.status_code != 200:
-            self._log(now, f"mirror not accepted: {_plain_error(resp, 'ATP refused it')}")
+            self._log(now, f"mirror not accepted: {_plain_error(resp, 'AiAlgoDesk refused it')}")
             return
         self.state.mirror_since, self.state.mirror_audit_seq = since, seq
 

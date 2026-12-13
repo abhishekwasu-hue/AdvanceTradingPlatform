@@ -44,7 +44,7 @@ const PREVIEW: ImportPreview = {
 };
 
 const IMPORTED: JournalEntryFull = {
-  ...DEMO_ENTRY, kind: "manual", id: 41, manual: true, imported: true, source: "OUTSIDE_ATP", source_label: "Imported - done outside ATP",
+  ...DEMO_ENTRY, kind: "manual", id: 41, manual: true, imported: true, source: "OUTSIDE_ATP", source_label: "Imported - done outside AiAlgoDesk",
   symbol: "DEMOX", mode: null, direction: "LONG", setup: null, entry_time: "2032-03-15T03:50:00+00:00", exit_time: "2032-03-16T05:30:00+00:00",
   plan_view: { setup: null, timeframe: null, area: null, invalidation: null, target: null, entry: 105, entry_source: "manual" },
   execution: { entry_price: 105, quantity: 20, slippage: null, exit_price: 120, exit_reason: null }, pnl: 300, r_multiple: null, tags: [],

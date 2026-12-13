@@ -1,18 +1,18 @@
 """Analyze a chart: the boundary to the analysis engine in the private package (docs/design/PRIVATE_PACKAGE.md §4).
 
 The method - the instructions the model reads and how its answer is read - is NOT in this public repository. It lives
-in the private package (`atp_private`), installed on the host only. ATP's public code holds just this:
+in the private package (`atp_private`), installed on the host only. AiAlgoDesk's public code holds just this:
 
 - `AnalysisProvider`, the interface the private package implements: for an image-only analysis it returns the
   instructions (system text, user text, a prompt version) and parses the model's reply into the generic output
   contract (`app.chart_analyze.contract`).
 - `HybridProvider` (M59 CR-4), the OPTIONAL hybrid entry point: `hybrid_instructions(width, height, facts)` and
-  `parse_hybrid(reply, facts)`. `facts` are ATP's own generic structure facts of the stored candles (app.chart_analyze.
+  `parse_hybrid(reply, facts)`. `facts` are AiAlgoDesk's own generic structure facts of the stored candles (app.chart_analyze.
   hybrid.facts); the reply is parsed into the same output contract (plus, optionally, `version` / `method_version`).
   An engine without it still serves the hybrid mode: the result is "Advanced analysis (code)", without an AI part.
 - `load()`, which imports `atp_private.chart_analyze` and calls its `get_provider()`. When the package is not
   installed (public CI, a developer box, any host without it), `load()` returns None and the feature answers "Analysis
-  engine not installed" - nothing crashes and the rest of ATP is unaffected. The loader logs the engine's name and
+  engine not installed" - nothing crashes and the rest of AiAlgoDesk is unaffected. The loader logs the engine's name and
   version only, never any of its text.
 
 Public tests use a synthetic fake provider (`set_for_tests`). Nothing here holds or prints a word of the method.
@@ -56,9 +56,9 @@ class AnalysisProvider(Protocol):
 
 @runtime_checkable
 class HybridProvider(Protocol):
-    """The optional hybrid entry point of the private package (M59 CR-4). `facts` is a plain JSON-able dict of ATP's
+    """The optional hybrid entry point of the private package (M59 CR-4). `facts` is a plain JSON-able dict of AiAlgoDesk's
     structure reading (timeframe rows, areas of interest, levels, the last break and its candle, the drawn bars); the
-    picture sent with the instructions is ATP's own server-rendered chart of the same bars (`width` x `height`), never
+    picture sent with the instructions is AiAlgoDesk's own server-rendered chart of the same bars (`width` x `height`), never
     the user's upload. Every word of the instructions stays in the private package."""
 
     def hybrid_instructions(self, *, width: int, height: int, facts: dict[str, Any]) -> Instructions: ...
@@ -98,12 +98,12 @@ def _import() -> Optional[AnalysisProvider]:
         return _refused("the private package has no get_provider()")
     try:
         provider = factory()
-    except Exception as exc:  # noqa: BLE001 - a broken private package must not break ATP
+    except Exception as exc:  # noqa: BLE001 - a broken private package must not break AiAlgoDesk
         logger.warning("%s failed to start (%s); the analysis engine stays off", MODULE, exc.__class__.__name__)
         return _refused(f"the engine failed to start ({exc.__class__.__name__})")
     if not isinstance(provider, AnalysisProvider):
         logger.warning("%s returned an object without the AnalysisProvider interface; the engine stays off", MODULE)
-        return _refused("the engine does not match ATP's analysis interface")
+        return _refused("the engine does not match AiAlgoDesk's analysis interface")
     logger.info("Chart analysis engine loaded: %s %s (method %s)", provider.name, provider.version, provider.method_version)
     return provider
 

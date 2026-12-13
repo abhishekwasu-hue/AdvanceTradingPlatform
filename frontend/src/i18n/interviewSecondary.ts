@@ -1,5 +1,5 @@
 /**
- * P0.9 / P0.10: the interview namespace - the ONLY frontend file allowed to hold Devanagari (the owner's ruling: ATP is
+ * P0.9 / P0.10: the interview namespace - the ONLY frontend file allowed to hold Devanagari (the owner's ruling: AiAlgoDesk is
  * English only, except the strategy interview, which is trilingual - English + Marathi + Hindi). The repo-wide check
  * (scripts/check_english_only.py) allows Devanagari here only as a value of a key of INTERVIEW_MR (or of INTERVIEW_HI,
  * the Hindi bundle's slot), and only the interview screens may import this file.

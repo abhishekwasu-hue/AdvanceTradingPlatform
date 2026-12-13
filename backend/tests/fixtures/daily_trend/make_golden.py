@@ -16,7 +16,7 @@ Recorded, from Trade's functions:
 * `decision3.daily_legs`: `classify`, `read_counter`, `structure`, `reduce_waves`, `reduce_counted`, `unfolded_123`,
   `leg_points`, `c_class`, `tag`; `patterns2.rules` impulse / wedge / triangle and `rules2` zigzag / flat;
 * truncated runs (the fold on the first m + 1 candles, as a live day sees it) and short series (UNKNOWN warm-up);
-* the defaults of the settings modules for the keys ATP ports.
+* the defaults of the settings modules for the keys AiAlgoDesk ports.
 """
 import gzip
 import json
@@ -111,8 +111,8 @@ def branch_bars(fn, *args):
     return out, {name: sorted(bars) for name, bars in seen.items()}
 
 
-# The reference implementation (Trade) writes these reasons in Marathi; ATP is English only, so they are mapped to English.
-# The Marathi side is written with \u escapes (no Devanagari in ATP source - scripts/check_english_only.py).
+# The reference implementation (Trade) writes these reasons in Marathi; AiAlgoDesk is English only, so they are mapped to English.
+# The Marathi side is written with \u escapes (no Devanagari in AiAlgoDesk source - scripts/check_english_only.py).
 TRANSLATE = [(": protected origin close \u0928\u0947 \u0924\u0941\u091f\u0932\u093e)", ": the protected origin was broken by a close)"),
              (": origin \u0927\u094b\u0915\u094d\u092f\u093e\u0924 — Q47)", ": origin at risk - Q47)"),
              (": impulse origin \u0924\u0941\u091f\u0932\u093e, parent correction \u091a\u093e\u0932\u0942)", ": impulse origin broken, a parent correction is running)"),

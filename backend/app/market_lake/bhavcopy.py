@@ -39,6 +39,8 @@ from app.instruments import nse_expiries
 from app.universe.parsers import ISIN_RE, parse_date
 
 SEGMENTS = ("cm", "index", "fo")
+ALL_SEGMENTS = SEGMENTS + ("deliv",)   # deliv: the full bhavcopy's delivery % / trades (INV-A, app.market_lake.delivery);
+                                       # nightly and on request (--segments deliv), not in a default historical run
 UDIFF_FROM = nse_expiries.UDIFF_FROM                 # 8 Jul 2024: NSE's UDiFF bhavcopies replace the legacy files
 ARCHIVE = nse_expiries.ARCHIVE
 MAX_KEY = 64
@@ -393,6 +395,9 @@ def candidate_files(segment: str, day: date) -> List[Tuple[str, str]]:
         urls = [nse_expiries.udiff_url(day), nse_expiries.legacy_url(day)]
     elif segment == "index":
         return [(index_url(day), index_url(day).rsplit("/", 1)[-1])]
+    elif segment == "deliv":
+        from app.market_lake import delivery
+        return [(delivery.url(day), delivery.file_name(day))]
     else:
         raise ValueError(f"unknown segment {segment!r}")
     if day < UDIFF_FROM:

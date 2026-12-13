@@ -256,7 +256,7 @@ NEEDED = {
     "upstox": {"analytics_token"},
     "dhan": {"client_id", "pin", "totp_secret"},           # BRK-1 B: Dhan's TOTP login (the pasted token is the fallback)
     "zerodha": {"api_key", "api_secret"},
-    "fyers": {"api_key", "api_secret"},                     # BRK-1 B: the Redirect URL is ATP's callback, never typed
+    "fyers": {"api_key", "api_secret"},                     # BRK-1 B: the Redirect URL is AiAlgoDesk's callback, never typed
     "angel_one": {"api_key", "client_id", "pin", "totp_secret"},
     "shoonya": {"client_id", "api_secret", "api_key", "totp_secret"},
     "coindcx": {"api_key", "api_secret"},
@@ -278,7 +278,7 @@ def test_catalog_shape_fields_only_what_the_method_needs():
     assert response.status_code == 200
     rows = response.json()
     assert {r["broker"] for r in rows} == set(available_brokers())                  # BRK-1: every broker, every organisation
-    # BRK-1 B: the brokers whose login returns to ATP carry the callback address to copy into their app; nobody else does.
+    # BRK-1 B: the brokers whose login returns to AiAlgoDesk carry the callback address to copy into their app; nobody else does.
     served = {r["broker"]: r["redirect_url"] for r in rows}
     assert served["zerodha"].endswith("/api/broker/zerodha/oauth/callback")
     assert served["fyers"].endswith("/api/broker/fyers/oauth/callback")

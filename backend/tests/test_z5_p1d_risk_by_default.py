@@ -210,7 +210,7 @@ def test_settings_defaults_bounds_and_ceilings():
     assert body["set"] == [] and body["risk_cap"]["amount"] is None and body["today"]["limit"] == 0 and body["today"]["used"] is None
     assert body["capital_basis"] == 1_000_000.0 and body["lockout"] is None       # M68 PR-7: the capital he saved (conftest)
     assert "never locked" in body["exits"]
-    # M68 PR-5 (TS1-048 / 049): no ceiling unless an admin sets one, and no ATP cap: 3 % saves; above 100 % does not
+    # M68 PR-5 (TS1-048 / 049): no ceiling unless an admin sets one, and no AiAlgoDesk cap: 3 % saves; above 100 % does not
     assert client.put("/api/paper/risk", headers=t["headers"], json={"risk_per_trade_pct": 100.5}).status_code == 422
     assert client.put("/api/paper/risk", headers=t["headers"], json={"risk_per_trade_pct": 3.0}).status_code == 200
     assert client.put("/api/paper/risk", headers=t["headers"], json={"daily_loss_pct": 0.0}).status_code == 422
@@ -563,7 +563,7 @@ def _evaluate(readings, symbol="NIFTY", direction="LONG", now=None, **kw):
 
 
 def test_vix_gate_timing_parity_with_trade():
-    """Trade: before the 09:20 check nothing is halted; a VIX that could not be read halts the day (fail-safe). ATP: open
+    """Trade: before the 09:20 check nothing is halted; a VIX that could not be read halts the day (fail-safe). AiAlgoDesk: open
     until 09:20, open (waiting) for the grace period, then no valid reading pauses bullish index entries; never exits."""
     friday = lambda hh, mm: datetime(2026, 10, 9, hh, mm, tzinfo=IST)   # noqa: E731
     assert _evaluate([], now=friday(9, 19)).state == "before_check" and _evaluate([], now=friday(9, 19)).reasons == []

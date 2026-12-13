@@ -93,7 +93,7 @@ def _literal(value: Any, arg_type: str) -> str:
 def _call(op: BlockOperand, problems: list[str], where: str) -> str | None:
     spec: Spec | None = FUNCTIONS.get(op.block)
     if spec is None:
-        problems.append(f"{where}: {op.block} is not something ATP computes")
+        problems.append(f"{where}: {op.block} is not something AiAlgoDesk computes")
         return None
     if op.block in LAST_BAR_ONLY:
         problems.append(f"{where}: {op.block} has a value on the last bar only, so it cannot be a condition over the chart")

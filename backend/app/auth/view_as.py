@@ -374,7 +374,7 @@ async def start(session: AsyncSession, admin: User, admin_session_id: Optional[i
     await write_audit_log(session, admin.tenant_id, admin.id, "support_view_started",
                           f"read-only view #{record.id} of user {target.id} (organisation {target.tenant_id}) until {until} - reason: {why}")
     await write_audit_log(session, target.tenant_id, target.id, "support_view_started",
-                          f"ATP support opened a read-only view of this account until {until} - reason: {why}")
+                          f"AiAlgoDesk support opened a read-only view of this account until {until} - reason: {why}")
     await session.commit()
     return token, record, target
 
@@ -396,7 +396,7 @@ async def _end(session: AsyncSession, record: ViewSessionRecord, why: str, now: 
         await write_audit_log(session, admin.tenant_id, admin.id, "support_view_ended",
                               f"read-only view #{record.id} of user {record.user_id} ended ({why}; {counts}{by})")
     await write_audit_log(session, record.tenant_id, record.user_id, "support_view_ended",
-                          f"ATP support's read-only view of this account ended ({why})")
+                          f"AiAlgoDesk support's read-only view of this account ended ({why})")
     return True
 
 
@@ -453,11 +453,11 @@ def describe(record: ViewSessionRecord, target: Optional[User] = None) -> Dict[s
 
 
 def describe_for_person(record: ViewSessionRecord) -> Dict[str, Any]:
-    """The view as the person sees it in their own Settings: when, until when, why - "ATP support", never the admin."""
+    """The view as the person sees it in their own Settings: when, until when, why - "AiAlgoDesk support", never the admin."""
     expires = _aware(record.expires_at)
     ended = _aware(record.ended_at)
     now = _utcnow()
     open_ = ended is None and expires is not None and expires > now
-    return {"id": record.id, "by": "ATP support", "reason": record.reason, "started_at": _iso(record.started_at),
+    return {"id": record.id, "by": "AiAlgoDesk support", "reason": record.reason, "started_at": _iso(record.started_at),
             "ended_at": _iso(ended if ended is not None else (expires if not open_ else None)), "active": open_,
             "read_only": True, "requests": record.request_count}

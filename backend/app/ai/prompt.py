@@ -3,7 +3,7 @@
 The spec's prompt ("AMW Strategy Architect") is a versioned template whose `{{...}}` slots the
 platform fills on every request from the tenant's live state - capital, risk settings and
 ceilings, open risk and drawdown from the guardian, the last trades, upcoming market events,
-the market regime the page read. ATP is English only: the model answers in English whatever
+the market regime the page read. AiAlgoDesk is English only: the model answers in English whatever
 language the user writes in, and the JSON stays in English.
 
 The spec's STRATEGY_SCHEMA is wider than what the platform deploys, so it is **mapped**, not

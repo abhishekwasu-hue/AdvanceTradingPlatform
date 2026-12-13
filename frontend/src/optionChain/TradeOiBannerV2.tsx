@@ -15,7 +15,7 @@ import type { LiveChain } from "./types";
 
 /**
  * M96 L1 (owner, 11 Nov: "taken from the Trade repo AS IS"): the Trade dashboard's OI banner on top of the chain view,
- * with ATP's port values (the day's stored readings replayed by app/option_chain/oi_regime.py, served by
+ * with AiAlgoDesk's port values (the day's stored readings replayed by app/option_chain/oi_regime.py, served by
  * /option-chain/{u}/banner and /history):
  * - the colour by direction (green / red / amber / grey);
  * - the message: Trade's meaning in neutral fact words with the symbol's name (owner defaults 1 and 4; the server's

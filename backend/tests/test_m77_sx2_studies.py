@@ -77,7 +77,7 @@ def test_same_inputs_same_bytes_and_fingerprint():
     assert a == b and S.fingerprint(a) == S.fingerprint(b) and len(S.fingerprint(a)) == 64
     snap = json.loads(a)
     assert snap["schema"] == S.SCHEMA and snap["timeframes"] == ["1h", "15m"]          # largest first
-    assert snap["app_version"] == "9.9.9" and snap["reading_source"] == "ATP structure readers"
+    assert snap["app_version"] == "9.9.9" and snap["reading_source"] == "AiAlgoDesk structure readers"
 
 
 def test_no_lookahead_later_and_forming_bars_never_change_the_snapshot():

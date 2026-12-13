@@ -1,8 +1,8 @@
 """M75 W-9 (owner order M75 CW-6; DECISIONS 1 Nov M75Q-4): method conditions of a trigger plan.
 
 Proofs (the PR plan's W-9 row): his area + the reader's rejection candle, and BOS / CHoCH on his timeframe; every field
-his own (nothing pre-set); ONE source per reading - the engine when it reads the chart, else ATP's readers, never both
-(an engine that does not give a part answers "not given", ATP is not asked); no look-ahead (a bar that closed before the
+his own (nothing pre-set); ONE source per reading - the engine when it reads the chart, else AiAlgoDesk's readers, never both
+(an engine that does not give a part answers "not given", AiAlgoDesk is not asked); no look-ahead (a bar that closed before the
 plan was armed never counts; a reading never names a bar after `now`); parity: replaying the closed bars one at a time
 (the backtest way) meets the condition on the bar the tracker marks in the full reading, and the refactored single-area
 gate read equals the chart reading's; the plan fires once through the same ticket path, its note names the source.
@@ -87,7 +87,7 @@ def test_every_method_field_is_his_own():
     assert old.kind == PC.PRICE and trigger_plans.condition_errors(old) == []
 
 
-# --- ATP's structure tracker: armed-after, parity, no look-ahead ---------------------------------------------------------
+# --- AiAlgoDesk's structure tracker: armed-after, parity, no look-ahead ---------------------------------------------------------
 
 def test_structure_hit_is_the_trackers_event_after_arming_and_replay_meets_it_on_the_same_bar():
     frame = _frame()
@@ -101,7 +101,7 @@ def test_structure_hit_is_the_trackers_event_after_arming_and_replay_meets_it_on
     armed = T0 + timedelta(minutes=15 * 10)
     hit = PC.atp_structure_hit(layer, frame, c, armed)
     assert hit is not None and hit.source == PC.SOURCE_ATP and hit.at == frame["bar_end"].iloc[idx].to_pydatetime()
-    assert hit.price == pytest.approx(float(frame["close"].iloc[idx])) and "ATP's chart readers" in hit.words
+    assert hit.price == pytest.approx(float(frame["close"].iloc[idx])) and "AiAlgoDesk's chart readers" in hit.words
     # armed after that bar closed: the same event never counts (no look-ahead into the past either)
     later = PC.atp_structure_hit(layer, frame, c, frame["bar_end"].iloc[idx].to_pydatetime())
     assert later is None or later.at > frame["bar_end"].iloc[idx].to_pydatetime()
@@ -126,7 +126,7 @@ def test_structure_kind_and_direction_are_his():
         assert (hit is not None) == has
 
 
-# --- ATP's level gate at his area -----------------------------------------------------------------------------------------
+# --- AiAlgoDesk's level gate at his area -----------------------------------------------------------------------------------------
 
 def _gate(monkeypatch, confirm_bar, side):
     calls = []
@@ -209,7 +209,7 @@ def test_one_source_only_an_engine_without_events_says_not_given_and_atp_is_neve
         return _engine(), "15m", 1000.0, (T0 + timedelta(hours=1)).isoformat()
 
     async def never(*a, **k):
-        raise AssertionError("ATP's bars were read beside the engine")
+        raise AssertionError("AiAlgoDesk's bars were read beside the engine")
     monkeypatch.setattr(WR, "engine_result", engine_result)
     monkeypatch.setattr(pal, "load_frame", never)
     reading = asyncio.run(PC.read(None, object(), "NIFTY 50", "NSE", _cond(), T0, T0 + timedelta(hours=2)))
@@ -277,12 +277,12 @@ def test_method_plan_fires_once_and_names_the_source(setup, monkeypatch):
     assert _pass(t["tenant_id"], {SPOT[0]: 24600.0, symbol: 100.0})["triggered"] == 0
     assert _plan(plan["id"]).status == "ARMED"
     PC.clear()
-    state["hit"] = PC.Hit(PC.SOURCE_ATP, datetime.now(UTC), 24610.0, "Met by ATP's chart readers: break of structure up on the 15-minute chart.")
+    state["hit"] = PC.Hit(PC.SOURCE_ATP, datetime.now(UTC), 24610.0, "Met by AiAlgoDesk's chart readers: break of structure up on the 15-minute chart.")
     report = _pass(t["tenant_id"], {SPOT[0]: 24610.0, symbol: 100.0})
     assert report["triggered"] == 1 and report["done"] == 1
     row = _plan(plan["id"])
     assert row.status == "DONE" and row.trigger_price == 24610.0
-    assert row.note.startswith("Met by ATP's chart readers") and "1 of 1 order(s) placed" in row.note
+    assert row.note.startswith("Met by AiAlgoDesk's chart readers") and "1 of 1 order(s) placed" in row.note
     assert json.loads(row.results_json)["0"]["status"] == "PLACED"
     PC.clear()
     assert _pass(t["tenant_id"], {SPOT[0]: 24800.0, symbol: 100.0})["triggered"] == 0

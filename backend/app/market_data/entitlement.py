@@ -162,10 +162,10 @@ def _no_session_reason(records: Sequence[BrokerCredentialRecord], now: datetime,
         terms = terms_for(record.broker_name)
         name = terms.display_name
         if terms.status is DataTermsStatus.EXECUTION_ONLY:
-            reasons.append(f"{name} is execution-only in ATP: its API terms do not allow showing its market data on other "
+            reasons.append(f"{name} is execution-only in AiAlgoDesk: its API terms do not allow showing its market data on other "
                            f"platforms. End-of-day prices here; live prices in your {name} app.")
         elif terms.status is DataTermsStatus.PENDING:
-            reasons.append(f"Live {name} data in ATP waits for the broker's written confirmation. End-of-day prices until then.")
+            reasons.append(f"Live {name} data in AiAlgoDesk waits for the broker's written confirmation. End-of-day prices until then.")
         elif not token_is_usable(record, now):
             reasons.append(f"Your {name} session has no valid token today. Log in to {name} on the Broker page for live data.")
     # Prefer the actionable reason (log in) over the terms ones.

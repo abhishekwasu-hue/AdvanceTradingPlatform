@@ -123,9 +123,9 @@ describe("owner 13 Nov: a missing value is hidden, a stale one says when", () =>
 describe("owner 13 Nov: Check my trade's price label", () => {
   it("the Price row reads the live price with its time, never yesterday's close as 'the price'", () => {
     const answer = {
-      job: "trade_check", job_number: 3, title: "Check my trade", summary: ["Here is what ATP's data shows."], source: "rules",
+      job: "trade_check", job_number: 3, title: "Check my trade", summary: ["Here is what AiAlgoDesk's data shows."], source: "rules",
       sections: [{ title: "Price", lines: ["Price: 25,118.60 at 12:10"] },
-        { title: "Area", lines: ["The price 25,118.60 at 12:10 is not inside any of ATP's stored areas."] }],
+        { title: "Area", lines: ["The price 25,118.60 at 12:10 is not inside any of AiAlgoDesk's stored areas."] }],
       blocks: [], unknowns: [], worked: [], notes: [], starters: [], tool_calls: [], disclaimer: "", refused: null,
     } as unknown as ChatAnswer;
     const html = render(<AnswerV2 answer={answer} disclaimer={false} />);

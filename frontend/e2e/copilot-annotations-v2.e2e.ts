@@ -41,7 +41,7 @@ function annotations(source: "atp" | "engine") {
   return {
     source, timeframe: "5m", as_of: "2026-10-19T05:25:00+00:00", last_close: last.close,
     source_words: engine ? "Drawn from your signal engine's reading of its signal timeframe, as of its last closed bar. Signal timeframe: 15-minute."
-      : "Drawn from ATP's chart readers on this chart's closed bars.",
+      : "Drawn from AiAlgoDesk's chart readers on this chart's closed bars.",
     areas, swings: shown,
     events: engine || !hi ? [] : [{ type: "BOS", name: "BOS", direction: "up", time: bars[bars.length - 6].time, swing_time: hi.time, price: hi.price,
       price_text: hi.price.toFixed(2), timeframe: "5m", words: "break of structure up on the 5-minute chart" }],
@@ -60,7 +60,7 @@ function annotations(source: "atp" | "engine") {
 
 /** M75 W-4: a made-up AI card (the server's answer shape; ready, or one plain line when a cap is hit). */
 const CARD = { status: "ready", message: null, notes: [], as_of: "2026-10-19T05:25:00+00:00", cached: false,
-  disclaimer: "Educational only. It is not investment advice or a recommendation, and ATP places no order from it.",
+  disclaimer: "Educational only. It is not investment advice or a recommendation, and AiAlgoDesk places no order from it.",
   card: { story: ["Price pulled back inside the up leg and holds above the buyer area."],
           trend: { side: "up", text: "Up on the 5-minute chart; the daily chart is weakening." },
           current_state: { phase: "pullback", text: "A pullback inside the running leg." },
@@ -105,7 +105,7 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
           await expect(table(page).locator(`[data-row='${row}']`)).toBeVisible();
         }
         await expect(table(page).locator("[data-row='above'] td")).toContainText("seller area 24700.00 - 24780.00");
-        await expect(page.locator("[data-workspace-source]")).toContainText("ATP's chart readers");
+        await expect(page.locator("[data-workspace-source]")).toContainText("AiAlgoDesk's chart readers");
         // M75 W-4: the AI card started by itself after the code reading - one call
         await expect(page.locator("[data-ai-card='ready']")).toBeVisible({ timeout: 15_000 });
         await expect(page.locator("[data-ai-row='watch']")).toContainText("A commitment candle at the buyer area.");
@@ -138,7 +138,7 @@ test.describe("Copilot workspace AI card: a cap hit", () => {
 test.describe("Copilot workspace annotations: the engine source", () => {
   test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
 
-  test("an engine reading without BOS / divergence / level says so, never filled from ATP", async ({ page }) => {
+  test("an engine reading without BOS / divergence / level says so, never filled from AiAlgoDesk", async ({ page }) => {
     await open(page, "light", "engine");
     await expect(table(page)).toHaveAttribute("data-workspace-annotations", "engine", { timeout: 15_000 });
     await expect(table(page).locator("[data-row='event'] td")).toHaveText("Not given by this source");

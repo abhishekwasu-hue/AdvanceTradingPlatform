@@ -1,6 +1,6 @@
 """M68 PR-2 (owner order M68, TS-1 rows TS1-017 to 024): the user's own Position size, read for every new entry.
 
-The rule (M68, binding): ATP never pre-chooses a size. The size of a new entry is the user's own, in this order (the first
+The rule (M68, binding): AiAlgoDesk never pre-chooses a size. The size of a new entry is the user's own, in this order (the first
 one set wins):
 
 1. the order's own size (a ticket's lots / quantity, a request body);
@@ -9,7 +9,7 @@ one set wins):
    Fixed lots, Fixed quantity, % of capital, or Risk-based (his Risk limits' risk per trade);
 4. a value he saved earlier in an older store (TS-6, kept exactly): `trading_defaults.max_lots` ("Lots for a new bot").
 
-With none of them, and no risk per trade of his own (risk-based sizing, Settings > Risk limits), ATP does not choose: a
+With none of them, and no risk per trade of his own (risk-based sizing, Settings > Risk limits), AiAlgoDesk does not choose: a
 ticket ASKS for the size (TS-3), and a bot / webhook / API / scan / approval entry places nothing and records "Needs your
 setting: Lots" (the order trail, the bot card's wait reason and the notification bell show it). Before M68 every such
 entry traded one lot (TS1-017).

@@ -6,7 +6,7 @@
 #
 # The same findings are also listed by exact fingerprint in .gitleaksignore, so the full-history scan exits 0 with older
 # gitleaks releases too (the 8.24 line does not read [[allowlists]]).
-title = "ATP"
+title = "AiAlgoDesk"
 
 [extend]
 useDefault = true

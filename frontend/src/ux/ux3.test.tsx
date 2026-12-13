@@ -57,7 +57,7 @@ describe("UX3 fix 10: signal text in structure words", () => {
 });
 
 describe("UX3 fix 6: the broker panel's Advanced fold", () => {
-  // BRK-1 B: the usual Fyers connect has no Redirect URL box (ATP's callback is used); the fallback way - the app's own
+  // BRK-1 B: the usual Fyers connect has no Redirect URL box (AiAlgoDesk's callback is used); the fallback way - the app's own
   // Redirect URL - still asks for it, so the fold is checked on that step.
   const fyersOwn = () => stepFor(entryOf("fyers"), "connect", false, true);
 

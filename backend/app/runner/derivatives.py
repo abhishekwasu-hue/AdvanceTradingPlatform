@@ -2,17 +2,17 @@
 
 Nothing here decides a trade. The contract and the structure are resolved by the server's own code
 (`instruments.contracts.resolve_contract`, `instruments.spreads.resolve_structure`: expiry, strike, side and legs from
-the deployment's OWN settings) against the contracts ATP sent the runner (S4 `sync.apply_reference`, ATP's instrument
+the deployment's OWN settings) against the contracts AiAlgoDesk sent the runner (S4 `sync.apply_reference`, AiAlgoDesk's instrument
 master), and executed by the server's own pipelines (`execute_signal_for_user` with the contract, `multileg.execute_structure`
 for a structure: lots, hedge-first ordering, incomplete-structure handling, the F&O ban list for entries only).
 
 What this module adds is the runner's side of the broker:
-- `ContractBinder`: ATP's master names a contract in its own spelling; Angel One quotes and orders by its own
+- `ContractBinder`: AiAlgoDesk's master names a contract in its own spelling; Angel One quotes and orders by its own
   symboltoken. The binder finds the same contract in Angel One's scrip master (its `get_instruments("NFO")`) by the
-  contract's facts - underlying, expiry, strike, right - checks the lot size agrees, and registers ATP's name as an alias
-  on the adapter (`alias_symbol`). Trades keep ATP's name (the mirror, the expiry settlement and the journal read it).
+  contract's facts - underlying, expiry, strike, right - checks the lot size agrees, and registers AiAlgoDesk's name as an alias
+  on the adapter (`alias_symbol`). Trades keep AiAlgoDesk's name (the mirror, the expiry settlement and the journal read it).
   A contract it cannot match is refused for an entry in plain words; for an open position it is logged and retried
-  (exits are never blocked - ADR-0004). An adapter without `alias_symbol` (Upstox: ATP's master is its own; a test
+  (exits are never blocked - ADR-0004). An adapter without `alias_symbol` (Upstox: AiAlgoDesk's master is its own; a test
   feed) uses the names as stored.
 - `chain_provider`: the option chain a deployment's strike filters are judged against, from his own broker session
   (as the worker's `_chain_provider`).
@@ -45,7 +45,7 @@ DERIVATIVE_KINDS = ("OPTION", "FUTURE")
 @dataclass(frozen=True)
 class ContractFacts:
     exchange: str            # NFO / BFO
-    symbol: str              # ATP's spelling (its instrument master's trading symbol)
+    symbol: str              # AiAlgoDesk's spelling (its instrument master's trading symbol)
     underlying: str          # NIFTY, BANKNIFTY, a stock's name
     expiry: date
     strike: float | None
@@ -60,7 +60,7 @@ def facts_of(contract: ResolvedContract) -> ContractFacts:
 
 
 async def facts_of_trade(session: AsyncSession, trade: TradeRecord) -> ContractFacts | None:
-    """An open derivative position's contract: ATP's stored row by its name (or key), else what its name says."""
+    """An open derivative position's contract: AiAlgoDesk's stored row by its name (or key), else what its name says."""
     row = await session.scalar(select(InstrumentRecord).where(
         (InstrumentRecord.tradingsymbol == (trade.symbol or "").upper())
         | (InstrumentRecord.instrument_key == (trade.instrument_key or "-"))).limit(1))
@@ -94,7 +94,7 @@ def _matches(instrument: Any, facts: ContractFacts) -> bool:
 
 
 class ContractBinder:
-    """ATP's contract names -> his broker's own instrument (see the module docstring). One per runner; the aliases are
+    """AiAlgoDesk's contract names -> his broker's own instrument (see the module docstring). One per runner; the aliases are
     registered again on a new adapter (the daily login builds a new one)."""
 
     def __init__(self) -> None:
@@ -122,7 +122,7 @@ class ContractBinder:
                     f"{facts.symbol} is {'not' if not found else 'more than once'} in {name}'s instrument list - nothing was placed")
             lot = getattr(found[0], "lot_size", None)
             if facts.lot_size is not None and lot is not None and int(lot) != int(facts.lot_size):
-                raise ContractResolutionError(f"{facts.symbol}: ATP's lot size {int(facts.lot_size)} and {name}'s {int(lot)} differ - "
+                raise ContractResolutionError(f"{facts.symbol}: AiAlgoDesk's lot size {int(facts.lot_size)} and {name}'s {int(lot)} differ - "
                                               "nothing was placed (the contract lists are checked again with the next sync)")
             adapter.alias_symbol(facts.exchange, facts.symbol, str(found[0].instrument_token), str(found[0].tradingsymbol))
             done.add(facts.symbol)

@@ -100,9 +100,9 @@ RATIO_SPREADS = frozenset({OptionStrategy.CALL_RATIO_SPREAD, OptionStrategy.PUT_
 PAYOFF_STRUCTURES = RATIO_SPREADS | frozenset({OptionStrategy.LONG_BUTTERFLY, OptionStrategy.CUSTOM})
 WIDTH_STRUCTURES = WINGED | RATIO_SPREADS | frozenset({OptionStrategy.LONG_BUTTERFLY})   # take spread_width
 # M68 PR-4 (TS1-042): a ratio spread's sold legs per bought leg are the user's own (ContractRules.ratio_shorts, the bot's
-# ratio_shorts column); ATP no longer sells 2 per bought leg by itself.
+# ratio_shorts column); AiAlgoDesk no longer sells 2 per bought leg by itself.
 # TS1-047: a structure takes at most MAX_CUSTOM_LEGS legs - the broker's basket for one structure (a fact, M68Q-PR4-1);
-# a leg's ratio and distance have no ATP ceiling (only a listed strike can be traded, checked when the leg is resolved).
+# a leg's ratio and distance have no AiAlgoDesk ceiling (only a listed strike can be traded, checked when the leg is resolved).
 MAX_CUSTOM_LEGS = 6
 NEUTRAL = frozenset({OptionStrategy.IRON_CONDOR, OptionStrategy.IRON_BUTTERFLY, OptionStrategy.SHORT_STRADDLE,
                      OptionStrategy.SHORT_STRANGLE, OptionStrategy.LONG_STRADDLE, OptionStrategy.LONG_STRANGLE})

@@ -20,7 +20,7 @@ Trade's outputs on these fixtures are not in this folder: they are in the privat
 `docs/PUBLIC_REPO_POLICY.md` section 5), read through `tests/private_fixtures.py` with `ATP_PRIVATE_FIXTURES` set:
 
 - `golden_trade_eafc872.json.gz` - Trade's market zones on these fixtures (`tests/zones_golden.py::trade_outputs`,
-  normalised to ATP timeframe labels / ASCII tags / zone states), checked by `tests/test_zones_parity.py`;
+  normalised to AiAlgoDesk timeframe labels / ASCII tags / zone states), checked by `tests/test_zones_parity.py`;
 - `golden_level_memory_eafc872.json.gz` (Z7a-2) - Trade's `level_memory.py` on the same fixtures
   (`tests/zones_memory_golden.py::trade_outputs`: tolerance, last touch, night-by-night merge walks, remember / nightly
   apply), checked by `tests/test_zones_memory_parity.py`;

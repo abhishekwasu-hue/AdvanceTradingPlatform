@@ -2,7 +2,7 @@
  * M76 MP-14 L-2 (owner order M76 L-2; flag `copilot_workspace`): teach-on-chart. A tap on the chart finds the annotation
  * under it (a BOS / CHoCH or swing label on the tapped bar, an RSI divergence end, else the area band holding the tapped
  * price) and answers its one-line meaning from the ONE glossary (`ui/glossary.ts`, public structure words, no advice);
- * an area's state adds the reading's own state phrase as the server gave it (ATP's words, or the engine's public phrase
+ * an area's state adds the reading's own state phrase as the server gave it (AiAlgoDesk's words, or the engine's public phrase
  * through the provider - never copied here). Pure; nothing here reads the candles or places anything.
  */
 import { glossary, type GlossaryKey } from "../../ui/glossary";

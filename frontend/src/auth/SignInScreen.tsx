@@ -18,6 +18,8 @@ import type { SocialPendingInfo } from "./socialTypes";
 import StatusLink from "../status/StatusLink";
 import SiteLinks from "../site/SiteLinks";
 import LookInsideLink from "../lookInside/LookInsideLink";
+import { COPYRIGHT_LINE } from "../site/company";
+import LegalLinks from "../legal/LegalLinks";
 
 /**
  * UX1 (audit P01, problem 2): the sign-in screen a signed-out visitor gets at any address (App.tsx SignInGate) - the
@@ -373,7 +375,8 @@ export default function SignInScreen() {
       {/* M94 / M95 F6: the one footer sentence (English, exactly); the visitor's language under it */}
       <p className="text-center text-t12 text-fg-muted" data-front-footer>Information and education only, not investment advice.</p>
       {frontDoor && lang !== "en" && <p lang={lang} className="-mt-space-4 text-center text-t12 text-fg-muted">{ft.footer}</p>}
-      <footer className="-mt-space-4 flex flex-col items-center gap-space-2 empty:hidden" data-sign-in-footer><StatusLink /><SiteLinks /><LookInsideLink /></footer>
+      <footer className="-mt-space-4 flex flex-col items-center gap-space-2 empty:hidden" data-sign-in-footer><StatusLink /><SiteLinks /><LegalLinks /><LookInsideLink /></footer>
+      <p className="-mt-space-4 text-center text-t12 text-fg-muted" data-copyright>{COPYRIGHT_LINE}</p>
     </>
   );
 

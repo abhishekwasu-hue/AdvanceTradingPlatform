@@ -56,7 +56,7 @@ function evaluation(legs: Leg[]) {
     margin: { value: -min, estimated: true, basis: "Defined risk: at least the max loss.", note: "",
       hedge: { with_hedge: { value: -min, estimated: true, basis: "Defined risk: at least the max loss." },
         without_hedge: hedged ? { value: null, estimated: true, basis: "Short options not covered by long ones: needs the broker's margin." } : null,
-        benefit: null, hedged, source: "estimate", note: "ATP's estimate, not your broker's number: the broker's margin API is not used in practice mode." } },
+        benefit: null, hedged, source: "estimate", note: "AiAlgoDesk's estimate, not your broker's number: the broker's margin API is not used in practice mode." } },
     costs: { to_open: { stt: 5, exch: 4, sebi: 0, stamp: 0, brokerage: 40, tax: 8, total: 57, other: 12 }, round_trip: 114, brokerage_per_order: 20, orders: legs.length, as_of: "2026-10-27", note: "" },
     lot_sizes: legs.map(() => LOT), labels: legs.map(label), order: legs.map((l, i) => [l.side, i] as const).sort((a, b) => (a[0] === b[0] ? a[1] - b[1] : a[0] === "BUY" ? -1 : 1)).map((x) => x[1]),
   };

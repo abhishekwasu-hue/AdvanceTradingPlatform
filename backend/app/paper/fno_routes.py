@@ -34,7 +34,7 @@ by default, LIVE when he picks it and the one live switch is on; `mode` on previ
 - `GET  /api/paper/fno/basket/settings`     the caller's own spread width / lots / sold-leg stop for the ready strategies.
 - `POST /api/paper/fno/basket/preview`      the confirm step: every leg checked, hedge legs first, total margin and max loss.
 - `POST /api/paper/fno/basket/execute`      every leg as one order of his mode, hedge legs first; per-leg results, never retried.
-- `POST /api/paper/fno/basket/broker-link`  the legs pre-filled for the user's own broker app (ATP places nothing there).
+- `POST /api/paper/fno/basket/broker-link`  the legs pre-filled for the user's own broker app (AiAlgoDesk places nothing there).
 TERM-2 step 4 (app/paper/fno_term.py, read only): `basket/evaluate` may carry `with_open` (R2 what-if, `term_whatif`)
 and `margin_pair` (R4, `term_margin_pair`); `POST /api/paper/fno/roll/preview` (R1, `term_roll`) is the roll's preview -
 the exit is Exit now / the group exit, the new legs the basket's own Place (two confirmed steps).

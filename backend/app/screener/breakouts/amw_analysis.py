@@ -1,4 +1,4 @@
-"""Adapt ATP's existing closed-bar readers to signal-only AMW breakout research.
+"""Adapt AiAlgoDesk's existing closed-bar readers to signal-only AMW breakout research.
 
 Pass a calendar-validated frame per timeframe. The index is the bar's start and
 ``bar_end`` is its explicit, timezone-aware close. The adapter does no data

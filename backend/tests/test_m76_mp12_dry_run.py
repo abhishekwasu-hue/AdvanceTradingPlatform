@@ -135,7 +135,7 @@ def test_method_replay_reads_through_the_live_reading_as_of_each_closed_candle(m
         assert at <= now                                                            # never a moment after "now"
         assert at in set(frame15["bar_end"].map(lambda x: x.to_pydatetime()))      # a pass right after a candle closed
         if at >= hit_at:
-            return PC.Reading(PC.SOURCE_ATP, hit=PC.Hit(PC.SOURCE_ATP, hit_at, 24610.0, "Met by ATP's chart readers: test."),
+            return PC.Reading(PC.SOURCE_ATP, hit=PC.Hit(PC.SOURCE_ATP, hit_at, 24610.0, "Met by AiAlgoDesk's chart readers: test."),
                               last_close=24610.0)
         return PC.Reading(PC.SOURCE_ATP, last_close=24600.0)
     monkeypatch.setattr(PC, "read", read)

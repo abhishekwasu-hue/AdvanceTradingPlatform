@@ -7,16 +7,23 @@
  */
 import { EXTENDS as EXTEND_IDS, LINE_STYLES as LINE_IDS, type DrawingKind, type DrawingStyle, type DrawingV1 } from "../charting/drawings";
 import { DEFAULT_COLOR } from "../charting/geometry";
+import { WAVE_DEGREES, WAVE_KINDS, WAVE_POINTS, isWaveKind, waveLabel, type WaveDegree } from "../charting/waves";
 import type { ChartPalette } from "./chartTheme";
 
-export interface DrawingSettings { colour: boolean; line: boolean; extend: boolean; text: boolean }
+export interface DrawingSettings { colour: boolean; line: boolean; extend: boolean; text: boolean; /** CH-EW: degree + labels */ wave: boolean }
 
-const LINES: readonly DrawingKind[] = ["trendline", "ray", "hline", "vline", "measure", "channel", "rectangle", "fib_retracement", "fib_extension"];
+const LINES: readonly DrawingKind[] = ["trendline", "ray", "hline", "vline", "measure", "channel", "rectangle", "fib_retracement", "fib_extension", ...WAVE_KINDS];
 const COLOURED: readonly DrawingKind[] = [...LINES, "text"];
 const EXTENDS: readonly DrawingKind[] = ["trendline", "channel"];
 
 export function drawingSettings(kind: DrawingKind): DrawingSettings {
-  return { colour: COLOURED.includes(kind), line: LINES.includes(kind), extend: EXTENDS.includes(kind), text: kind === "text" };
+  return { colour: COLOURED.includes(kind), line: LINES.includes(kind), extend: EXTENDS.includes(kind), text: kind === "text", wave: isWaveKind(kind) };
+}
+
+/** CH-EW: the degree choices, each with how its labels read for this drawing (its first three points). */
+export function degreeOptions(kind: DrawingKind): { id: WaveDegree; label: string; sample: string }[] {
+  const names = isWaveKind(kind) ? WAVE_POINTS[kind].slice(0, 3) : [];
+  return WAVE_DEGREES.map((d) => ({ id: d.id, label: d.label, sample: names.map((n) => waveLabel(n, d.id).text).join(" ") }));
 }
 
 export const WIDTHS = [1, 2, 3, 4] as const;

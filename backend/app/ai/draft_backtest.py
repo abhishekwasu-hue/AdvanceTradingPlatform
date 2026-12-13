@@ -1,7 +1,7 @@
 """Item 5 (owner's handover), job 6 follow-up (CP6-2): the honest test of the Copilot's DRAFT paper strategy on past data.
 
-The draft is the trader's own idea, built only from ATP's building blocks (`app/ai/strategy_builder.py`), with every
-value his. This module runs it through ATP's existing backtest engine (`app/backtest/engine.run_backtest`, the same
+The draft is the trader's own idea, built only from AiAlgoDesk's building blocks (`app/ai/strategy_builder.py`), with every
+value his. This module runs it through AiAlgoDesk's existing backtest engine (`app/backtest/engine.run_backtest`, the same
 engine the Backtesting page uses) and reports only facts:
 
 * the whole window: trades, wins, net result AFTER costs (the engine's dated brokerage and statutory charges, and its
@@ -79,7 +79,7 @@ def _part(result: BacktestResult, df: pd.DataFrame, capital: float) -> Dict[str,
 
 def honest_test(config: Any, df: pd.DataFrame, symbol: str, base_tf: str, risk: RiskConfig, *,
                 holdout: Any = None, min_trades: int | None = None, charges: Any = None, use_windows: Any = ()) -> dict[str, Any]:
-    """The draft `config` (a `CustomStrategyConfig`) on `df` (server candles at `base_tf`) through ATP's backtest engine.
+    """The draft `config` (a `CustomStrategyConfig`) on `df` (server candles at `base_tf`) through AiAlgoDesk's backtest engine.
     `holdout`: the sealed holdout boundary (None reads the operator's `BACKTEST_HOLDOUT_START`). M68 PR-7 (TS1-066):
     `risk.capital` is the trader's own (the caller resolves it; None: the shares of capital are left out) and `charges`
     his paper charges (None: statutory charges only)."""

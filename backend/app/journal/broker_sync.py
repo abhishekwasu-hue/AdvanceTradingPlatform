@@ -1,14 +1,14 @@
-"""P2-8 J1-1: trades placed in the trader's own broker app (outside ATP) land in his journal by themselves.
+"""P2-8 J1-1: trades placed in the trader's own broker app (outside AiAlgoDesk) land in his journal by themselves.
 
 Reads the trade book of each of his OWN signed-in broker sessions (read-only; the same per-credential rate budget as
-"From your broker", `app/me/broker_book.py`) and journals the fills ATP has not seen:
+"From your broker", `app/me/broker_book.py`) and journals the fills AiAlgoDesk has not seen:
 
-* a fill of an order ATP placed for him (his trade's entry / stop / exit order id) is MATCHED: that trade already has
+* a fill of an order AiAlgoDesk placed for him (his trade's entry / stop / exit order id) is MATCHED: that trade already has
   its journal entry, so nothing new is written;
 * a fill already stored (`journal_broker_fills`, unique per user + broker + fill id) is skipped: a re-run, the worker's
   daily run and the "Sync from broker" button never journal a fill twice;
 * the rest first close his open broker entries of the same symbol (first in, first out; a partial close splits the
-  entry), then pair first in, first out (`importer.pair_fifo`) into new outside-ATP entries marked "From your broker".
+  entry), then pair first in, first out (`importer.pair_fifo`) into new outside-AiAlgoDesk entries marked "From your broker".
   A pair already in the journal (the same trade imported from a file) is not written again.
 
 Journal data only: a synced entry is never a trade row, so no order, position, risk counter or P&L book reads it.

@@ -5,7 +5,7 @@ is_zone_mitigated), signals.py (find_order_block, is_retesting_order_block) and 
 (detect_gap, find_overnight_gaps). Pure functions on a bar frame with columns timestamp / open / high / low / close,
 oldest first. Nothing here reads the database or the network.
 
-Deliberate change (owner spec): Trade marks a zone FILLED (dead) the first time price comes back into it. ATP does not:
+Deliberate change (owner spec): Trade marks a zone FILLED (dead) the first time price comes back into it. AiAlgoDesk does not:
 `first_touch_event` reports that same first contact as an event - TOUCH (a bar overlapped the zone) or GAP_THROUGH (price
 jumped across a zone edge between one close and the next open), whichever came first - and the lifecycle
 (`lifecycle.py`) turns it into fresh -> tested. A zone dies only on a structural break (Z7a-2).
@@ -118,7 +118,7 @@ def first_touch_event(zone_low: float, zone_high: float, bars_after: pd.DataFram
       TOUCH        a bar's [low, high] overlaps [zone_low, zone_high];
       GAP_THROUGH  price jumped from one bar's close to the next bar's open across zone_low or zone_high.
     On the same bar a TOUCH wins (the bar itself traded in the zone). An event exists exactly where Trade's
-    is_zone_mitigated returns True - Trade then kills the zone, ATP only moves it fresh -> tested. Without open / close
+    is_zone_mitigated returns True - Trade then kills the zone, AiAlgoDesk only moves it fresh -> tested. Without open / close
     columns only overlaps are checked (as in Trade)."""
     if bars_after is None or bars_after.empty:
         return None

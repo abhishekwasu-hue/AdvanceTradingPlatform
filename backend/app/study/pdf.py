@@ -1,4 +1,4 @@
-"""M77 SX-3: the study PDF - ATP's own small PDF writer (as journal/export.py `_Pdf`, which is kept unchanged), with
+"""M77 SX-3: the study PDF - AiAlgoDesk's own small PDF writer (as journal/export.py `_Pdf`, which is kept unchanged), with
 each A4 page an embedded lossless image plus an invisible text layer (M77Q-1, owner "Ok default yes").
 
 * Each page image is Pillow's PNG data (zlib, PNG row filters) placed as a /FlateDecode image with the PNG predictor

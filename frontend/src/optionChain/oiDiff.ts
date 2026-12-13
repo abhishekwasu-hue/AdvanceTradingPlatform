@@ -2,7 +2,7 @@
  * M96 L1 (owner, 11 Nov: "taken from the Trade repo AS IS"): the pure parts of the OI-difference table and the OI banner,
  * ported from the Trade dashboard (tested in oiDiff.test.tsx). The server sends the Trade "Net Diff" rows
  * (backend app/option_chain/net_diff.py: ATM ± 6 strikes, the change since the app's first reading of the day); this
- * file only reads them the way Trade shows them. No word here is ATP's own:
+ * file only reads them the way Trade shows them. No word here is AiAlgoDesk's own:
  * - Net Diff = PE Chg OI − CE Chg OI per strike; Dominance by its sign: "Bulls" (> 0), "Bears" (< 0), "Neutral" (0);
  * - the TOTAL row: the sums of CE Chg OI, CE Total OI, PE Total OI, PE Chg OI and Net Diff;
  * - the five PCR zones with Trade's edges (below 0.70 / below 0.90 / up to 1.0 / up to 1.3 / above), labels in English;

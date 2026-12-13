@@ -1,7 +1,7 @@
 /**
  * F&O workspace 8b, slice 4 (owner order ATP_SESSION_FNO_WORKSPACE.md, section 8b-d): the risk line's other parts - the
  * events before the expiry, the strike's liquidity and the margin beside the PAPER balance (tested in riskParts.test.tsx).
- * Only data ATP already has: the events calendar (backend app/paper/fno_insights.py event_risk), the chain on screen
+ * Only data AiAlgoDesk already has: the events calendar (backend app/paper/fno_insights.py event_risk), the chain on screen
  * (bid, ask, OI, volume) and the margin estimate the ticket / basket already show. Where a figure is missing the line
  * says so; nothing is made up. Every line is information only: no button reads it, it never holds back an order or exit.
  */
@@ -48,7 +48,7 @@ export interface LegLiquidity {
 }
 
 // M76-2 (owner-approved, M76Q-3): the line states the leg's own facts (bid, ask, gap, open interest, volume) and is never
-// compared with ATP's idea of "thin" (the chain-quartile comparison is gone); it warns only against HIS OWN limits.
+// compared with AiAlgoDesk's idea of "thin" (the chain-quartile comparison is gone); it warns only against HIS OWN limits.
 export const LIQUIDITY_NOTE = "From the chain on screen.";
 export const NO_CHAIN = "Bid-ask and open interest are not known here. Open the chain to see them.";
 

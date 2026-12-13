@@ -4,6 +4,7 @@ import { Link, useLocation } from "react-router";
 import { ThemeToggle } from "../components/AppearanceCard";
 import { LogoMark } from "../components/Logo";
 import { LEGAL_SLUGS, LEGAL_TITLES, legalPath } from "../legal/legal";
+import { COPYRIGHT_LINE } from "./company";
 import { SITE_FOOTER, SITE_LABELS as NAV_LABEL, SITE_SLUGS, applySeo, frontImagePath, sitePages, sitePath, siteSlugFromPath, type SitePageData } from "./site";
 import { Skeleton } from "../components/primitives";
 
@@ -124,7 +125,7 @@ export function SiteView({ page, loading = false, current }: { page: SitePageDat
       </main>
       <footer className="border-t border-subtle px-space-4 py-space-5 text-t12 text-fg-muted">
         <div className="mx-auto flex max-w-5xl flex-col gap-space-2 md:flex-row md:items-center md:justify-between">
-          <p data-site-footer>{SITE_FOOTER}</p>
+          <div className="flex flex-col gap-space-1"><p data-site-footer>{SITE_FOOTER}</p><p data-copyright>{COPYRIGHT_LINE}</p></div>
           <nav aria-label="Legal pages" className="flex flex-wrap gap-space-3">
             {LEGAL_SLUGS.map((s) => <Link key={s} to={legalPath(s)} className={`inline-flex min-h-11 items-center rounded-control hover:text-fg md:min-h-0 ${FOCUS}`}>{LEGAL_TITLES[s]}</Link>)}
           </nav>

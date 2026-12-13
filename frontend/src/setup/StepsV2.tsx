@@ -114,7 +114,7 @@ const SUFFIX: Partial<Record<RiskField, string>> = { riskPerTradePct: "%", daily
 
 /** The form's starting values (TT-12): each limit the trader set himself, every other one empty ("Not set" - no number
  * is filled in for him); the starting capital from the paper account (`GET /paper/account`), else empty (M68 PR-7,
- * TS1-067: Not set - ATP fills in no capital). */
+ * TS1-067: Not set - AiAlgoDesk fills in no capital). */
 export function riskStart(status: PaperRiskStatus | null, startingCapital: number | null): RiskForm {
   const capital = startingCapital !== null && startingCapital > 0 ? startingCapital : null;
   const own = (f: (typeof LIMIT_FIELDS)[number]): string => {
@@ -246,7 +246,7 @@ export function RiskStepV2({ done, onChanged }: StepProps) {
 
 // --- Step 3 -----------------------------------------------------------------------------------------------------------
 
-/** `stored` (owner order 23 Oct, flag backtest_stored_history): no usable broker - Daily tests run on ATP's stored history. */
+/** `stored` (owner order 23 Oct, flag backtest_stored_history): no usable broker - Daily tests run on AiAlgoDesk's stored history. */
 interface Source { broker: string; intradayDays: number; dailyDays: number; stored?: boolean }
 
 function SuggestionCard({ s, info, source, onChanged }: { s: StrategySuggestion; info: StrategyInfo; source: Source | null; onChanged: () => void }) {

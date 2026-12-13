@@ -4,14 +4,14 @@ Two conditions beside W-8's price level, both his own choice (kind, side, timefr
 
 * AREA - the price inside HIS chosen area (a buyer or a seller area of the chart's reading, its edges as he picked them)
   and a CLOSED candle of HIS timeframe with the chosen reader's rejection there: the engine's commitment reading (its
-  signal on that area's side, on his timeframe) when the engine reads this chart for him, else ATP's ported level gate
+  signal on that area's side, on his timeframe) when the engine reads this chart for him, else AiAlgoDesk's ported level gate
   commitment candle (`read_chart.area_commitment`, unchanged; the other stored areas as its neighbours, exactly as the
   chart's reading reads each area). The candle must trade inside his area.
 * STRUCTURE - a break of structure (BOS) or a change of character (CHoCH), up or down, on HIS timeframe: the engine's
-  structure events when it reads this chart, else ATP's structure tracker (`price_action_layer.compute_layer`, unchanged).
+  structure events when it reads this chart, else AiAlgoDesk's structure tracker (`price_action_layer.compute_layer`, unchanged).
 
 ONE source per reading, the same as the workspace's (M75 W-3, `workspace_reading.engine_result`): the engine when flag
-`trade_engine` is on and it reads this chart for him, else ATP's readers - never both, and never a fallback from one to
+`trade_engine` is on and it reads this chart for him, else AiAlgoDesk's readers - never both, and never a fallback from one to
 the other inside a reading. A source that does not give a part (an engine without structure events) answers "not given":
 the plan waits, it is never read from the other source. Every hit says which source met it.
 
@@ -40,7 +40,7 @@ AREA_SIDES = ("buyer", "seller")
 EVENTS = ("BOS", "CHOCH")
 DIRECTIONS = ("up", "down")
 SOURCE_ATP, SOURCE_ENGINE = "atp", "engine"
-SOURCE_WORDS = {SOURCE_ATP: "ATP's chart readers", SOURCE_ENGINE: "the signal engine"}
+SOURCE_WORDS = {SOURCE_ATP: "AiAlgoDesk's chart readers", SOURCE_ENGINE: "the signal engine"}
 EVENT_NAMES = {"BOS": "break of structure", "CHOCH": "change of character"}
 # his timeframe in minutes -> the chart reading's timeframe (the ones the reading is offered on, `read_chart.TIMEFRAMES`)
 READ_TIMEFRAMES = {1: "1m", 3: "3m", 5: "5m", 15: "15m", 30: "30m", 60: "1h", 1440: "1d"}
@@ -92,10 +92,10 @@ def _area_words(c: Any) -> str:
     return f"the {c.area_side} area {c.area_low:g} - {c.area_high:g}"
 
 
-# --- pure: ATP's readers --------------------------------------------------------------------------------------------
+# --- pure: AiAlgoDesk's readers --------------------------------------------------------------------------------------------
 
 def atp_structure_hit(layer: Mapping[str, Any], frame: pd.DataFrame, c: Any, armed_at: datetime) -> Hit | None:
-    """The first BOS / CHoCH of his kind and direction that ATP's structure tracker marks on a bar that closed after
+    """The first BOS / CHoCH of his kind and direction that AiAlgoDesk's structure tracker marks on a bar that closed after
     `armed_at` (each event sits on the bar that confirmed it; that bar's close time decides)."""
     tf = read_tf(c.timeframe_minutes) or ""
     ends = {int(pd.Timestamp(t).timestamp()): (_ts(e), float(cl))
@@ -114,7 +114,7 @@ def atp_structure_hit(layer: Mapping[str, Any], frame: pd.DataFrame, c: Any, arm
 
 def atp_area_hit(frame: pd.DataFrame, areas: Sequence[Mapping[str, Any]], index: int, ctx: Mapping[str, Any] | None, c: Any,
                  armed_at: datetime) -> Hit | None:
-    """ATP's ported level gate commitment candle at his area (`areas[index]`), on a bar that closed after `armed_at`, on
+    """AiAlgoDesk's ported level gate commitment candle at his area (`areas[index]`), on a bar that closed after `armed_at`, on
     his side, trading inside his area."""
     from app.charts.read_chart import area_commitment
     found = area_commitment(frame, areas, index, ctx, _utc(armed_at))

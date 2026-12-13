@@ -10,7 +10,7 @@ impulsive approach, absorption until timeout, R:R, no target, against the trend)
 * `method`   - the decision3 functions the gate calls (Trade `decision3/method.py`): `zone_study`, `zone_pattern`,
                `commitment`, `reversal_form`, `power_shift`, `contraction`, `candle_read`.
 * `settings` - the gate's, decision3's and the real-break defaults at the pinned Trade revision.
-* The real-break rule is ATP's existing port, `app/price_action/breaks.py` (`break_from`).
+* The real-break rule is AiAlgoDesk's existing port, `app/price_action/breaks.py` (`break_from`).
 
 Pure: no I/O, no orders, no broker. The Daily trend fold (Trade `decision3.daily.fold`) is N1 L2; until then the trend
 context comes in as a state object. Golden parity: tests/test_n1_l1_level_gate.py, goldens made by Trade's own code

@@ -153,7 +153,7 @@ def test_build_refuses_holes_unexplained_drops_and_shrinking():
 
 
 def test_a_403_refuses_the_build_and_is_never_cached_as_no_file(monkeypatch, tmp_path):
-    """ATP review 5: a 403 is a block, not a holiday - the run refuses (exit 2, nothing written) and the cache keeps
+    """AiAlgoDesk review 5: a 403 is a block, not a holiday - the run refuses (exit 2, nothing written) and the cache keeps
     no 'no file' marker for it; a 404 on an old day is cached, on a day that may be unpublished yet it is not."""
     import io
     import urllib.error
@@ -218,7 +218,7 @@ def test_a_403_refuses_the_build_and_is_never_cached_as_no_file(monkeypatch, tmp
 
 
 def test_check_against_compares_from_the_new_start_and_older_rows_are_kept(tmp_path):
-    """ATP review 6: a run from a later --start is compared only on the expiries it read, and keeps the committed rows
+    """AiAlgoDesk review 6: a run from a later --start is compared only on the expiries it read, and keeps the committed rows
     before its start (and a contract's earlier first-seen day)."""
     full = {D("2024-01-02"): legacy(("OPTIDX", "BANKNIFTY", "03-Jan-2024"), ("FUTIDX", "BANKNIFTY", "25-Jan-2024")),
             D("2024-01-03"): legacy(("OPTIDX", "BANKNIFTY", "03-Jan-2024"), ("FUTIDX", "BANKNIFTY", "25-Jan-2024")),
@@ -371,7 +371,7 @@ def test_an_unreadable_grace_setting_never_breaks_the_import():
 
 
 def test_refresh_workflow_starts_ci_first_never_fails_on_the_pr_and_caches_bhavcopies():
-    """ATP review 3 + 7: CI is dispatched on the data branch before the pull request is opened; a pull request Actions
+    """AiAlgoDesk review 3 + 7: CI is dispatched on the data branch before the pull request is opened; a pull request Actions
     may not open is a warning (and run summary), not a failed run; the bhavcopy download directory is cached."""
     from pathlib import Path
 

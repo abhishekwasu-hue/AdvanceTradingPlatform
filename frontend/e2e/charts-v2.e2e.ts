@@ -628,7 +628,7 @@ test.describe("v2 Charts 1440: watchlist and drawing rail (UI2-4c)", () => {
     await chartReady(page);
     const rail = page.getByRole("group", { name: "Drawing tools" });
     expect(await rail.getByRole("button").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")))).toEqual([
-      "Trend line", "Horizontal line", "Ray", "Rectangle", "Text", "Measure", "More drawing tools", "Hide all drawings", "Delete all drawings"]);
+      "Trend line", "Horizontal line", "Ray", "Rectangle", "Text", "Measure", "Elliott wave tools", "More drawing tools", "Hide all drawings", "Delete all drawings"]);
     await page.getByRole("group", { name: "Timeframe" }).getByRole("button", { name: "15 min", exact: true }).click();
     await chartReady(page);
     await rail.getByRole("button", { name: "Horizontal line" }).click();
@@ -1177,6 +1177,7 @@ test.describe("v2 Charts 390 phone", () => {
     await page.getByRole("button", { name: "Drawing tools" }).click();
     const menu = page.getByRole("dialog", { name: "Drawing tools" });
     await expect(menu.getByRole("button")).toHaveText(["Trend line", "Horizontal line", "Ray", "Rectangle", "Text", "Measure",
+      "Impulse wave", "Correction wave", "Triangle wave", "Double combination", "Triple combination",
       "Fib retracement", "Fib extension", "Parallel channel", "Vertical line", "Long position", "Short position", "Hide all", "Delete all"]);
     for (const h of await menu.getByRole("button").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))) expect(h).toBeGreaterThanOrEqual(44);
     const right = await menu.evaluate((e) => e.getBoundingClientRect().right);

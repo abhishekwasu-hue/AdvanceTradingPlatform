@@ -1,7 +1,7 @@
 """M55 T3 (data honesty): backtest, scanner and S&R requests run on the server's own candles.
 
 A request that names a symbol and a timeframe (and, optionally, how far back) gets its bars from the server - the
-organisation's broker session when it is usable, else ATP's stored Daily history (flag `backtest_stored_history`), else a
+organisation's broker session when it is usable, else AiAlgoDesk's stored Daily history (flag `backtest_stored_history`), else a
 plain 409 that says what is missing (`bar_source.resolve`, the loader `/api/backtest/bars` uses). The run's `data_source`
 is the label of what the server loaded; a label the browser sends is never trusted.
 

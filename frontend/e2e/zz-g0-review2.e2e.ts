@@ -44,6 +44,7 @@ async function open(page: Page, file: string, tf: string, w: number, h: number) 
       localStorage.setItem("atp_appearance", JSON.stringify({ theme: "dark" }));
       localStorage.setItem("atp_install_dismissed", "1");
       localStorage.setItem("atp_page_intro_dismissed:2", JSON.stringify(["charts", "terminal"]));
+      localStorage.setItem("atp_charts_view:2", JSON.stringify({ layers: ["amw_a1"] }));   // owner 8 Dec: AMW A1 is opt-in
     } catch { /* storage unavailable */ }
   });
   await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());

@@ -5,7 +5,9 @@ import fixture from "../../e2e/fixtures/site_v2.json";
 import { callWords } from "../signals/language";
 import appSource from "../App.tsx?raw";
 import signInSource from "../auth/SignInScreen.tsx?raw";
+import legalPageSource from "../legal/LegalPage.tsx?raw";
 import { SiteView } from "./SitePage";
+import { COPYRIGHT_LINE } from "./company";
 import { SITE_FOOTER, SITE_SLUGS, frontImagePath, isSiteSlug, resetSitePages, seoFor, sitePages, siteSlugFromPath, type SitePageData } from "./site";
 import siteSource from "./SitePage.tsx?raw";
 import seoSource from "./site.ts?raw";
@@ -36,7 +38,8 @@ describe("the pages", () => {
     expect(out).toContain('href="/legal/privacy"');
     expect(out).toContain('aria-current="page"');
     expect(callWords(readable(out))).toEqual([]);
-    expect(readable(out)).not.toMatch(/win rate|accuracy|guarantee|₹|nifty|sensex|\b\d{3,}\b/i);
+    // the copyright year is not a number about the market: the guard reads the page without the copyright line
+    expect(readable(out).replace(COPYRIGHT_LINE, "")).not.toMatch(/win rate|accuracy|guarantee|₹|nifty|sensex|\b\d{3,}\b/i);
   });
 
   it("M95 F7: the six benefits each have a lazy picture of a fixed size, the same file the front door shows", () => {
@@ -77,6 +80,11 @@ describe("the pages", () => {
   it("M95: every page ends with the footer sentence", () => {
     expect(SITE_FOOTER).toBe("Information and education only, not investment advice.");
     for (const page of [...PAGES, null]) expect(readable(html(page, "features"))).toContain(SITE_FOOTER);
+    // owner 10 Dec: the copyright is in the company's name on every public page, the legal pages and the sign-in screen
+    expect(COPYRIGHT_LINE).toBe("© 2026 Northbound Technologies Private Limited. All rights reserved.");
+    for (const page of [...PAGES, null]) expect(readable(html(page, "features"))).toContain(COPYRIGHT_LINE);
+    expect(signInSource).toContain("{COPYRIGHT_LINE}");
+    expect(legalPageSource).toContain("{COPYRIGHT_LINE}");
   });
 
   it("an unpublished page says it does not exist", () => {

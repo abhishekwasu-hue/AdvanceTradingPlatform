@@ -95,7 +95,7 @@ def _row_future(r: InstrumentRecord, underlying: str) -> Optional[Future]:
 
 
 async def listed_futures(session: AsyncSession, underlying: str, today: date, limit: int = MAX_FUTURES) -> List[Future]:
-    """The underlying's futures on or after `today`, nearest first, one per expiry: Upstox's master first (ATP's own
+    """The underlying's futures on or after `today`, nearest first, one per expiry: Upstox's master first (AiAlgoDesk's own
     data connection), else any broker's (as the order ticket finds a contract)."""
     rows = list(await session.scalars(select(InstrumentRecord).where(
         InstrumentRecord.underlying == underlying, InstrumentRecord.instrument_type == "FUT", InstrumentRecord.expiry.is_not(None),

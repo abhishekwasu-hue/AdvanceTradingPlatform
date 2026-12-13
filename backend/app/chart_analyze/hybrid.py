@@ -2,9 +2,9 @@
 
 The user uploads (or links) his chart; its symbol and timeframe are read from what is printed on it (owner order M84,
 app/chart_analyze/detect.py), and the user's own values, when he gives them, win. No price is ever read from the picture: its
-price axis is not known to ATP, so nothing is drawn on it. Instead the server reads ATP's OWN structure reading of the
+price axis is not known to AiAlgoDesk, so nothing is drawn on it. Instead the server reads AiAlgoDesk's OWN structure reading of the
 stored candles for that symbol / timeframe and code draws it on a server-rendered chart of the same candles, shown
-beside the user's picture ("Your chart" | "ATP's reading of <SYMBOL> <TF>"):
+beside the user's picture ("Your chart" | "AiAlgoDesk's reading of <SYMBOL> <TF>"):
 
 - the structure per timeframe (the price-action layer, app/charts/price_action_layer.py): trend, protected level and
   the last break of structure, as a table (Timeframe | Trend | Protected level | Last break);
@@ -15,8 +15,8 @@ beside the user's picture ("Your chart" | "ATP's reading of <SYMBOL> <TF>"):
 - a checklist of these facts (present / absent, never scored).
 
 Then, when the private engine has the hybrid entry point (provider.HybridProvider), it receives only these generic
-facts (and ATP's own rendered chart) and returns the generic output contract; without it the result is "Advanced
-analysis (code)" without AI wording. Every word here is ATP's fixed wording; no method text is in this module.
+facts (and AiAlgoDesk's own rendered chart) and returns the generic output contract; without it the result is "Advanced
+analysis (code)" without AI wording. Every word here is AiAlgoDesk's fixed wording; no method text is in this module.
 Reference only: nothing here places, proposes or changes an order; no buy / sell / target / stop wording.
 """
 from __future__ import annotations
@@ -43,13 +43,13 @@ METHOD_CODE, METHOD_CODE_AI = "code", "code_ai"
 OFF_MESSAGE = "Advanced analysis is not switched on for your organisation yet. Use AI only for now."
 ADMIN_WHERE = "Admin > Feature flags > Charts and tools"
 ADMIN_NEEDS = ("chart_analyze", "chart_price_action", "market_zones (for the areas of interest)")
-# Owner 4 Nov (ADV-2): a positive sentence - what ATP does, never what it cannot.
-SIDE_BY_SIDE = ("ATP draws its reading on its own chart of this symbol and timeframe, beside your chart; your picture stays "
+# Owner 4 Nov (ADV-2): a positive sentence - what AiAlgoDesk does, never what it cannot.
+SIDE_BY_SIDE = ("AiAlgoDesk draws its reading on its own chart of this symbol and timeframe, beside your chart; your picture stays "
                 "exactly as you added it.")
 NOT_SHAREABLE = "Only an AI only analysis can be shared for now."
-STRUCTURE_OFF = "ATP's structure reading is not switched on for your organisation yet. Use AI only for now."
+STRUCTURE_OFF = "AiAlgoDesk's structure reading is not switched on for your organisation yet. Use AI only for now."
 ZONES_OFF = "Areas of interest are not switched on for your organisation yet."
-BUSY = "ATP's structure reading is busy right now. Try again in a minute."
+BUSY = "AiAlgoDesk's structure reading is busy right now. Try again in a minute."
 DRAWN_BARS = 120
 MAX_AREAS = 6
 MAX_LEVELS = 6
@@ -63,7 +63,7 @@ BREAK_WORDS = {"BOS": "Swing break", "CHOCH": "Break against the trend", "MSS": 
 
 
 class PickError(ValueError):
-    """The symbol / timeframe the user picked is missing or not one ATP reads."""
+    """The symbol / timeframe the user picked is missing or not one AiAlgoDesk reads."""
 
     def __init__(self, code: str, message: str) -> None:
         super().__init__(message)
@@ -71,7 +71,7 @@ class PickError(ValueError):
 
 
 class ReadingUnavailable(RuntimeError):
-    """ATP's reading of this symbol / timeframe cannot be made (no stored candles, the layer is off or busy)."""
+    """AiAlgoDesk's reading of this symbol / timeframe cannot be made (no stored candles, the layer is off or busy)."""
 
 
 def check_pick(symbol: str | None, timeframe: str | None) -> dict[str, str]:
@@ -195,7 +195,7 @@ def _levels(layer: dict[str, Any]) -> list[dict[str, Any]]:
 
 def _checklist(tf: str, chart_row: dict[str, Any], rows: list[dict[str, Any]], areas: list[dict[str, Any]],
                trigger: dict[str, Any] | None, zones_note: str | None, price: float | None) -> list[dict[str, Any]]:
-    """ATP's facts, each present or absent with its plain reason - listed, never scored or weighed. ADV-2 (owner 4 Nov): a
+    """AiAlgoDesk's facts, each present or absent with its plain reason - listed, never scored or weighed. ADV-2 (owner 4 Nov): a
     reason is always a fact; a check with no fact to give (nothing read for it) is left out of the list, never shown as
     a negative placeholder. `zones_note` stays in the signature for the callers; it is no longer a reason."""
     word = tf_label(tf)
@@ -215,7 +215,7 @@ def _checklist(tf: str, chart_row: dict[str, Any], rows: list[dict[str, Any]], a
     if brk is not None:
         out.append({"name": "Last break of structure", "present": True, "reason": f"{brk['label']} at {brk['price']:,.2f}"})
         out.append({"name": "Trigger candle marked", "present": trigger is not None,
-                    "reason": "The candle of the last break is marked on ATP's chart" if trigger else "The last break is older than the candles drawn"})
+                    "reason": "The candle of the last break is marked on AiAlgoDesk's chart" if trigger else "The last break is older than the candles drawn"})
     if areas:
         out.append({"name": "Area of interest nearby", "present": True,
                     "reason": f"{above} above, {below} below" + (f", {len(inside)} at the price" if inside else "")})
@@ -265,7 +265,7 @@ def build_reading(pick: dict[str, str], layer: dict[str, Any], bands: list[dict[
 
 
 def facts(reading: dict[str, Any], *, width: int, height: int) -> dict[str, Any]:
-    """The generic facts the private engine's hybrid entry point receives: ATP's reading only (no user picture, no
+    """The generic facts the private engine's hybrid entry point receives: AiAlgoDesk's reading only (no user picture, no
     method word). JSON-able."""
     return {"symbol": reading["symbol"], "timeframe": reading["timeframe"], "as_of": reading["as_of"], "last_close": reading["last_close"],
             "timeframes": [{k: r[k] for k in ("tf", "ready", "trend", "weak", "protected", "last_break")} for r in reading["table"]],
@@ -361,18 +361,18 @@ def _plain(exc: HTTPException) -> str:
         return STRUCTURE_OFF
     if exc.status_code == 503:
         return BUSY
-    return "ATP's structure reading could not be made for this symbol and timeframe. Try another timeframe, or use AI only."
+    return "AiAlgoDesk's structure reading could not be made for this symbol and timeframe. Try another timeframe, or use AI only."
 
 
 def unavailable_message(symbol: str, tf: str, have: list[str]) -> str:
-    """Owner 3 Nov: the pick's timeframe has no stored candles - say what ATP DOES hold for the symbol, so the user picks
+    """Owner 3 Nov: the pick's timeframe has no stored candles - say what AiAlgoDesk DOES hold for the symbol, so the user picks
     that timeframe (and uploads a chart of it), never only what is missing."""
     if have:
         words = [tf_label(t) for t in have]
         listed = words[0] if len(words) == 1 else ", ".join(words[:-1]) + " and " + words[-1]
         return (f"Advanced analysis for {symbol} works on {listed} candles. Pick {'that timeframe' if len(words) == 1 else 'one of these'} "
                 f"and upload a chart of the same timeframe - or read this {tf_label(tf).lower()} chart with AI only.")
-    return f"ATP does not hold candles for {symbol} yet, so this chart can be read with AI only."
+    return f"AiAlgoDesk does not hold candles for {symbol} yet, so this chart can be read with AI only."
 
 
 async def _stored_timeframes(session: AsyncSession, user: User, key: str, when: datetime, *, skip: str) -> list[str]:
@@ -413,7 +413,7 @@ def source_of(kinds: list[str]) -> str:
 
 
 async def read(session: AsyncSession, user: User, pick: dict[str, str], *, now: datetime | None = None) -> dict[str, Any]:
-    """ATP's reading of the candles for the pick, as of the current minute (closed candles only). The session is
+    """AiAlgoDesk's reading of the candles for the pick, as of the current minute (closed candles only). The session is
     released while the layer builds (its build slot), so nothing read before may be used lazily after.
     ADV-2 A: per timeframe (the picked one and the top-down rows) the stored candles when they hold at least MIN_BARS,
     else the user's own broker candles of the same window (app/chart_analyze/hybrid_sources.py, read only). Too few

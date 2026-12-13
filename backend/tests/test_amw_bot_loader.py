@@ -46,7 +46,7 @@ def test_absent_is_a_plain_reason_never_a_crash(monkeypatch):
 @pytest.mark.parametrize("make, words", [
     (lambda: types.SimpleNamespace(), "no get_provider()"),
     (lambda: types.SimpleNamespace(get_provider=lambda: (_ for _ in ()).throw(RuntimeError("x"))), "failed to start (RuntimeError)"),
-    (lambda: types.SimpleNamespace(get_provider=lambda: object()), "does not match ATP's engine interface"),
+    (lambda: types.SimpleNamespace(get_provider=lambda: object()), "does not match AiAlgoDesk's engine interface"),
     (lambda: types.SimpleNamespace(get_provider=lambda: type("Old", (Double,), {"interface": 99})()), "implements interface 99"),
 ])
 def test_a_broken_engine_stays_off_with_its_reason(monkeypatch, make, words):

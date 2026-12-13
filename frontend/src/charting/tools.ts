@@ -13,6 +13,7 @@ import {
   type StoredDrawing,
 } from "./drawings";
 import { DEFAULT_COLOR, shapes, timeToLogical, type Converters, type Shape } from "./geometry";
+import { DEFAULT_DEGREE, isWaveKind, type WaveSettings } from "./waves";
 
 /** A pointer position in data space: time in epoch seconds (UTC), price. */
 export interface DataPoint { t: number; p: number }
@@ -25,6 +26,7 @@ const toSec = (value: string | undefined) => (value ? Date.parse(value) / 1000 :
 export function sameDrawing(a: DrawingV1, b: DrawingV1): boolean {
   if (a.kind !== b.kind || a.anchors.length !== b.anchors.length || (a.text ?? "") !== (b.text ?? "")) return false;
   if (JSON.stringify(a.levels ?? null) !== JSON.stringify(b.levels ?? null)) return false;
+  if (JSON.stringify(waveOf(a)) !== JSON.stringify(waveOf(b))) return false;
   if (JSON.stringify(styleOf(a)) !== JSON.stringify(styleOf(b))) return false;
   return a.anchors.every((x, i) => {
     const y = b.anchors[i];
@@ -40,8 +42,14 @@ export function styleOf(d: DrawingV1): Required<DrawingStyle> {
   return { color: (s.color ?? DEFAULT_COLOR).toLowerCase(), width: s.width ?? 1, line: s.line ?? "solid", extend: s.extend ?? "none" };
 }
 
-/** What `DrawingController.edit` may change: the style (merged field by field), the text, the Fibonacci levels. */
-export interface DrawingPatch { style?: Partial<DrawingStyle>; text?: string; levels?: number[] }
+/** CH-EW: a wave drawing's settings with the defaults filled in (null for any other kind). */
+export function waveOf(d: DrawingV1): Required<WaveSettings> | null {
+  return isWaveKind(d.kind) ? { degree: d.wave?.degree ?? DEFAULT_DEGREE, labels: d.wave?.labels ?? true } : null;
+}
+
+/** What `DrawingController.edit` may change: the style (merged field by field), the text, the Fibonacci levels, a
+ * wave drawing's degree and labels (merged field by field). */
+export interface DrawingPatch { style?: Partial<DrawingStyle>; text?: string; levels?: number[]; wave?: Partial<WaveSettings> }
 
 /** The drawing with a patch merged in; a style field set to undefined is left as it was. */
 export function patched(d: DrawingV1, patch: DrawingPatch): DrawingV1 {
@@ -53,6 +61,11 @@ export function patched(d: DrawingV1, patch: DrawingPatch): DrawingV1 {
   }
   if (patch.text !== undefined) out.text = patch.text;
   if (patch.levels !== undefined) out.levels = [...patch.levels];
+  if (patch.wave) {
+    const wave: WaveSettings = { ...d.wave };
+    for (const [k, v] of Object.entries(patch.wave) as [keyof WaveSettings, never][]) if (v !== undefined) wave[k] = v;
+    out.wave = wave;
+  }
   return out;
 }
 
@@ -238,6 +251,8 @@ export interface ToolView {
   message: string | null;
   /** A text label just placed: its text field opens at once, so he types on the chart (no browser prompt). */
   editText?: string | null;
+  /** CH-EW: wave points go to the high or the low of the candle under the pointer. */
+  magnet?: boolean;
 }
 
 /** The label a new text drawing starts with; he types over it at once (owner 24 Nov: like TradingView). */
@@ -263,6 +278,8 @@ export class DrawingController {
   private listeners = new Set<(view: ToolView) => void>();
   private queue: Promise<unknown> = Promise.resolve();
   private barTimes: () => readonly number[] = () => [];
+  private magnet = true;
+  private snapper: ((pt: DataPoint) => DataPoint | null) | null = null;
 
   /** `timeframe` (UI2-4a1): the chart's timeframe, recorded on each new drawing; it changes with `setTimeframe`
    * without reloading, because every timeframe shows the same drawings (CHP-1). */
@@ -275,6 +292,23 @@ export class DrawingController {
   /** The chart's bar times (the binding passes the engine's), so a copy moves in bars, not seconds. */
   useBarTimes(times: () => readonly number[]) {
     this.barTimes = times;
+  }
+
+  /** CH-EW: how a point goes to a candle's high or low (the binding passes the engine's); without one, no snapping. */
+  useSnapper(snap: ((pt: DataPoint) => DataPoint | null) | null) {
+    this.snapper = snap;
+  }
+
+  /** CH-EW Magnet: on, every point of a wave drawing (placed or dragged) goes to the nearer of the high and the low of
+   * the candle under it; other kinds are never snapped. */
+  setMagnet(on: boolean) {
+    this.magnet = on;
+    this.emit();
+  }
+
+  private snap(kind: DrawingKind | null | undefined, pt: DataPoint): DataPoint {
+    if (!this.magnet || !this.snapper || !isWaveKind(kind)) return pt;
+    return this.snapper(pt) ?? pt;
   }
 
   /** A new drawing on the server, with the chart's timeframe when it has one. */
@@ -301,6 +335,7 @@ export class DrawingController {
       canRedo: this.redoStack.length > 0,
       message: this.message,
       editText: this.textEdit,
+      magnet: this.magnet,
     };
   }
 
@@ -367,7 +402,7 @@ export class DrawingController {
   }
 
   pointerMove(pt: DataPoint | null) {
-    this.pointer = pt;
+    this.pointer = pt && this.tool ? this.snap(this.tool, pt) : pt;
     if (this.tool) this.emit();
   }
 
@@ -376,7 +411,7 @@ export class DrawingController {
     if (!this.tool) return Promise.resolve();
     const kind = this.tool;
     const rules = ANCHOR_RULES[kind];
-    this.placed = [...this.placed, anchorFor(rules[this.placed.length], pt)];
+    this.placed = [...this.placed, anchorFor(rules[this.placed.length], this.snap(kind, pt))];
     if (this.placed.length < rules.length) {
       this.emit();
       return Promise.resolve();
@@ -487,7 +522,7 @@ export class DrawingController {
   dragTo(pt: DataPoint, times: readonly number[]) {
     const d = this.drag;
     if (!d) return;
-    d.current = d.handle == null ? translate(d.start, d.from, pt, times) : moveAnchor(d.start, d.handle, pt);
+    d.current = d.handle == null ? translate(d.start, d.from, pt, times) : moveAnchor(d.start, d.handle, this.snap(d.start.kind, pt));
     this.emit();
   }
 

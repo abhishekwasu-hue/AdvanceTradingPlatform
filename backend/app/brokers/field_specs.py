@@ -1,20 +1,20 @@
 """UI2-5: the broker field map - one source of truth for what each broker's connection needs.
 
 `BROKER_FIELD_SPECS` says, per broker in the registry (`app.brokers.registry.BROKER_ADAPTERS`), which credential fields
-exist, their plain-English labels, their kind, whether a person types them or ATP fills them (an OAuth callback, a login,
+exist, their plain-English labels, their kind, whether a person types them or AiAlgoDesk fills them (an OAuth callback, a login,
 the server itself), the format each must have and what is required. It is derived from the adapters (every field an
 adapter reads is here, and nothing else - tests/test_ui2_5_broker_field_map.py checks both ways) and follows the table in
 docs/design/UI_V2_PROPOSAL.md section 10.
 
 Two readers use the same map, so they cannot drift:
 - `GET /api/broker/specs` serves it to the Connect flow (UI2-6) - labels, kinds, patterns, never a stored value;
-- `POST /api/broker/{name}/credentials` validates with it (`validate_credentials`): an unknown field, a token that ATP
+- `POST /api/broker/{name}/credentials` validates with it (`validate_credentials`): an unknown field, a token that AiAlgoDesk
   fills in itself, a bad format or a missing required field is refused with an English sentence that never repeats the
   value.
 
 Patterns are written so the browser's RegExp and Python's `re` read them the same way (anchored, no Python-only syntax).
 
-`legacy_paste` marks a field ATP normally fills in itself (an access token, a one-time login code, a redirect URL) that
+`legacy_paste` marks a field AiAlgoDesk normally fills in itself (an access token, a one-time login code, a redirect URL) that
 the old Settings form can still send; the server keeps accepting it so the old layout's flows keep working until UI2-6
 replaces that form. The new form never shows it.
 """
@@ -33,13 +33,13 @@ KIND_CODE = "code"
 
 # Who supplies the value.
 BY_USER = "user"                       # typed by the person in the Connect form
-BY_OAUTH_CALLBACK = "oauth_callback"   # the broker's redirect to ATP's callback brings it (or its exchange produces it)
-BY_LOGIN = "login"                     # ATP's own login with the stored keys produces it
-BY_SERVER = "server"                   # ATP fills it in (the redirect URL it serves)
+BY_OAUTH_CALLBACK = "oauth_callback"   # the broker's redirect to AiAlgoDesk's callback brings it (or its exchange produces it)
+BY_LOGIN = "login"                     # AiAlgoDesk's own login with the stored keys produces it
+BY_SERVER = "server"                   # AiAlgoDesk fills it in (the redirect URL it serves)
 
 # How the daily login works (v2 target, section 10).
-LOGIN_OAUTH = "oauth"        # the broker's page opens and returns to ATP's callback; nothing is pasted
-LOGIN_TOTP = "totp"          # ATP logs in with the stored PIN or password and the TOTP secret
+LOGIN_OAUTH = "oauth"        # the broker's page opens and returns to AiAlgoDesk's callback; nothing is pasted
+LOGIN_TOTP = "totp"          # AiAlgoDesk logs in with the stored PIN or password and the TOTP secret
 LOGIN_TOKEN = "token"        # the person pastes a token from the broker's console (Dhan, UI-7)
 LOGIN_API_KEY = "api_key"    # a long-lived key; no daily login
 
@@ -67,7 +67,7 @@ class FieldSpec:
     help: str = ""
     example: str = ""
     advanced: bool = False                    # shown under "Advanced"
-    legacy_paste: bool = False                # filled by ATP, but the old Settings form may still send it (see above)
+    legacy_paste: bool = False                # filled by AiAlgoDesk, but the old Settings form may still send it (see above)
 
     @property
     def accepted_from_client(self) -> bool:
@@ -96,13 +96,13 @@ class BrokerSpec:
 
 def _access_token(label: str = "Access token", *, by: str = BY_OAUTH_CALLBACK, legacy: bool = True) -> FieldSpec:
     return FieldSpec("access_token", label, KIND_SECRET, entered_by=by, pattern=_ANY_TOKEN, format_hint="letters, digits or symbols with no spaces",
-                     max_length=4096, help="ATP gets this when you log in to the broker; you never type it.", legacy_paste=legacy)
+                     max_length=4096, help="AiAlgoDesk gets this when you log in to the broker; you never type it.", legacy_paste=legacy)
 
 
 def _login_code(label: str = "Login code") -> FieldSpec:
     return FieldSpec("request_token", label, KIND_CODE, entered_by=BY_OAUTH_CALLBACK, pattern=_ANY_TOKEN,
                      format_hint="letters, digits or symbols with no spaces", max_length=4096,
-                     help="The one-time code the broker sends back after you log in; ATP's callback receives it.",
+                     help="The one-time code the broker sends back after you log in; AiAlgoDesk's callback receives it.",
                      legacy_paste=True)
 
 
@@ -175,7 +175,7 @@ BROKER_FIELD_SPECS: Dict[str, BrokerSpec] = {
             FieldSpec("api_secret", "Secret ID", KIND_SECRET, required=True, required_unless=("access_token",),
                       pattern=r"^[\x21-\x7E]{4,128}$", format_hint="4 to 128 letters, digits or symbols with no spaces", max_length=128,
                       help="Shown next to the App ID on the Fyers API dashboard."),
-            _redirect_url("Copy this into your Fyers app's Redirect URL. ATP fills it in when you log in."),
+            _redirect_url("Copy this into your Fyers app's Redirect URL. AiAlgoDesk fills it in when you log in."),
             _access_token(),
             _login_code("Auth code"),
         ),
@@ -183,7 +183,7 @@ BROKER_FIELD_SPECS: Dict[str, BrokerSpec] = {
     "angel_one": BrokerSpec(
         name="angel_one", display_name="Angel One", tile_line="One-click login with your stored PIN and TOTP secret",
         login_method=LOGIN_TOTP, console_url="https://smartapi.angelone.in/",
-        login_note="ATP logs in to Angel One for you with the PIN and TOTP secret you store here, encrypted.",
+        login_note="AiAlgoDesk logs in to Angel One for you with the PIN and TOTP secret you store here, encrypted.",
         fields=(
             FieldSpec("api_key", "SmartAPI key", KIND_TEXT, required=True, pattern=r"^[\x21-\x7E]{4,128}$",
                       format_hint="4 to 128 letters, digits or symbols with no spaces", max_length=128,
@@ -199,23 +199,23 @@ BROKER_FIELD_SPECS: Dict[str, BrokerSpec] = {
             FieldSpec("public_ip", "Public IP", KIND_TEXT, pattern=r"^[0-9A-Fa-f.:]{2,45}$", format_hint="an IPv4 or IPv6 address",
                       max_length=45, advanced=True, help="Optional. The IP address you registered on the SmartAPI app."),
             FieldSpec("local_ip", "Local IP", KIND_TEXT, pattern=r"^[0-9A-Fa-f.:]{2,45}$", format_hint="an IPv4 or IPv6 address",
-                      max_length=45, advanced=True, help="Optional. Leave empty to use ATP's default."),
+                      max_length=45, advanced=True, help="Optional. Leave empty to use AiAlgoDesk's default."),
             FieldSpec("mac", "MAC address", KIND_TEXT, pattern=r"^[0-9A-Fa-f]{2}([:-][0-9A-Fa-f]{2}){5}$",
                       format_hint="six pairs of hexadecimal digits separated by : or -", max_length=17, advanced=True,
-                      help="Optional. Leave empty to use ATP's default."),
+                      help="Optional. Leave empty to use AiAlgoDesk's default."),
         ),
     ),
     "shoonya": BrokerSpec(
         name="shoonya", display_name="Shoonya (Finvasia)", tile_line="One-click login with your stored password and TOTP secret",
         login_method=LOGIN_TOTP, console_url=None,
-        login_note="ATP logs in to Shoonya for you with the password and TOTP secret you store here, encrypted.",
+        login_note="AiAlgoDesk logs in to Shoonya for you with the password and TOTP secret you store here, encrypted.",
         fields=(
             FieldSpec("client_id", "User ID", KIND_TEXT, required=True, pattern=r"^[\x21-\x7E]{2,64}$",
                       format_hint="2 to 64 letters, digits or symbols with no spaces", max_length=64, help="Your Shoonya user ID.",
                       example="like FA12345"),
             FieldSpec("api_secret", "Login password", KIND_SECRET, required=True, pattern=r"^[^\x00-\x1F\x7F]{1,128}$",
                       format_hint="1 to 128 characters on one line, no control characters", max_length=128,
-                      help="The password you use to log in to Shoonya. ATP sends only its hash, as Shoonya's API asks."),
+                      help="The password you use to log in to Shoonya. AiAlgoDesk sends only its hash, as Shoonya's API asks."),
             FieldSpec("api_key", "API key (vendor)", KIND_SECRET, required=True, pattern=r"^[\x21-\x7E]{4,128}$",
                       format_hint="4 to 128 letters, digits or symbols with no spaces", max_length=128,
                       help="The API key Shoonya gave you for API access."),
@@ -224,17 +224,17 @@ BROKER_FIELD_SPECS: Dict[str, BrokerSpec] = {
                       max_length=64, advanced=True, help="Leave empty to use your user ID followed by _API."),
             FieldSpec("imei", "Device ID", KIND_TEXT, pattern=r"^[\x21-\x7E]{1,128}$",
                       format_hint="1 to 128 letters, digits or symbols with no spaces", max_length=128, advanced=True,
-                      help="Leave empty to use ATP's default."),
+                      help="Leave empty to use AiAlgoDesk's default."),
             # P2a: the session a login returns is stored and handed to the next adapter (app/brokers/shoonya.py).
             _access_token("Session token", by=BY_LOGIN, legacy=False),
         ),
     ),
-    # BRK-1 B (EASIEST_LOGIN.md section 2): Dhan's official TOTP token API - client ID + PIN + TOTP - so ATP logs in each
+    # BRK-1 B (EASIEST_LOGIN.md section 2): Dhan's official TOTP token API - client ID + PIN + TOTP - so AiAlgoDesk logs in each
     # morning by itself; a token pasted from web.dhan.co (24 hours) stays as the fallback.
     "dhan": BrokerSpec(
         name="dhan", display_name="Dhan", tile_line="One-click login with your stored PIN and TOTP secret", login_method=LOGIN_TOTP,
         console_url="https://web.dhan.co/",
-        login_note="ATP logs in to Dhan for you each morning with the PIN and TOTP secret you store here, encrypted.",
+        login_note="AiAlgoDesk logs in to Dhan for you each morning with the PIN and TOTP secret you store here, encrypted.",
         fields=(
             FieldSpec("client_id", "Client ID", KIND_TEXT, required=True, pattern=r"^[\x21-\x7E]{2,64}$",
                       format_hint="2 to 64 letters, digits or symbols with no spaces", max_length=64, help="Your Dhan client ID."),
@@ -262,11 +262,11 @@ BROKER_FIELD_SPECS: Dict[str, BrokerSpec] = {
         ),
     ),
     # Part 1B: the TOTP login of the official SDK (kotakneoapi 3.0.9): consumer key + mobile number + UCC + TOTP, then the
-    # MPIN. The session ATP gets is stored as one encrypted string.
+    # MPIN. The session AiAlgoDesk gets is stored as one encrypted string.
     "kotak_neo": BrokerSpec(
         name="kotak_neo", display_name="Kotak Neo", tile_line="One-click login with your stored MPIN and TOTP secret",
         login_method=LOGIN_TOTP, console_url="https://www.kotakneo.com/platform/kotak-neo-trade-api/",
-        login_note="ATP logs in to Kotak Neo for you with the MPIN and TOTP secret you store here, encrypted.",
+        login_note="AiAlgoDesk logs in to Kotak Neo for you with the MPIN and TOTP secret you store here, encrypted.",
         fields=(
             FieldSpec("api_key", "Consumer key", KIND_SECRET, required=True, pattern=r"^[\x21-\x7E]{8,4096}$",
                       format_hint="at least 8 letters, digits or symbols with no spaces", max_length=4096,
@@ -289,7 +289,7 @@ BROKER_FIELD_SPECS: Dict[str, BrokerSpec] = {
     "groww": BrokerSpec(
         name="groww", display_name="Groww", tile_line="One-click login with your stored TOTP secret",
         login_method=LOGIN_TOTP, console_url="https://groww.in/trade-api",
-        login_note="ATP logs in to Groww for you each morning with the TOTP secret you store here, encrypted.",
+        login_note="AiAlgoDesk logs in to Groww for you each morning with the TOTP secret you store here, encrypted.",
         fields=(
             FieldSpec("api_key", "API key", KIND_SECRET, required=True, pattern=r"^[\x21-\x7E]{16,4096}$",
                       format_hint="at least 16 letters, digits or symbols with no spaces", max_length=4096,
@@ -327,7 +327,7 @@ def validate_credentials(name: str, sent: Mapping[str, Any], merged: Mapping[str
     """The problems with one credentials save, in plain English (never repeating a value).
 
     `sent` is what the client sent (non-empty values only, already normalised); `merged` is the stored payload with the
-    sent values on top - what the save would store. Unknown fields and values ATP fills in itself are refused, each sent
+    sent values on top - what the save would store. Unknown fields and values AiAlgoDesk fills in itself are refused, each sent
     value must match its format, and every required field must be present after the merge (`check_required` False when
     only the analytics token is saved, which leaves the daily-session fields as they are)."""
     spec = BROKER_FIELD_SPECS.get(name)
@@ -342,7 +342,7 @@ def validate_credentials(name: str, sent: Mapping[str, Any], merged: Mapping[str
             errors.append(FieldError(key, f"{spec.display_name} does not use '{key}'. Remove it and try again."))
             continue
         if not fs.accepted_from_client:
-            errors.append(FieldError(key, f"{spec.display_name} {fs.label.lower()} is filled in by ATP; it is never typed."))
+            errors.append(FieldError(key, f"{spec.display_name} {fs.label.lower()} is filled in by AiAlgoDesk; it is never typed."))
             continue
         text = value if isinstance(value, str) else str(value)
         if fs.max_length is not None and len(text) > fs.max_length:

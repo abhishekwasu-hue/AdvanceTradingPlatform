@@ -1,6 +1,6 @@
 """Gap context - INTERFACE PLACEHOLDER ONLY.
 
-ATP deliberately has no gap logic of its own. The gap code in the Trade repository today (opportunity_engine detectors,
+AiAlgoDesk deliberately has no gap logic of its own. The gap code in the Trade repository today (opportunity_engine detectors,
 the MTF pullback overnight gaps, mtf_gap_fill, sr_levels_v3 unfilled gaps, gap_fill_reversal) uses four different
 definitions, fixed % thresholds and has lookahead / re-fire bugs, so it is NOT ported.
 

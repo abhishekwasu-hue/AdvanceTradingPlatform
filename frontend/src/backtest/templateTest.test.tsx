@@ -35,7 +35,7 @@ describe("day-one fix 1: a strategy template is tested on Strategies › Test", 
     expect(templateTimeframeFor(A5, { chosen: "1d", linked: "15m", storedOnly: true })).toEqual({ value: "1d", note: null });
     const r = templateTimeframeFor(A5, { chosen: "5m", storedOnly: true });
     expect(r.value).toBe("5m");
-    expect(r.note).toBe("5-minute bars need prices from your broker: log in on the Broker page, or pick Daily to test on ATP's stored history.");
+    expect(r.note).toBe("5-minute bars need prices from your broker: log in on the Broker page, or pick Daily to test on AiAlgoDesk's stored history.");
     expect(templateTimeframeFor(A5, { chosen: "4h", storedOnly: false })).toEqual({ value: "", note: PICK_TIMEFRAME_NOTE });   // not offered: none
   });
 

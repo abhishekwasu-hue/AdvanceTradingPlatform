@@ -670,7 +670,7 @@ async def run_backfill(session_factory: Any, *, now: datetime | None = None, clo
             if record is None:
                 report.status = "no_session"
                 report.remaining = len(todo)
-                report.notes.append("no usable broker session of the owner's own today (log in to the broker in ATP)")
+                report.notes.append("no usable broker session of the owner's own today (log in to the broker in AiAlgoDesk)")
                 return report
             report.broker = record.broker_name
             ctx = _ctx(tenant_id, int(user.id), record, budget_for=budget_for, adapter_factory=adapter_factory, reserve=reserve,

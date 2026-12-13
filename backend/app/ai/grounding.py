@@ -6,7 +6,7 @@ Two rules, applied after the model answers and before a human sees the text:
   numbers come from *numeric* fields only (`numbers_in_values`) or from our own rule-generated sentences
   (`numbers_in_text`); digits inside untrusted strings such as news headlines are never evidence. Comparison keeps
   the sign (a -1.2% day may not become +1.2%), and the model's shorthand is normalised first: `25k`, `1.2 lakh`,
-  `2 cr`, `25,200.00`, `73%`. The checks are English only (ATP answers in English; text in another script is withheld by
+  `2 cr`, `25,200.00`, `73%`. The checks are English only (AiAlgoDesk answers in English; text in another script is withheld by
   `output_filter`).
 * **ticker-check** - a symbol the model names must appear in the facts or the question (`tickers_in`); indicator and
   platform acronyms are not symbols.
@@ -199,7 +199,7 @@ def answer_problem(text: str, *, numbers: Set[str], trusted_text: str, direction
     ok, bad = check_direction(text, direction_text)          # H-C1 d: the question cannot supply a direction
     if not ok:
         return f"a direction {where} do not support ({', '.join(bad)})"
-    ok, bad = wording.check_wording(text)                    # ATP review 11: the UI's banned words, on the model's text too
+    ok, bad = wording.check_wording(text)                    # AiAlgoDesk review 11: the UI's banned words, on the model's text too
     if not ok:
         return f"words that read as advice or a promise ({', '.join(bad[:5])})"
     bad = indic_safety.answer_terms(text)                    # M72 PR-1a: the same in Marathi / Hindi (Devanagari, romanised)

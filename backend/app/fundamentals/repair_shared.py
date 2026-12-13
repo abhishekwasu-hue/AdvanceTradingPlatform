@@ -68,7 +68,7 @@ from app.core.enums import UserRole
 from app.db.models import AuditLogRecord, CompanyRecord, User
 from app.fundamentals import ingest
 
-QUARANTINE_SOURCE = "ATP repair: shared profile reset - entered by an organisation's member before shared writes were scoped"
+QUARANTINE_SOURCE = "AiAlgoDesk repair: shared profile reset - entered by an organisation's member before shared writes were scoped"
 PROVIDER_CITATIONS = ("NSE India (nseindia.com",)            # the providers' own citations (app/fundamentals/providers)
 # Profile fields no fundamentals provider fills: on a profile the provider made, only a member's edit sets them.
 PROVIDER_NEVER_FIELDS = ("headquarters", "website", "business_description", "domestic_revenue_pct", "international_revenue_pct")

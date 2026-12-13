@@ -216,7 +216,7 @@ describe("Remove runner (revoke)", () => {
 describe("his link settings and the copies", () => {
   it("copies toggle and offline minutes", async () => {
     const t = text(render(<SettingsCard settings={{ ...DEFAULT_SETTINGS, offline_after_minutes: 5 }} onSaved={() => {}} />));
-    expect(t).toContain("Send copies to ATP");
+    expect(t).toContain("Send copies to AiAlgoDesk");
     expect(t).toContain("Alert me when my runner is offline for");
     expect(parseMinutes("5")).toBe(5);
     expect(parseMinutes("0")).toBeNull();

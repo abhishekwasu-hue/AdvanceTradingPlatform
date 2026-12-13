@@ -1,7 +1,7 @@
-"""SRV2 (owner 18 Nov, DECISIONS 18 Nov SRV2): ATP's side of the owner's 15M SRv2 bot (app/srv2bot) on a test double of the private
-package - absent package or flag OFF => nothing runs and no IO is registered; ON for the owner => ATP's IO is registered and the bot's
-schedule is called with the IST clock and ATP's calendar; the settings rows round-trip; the IO reads through the owner's broker session
-(raw option chain by expiry index, prices by instrument key, funds); nothing here reaches an ATP order path."""
+"""SRV2 (owner 18 Nov, DECISIONS 18 Nov SRV2): AiAlgoDesk's side of the owner's 15M SRv2 bot (app/srv2bot) on a test double of the private
+package - absent package or flag OFF => nothing runs and no IO is registered; ON for the owner => AiAlgoDesk's IO is registered and the bot's
+schedule is called with the IST clock and AiAlgoDesk's calendar; the settings rows round-trip; the IO reads through the owner's broker session
+(raw option chain by expiry index, prices by instrument key, funds); nothing here reaches an AiAlgoDesk order path."""
 import ast
 import asyncio
 from datetime import UTC, date, datetime

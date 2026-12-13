@@ -1,7 +1,7 @@
 """M72 PR-5 (CP-4, finding F9, M72Q-3 default): the Copilot's chart reading.
 
 * `get_engine_read` is offered only with the flag `trade_engine` ON and the private engine installed; it reads only the
-  engine runner's own user and his listed symbols; everyone else's chart questions use ATP's zone layer.
+  engine runner's own user and his listed symbols; everyone else's chart questions use AiAlgoDesk's zone layer.
 * Only generic public words reach the model and the answer: areas as price ranges, side, a public state, the higher
   timeframe's side and swing labels. Never a model id, an evidence token, the internal invalidation reference, an area
   id, the entry zone's figures, a package state token or the engine settings - checked on every message sent to the
@@ -237,7 +237,7 @@ def test_a_chart_answer_with_stop_or_invalidation_words_is_not_shown(owner, engi
     assert "target" in chart_answer.wording_problem("the target is the seller area")
 
 
-# --- everyone else: ATP's zone layer, drawn by code ---------------------------------------------------------------------------
+# --- everyone else: AiAlgoDesk's zone layer, drawn by code ---------------------------------------------------------------------------
 
 STRUCTURE = {"symbol": "EEESTOCK", "instrument": "NSE:EEESTOCK", "tf": "1d", "as_of": "2026-10-20", "bars": 200, "last_close": 101.5,
              "official_close": {"close": 101.5, "date": "2026-10-20"}, "reason": None,

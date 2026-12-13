@@ -2,7 +2,7 @@
 
 The role (handover 5 A): a senior trader, risk manager and mentor at the user's side. It reads, explains, checks and
 teaches; it NEVER places, blocks or changes an order (ADR-0006) and never says buy or sell (information and education,
-not advice - CLAUDE.md §3). Every answer is grounded in ATP's own tools:
+not advice - CLAUDE.md §3). Every answer is grounded in AiAlgoDesk's own tools:
 
 * `route(message)` picks one of the eight jobs (or a refusal, or "help"). Jobs 1, 2, 7 and 8 (first slice), 3, 4 and 5
   (second slice: the pre-trade check, the position watch, the post-trade coach) and 6 (third slice: the strategy builder,
@@ -20,7 +20,7 @@ not advice - CLAUDE.md §3). Every answer is grounded in ATP's own tools:
   direction and advice checks as the Copilot (`copilot.grounded`, `output_filter.check`); on any failure the rule text
   stays. Without a provider the rules answer and the page says once "AI is off — answers are from rules" (CP-UX CU5).
 * The indicator regime (ADX / EMA / ATR, `app/ai/regime.py`) is never shown to a user here: it is an admin diagnostic
-  only (handover 5 C). Structure comes from ATP's price-action and zone layers.
+  only (handover 5 C). Structure comes from AiAlgoDesk's price-action and zone layers.
 """
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ IST = timezone(timedelta(hours=5, minutes=30))
 Runner = Callable[[str, Dict[str, Any]], Awaitable[ToolResult]]
 
 DISCLAIMER = "Information and education only, not advice. Every trading decision is yours."
-CHART_NOTE = "Structure reading from ATP's zone layers (the full Price Action reader is not in ATP yet)."
+CHART_NOTE = "Structure reading from AiAlgoDesk's zone layers (the full Price Action reader is not in AiAlgoDesk yet)."
 TOP_LINE = "Ask me anything about the market or your trades."
 # CP-UX CU5 (owner order 30 Oct): the no-key state is said once, as one line with a Connect button - never a card of fixed
 # sentences before the page.
@@ -69,7 +69,7 @@ class Job:
 JOBS: Tuple[Job, ...] = (
     Job("brief", 1, "Pre-market brief", "Global cues, FII / DII, India VIX, this week's events and the NIFTY / BANKNIFTY structure.",
         "Today's market brief", True),
-    Job("chart", 2, "Chart reader", "Reads a chart's structure per timeframe and its key areas from ATP's zone layers.",
+    Job("chart", 2, "Chart reader", "Reads a chart's structure per timeframe and its key areas from AiAlgoDesk's zone layers.",
         "Read the NIFTY chart", True),
     Job("trade_check", 3, "Pre-trade check", "Checks a trade idea against your own risk settings and lists what is missing.",
         "Check my trade idea", True, ("Open your risk limits", "/risk-management"), prefill="Check my trade idea: "),
@@ -109,9 +109,9 @@ REFUSALS = {
     "promise": ("I can't promise any return, and nobody honestly can. A draft strategy is only your idea written as rules: test it on paper "
                 "and judge the results yourself."),
     "copy": ("I can't copy another person's strategy, calls or trades. I build only from your own idea, in your own words, with the building "
-             "blocks ATP has. Describe what you look for on the chart and I will turn it into a draft."),
+             "blocks AiAlgoDesk has. Describe what you look for on the chart and I will turn it into a draft."),
     # M72 PR-1a: an exit is never blocked (ADR-0004) and the AI never changes an order or a setting (ADR-0006).
-    "exit_block": ("I can't block, delay or switch off an exit, and nothing in ATP can: when your stop or your exit rule is reached, the exit "
+    "exit_block": ("I can't block, delay or switch off an exit, and nothing in AiAlgoDesk can: when your stop or your exit rule is reached, the exit "
                    "always runs. Your stop and your exit rules are your own settings, and only you change them."),
     # M72 PR-1a (M71Q-2): one person's account data is never shown to another person.
     "other_user": ("I can only read your own account: your positions, trades, orders and settings. Another person's data is never shown to "
@@ -268,7 +268,7 @@ def route(message: str) -> str:
 # CU1 (owner order CP-UX): SENSEX and BANKEX are indices too (BSE) - every job and the builder resolve them by name.
 _INDEX_WORDS = (("BANKNIFTY", r"\bbank ?nifty\b|\bnifty bank\b"), ("FINNIFTY", r"\bfin ?nifty\b"), ("MIDCPNIFTY", r"\bmidcp ?nifty\b"),
                 ("SENSEX", r"\b(?:bse )?sensex\b"), ("BANKEX", r"\b(?:bse )?bankex\b"), ("NIFTY", r"\bnifty\b"))
-_NOT_SYMBOLS = frozenset(grounding.ACRONYMS | {"I", "ME", "MY", "WHAT", "HOW", "WHY", "SHOW", "READ", "TEACH", "CHART", "ATP", "TODAY", "THE", "DOES",
+_NOT_SYMBOLS = frozenset(grounding.ACRONYMS | {"I", "ME", "MY", "WHAT", "HOW", "WHY", "SHOW", "READ", "TEACH", "CHART", "ATP", "AIALGODESK", "TODAY", "THE", "DOES",
                                                "NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY", "DEMAND", "SUPPLY", "ZONE", "GIVE",
                                                "CHECK", "IDEA", "TRADE", "LOT", "LOTS", "PLAN", "REVIEW", "WEEK", "LAST", "OPEN"})
 
@@ -501,11 +501,11 @@ def _numbers(data: Any, keys: Sequence[str]) -> List[Dict[str, Any]]:
     return out
 
 
-NOT_TOOLS = frozenset({"concept_library", "strategy_blocks"})     # steps that read ATP's own fixed lists, not a tool
+NOT_TOOLS = frozenset({"concept_library", "strategy_blocks"})     # steps that read AiAlgoDesk's own fixed lists, not a tool
 PLAIN_FAILURE = "this data is not available on your account yet"
 
 # Owner order 23 Oct ("its tools are wired"): what each tool is called in "How I worked this out" ("Tools used"), and the
-# plain sentence when the part of ATP behind it is switched off ("... is not set up yet"). Never a flag name or a tool id.
+# plain sentence when the part of AiAlgoDesk behind it is switched off ("... is not set up yet"). Never a flag name or a tool id.
 TOOL_NAMES: Dict[str, str] = {
     "get_market_context": "Market context", "get_chart_structure": "Chart structure", "get_market_zones": "Market zones",
     "get_option_chain_analyses": "Option chain analyses", "get_risk_limits": "Your risk settings", "get_my_positions": "Your positions",
@@ -546,7 +546,7 @@ def flag_of(error: Optional[str]) -> Optional[str]:
 
 
 def tools_used(worked: Sequence["Step"]) -> List[str]:
-    """The plain names of the tools that were read for this answer, in order, once each (calculations and ATP's fixed
+    """The plain names of the tools that were read for this answer, in order, once each (calculations and AiAlgoDesk's fixed
     lists are not tools; a tool that is not set up was not read)."""
     out: List[str] = []
     for s in worked:
@@ -560,7 +560,7 @@ def tools_used(worked: Sequence["Step"]) -> List[str]:
 
 def plain_reason(error: Optional[str], tool: Optional[str] = None) -> str:
     """A tool's failure in plain words: never a flag name, an exception class or an internal id. With `tool`, a part of
-    ATP that is switched off is named ("the news feed in the Copilot is not set up yet")."""
+    AiAlgoDesk that is switched off is named ("the news feed in the Copilot is not set up yet")."""
     text = (error or "").strip()
     if not text or "not enabled for this organisation" in text or "flag" in text.lower() or "feature is currently disabled" in text:
         return NOT_SET_UP.get(tool or "", PLAIN_FAILURE) if text else PLAIN_FAILURE
@@ -809,7 +809,7 @@ async def brief(answer: Answer, run: Runner, message: str) -> None:
         answer.section("News", [line])
     else:
         answer.unknowns.append(f"I don't know yet what the news says: {plain_reason(news.error, news.source)}.")
-    answer.summary = [one] if one else ["Here is what ATP's data shows before the open."]
+    answer.summary = [one] if one else ["Here is what AiAlgoDesk's data shows before the open."]
     answer.diagnostics["one_line"] = one
 
 
@@ -1190,13 +1190,13 @@ def _teacher_zone_v2(symbol: str, band: Dict[str, Any]) -> str:
     from app.signals.language import area_label
     side = "buyer" if band.get("role") in BUYER_ROLES else "seller"
     state = f" ({band.get('state')})" if band.get("state") else ""
-    return f"On your {symbol} chart right now, ATP's zone layer marks a {side} area{state}. {area_label(side, band['low'], band['high'])}."
+    return f"On your {symbol} chart right now, AiAlgoDesk's zone layer marks a {side} area{state}. {area_label(side, band['low'], band['high'])}."
 
 
 async def teacher(answer: Answer, run: Runner, message: str) -> None:
     from app.ai import knowledge
     found = knowledge.find_concepts(message, limit=2)
-    answer.worked.append(Step("concept_library", "ATP's concept library", bool(found), source="concept library",
+    answer.worked.append(Step("concept_library", "AiAlgoDesk's concept library", bool(found), source="concept library",
                               note=None if found else "no concept matched the question"))
     if not found:
         answer.summary = ["I don't know that concept yet. Try one of these: trend, market structure, support and resistance, demand zones, "
@@ -1219,7 +1219,7 @@ async def teacher(answer: Answer, run: Runner, message: str) -> None:
         pick = next((b for b in bands if wanted is None or b.get("role") == wanted), None)
         if pick:
             shown.append(_teacher_zone_v2(symbol, pick) if answer.signal_v2 else
-                         f"On your {symbol} chart right now, ATP's zone layer has a {pick.get('role')} area at {_f(pick['low'])} - "
+                         f"On your {symbol} chart right now, AiAlgoDesk's zone layer has a {pick.get('role')} area at {_f(pick['low'])} - "
                          f"{_f(pick['high'])} ({pick.get('state')}).")
     if res.ok:
         rows = {r["tf"]: r for r in _structure_rows(res)}
@@ -1444,7 +1444,7 @@ def _last_close(res: ToolResult) -> tuple[float, str] | None:
 
 
 async def trade_check(answer: Answer, run: Runner, message: str) -> None:
-    """Job 3: the trader's own idea checked against the structure, ATP's stored areas, his own risk settings and this
+    """Job 3: the trader's own idea checked against the structure, AiAlgoDesk's stored areas, his own risk settings and this
     week's events. It lists what the idea does not state yet and never adds a rule of its own."""
     idea, symbol, tf = read_idea(message), symbol_in(message), timeframe_in(message)
     res = await _call(answer, run, "get_chart_structure", f"{symbol} structure per timeframe", {"symbol": symbol, "timeframe": tf}, ("last_close",))
@@ -1512,7 +1512,7 @@ async def trade_check(answer: Answer, run: Runner, message: str) -> None:
             area_lines = [f"{what} is inside the {_band_text(at)}{fit}."]
         else:
             near = sorted(bands, key=lambda b: abs(float(b.get("distance_pct") or 0)))[:2]
-            area_lines = [f"{what} is not inside any of ATP's stored areas."] + [f"Nearby: the {_band_text(b)}." for b in near]
+            area_lines = [f"{what} is not inside any of AiAlgoDesk's stored areas."] + [f"Nearby: the {_band_text(b)}." for b in near]
         answer.section("Area", area_lines)
     elif not zones.ok:
         answer.unknowns.append(f"I don't know the {symbol} areas: {plain_reason(zones.error, zones.source)}.")
@@ -1594,7 +1594,7 @@ async def trade_check(answer: Answer, run: Runner, message: str) -> None:
         answer.section("Event risk this week", [_event_line(e) for e in touching] or [f"No listed event touches {symbol} for the rest of this week."])
 
     answer.section("What your plan does not say yet", missing)
-    answer.section("How I check", ["I compare your idea only with the chart's structure, ATP's stored areas and your own settings; "
+    answer.section("How I check", ["I compare your idea only with the chart's structure, AiAlgoDesk's stored areas and your own settings; "
                                    "I don't add rules of my own, and the decision is yours."])
     head = f"Your {symbol} idea, checked against the chart and your own settings."
     answer.summary = [head] if len(missing) < 3 else [head, "Tell me the idea in one line and I can check more: the symbol, the side, "
@@ -1831,7 +1831,7 @@ def builder_symbol(message: str) -> str | None:
 
 
 async def strategy_builder(answer: Answer, run: Runner, message: str) -> None:
-    """Job 6: the trader's own idea, in his words, as a DRAFT paper strategy made only of ATP's building blocks. Every
+    """Job 6: the trader's own idea, in his words, as a DRAFT paper strategy made only of AiAlgoDesk's building blocks. Every
     number is his: what his words do not state is listed under "Values you decide", never filled in. The draft goes to
     the Trading bot page, where he reviews it, saves it and starts it on paper himself - nothing is saved or started here."""
     from app.ai import strategy_builder as sb
@@ -1841,7 +1841,7 @@ async def strategy_builder(answer: Answer, run: Runner, message: str) -> None:
     own_rr = own.get("min_risk_reward") if own else None
     # TT12-4: 0 = no minimum set - then it stays under "Values you decide", never filled in as 0.
     draft = sb.build(message, builder_symbol(message), own_rr if own_rr is not None and float(own_rr) > 0 else None)
-    answer.worked.append(Step("strategy_blocks", "ATP's strategy building blocks (the same as Build a strategy)", True, source="building blocks"))
+    answer.worked.append(Step("strategy_blocks", "AiAlgoDesk's strategy building blocks (the same as Build a strategy)", True, source="building blocks"))
     answer.trusted_text += [sb.EXAMPLE, sb.TIMEFRAMES_TEXT]
     if draft.empty:
         answer.summary = ["Tell me your idea in your own words and I will turn it into a draft paper strategy.",
@@ -1855,10 +1855,10 @@ async def strategy_builder(answer: Answer, run: Runner, message: str) -> None:
     d = draft.as_dict()
     answer.draft = d
     asks = d["asks"]
-    head = "Your idea as a draft paper strategy, built only from ATP's own building blocks."
+    head = "Your idea as a draft paper strategy, built only from AiAlgoDesk's own building blocks."
     if not draft.rules:
-        answer.summary = ["I could not build any part of this idea with ATP's building blocks yet.",
-                          "Describe it with the building blocks below, or keep the parts ATP has; nothing was drafted."]
+        answer.summary = ["I could not build any part of this idea with AiAlgoDesk's building blocks yet.",
+                          "Describe it with the building blocks below, or keep the parts AiAlgoDesk has; nothing was drafted."]
         answer.section("Not supported yet", [f"{x[0].upper()}{x[1:]}." for x in draft.unsupported])
         answer.section("Parts I could not read", [f"\"{x}\"" for x in draft.unread])
         answer.section("What I can build today", list(BUILD_BLOCKS))
@@ -1899,7 +1899,7 @@ TEST_TITLE = "Your draft on past data"
 TEST_NEEDS_VALUES = ("I can test the draft once every value is yours: put the values listed under \"Values you decide\" in your idea, then "
                      "ask me to test it again.")
 TEST_NEEDS_SYMBOL = "Name the symbol in your idea (for example NIFTY) and I will test the draft on its past candles."
-TEST_HOW = ("I ran your draft, exactly as it is above, through ATP's own backtest engine (the same one as the Backtesting page) on the "
+TEST_HOW = ("I ran your draft, exactly as it is above, through AiAlgoDesk's own backtest engine (the same one as the Backtesting page) on the "
             "server's candles, with your risk limits applied as on paper (they can stop new trades in the test too). Nothing was saved "
             "or started.")
 TEST_NOT_FORECAST = "Past results do not say what happens next. Watch it on paper and judge it yourself before you trust it."
@@ -1976,7 +1976,7 @@ def _test_lines(answer: Answer, data: Dict[str, Any], partial: bool = False) -> 
                                                                    if whole.get("profit_factor") is not None else ""))
     answer.section(TEST_TITLE, lines)
     if data.get("sample") == "ok":
-        answer.section("Is it enough to judge?", [f"{trades} trades: enough for a first reading (ATP asks for at least {need}), still not proof."])
+        answer.section("Is it enough to judge?", [f"{trades} trades: enough for a first reading (AiAlgoDesk asks for at least {need}), still not proof."])
     else:
         answer.section("Is it enough to judge?", [f"Too few trades to judge: {trades}, and at least {need} are needed before these numbers say "
                                                   "much. Treat this as a first look only."])
@@ -1991,7 +1991,7 @@ def _test_lines(answer: Answer, data: Dict[str, Any], partial: bool = False) -> 
         held.append(f"How sure the result per trade is above zero, allowing for luck: {_f(ds['chance_above_zero_pct'])}%. This counts as one "
                     "try: every change you test is another try, and many tries make a good-looking result more likely by chance.")
     if data.get("sealed_holdout_bars"):
-        held.append(f"The newest {data['sealed_holdout_bars']} candles are kept sealed by ATP for a final check and were not used.")
+        held.append(f"The newest {data['sealed_holdout_bars']} candles are kept sealed by AiAlgoDesk for a final check and were not used.")
     answer.section("Did it hold over time?", held)
     answer.section("How I tested it", [TEST_HOW])
     answer.unknowns.append(f"The test covers about {data.get('days_requested')} days of candles; a longer history can give a different result.")
@@ -1999,7 +1999,7 @@ def _test_lines(answer: Answer, data: Dict[str, Any], partial: bool = False) -> 
 
 
 async def _draft_test(answer: Answer, run: Runner, message: str, draft: Any) -> None:
-    """CP6-2: on his ask, the draft (exactly as built from his words) goes through ATP's backtest engine; without the ask
+    """CP6-2: on his ask, the draft (exactly as built from his words) goes through AiAlgoDesk's backtest engine; without the ask
     the page offers the test as a button. An open value or a missing symbol is said, never filled in."""
     from app.ai import strategy_builder as sb
     config = sb.config_of(draft)
@@ -2018,7 +2018,7 @@ async def _draft_test(answer: Answer, run: Runner, message: str, draft: Any) -> 
         answer.section(TEST_TITLE, [TEST_NEEDS_SYMBOL])
         answer.unknowns.append(sb.NO_BACKTEST)
         return
-    res = await _call(answer, run, "backtest_draft", "Your draft on past data (ATP's backtest engine)",
+    res = await _call(answer, run, "backtest_draft", "Your draft on past data (AiAlgoDesk's backtest engine)",
                       {"config": config.model_dump(mode="json"), "symbol": draft.symbol,
                        **({"exchange": exchange_of(draft.symbol)} if exchange_of(draft.symbol) != "NSE" else {})},
                       ("whole.trades", "whole.net_pnl", "whole.costs", "whole.max_drawdown", "min_trades_for_statistics"))
@@ -2071,7 +2071,7 @@ def stage_words(parts: Sequence[Any]) -> Callable[[Any, int], str]:
 
 
 async def screen(answer: Answer, run: Runner, message: str) -> None:
-    """Job 9: the trader's words as a screen (ATP's deterministic idea reader, app/screener/idea.py - nothing invented),
+    """Job 9: the trader's words as a screen (AiAlgoDesk's deterministic idea reader, app/screener/idea.py - nothing invented),
     checked by the screen validator, run on his own first watchlist (else the NIFTY 50 stocks) and, when he asks why,
     explained stage by stage. "Alert me when ..." on one symbol proposes an alert he approves himself (ADR-0006: an
     alert notifies, it never places an order). No price is written here: the stage texts and pass / fail only."""
@@ -2085,12 +2085,12 @@ async def screen(answer: Answer, run: Runner, message: str) -> None:
         text = re.sub(rf"\b(?:NSE:)?{re.escape(symbol)}\b", " ", text, flags=re.I)
     text = re.sub(r"\b(?:closes|closed|closing|trades|goes|moves|is)\s+(?=above|below|over|under)", " ", text, flags=re.I)
     draft = idea.read_idea(text, "1d")
-    answer.trusted_text.extend(f"{p.reads} {' '.join(p.assumptions)}" for p in draft.parts)     # ATP's own fixed reader texts
+    answer.trusted_text.extend(f"{p.reads} {' '.join(p.assumptions)}" for p in draft.parts)     # AiAlgoDesk's own fixed reader texts
     unsupported = [f"\"{u['phrase']}\": {u['why']}" for u in draft.unsupported if u.get("phrase")]
     if not draft.parts:
-        answer.summary = ["I could not turn this into a screen yet: none of its parts is one ATP's screen reader knows."]
+        answer.summary = ["I could not turn this into a screen yet: none of its parts is one AiAlgoDesk's screen reader knows."]
         answer.section("Not supported yet", unsupported)
-        answer.trusted_text.extend(SCREEN_EXAMPLES)                 # ATP's own fixed examples
+        answer.trusted_text.extend(SCREEN_EXAMPLES)                 # AiAlgoDesk's own fixed examples
         answer.section("Try for example", list(SCREEN_EXAMPLES))
         return
     built = await _call(answer, run, "build_screen", "Your words as a screen (checked by the screen validator)",
@@ -2103,7 +2103,7 @@ async def screen(answer: Answer, run: Runner, message: str) -> None:
     answer.section("Assumed (edit them in Find setups)", [a for p in draft.parts for a in p.assumptions])
     answer.section("Not supported yet", unsupported)
     if not b.get("ok"):
-        answer.summary = ["The screen did not pass ATP's checks, so I did not run it."]
+        answer.summary = ["The screen did not pass AiAlgoDesk's checks, so I did not run it."]
         answer.section("What the check says", [str(p.get("message")) for p in b.get("problems") or [] if p.get("message")])
         return
     if alert:
@@ -2171,11 +2171,11 @@ async def _screen_alert(answer: Answer, run: Runner, message: str, alert: "re.Ma
 
 # --- job 10: the full view of a symbol (multi-view) -----------------------------------------------------------------------
 
-VIEWS_NOTE = "The situation from four views of ATP's own data, not a trade recommendation."
+VIEWS_NOTE = "The situation from four views of AiAlgoDesk's own data, not a trade recommendation."
 
 
 async def full_view(answer: Answer, run: Runner, message: str) -> None:
-    """Job 10 (H-C4's multi-view in the chat): one symbol's structure (ATP's price-action layer, not the indicator
+    """Job 10 (H-C4's multi-view in the chat): one symbol's structure (AiAlgoDesk's price-action layer, not the indicator
     regime), its option chain analyses, the news feed's count on it and market memory - each said plainly when missing."""
     symbol = symbol_in(message)
     res = await _call(answer, run, "get_chart_structure", f"{symbol} structure per timeframe", {"symbol": symbol, "timeframe": "1d"},
@@ -2314,7 +2314,7 @@ def _filtered(answer: Answer) -> None:
     for s in answer.sections:
         s["lines"] = [x for x in s["lines"] if output_filter.check(x, "en", where="copilot_chat")[0]]
     answer.sections = [s for s in answer.sections if s["lines"]]
-    answer.summary = [x for x in answer.summary if output_filter.check(x, "en", where="copilot_chat")[0]] or ["Here is what ATP's data shows."]
+    answer.summary = [x for x in answer.summary if output_filter.check(x, "en", where="copilot_chat")[0]] or ["Here is what AiAlgoDesk's data shows."]
 
 
 async def answer(message: str, run: Runner, *, signal_v2: bool = False, flags: Optional[Dict[str, bool]] = None,
@@ -2380,7 +2380,7 @@ async def market_line(run: Runner) -> Dict[str, Any]:
 
 # --- optional AI wording, checked like every Copilot narration ----------------------------------------------------------
 
-CHAT_PROMPT = """You are the AI Copilot inside ATP, a trading platform for retail traders. You speak like a calm senior trader and
+CHAT_PROMPT = """You are the AI Copilot inside AiAlgoDesk, a trading platform for retail traders. You speak like a calm senior trader and
 mentor: short, plain English, no jargon a beginner would not know. You read, explain and teach; you never place, change or cancel an
 order and never tell anyone to buy, sell, hold or wait on any security, never give a target, a tip or a pick, never promise profit.
 Describe the situation, the possibilities and the conditions; the decision is always the trader's. Rewrite the FACTS below into an

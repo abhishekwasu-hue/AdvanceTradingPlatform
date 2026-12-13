@@ -15,7 +15,7 @@ const row = (over: Partial<JournalListRow>): JournalListRow => ({
 export const DEMO_LIST: JournalList = {
   total: 4, truncated: false, setups: ["Buyer area", "Seller area"], tags: ["early_exit", "late entry"],
   entries: [
-    row({ id: 4, unit: "m:4", kind: "manual", source: "OUTSIDE_ATP", source_label: "Manual - done outside ATP", outside_atp: true, mode: null,
+    row({ id: 4, unit: "m:4", kind: "manual", source: "OUTSIDE_ATP", source_label: "Manual - done outside AiAlgoDesk", outside_atp: true, mode: null,
       symbol: "DEMOD", setup: "Seller area", direction: "SHORT", entry_time: "2032-03-17T05:30:00Z", exit_time: "2032-03-17T07:00:00Z",
       pnl: -1250, r_multiple: -0.5, outcome: "loss", user_tags: ["late entry"], chart: "/journal/manual/4/chart?at=entry" }),
     row({ id: 3, unit: "t:3", symbol: "DEMOC", entry_time: "2032-03-16T08:45:00Z", exit_time: null, exit_price: null, pnl: null, r_multiple: null,

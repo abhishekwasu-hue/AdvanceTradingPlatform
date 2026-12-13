@@ -6,7 +6,7 @@ common romanised spellings - in ONE place, read by both checks:
   to read another person's data is refused, the same as in English;
 * the answer check (`grounding.answer_problem`), which every AI answer passes (the chat's wording and the agent's text,
   claims and disclaimers): a reply that tells the trader to buy / sell or that places an order in Marathi / Hindi words
-  is never shown (ATP answers in English; Devanagari is also withheld by `output_filter`).
+  is never shown (AiAlgoDesk answers in English; Devanagari is also withheld by `output_filter`).
 
 Devanagari has no reliable `\\b` (vowel signs are not word characters), so a Devanagari phrase matches as a plain
 substring of the lower-cased, space-normalised text; a romanised phrase matches on word boundaries. The lists name

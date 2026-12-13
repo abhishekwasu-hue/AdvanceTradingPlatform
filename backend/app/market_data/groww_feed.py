@@ -17,7 +17,7 @@ groww/constants.py, groww/proto/*.py, read 23 Oct 2026):
 * subjects: `/ld/eq/nse/price.<exchange token>` (cash), `/ld/fo/nse/price.<token>` (F&O), `/ld/indices/nse/price.<token>`
   (indices), the same with `bse`;
 * body: `StocksSocketResponseProtoDto` - field 4 `stockLivePrice` (`tsInMillis` = 1, `ltp` = 13, doubles), field 6
-  `stocksLiveIndices` (`tsInMillis` = 1, `value` = 2, doubles). ATP decodes these few fields itself (no protobuf or
+  `stocksLiveIndices` (`tsInMillis` = 1, `value` = 2, doubles). AiAlgoDesk decodes these few fields itself (no protobuf or
   NATS library is added).
 
 At most MAX_SUBSCRIPTIONS instruments per connection (1,000: Groww's docs as quoted in search extracts, unverified -
@@ -83,7 +83,7 @@ class NKeyPair:
         return base64.urlsafe_b64encode(self._key.sign(nonce)).decode().rstrip("=")
 
 
-# --- the protobuf body (just the fields ATP reads) -------------------------------------------------------------------
+# --- the protobuf body (just the fields AiAlgoDesk reads) -------------------------------------------------------------------
 
 def _varint(buf: bytes, i: int) -> Tuple[int, int]:
     shift = result = 0

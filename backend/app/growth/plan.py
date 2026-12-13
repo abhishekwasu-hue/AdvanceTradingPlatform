@@ -52,7 +52,7 @@ def includes(plan: Plan, *, v2_enforced: bool) -> List[Dict[str, str]]:
         {"key": "brokers", "text": f"{_n(plan.max_accounts)} broker account{'s' if plan.max_accounts != 1 else ''}"},
         {"key": "alerts", "text": f"{_n(plan.max_alert_channels)} alert channel{'s' if plan.max_alert_channels != 1 else ''} (for example Telegram)"},
         {"key": "options", "text": "Options tools: spreads and multi-leg plans" if plan.option_features else "Options tools: single options only"},
-        {"key": "ai", "text": "AI tools on ATP's AI service" if plan.ai_features else "AI tools with your own AI key"},
+        {"key": "ai", "text": "AI tools on AiAlgoDesk's AI service" if plan.ai_features else "AI tools with your own AI key"},
         {"key": "team", "text": f"Team of up to {_n(plan.max_members)}" if plan.max_members > 1 else "Just you (no team members)"},
     ]
     return rows

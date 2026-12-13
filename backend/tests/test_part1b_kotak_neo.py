@@ -1,7 +1,7 @@
 """Part 1B: the Kotak Neo adapter against recorded fixtures (tests/fixtures/kotak_neo/recorded.json, the SDK 3.0.9
 documented shapes with made-up values) - the TOTP login and the stored session, no per-broker gate (BRK-1, owner 2 Nov
 2026: TM-5 / TM-6 withdrawn), the order wire format, TM-3's marketable limit,
-the books and account reads, symbol mapping to ATP's instrument master, the feed decoder, the charges table and the
+the books and account reads, symbol mapping to AiAlgoDesk's instrument master, the feed decoder, the charges table and the
 PAPER parity. No network, no real account, no secret: fake tokens are built at run time."""
 import asyncio
 import json
@@ -389,7 +389,7 @@ def test_paper_practising_for_kotak_neo_takes_the_same_path_as_live():
     assert response.status == "COMPLETE" and response.raw["average_price"] <= 3016.05
     assert paper.capabilities.market_orders_allowed is False and paper.capabilities.stop_market is False
     # The broker's stated API brokerage (Rs 0 on Trade Free) - only the statutory charges remain.
-    # M68 PR-7: a plain paper account pays the trader's own brokerage (here a ₹20 he saved; ATP sets none)
+    # M68 PR-7: a plain paper account pays the trader's own brokerage (here a ₹20 he saved; AiAlgoDesk sets none)
     plain = PaperExecutionAdapter(PaperCharges(brokerage_per_order=20.0).broker(), clock=lambda: datetime(2026, 10, 23, 5, 0, tzinfo=UTC))
     plain.mark("RELIANCE", 3001.0)
     plain_response = run(plain.place_order(order))

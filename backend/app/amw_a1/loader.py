@@ -1,7 +1,7 @@
 """AMW-BOT B1: load the AMW A1 engine from the private package (`atp_private.amw_a1.get_provider()`), with the same checks as
-the signal engine's loader (app/engine_provider/loader.py): absent or broken -> None with a plain reason; it must follow ATP's
-engine interface (`TradeEngineProvider`, INTERFACE_VERSION). The only module of ATP that names `atp_private.amw_a1`; nothing
-else in ATP is affected when it is missing. The existing trade_engine / SRV2 / chart_analyze paths are not touched."""
+the signal engine's loader (app/engine_provider/loader.py): absent or broken -> None with a plain reason; it must follow AiAlgoDesk's
+engine interface (`TradeEngineProvider`, INTERFACE_VERSION). The only module of AiAlgoDesk that names `atp_private.amw_a1`; nothing
+else in AiAlgoDesk is affected when it is missing. The existing trade_engine / SRV2 / chart_analyze paths are not touched."""
 from __future__ import annotations
 
 import importlib
@@ -41,7 +41,7 @@ def _import() -> TradeEngineProvider | None:
             return _refused(REASON_ABSENT)
         logger.warning("%s could not be imported (%s); the AMW A1 bot stays off", MODULE, exc.__class__.__name__)
         return _refused(f"the AMW A1 engine could not be imported ({exc.__class__.__name__})")
-    except Exception as exc:  # noqa: BLE001 - a broken private package must not break ATP
+    except Exception as exc:  # noqa: BLE001 - a broken private package must not break AiAlgoDesk
         logger.warning("%s failed while importing (%s); the AMW A1 bot stays off", MODULE, exc.__class__.__name__)
         return _refused(f"the AMW A1 engine failed while importing ({exc.__class__.__name__})")
     factory = getattr(module, "get_provider", None)
@@ -49,11 +49,11 @@ def _import() -> TradeEngineProvider | None:
         return _refused("the AMW A1 engine has no get_provider()")
     try:
         provider = factory()
-    except Exception as exc:  # noqa: BLE001 - a broken private package must not break ATP
+    except Exception as exc:  # noqa: BLE001 - a broken private package must not break AiAlgoDesk
         logger.warning("%s failed to start (%s); the AMW A1 bot stays off", MODULE, exc.__class__.__name__)
         return _refused(f"the AMW A1 engine failed to start ({exc.__class__.__name__})")
     if not isinstance(provider, TradeEngineProvider):
-        return _refused("the AMW A1 engine does not match ATP's engine interface")
+        return _refused("the AMW A1 engine does not match AiAlgoDesk's engine interface")
     if getattr(provider, "interface", None) != INTERFACE_VERSION:
         return _refused(f"the AMW A1 engine implements interface {_clean(getattr(provider, 'interface', None))}, "
                         f"this release supports {INTERFACE_VERSION}")

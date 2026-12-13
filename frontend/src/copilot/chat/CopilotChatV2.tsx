@@ -685,7 +685,7 @@ export function CopilotChatV2({ context = null, starters = [], compact = false, 
     try {
       const status = await chartAnalyzeApi.status();
       if (!status.engine.installed) { show({ status: "unavailable", engine: status.engine }); return; }
-      // M72 PR-5 (CP-4): "Advanced analysis" (ATP's reading beside the picture) when it is on and the page the user asked
+      // M72 PR-5 (CP-4): "Advanced analysis" (AiAlgoDesk's reading beside the picture) when it is on and the page the user asked
       // from names the symbol and timeframe; otherwise AI only, as before
       const pick = status.modes.hybrid ? hybridPick(about) : null;
       const added = source.kind === "file" ? { file: source.file, fileName: source.name } : { link: source.link };
@@ -700,7 +700,7 @@ export function CopilotChatV2({ context = null, starters = [], compact = false, 
         try { readingSrc = URL.createObjectURL(await chartAnalyzeApi.readingPng(done.id)); images.current.push(readingSrc); } catch { /* intentional: the reading's table shows without its chart */ }
       }
       show({ status: "done", item: done, imageSrc, readingSrc });
-      // ATP's own structure card for the picture's symbol: the rule answer only (wording=false) - no AI call here; the
+      // AiAlgoDesk's own structure card for the picture's symbol: the rule answer only (wording=false) - no AI call here; the
       // AI words come only when the user taps "Explain in words" (an ordinary question of his own)
       const question = readingQuestion(done);
       if (question) {

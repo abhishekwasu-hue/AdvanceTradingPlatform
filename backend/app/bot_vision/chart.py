@@ -1,6 +1,6 @@
 """BOT-VISION V3: the server chart of a bot's drawables (the image the AI reads and Telegram shows).
 
-Drawn with the study renderer (app/study/chart.py) from ATP's own closed bars - never a browser screenshot, so what the
+Drawn with the study renderer (app/study/chart.py) from AiAlgoDesk's own closed bars - never a browser screenshot, so what the
 AI sees is exactly what the bot read. The swings are numbered S1..Sn on the chart and listed with their prices in the
 AI's context (T2); the AI may name a swing, never a number of its own (T4). The AI's scenario cancel levels are drawn
 back on the same chart as dashed lines ("the AI-annotated chart").

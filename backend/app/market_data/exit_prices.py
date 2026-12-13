@@ -2,7 +2,7 @@
 
 An exit needs a price, and until now that price came only through the organisation's own broker session - so a login
 that ended left its open positions without a stop, a target or the square-off until he logged in again. A PAPER exit
-needs nothing but a price, so the exits now run on the newest price ATP already holds without a broker call:
+needs nothing but a price, so the exits now run on the newest price AiAlgoDesk already holds without a broker call:
 
 1. the organisation's own data-hub connection (`hub.org_namespace`: its stream in this process, else its snapshot), and
 2. when the organisation does not bring its own broker data (flag byob_data_tier off), the shared stream keys

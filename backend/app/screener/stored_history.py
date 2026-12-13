@@ -1,7 +1,7 @@
 """Day-one fix 2 (README row 19, DAY_ONE_TRADER_TEST finding 2): Find setups before the day's broker login.
 
 A screen on Daily (or coarser) closed bars needs no live data, so when no broker session is usable today (the 409 the
-broker path raises) and the flag `backtest_stored_history` is on, the run reads ATP's stored end-of-day history - the
+broker path raises) and the flag `backtest_stored_history` is on, the run reads AiAlgoDesk's stored end-of-day history - the
 same licensed shared Daily bars and window the stored-history backtest reads (`app/backtest/bar_source.lake_frame`) -
 instead of stopping at "Log in". Intraday screens still need the broker (the 409 stands); so does a non-NSE exchange.
 Weekly / monthly screens are built from the stored Daily bars exactly as from a broker's Daily candles (`resample`).

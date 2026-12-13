@@ -1,13 +1,14 @@
-import { ArrowLeftRight, Check, Copy, Lock, LockOpen, Trash2, Type, X } from "lucide-react";
+import { ArrowLeftRight, Check, Copy, Lock, LockOpen, Tag, Trash2, Type, X } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import type { DrawingStyle } from "../charting/drawings";
-import { styleOf, type DrawingController, type ToolView } from "../charting/tools";
+import { styleOf, waveOf, type DrawingController, type ToolView } from "../charting/tools";
+import { waveLabel } from "../charting/waves";
 import { cx } from "../components/primitives/cx";
 import { drawingNote } from "./chartsPage";
 import type { PlotInsets } from "./chartCore";
 import { readChartPalette } from "./chartTheme";
 import { toolLabel } from "./drawingRail";
-import { EXTEND_OPTIONS, LINE_STYLES, WIDTHS, drawingSettings, shownColour, swatchColours, textProblem } from "./drawingSelection";
+import { EXTEND_OPTIONS, LINE_STYLES, WIDTHS, degreeOptions, drawingSettings, shownColour, swatchColours, textProblem } from "./drawingSelection";
 
 /**
  * Owner 21 Nov ("selected drawing i cant delete or move so make it like tradingview"): the floating bar of the
@@ -30,7 +31,7 @@ export interface DrawingSelectionBarProps {
   showMessage?: boolean;
 }
 
-type Panel = "colour" | "line" | "extend" | "text" | null;
+type Panel = "colour" | "line" | "extend" | "text" | "degree" | null;
 
 const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand";
 const btn = (on = false) => cx("inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-space-1 rounded-control px-space-1 md:min-h-9 md:min-w-9",
@@ -119,6 +120,7 @@ export function DrawingSelectionBar({ view, controller, insets, root, avoid = nu
   const { line, extend } = style;
   const name = toolLabel(drawing.kind);
   const message = showMessage ? drawingNote(view.message) : null;
+  const wave = waveOf(drawing);
 
   const edit = (patch: Parameters<DrawingController["edit"]>[1]) => { void controller.edit(sel.key, patch); };
   const toggle = (p: NonNullable<Panel>) => {
@@ -163,7 +165,14 @@ export function DrawingSelectionBar({ view, controller, insets, root, avoid = nu
           {can.line && trigger("line", "Line width and style", <LineSample width={width} line={line} />)}
           {can.extend && trigger("extend", "Extend the line", <ArrowLeftRight size={16} aria-hidden />)}
           {can.text && trigger("text", "Edit the text", <Type size={16} aria-hidden />)}
-          {(can.colour || can.line || can.extend || can.text) && <span aria-hidden className="mx-space-1 hidden h-5 w-px shrink-0 bg-border md:inline-block" />}
+          {can.wave && wave && trigger("degree", "Wave degree", <span className="font-semibold tabular-nums">{waveLabel("1", wave.degree).text}</span>)}
+          {can.wave && wave && (
+            <button type="button" aria-label="Wave labels" title={wave.labels ? "Hide the wave labels" : "Show the wave labels"} aria-pressed={wave.labels}
+              disabled={locked} onClick={() => edit({ wave: { labels: !wave.labels } })} className={btn(wave.labels)}>
+              <Tag size={16} aria-hidden />
+            </button>
+          )}
+          {(can.colour || can.line || can.extend || can.text || can.wave) && <span aria-hidden className="mx-space-1 hidden h-5 w-px shrink-0 bg-border md:inline-block" />}
           <button type="button" aria-label={locked ? "Unlock" : "Lock"} title={locked ? "Unlock: it can be moved and changed again" : "Lock: it cannot be moved, changed or deleted"}
             aria-pressed={locked} onClick={() => void controller.toggleLock()} className={btn(locked)}>
             {locked ? <Lock size={16} aria-hidden /> : <LockOpen size={16} aria-hidden />}
@@ -182,7 +191,7 @@ export function DrawingSelectionBar({ view, controller, insets, root, avoid = nu
         </div>
 
         {panel && (
-          <div id={panelId} role="dialog" aria-label={panel === "colour" ? "Colour" : panel === "line" ? "Line width and style" : panel === "extend" ? "Extend the line" : "Edit the text"}
+          <div id={panelId} role="dialog" aria-label={panel === "colour" ? "Colour" : panel === "line" ? "Line width and style" : panel === "extend" ? "Extend the line" : panel === "degree" ? "Wave degree" : "Edit the text"}
             className="absolute bottom-full left-1/2 z-30 mb-space-1 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-panel border border-subtle bg-surface-1 p-space-2 text-t13 text-fg shadow-raised md:bottom-auto md:left-auto md:right-0 md:top-full md:mb-0 md:mt-space-1 md:max-w-full md:translate-x-0">
             {panel === "colour" && (
               <div className="flex flex-wrap items-center gap-space-1">
@@ -225,6 +234,17 @@ export function DrawingSelectionBar({ view, controller, insets, root, avoid = nu
                   <button key={o.id} type="button" role="radio" aria-checked={o.id === extend}
                     onClick={() => { if (o.id !== extend) edit({ style: { extend: o.id } }); closePanel(); }} className={cx(choice(o.id === extend), "justify-start")}>
                     {o.label}
+                  </button>
+                ))}
+              </div>
+            )}
+            {panel === "degree" && wave && (
+              <div role="radiogroup" aria-label="Wave degree" className="grid max-h-72 gap-space-1 overflow-y-auto">
+                {degreeOptions(drawing.kind).map((o) => (
+                  <button key={o.id} type="button" role="radio" aria-checked={o.id === wave.degree}
+                    onClick={() => { if (o.id !== wave.degree) edit({ wave: { degree: o.id } }); closePanel(); }}
+                    className={cx(choice(o.id === wave.degree), "justify-between gap-space-3")}>
+                    <span>{o.label}</span><span className="font-semibold tabular-nums text-fg-muted">{o.sample}</span>
                   </button>
                 ))}
               </div>

@@ -1,6 +1,6 @@
 """ADV-2 D (owner 4 Nov, docs/design/ADV2_SPEC.md): the depth of the hybrid reading - what a trader reads off the structure.
 
-Every value comes from ATP's own price-action layer of the picked timeframe (app/charts/price_action_layer.py) and the
+Every value comes from AiAlgoDesk's own price-action layer of the picked timeframe (app/charts/price_action_layer.py) and the
 areas of the same read; every sentence is fixed wording here, filled with those values. Structure words only: swings,
 the trend and its phase, the protected level, a close beyond it, the areas of interest. No buy / sell / target / stop
 wording and no trading rule - each line passes Analyze a chart's signal-language check (signal_language.is_clean) or is

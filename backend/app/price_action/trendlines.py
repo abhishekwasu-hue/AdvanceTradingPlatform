@@ -9,7 +9,7 @@ Rule: A < B confirmed swings, B - A >= min_gap, 0 < slope x sign <= max_slope_k 
 A to the last closed bar, at least `min_touches` swings on the line (tolerance 0.25 x ref_range). The newest B, and for it
 the oldest valid A (the longest line). A swing counts only once `order` bars after it have closed (no look-ahead).
 
-`channel_of` (ATP, not in Trade): the parallel line through the farthest opposite extreme between the two anchors - the
+`channel_of` (AiAlgoDesk, not in Trade): the parallel line through the farthest opposite extreme between the two anchors - the
 line's own `between_ext` region (Trade keeps that extreme as a target hint) - so the channel is drawn from the same line.
 Reference only - nothing here places an order.
 """

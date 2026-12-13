@@ -281,7 +281,7 @@ async def execute_signal_for_user(
                     fo_notes.append(ban_note)
         # M68 PR-1 (TS1-005 / 008 / 010 / 011): the holding, the order type and the price protection are the user's own -
         # the caller's (order / bot / proposal) value, else his Trade settings. Not set: nothing is placed, and the order
-        # trail says which setting it needs (ATP does not choose). An exit never comes here (ADR-0004).
+        # trail says which setting it needs (AiAlgoDesk does not choose). An exit never comes here (ADR-0004).
         mine = await order_defaults.load(session, user)
         holding = holding or mine.holding
         order_style = order_style or mine.bot_order_style

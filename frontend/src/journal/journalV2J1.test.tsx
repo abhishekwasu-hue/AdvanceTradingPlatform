@@ -84,7 +84,7 @@ describe("P2-8 J1 list", () => {
   });
 
   it("labels an entry synced from his broker", () => {
-    const t = text(list([row({ kind: "manual", outside_atp: true, origin: "BROKER", source_label: "From your broker - done outside ATP" })]));
+    const t = text(list([row({ kind: "manual", outside_atp: true, origin: "BROKER", source_label: "From your broker - done outside AiAlgoDesk" })]));
     expect(t).toContain("From your broker");
   });
 
@@ -109,7 +109,7 @@ describe("P2-8 J1 list", () => {
 
 describe("P2-8 J1 sync summary", () => {
   it("words what one sync did, in plain numbers", () => {
-    expect(syncText(2, 1, 3)).toBe("2 trades added, 1 closed. 3 matched your ATP trades.");
+    expect(syncText(2, 1, 3)).toBe("2 trades added, 1 closed. 3 matched your AiAlgoDesk trades.");
     expect(syncText(1, 0, 0)).toBe("1 trade added.");
     expect(syncText(0, 0, 0)).toBe("No new trades from your broker.");
   });

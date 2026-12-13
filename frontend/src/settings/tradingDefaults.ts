@@ -135,7 +135,7 @@ export function readDefaults(raw: unknown): TradingDefaults {
     ...scaleOutOf(numIn(e.scale_out_at_r, 0, NO_TOP, { above: true }), numIn(e.scale_out_pct, 0, 99.99, { above: true })),
   } : null;
   const ticket: TicketDefaults | null = t ? {
-    lots: numIn(t.lots, 1, Infinity, { int: true }),          // M68 PR-4 (TS1-046 / 047): no ATP ceiling
+    lots: numIn(t.lots, 1, Infinity, { int: true }),          // M68 PR-4 (TS1-046 / 047): no AiAlgoDesk ceiling
     product: oneOf(t.product, TICKET_PRODUCTS),
     order_type: oneOf(t.order_type, TICKET_ORDER_TYPES),
   } : null;
@@ -377,7 +377,7 @@ export function constructionProblem(req: ContractPart): string | null {
   return null;
 }
 
-/** The width as typed: whole strike steps, 1 or more (M68 PR-4, TS1-047: no ATP ceiling - only a listed strike is
+/** The width as typed: whole strike steps, 1 or more (M68 PR-4, TS1-047: no AiAlgoDesk ceiling - only a listed strike is
  * traded, checked when the contract is picked), else null. */
 export function widthOf(text: string): number | null {
   const t = text.trim();
@@ -547,14 +547,14 @@ export function formOf(d: TradingDefaults): DefaultsForm {
 
 type NumRule = { label: string; lo: number; hi: number; int?: boolean; above?: boolean };
 export const NUMBER_RULES: Record<string, NumRule> = {
-  // M68 PR-4 (TS1-046 / 047): no ATP ceiling on the distance, the lots or the width (only a listed strike is traded)
+  // M68 PR-4 (TS1-046 / 047): no AiAlgoDesk ceiling on the distance, the lots or the width (only a listed strike is traded)
   strike_offset: { label: "Strike steps", lo: 1, hi: Infinity, int: true },
   premium_stop_pct: { label: "Premium stop", lo: 5, hi: 95 },
   max_lots: { label: "Lots for a new bot", lo: 1, hi: Infinity, int: true },
   spread_width: { label: "Width", lo: 1, hi: Infinity, int: true },
   target_credit_pct: { label: "Target", lo: 5, hi: 95 },
   stop_credit_pct: { label: "Stop", lo: 10, hi: 500 },
-  trailing_stop_pct: { label: "Trailing stop", lo: 0, hi: 99.99, above: true },   // M68 PR-3: no ATP cap (TS1-034)
+  trailing_stop_pct: { label: "Trailing stop", lo: 0, hi: 99.99, above: true },   // M68 PR-3: no AiAlgoDesk cap (TS1-034)
   break_even_at_r: { label: "Break-even at R", lo: 0, hi: NO_TOP, above: true },
   time_exit_minutes: { label: "Time exit", lo: 1, hi: NO_TOP, int: true },
   scale_out_at_r: { label: "Scale out at R", lo: 0, hi: NO_TOP, above: true },
@@ -569,7 +569,7 @@ function parseNum(key: keyof typeof NUMBER_RULES, raw: string, problems: string[
   const v = Number(t);
   const ok = Number.isFinite(v) && (!rule.int || Number.isInteger(v)) && (rule.above ? v > rule.lo : v >= rule.lo) && v <= rule.hi;
   if (!ok) {
-    // M68 PR-2 / PR-3: no ATP top -> none said
+    // M68 PR-2 / PR-3: no AiAlgoDesk top -> none said
     const range = rule.hi >= NO_TOP ? (rule.above ? `above ${rule.lo}` : `of ${rule.lo} or more`)
       : `${rule.above ? "above" : "from"} ${rule.lo} ${rule.above ? "up to" : "to"} ${rule.hi}`;
     problems.push(`${rule.label}: ${rule.int ? "a whole number" : "a number"} ${range}.`);

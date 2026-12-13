@@ -17,6 +17,14 @@ from app.option_fit.vision import fit_input, pick_plan, scale, side_of
 from app.options_builder import catalog
 from app.options_builder import model as OB
 
+# The method's full catalogue, listed as the owner's own allowed structures for every DTE bucket: these tests cover the
+# whole method; the default (nothing listed) is the owner's hedged net-credit set, tested in test_option_fit_hedged.py.
+ALL = {b: [s.name for s in M.METHOD] for b in ("0", "1", "2+")}
+
+
+def _S(**k):
+    return FitSettings(**{"allowed_structures": ALL, **k})
+
 AS_OF = datetime(2030, 1, 7, 5, 0, tzinfo=UTC)          # a Monday morning IST
 EXPIRY = date(2030, 1, 17)
 SPOT = 1000.0
@@ -44,7 +52,7 @@ def _inp(side=M.UP, pct=70.0, sessions=3, event=False, settings=None, levels=Non
     return FitInput(view=View(side=side, ready=ready, primary_dir=prim, alternate_dir=alt), levels=lv,
                     chain=_chain(sessions), vol={"atm_iv": 14.0, "atm_iv_percentile": pct, "hv": 12.0, "iv_minus_hv": 2.0,
                                                  "skew": 1.5, "india_vix": 13.0},
-                    event_before_expiry=event, settings=settings or FitSettings(lots=2, spread_width=20.0), as_of=AS_OF)
+                    event_before_expiry=event, settings=settings or _S(lots=2, spread_width=20.0), as_of=AS_OF)
 
 
 def names(res):
@@ -54,11 +62,11 @@ def names(res):
 # ------------------------------------------------------------------ the method table: direction x IV
 @pytest.mark.parametrize("side,pct,want", [
     (M.UP, 70, ["Short Put", "Bull Put Spread", "Call Spread vs Put", "Bullish Risk Reversal", "Put Ratio Spread", "Put Ladder"]),
-    (M.UP, 30, ["Long Call", "Bull Call Spread"]),
+    (M.UP, 30, ["Long Call", "Bull Call Spread", "Bull Put Spread"]),
     (M.DOWN, 70, ["Short Call", "Bear Call Spread", "Put Spread vs Call", "Bearish Risk Reversal", "Call Ratio Spread", "Call Ladder"]),
-    (M.DOWN, 30, ["Long Put", "Bear Put Spread"]),
+    (M.DOWN, 30, ["Long Put", "Bear Put Spread", "Bear Call Spread"]),
     (M.NONE, 70, ["Short Straddle", "Short Strangle", "Iron Condor", "Iron Butterfly", "Butterfly"]),
-    (M.NONE, 30, ["Long Straddle", "Long Strangle"]),
+    (M.NONE, 30, ["Long Straddle", "Long Strangle", "Iron Condor", "Iron Butterfly"]),
 ])
 def test_direction_x_iv_gives_the_method_cell(side, pct, want):
     lv = None
@@ -66,15 +74,16 @@ def test_direction_x_iv_gives_the_method_cell(side, pct, want):
         lv = ReadLevels(invalidation=1045.0, area_low=1025.0, area_high=1040.0, projection=960.0)
     res = fit(_inp(side=side, pct=pct, levels=lv))
     assert names(res) == want, res["left_out"]
-    assert all(s["matches"] == 3 and s["views"] == 3 for s in res["structures"])
+    hedged = set(M.HEDGED_CREDIT)          # owner rule: IV changes their credit, never removes them; the IV view is not matched
+    assert all(s["matches"] == (2 if s["structure"] in hedged and pct < 50 else 3) and s["views"] == 3 for s in res["structures"])
     other = {s.name for s in M.METHOD if s.direction == side} - set(want)
     assert {x["structure"] for x in res["left_out"]} == other           # the other IV state, each with its reason
     assert all("suits IV" in x["reason"] for x in res["left_out"])
 
 
 def test_iv_threshold_is_the_owners_setting_and_unknown_iv_keeps_both():
-    assert fit(_inp(pct=55, settings=FitSettings(spread_width=20.0, iv_high_threshold=60)))["iv_state"]["high"] is False
-    assert fit(_inp(pct=50, settings=FitSettings(spread_width=20.0)))["iv_state"]["high"] is True       # OF-Q2: >= 50
+    assert fit(_inp(pct=55, settings=_S(spread_width=20.0, iv_high_threshold=60)))["iv_state"]["high"] is False
+    assert fit(_inp(pct=50, settings=_S(spread_width=20.0)))["iv_state"]["high"] is True       # OF-Q2: >= 50
     res = fit(_inp(pct=None))
     assert res["iv_state"]["high"] is None and "not given" in res["iv_state"]["line"]
     assert set(names(res)) == {s.name for s in M.METHOD if s.direction == M.UP}
@@ -105,12 +114,12 @@ def _legs(res, name):
 def test_credit_strike_rule_and_hedge_width():
     beyond = fit(_inp())                                                  # OF-Q3 default: first listed strike below 955
     assert _legs(beyond, "Bull Put Spread") == [("SELL", "PE", 950.0, 1), ("BUY", "PE", 930.0, 1)]
-    at = fit(_inp(settings=FitSettings(spread_width=20.0, strike_rule="invalidation")))
+    at = fit(_inp(settings=_S(spread_width=20.0, strike_rule="invalidation")))
     assert _legs(at, "Short Put") == [("SELL", "PE", 950.0, 1)]          # 950 and 960 equally near 955: the lower one
-    dn = fit(_inp(side=M.DOWN, settings=FitSettings(spread_width=20.0, strike_rule="invalidation"),
+    dn = fit(_inp(side=M.DOWN, settings=_S(spread_width=20.0, strike_rule="invalidation"),
                   levels=ReadLevels(invalidation=1045.0, area_low=1025.0, area_high=1040.0, projection=960.0)))
     assert _legs(dn, "Short Call") == [("SELL", "CE", 1050.0, 1)]       # a tie for a sold call: the higher one
-    edge = fit(_inp(settings=FitSettings(spread_width=30.0, strike_rule="area_edge")))
+    edge = fit(_inp(settings=_S(spread_width=30.0, strike_rule="area_edge")))
     assert _legs(edge, "Bull Put Spread") == [("SELL", "PE", 960.0, 1), ("BUY", "PE", 930.0, 1)]
     assert _legs(beyond, "Put Ratio Spread") == [("BUY", "PE", 970.0, 1), ("SELL", "PE", 950.0, 2)]
     assert _legs(beyond, "Put Ladder") == [("BUY", "PE", 970.0, 1), ("SELL", "PE", 950.0, 1), ("SELL", "PE", 930.0, 1)]
@@ -133,7 +142,7 @@ def test_debit_strikes_at_area_and_projection_and_range_edges():
 
 
 def test_missing_levels_and_settings_are_left_out_with_the_reason():
-    res = fit(_inp(settings=FitSettings(lots=2)))                       # no spread width
+    res = fit(_inp(settings=_S(lots=2)))                       # no spread width
     reasons = {x["structure"]: x["reason"] for x in res["left_out"]}
     assert reasons["Bull Put Spread"] == "the spread width (your setting) not given"
     assert "Short Put" in names(res)
@@ -152,13 +161,13 @@ def test_missing_levels_and_settings_are_left_out_with_the_reason():
 # ------------------------------------------------------------------ DTE, events, ranking
 def test_allowed_structures_per_dte_bucket_and_top_n():
     assert [dte_bucket(x) for x in (0, 1, 2, 5, None, -1)] == ["0", "1", "2+", "2+", None, None]
-    st = FitSettings(spread_width=20.0, allowed_structures={"0": ["Bull Put Spread"], "2+": ["short put", "Iron Condor"]})
+    st = _S(spread_width=20.0, allowed_structures={"0": ["Bull Put Spread"], "2+": ["short put", "Iron Condor"]})
     assert names(fit(_inp(sessions=0, settings=st))) == ["Bull Put Spread"]
     assert names(fit(_inp(sessions=4, settings=st))) == ["Short Put"]
-    assert len(names(fit(_inp(sessions=1, settings=st)))) == 6           # nothing set for 1 DTE = all fitting
+    assert names(fit(_inp(sessions=1, settings=st))) == ["Bull Put Spread"]  # nothing set for 1 DTE = the hedged credit set
     left = {x["structure"]: x["reason"] for x in fit(_inp(sessions=0, settings=st))["left_out"]}
     assert left["Short Put"] == "not in your allowed structures for 0 DTE"
-    top = fit(_inp(settings=FitSettings(spread_width=20.0, top_n=2)))
+    top = fit(_inp(settings=_S(spread_width=20.0, top_n=2)))
     assert names(top) == ["Short Put", "Bull Put Spread"]
     assert {"structure": "Put Ladder", "reason": "beyond your top 2"} in top["left_out"]
 
@@ -168,7 +177,7 @@ def test_event_before_expiry_lowers_short_premium_matches_only():
     assert all(s["matches"] == 2 for s in res["structures"])            # all short premium
     assert any("short premium should expire before a known event" in w for w in res["structures"][0]["why"])
     res = fit(_inp(pct=30, event=True))
-    assert all(s["matches"] == 3 for s in res["structures"])            # long premium keeps the event
+    assert all(s["matches"] == 3 for s in res["structures"] if not s["short_premium"])   # long premium keeps the event
     assert fit(_inp(event=None))["structures"][0]["matches"] == 3
     assert any(w == "event before expiry: not given" for w in fit(_inp(event=None))["structures"][0]["why"])
 
@@ -195,7 +204,7 @@ def test_bull_put_spread_metrics_and_lots_from_settings():
     assert m["greeks_per_lot"]["theta"] > 0 and m["margin"] is None
     short = next(x for x in res["structures"] if x["structure"] == "Short Put")["metrics"]
     assert short["unlimited_loss"] is False and short["max_loss_per_lot"] < 0      # a put's loss stops at 0
-    unset = fit(_inp(settings=FitSettings(spread_width=20.0)))["structures"][0]
+    unset = fit(_inp(settings=_S(spread_width=20.0)))["structures"][0]
     assert unset["metrics"]["lots"] is None and unset["metrics"]["net_total"] is None
     assert "lots not set in your settings: totals not shown" in unset["why"]
 
@@ -245,21 +254,21 @@ def test_vision_adapter_reads_the_plan_fields():
         [M.UP, M.UP, M.UP, M.DOWN, M.NONE, None, None, None]
     assert pick_plan(ANSWER)[0] == 0
     assert pick_plan({**ANSWER, "decision": {"plan_ref": "B"}})[0] == 1
-    inp, idx = fit_input(ANSWER, chain=_chain(), settings=FitSettings(spread_width=20.0), as_of=AS_OF)
+    inp, idx = fit_input(ANSWER, chain=_chain(), settings=_S(spread_width=20.0), as_of=AS_OF)
     assert idx == 0 and inp.view.side == M.UP and inp.view.ready is True
     assert (inp.view.primary_dir, inp.view.alternate_dir) == (M.UP, M.DOWN)
     assert inp.levels == ReadLevels(invalidation=955.0, area_low=960.0, area_high=975.0, projection=1040.0,
                                     range_low=960.0, range_high=1045.0)
-    b, _ = fit_input(ANSWER, chain=_chain(), settings=FitSettings(), as_of=AS_OF, plan_index=1)
+    b, _ = fit_input(ANSWER, chain=_chain(), settings=_S(), as_of=AS_OF, plan_index=1)
     assert b.view.side == M.DOWN and b.view.ready is False and b.levels.invalidation == 1050.0
     assert b.levels.projection == 1050.0                                 # no plan projection -> Q6's first
     nothing = {"q": {"plans": []}}
-    n, idx = fit_input(nothing, chain=_chain(), settings=FitSettings(), as_of=AS_OF)
+    n, idx = fit_input(nothing, chain=_chain(), settings=_S(), as_of=AS_OF)
     assert idx is None and n.view.side is None and fit(n)["structures"] == []
-    ev, _ = fit_input(ANSWER, chain={**_chain(), "events": ["policy"]}, settings=FitSettings(), as_of=AS_OF)
+    ev, _ = fit_input(ANSWER, chain={**_chain(), "events": ["policy"]}, settings=_S(), as_of=AS_OF)
     assert ev.event_before_expiry is True
-    assert fit_input(ANSWER, chain={**_chain(), "events": []}, settings=FitSettings(), as_of=AS_OF)[0].event_before_expiry is False
-    assert fit_input(ANSWER, chain=_chain(), settings=FitSettings(), as_of=AS_OF)[0].event_before_expiry is None
+    assert fit_input(ANSWER, chain={**_chain(), "events": []}, settings=_S(), as_of=AS_OF)[0].event_before_expiry is False
+    assert fit_input(ANSWER, chain=_chain(), settings=_S(), as_of=AS_OF)[0].event_before_expiry is None
 
 
 def test_trade_instrument_levels_by_the_ratio_of_last_prices():

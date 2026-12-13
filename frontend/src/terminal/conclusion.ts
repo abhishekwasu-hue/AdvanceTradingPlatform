@@ -1,6 +1,6 @@
 /**
  * TERM-CON (docs/plans/terminal-conclusion-PLAN.md): the Conclusion panel's one read - `GET /api/terminal/conclusion`
- * (flags ui_v2 + terminal + terminal_conclusion). Read only: what ATP's readings show for the Terminal's symbol, never a
+ * (flags ui_v2 + terminal + terminal_conclusion). Read only: what AiAlgoDesk's readings show for the Terminal's symbol, never a
  * recommendation; no order is placed from here (ADR-0006). The meaning of a direction is carried by a glyph AND a colour
  * token (never colour alone; the colour-blind mode swaps up / down to blue / orange in styles/tokens.css).
  */

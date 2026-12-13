@@ -23,7 +23,7 @@ const leg = (id: number, symbol: string, direction: string, price: number, pnl: 
 });
 const LEGS = [leg(31, "DEMOIDX 100 PE", "SHORT", 50, 500), leg(32, "DEMOIDX 90 PE", "LONG", 20, -150)];
 const BROKER_ROW: JournalListRow = { ...DEMO_LIST.entries[0], id: 5, unit: "m:5", symbol: "DEMOE", origin: "BROKER",
-  source_label: "From your broker - done outside ATP", entry_time: "2032-03-17T06:10:00Z", pnl: 410, r_multiple: null, outcome: "win" };
+  source_label: "From your broker - done outside AiAlgoDesk", entry_time: "2032-03-17T06:10:00Z", pnl: 410, r_multiple: null, outcome: "win" };
 const SPREAD = { group_id: "G1", structure: "Bull put spread", underlying: "DEMOIDX", legs: 2, closed: true, net_pnl: 350, credit: 1500,
   credit_kind: "credit" as const, planned_max_loss: 3500, actual_loss: null, charges: 20 };
 const FOLDED: JournalListRow = { ...LEGS[0], symbol: "DEMOIDX Bull put spread", pnl: 350, outcome: "win", spread: SPREAD,
@@ -85,7 +85,7 @@ for (const size of SIZES) {
           await expect(listCard.locator("[data-spread-row]")).toHaveCount(1);
           await expect(listCard).toContainText("From your broker");
           await page.locator("[data-broker-sync]").click();
-          await expect(page.getByText("1 trade added. 1 matched your ATP trades.")).toBeVisible();
+          await expect(page.getByText("1 trade added. 1 matched your AiAlgoDesk trades.")).toBeVisible();
         }
         await listCard.locator("[data-journal-row='trade-31']").first().click();
         const editor = page.locator("[data-entry-editor='trade-31']");

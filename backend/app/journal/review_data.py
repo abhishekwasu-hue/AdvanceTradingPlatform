@@ -1,7 +1,7 @@
 """P2-8 J3: reads one period of his journal into `reviews.Unit`s (the database part of the reviews).
 
-A unit is one decision: a single ATP trade, a whole structure (its legs summed, `service.review_trades`), or an
-outside-ATP entry. His check-in is the one on the unit's first leg (the entry sheet opens there). Tags: the behaviour
+A unit is one decision: a single AiAlgoDesk trade, a whole structure (its legs summed, `service.review_trades`), or an
+outside-AiAlgoDesk entry. His check-in is the one on the unit's first leg (the entry sheet opens there). Tags: the behaviour
 tags he did not dismiss; `confirmed` = the ones he confirmed. Only his own rows (user + organisation).
 """
 from __future__ import annotations
@@ -54,7 +54,7 @@ def month_weeks(label: str) -> list[str]:
 
 
 async def closed_total(session: AsyncSession, user: User) -> int:
-    """His closed decisions in all (a structure once; outside-ATP entries too): the first-20 gate's count."""
+    """His closed decisions in all (a structure once; outside-AiAlgoDesk entries too): the first-20 gate's count."""
     rows = (await session.execute(select(TradeRecord.id, TradeRecord.leg_group_id).where(
         TradeRecord.user_id == user.id, TradeRecord.tenant_id == user.tenant_id, TradeRecord.exit_time.is_not(None)))).all()
     units = {f"g:{g}" if g else f"t:{i}" for i, g in rows}

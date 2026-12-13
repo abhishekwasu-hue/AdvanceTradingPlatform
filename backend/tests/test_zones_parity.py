@@ -1,7 +1,7 @@
-"""Z7a-1 golden parity: the ATP market-zones port == Trade@eafc872 on the fixtures in tests/fixtures/zones.
+"""Z7a-1 golden parity: the AiAlgoDesk market-zones port == Trade@eafc872 on the fixtures in tests/fixtures/zones.
 
 Two checks per section:
-  * ATP output == the frozen Trade output (when the private fixtures store is mounted, ATP_PRIVATE_FIXTURES - the host
+  * AiAlgoDesk output == the frozen Trade output (when the private fixtures store is mounted, ATP_PRIVATE_FIXTURES - the host
     or a private runner; the public CI skips it with the reason, tests/private_fixtures.py);
   * the frozen file == Trade run live (only when the read-only Trade checkout is on disk, TRADE_REPO_PATH or
     /home/user/trade; skipped with the reason otherwise) - proves the golden file is what Trade really produces.

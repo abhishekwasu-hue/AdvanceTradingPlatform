@@ -79,7 +79,7 @@ export function statusText(r: Pick<AnalysisResult, "setup">): string {
 
 export const SHARED_NOTE = "Shared by a member of your organisation. The chart's name, its prices, its dates and the picture are left out: this copy shows the structure only.";
 
-export const FALLBACK_DISCLAIMER = "Educational only. This is not investment advice or a recommendation to buy or sell, and ATP places no order from it.";
+export const FALLBACK_DISCLAIMER = "Educational only. This is not investment advice or a recommendation to buy or sell, and AiAlgoDesk places no order from it.";
 
 export interface ResultViewProps {
   result: AnalysisResult;

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""English only: no Devanagari anywhere in ATP except the strategy interview (the owner's ruling, Oct 2026).
+"""English only: no Devanagari anywhere in AiAlgoDesk except the strategy interview (the owner's ruling, Oct 2026).
 
-ATP's UI, Copilot / AI replies, Telegram / email / push texts, reports and docs are English. The one exception is the
+AiAlgoDesk's UI, Copilot / AI replies, Telegram / email / push texts, reports and docs are English. The one exception is the
 Copilot STRATEGY INTERVIEW, which is trilingual (English + Marathi + Hindi). This check reads every text file of the
 repository - backend, frontend, templates, notification texts, docs, scripts, configs - and fails on any Devanagari
 character (U+0900-U+097F, U+A8E0-U+A8FF) outside the allow-list below.

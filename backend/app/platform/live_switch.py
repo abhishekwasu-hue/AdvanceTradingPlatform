@@ -12,7 +12,7 @@ chokepoint (`brokers.rate_budget.RateLimitedBroker`), the trading worker and `ph
 switch. Who may turn it on is unchanged: the owner only, two-factor checked, typed confirmation (app/platform/live_owner.py);
 production default OFF.
 
-B1 (owner decision 14 Nov, LIVE-1 amended for other users): LIVE orders through ATP's server are for the owner's
+B1 (owner decision 14 Nov, LIVE-1 amended for other users): LIVE orders through AiAlgoDesk's server are for the owner's
 organisation only - the organisation of the owner account (`LIVE_OWNER_USER_ID`, as `live_owner.is_owner` resolves it).
 `live_trading` ON opens LIVE for that organisation; every other organisation stays PAPER (`NOT_OWNER_ORG`) and trades
 live in its own broker app ("Trade in your broker app"). The switch stays ONE switch; the decision is `live_allowed`
@@ -30,7 +30,7 @@ FLAG = "live_trading"
 # The plain sentence every path gives when LIVE is refused because the switch is off.
 LIVE_OFF = "Live trading is switched off by the admin, so only paper orders can be placed now. Exits always run."
 # B1: the plain sentence when the switch is ON but the organisation is not the owner's (same words as phase0_lock).
-NOT_OWNER_ORG = "Live orders from ATP are for the platform owner only. Use Trade in your broker app."
+NOT_OWNER_ORG = "Live orders from AiAlgoDesk are for the platform owner only. Use Trade in your broker app."
 
 
 def live_on(flags: Mapping[str, Any]) -> bool:
@@ -40,7 +40,7 @@ def live_on(flags: Mapping[str, Any]) -> bool:
 
 
 async def live_allowed(session: AsyncSession, tenant_id: int | None = None) -> bool:
-    """True when LIVE entries through ATP's server are available for this organisation: the switch is ON and (B1) the
+    """True when LIVE entries through AiAlgoDesk's server are available for this organisation: the switch is ON and (B1) the
     organisation is the owner's. Read fresh; it also refreshes the process state the broker chokepoint reads
     (`phase0_lock`). No organisation given = False."""
     from app.platform import phase0_lock

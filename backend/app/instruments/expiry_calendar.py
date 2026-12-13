@@ -11,9 +11,9 @@ calendar below serves the others (SENSEX). Sources, in order:
   2. the rule calendar below (for backtests and as a fallback): the weekly weekday by date, the monthly = the last such
      weekday of the month, holiday -> previous trading day.
 Trading days are full sessions; a muhurat / special session (well under a normal day's bars) is not a trading day.
-Lot sizes: the live instrument master always wins in ATP; the NIFTY table here (from Trade) is the dated fallback for
+Lot sizes: the live instrument master always wins in AiAlgoDesk; the NIFTY table here (from Trade) is the dated fallback for
 backtests and is keyed by the contract's EXPIRY (a lot change applies to the series expiring on or after the date); other
-underlyings use ATP's own lot table. Values marked "verify" are estimates to be checked against the exchange circulars;
+underlyings use AiAlgoDesk's own lot table. Values marked "verify" are estimates to be checked against the exchange circulars;
 they change rupee figures only, not R-multiples.
 """
 import bisect
@@ -92,7 +92,7 @@ def dated_lot_size(underlying: str, day) -> Optional[int]:
 
 def lot_size(expiry, underlying: str = "NIFTY", listed_lots: Optional[Dict[dt.date, float]] = None) -> int:
     """The lot of the contract expiring on `expiry`. `listed_lots` {expiry date: lot} (instrument master / UDiFF) wins;
-    an underlying without a dated history here uses ATP's lot table (`app.backtest.options.lot_size_on`)."""
+    an underlying without a dated history here uses AiAlgoDesk's lot table (`app.backtest.options.lot_size_on`)."""
     day = pd.Timestamp(expiry).date()
     if listed_lots and day in listed_lots and np.isfinite(listed_lots[day]):
         return int(listed_lots[day])

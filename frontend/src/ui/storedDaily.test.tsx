@@ -25,7 +25,7 @@ describe("day-one fix 2: pages keep their Daily content before the broker login"
     </MemoryRouter>);
     expect(html).toContain('data-stored-daily="login-needed"');
     expect(text(html)).toBe("Your Upstox session has ended for today. Log in for live prices. Until then, Daily scans run on the closed Daily bars in "
-      + "ATP's stored end-of-day history; intraday scans need the login. Log in to Upstox");
+      + "AiAlgoDesk's stored end-of-day history; intraday scans need the login. Log in to Upstox");
     expect(text(html)).not.toMatch(/No broker connected/);
   });
 
@@ -50,7 +50,7 @@ describe("day-one fix 2: pages keep their Daily content before the broker login"
 describe("day-one fix 2: the scan's source in plain words", () => {
   it("names stored history and the broker without labels", async () => {
     const { sourceWords } = await import("../screener/FreshnessPill");
-    expect(sourceWords("lake:daily")).toBe("ATP's stored end-of-day history");
+    expect(sourceWords("lake:daily")).toBe("AiAlgoDesk's stored end-of-day history");
     expect(sourceWords("broker:upstox")).toBe("your broker");
   });
 });

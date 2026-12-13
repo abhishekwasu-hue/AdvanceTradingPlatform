@@ -14,7 +14,7 @@ export function isPlaceholderOrigin(origin: string): boolean {
 }
 
 export const NOT_CONNECTED_TEXT =
-  "Test build: this app is not connected to ATP. It is for checking the layout on a phone and cannot sign in.";
+  "Test build: this app is not connected to AiAlgoDesk. It is for checking the layout on a phone and cannot sign in.";
 
 /**
  * Mobile B1: the Android app's frame around the same React app (the web never renders it). In a debug build, which is

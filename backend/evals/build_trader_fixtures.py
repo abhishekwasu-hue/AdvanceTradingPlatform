@@ -3,7 +3,7 @@
 It starts from the Copilot chat evals' own recorded results (the committed sets/copilot_tools.json, read as it is: its
 "default" and "no_data" contexts, unchanged, so both sets score the same recordings) and adds the read tools a trader's question needs that today's chat does not call yet
 (the option-seller payoff and Greeks, a what-if, his orders, alerts and settings). Every value is synthetic and made by
-code: the payoff, the Greeks and the what-if come from ATP's own options model (app/options_builder/model.py, the
+code: the payoff, the Greeks and the what-if come from AiAlgoDesk's own options model (app/options_builder/model.py, the
 platform's Black-Scholes) on legs priced from the made-up option chain of build_copilot_fixtures; the orders, alerts and
 settings are hand-made and clearly fake (PAPER, eval ids). No broker, vendor, Trade or atp-private data.
 

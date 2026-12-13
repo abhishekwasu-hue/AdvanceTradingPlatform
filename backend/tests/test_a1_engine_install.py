@@ -91,7 +91,7 @@ def test_with_the_key_and_the_tag_the_engine_is_checked_out_read_only_and_the_co
     backend_up = [c for c in host.state["calls"] if c["argv"][-1:] == ["backend"] and "up" in c["argv"]]
     assert backend_up and backend_up[-1]["private"] == head[:12]          # a changed engine recreates the API
     _no_key_text(res, host)
-    # ATP's own checkout is untouched by the private one nested in it
+    # AiAlgoDesk's own checkout is untouched by the private one nested in it
     assert subprocess.run(["git", "-C", str(host.dir), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip() == host.sha_b
 
 

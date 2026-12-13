@@ -5,6 +5,7 @@
  * those kinds made earlier still shows, moves and can be drawn again.
  */
 import { ANCHOR_RULES, type DrawingKind } from "../charting/drawings";
+import { WAVE_TOOLS, isWaveKind } from "../charting/waves";
 
 export interface RailTool { kind: DrawingKind; label: string }
 
@@ -30,13 +31,30 @@ export const MORE_TOOLS: readonly RailTool[] = [
 
 export const isMoreTool = (kind: DrawingKind | null | undefined): boolean => !!kind && MORE_TOOLS.some((t) => t.kind === kind);
 
-export const toolLabel = (kind: DrawingKind): string => [...RAIL_TOOLS, ...MORE_TOOLS].find((t) => t.kind === kind)?.label ?? kind;
+/** CH-EW (owner 8 Dec): the Elliott wave tools, under their own "Elliott waves" button. */
+export const ELLIOTT_TOOLS: readonly RailTool[] = WAVE_TOOLS.map(({ kind, label }) => ({ kind, label }));
+export const isElliottTool = (kind: DrawingKind | null | undefined): boolean => isWaveKind(kind);
+
+export const toolLabel = (kind: DrawingKind): string => [...RAIL_TOOLS, ...MORE_TOOLS, ...ELLIOTT_TOOLS].find((t) => t.kind === kind)?.label ?? kind;
+
+/** The Magnet switch (CH-EW): remembered on this device; every storage access in try / catch (default ON). */
+const MAGNET_KEY = "atp_chart_magnet:1";
+export function readMagnet(): boolean {
+  try { return localStorage.getItem(MAGNET_KEY) !== "off"; } catch { return true; }
+}
+export function writeMagnet(on: boolean) {
+  try { localStorage.setItem(MAGNET_KEY, on ? "on" : "off"); } catch { /* intentional: storage unavailable - ON next time */ }
+}
 
 /** What to do while a tool is picked: how many points to place, and how to stop. */
 export function placeHint(kind: DrawingKind | null | undefined, touch = false): string | null {
   if (!kind) return null;
   const n = ANCHOR_RULES[kind]?.length ?? 1;
   const verb = touch ? "Tap" : "Click";
+  if (isWaveKind(kind)) {
+    const hint = `${verb} the start, then the end of each wave (${n} points).`;
+    return touch ? hint : `${hint} Press Esc to cancel.`;
+  }
   const where = n === 1 ? `${verb} the chart to place the ${toolLabel(kind).toLowerCase()}.` : `${verb} ${n} points on the chart for the ${toolLabel(kind).toLowerCase()}.`;
   return touch ? where : `${where} Press Esc to cancel.`;
 }

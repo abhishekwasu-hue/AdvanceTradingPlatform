@@ -8,7 +8,7 @@ passes), order blocks + demand/supply on `zone_timeframe` (1h), unfilled overnig
 Row: {"zone_type", "timeframe", "zone_low", "zone_high", "strength", "formed_at", "confirmed_at", "state", "first_touch",
 "role", "origin_role", "touches", "flips", "last_event", "structure_level", "invalidated_at", "tracker"}. Differences from
 Trade, all deliberate:
-  * `state` is the ATP lifecycle (lifecycle.track_zone): fresh / tested / flipped / invalidated, tracked from the bar
+  * `state` is the AiAlgoDesk lifecycle (lifecycle.track_zone): fresh / tested / flipped / invalidated, tracked from the bar
     AFTER the zone is confirmed (an order block / base on its impulse bar, a gap on its first bar) - never earlier.
   * `first_touch` keeps Trade's FILLED moment exactly (scanned from the second bar after formation, as Trade does - so a
     touch before confirmation can appear here although the lifecycle ignores it): {"event": TOUCH / GAP_THROUGH, "bar",

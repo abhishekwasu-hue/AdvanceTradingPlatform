@@ -23,8 +23,8 @@ import {
  * - none paired: the plain steps (VPS -> install line -> pairing code -> static IP at Angel One -> broker keys -> done)
  *   and the "We set it up for you" card (the existing support contact; no payment here);
  * - paired: one card per runner (online / offline and last seen, version, broker login, HIS kill switch, Remove), his
- *   two link settings (copies to ATP, offline alert), and the copies his runner sent (read-only, "From your runner").
- * ATP never starts, stops or changes his runner (rule R-1): the kill switch is changed on the runner, or with his own
+ *   two link settings (copies to AiAlgoDesk, offline alert), and the copies his runner sent (read-only, "From your runner").
+ * AiAlgoDesk never starts, stops or changes his runner (rule R-1): the kill switch is changed on the runner, or with his own
  * button once the link relays his command (S4, `kill_relay`). Exits are never blocked (ADR-0004).
  */
 
@@ -290,10 +290,10 @@ export function SettingsCard({ settings, onSaved }: { settings: RunnerSettings; 
     <Card title="Link settings" icon={<Plug size={18} aria-hidden />} testId="runner-settings">
       <div className="flex flex-wrap items-center justify-between gap-space-2">
         <div className="min-w-0">
-          <p className="text-t14 text-fg">Send copies to ATP</p>
+          <p className="text-t14 text-fg">Send copies to AiAlgoDesk</p>
           <p className="text-t13 text-fg-muted">Its orders and positions, read-only</p>
         </div>
-        <Toggle on={settings.mirror_upload} label="Send copies to ATP" busy={busy} onChange={(v) => void save({ ...settings, mirror_upload: v })} />
+        <Toggle on={settings.mirror_upload} label="Send copies to AiAlgoDesk" busy={busy} onChange={(v) => void save({ ...settings, mirror_upload: v })} />
       </div>
       <div className="mt-space-3 border-t border-subtle pt-space-3">
         <label htmlFor="runner-offline-minutes" className="text-t14 text-fg">Alert me when my runner is offline for</label>
@@ -339,7 +339,7 @@ export function MirrorView({ device, data, failed, mirrorOn }: { device: RunnerD
   const orders = (data?.orders ?? []).slice(0, 10);
   return (
     <Card title={<>From your runner <span className="text-t13 font-normal text-fg-muted">· {device.name} · read-only</span></>} testId="runner-mirror">
-      {!mirrorOn && <p className="mb-space-2 text-t13 text-fg-muted" data-mirror-off>Copies are off. Turn on "Send copies to ATP" to see them here.</p>}
+      {!mirrorOn && <p className="mb-space-2 text-t13 text-fg-muted" data-mirror-off>Copies are off. Turn on "Send copies to AiAlgoDesk" to see them here.</p>}
       {failed ? <LoadFailedV2 what="your runner's copies" /> : !data ? <LoadingRowsV2 rows={2} /> : (
         <div className="space-y-space-4">
           <div>

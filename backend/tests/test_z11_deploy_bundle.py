@@ -993,7 +993,7 @@ def test_health_reports_live_and_flags_read_only_and_fails_on_an_extra_public_po
 
 def test_the_live_switch_is_reported_as_a_warning_never_an_owner_action(host):
     """Owner 15 Nov: LIVE-1 (#1006) made live_trading the ONE live switch (phase0_paper_only follows it and the API refuses
-    to set it) and B1 (#1077) opens LIVE through ATP for the owner's organisation only. Health reports the switch - a
+    to set it) and B1 (#1077) opens LIVE through AiAlgoDesk for the owner's organisation only. Health reports the switch - a
     warning while it is ON, never "OWNER ACTION NEEDED", never "set phase0_paper_only" - and says so plainly when it is ON
     but LIVE_OWNER_USER_ID does not resolve to the owner account. Read-only: no flag is written."""
     assert host.run("deploy").returncode == 0
@@ -1004,7 +1004,7 @@ def test_the_live_switch_is_reported_as_a_warning_never_an_owner_action(host):
     before = len(host.state["calls"])
     res = host.run("health")
     assert res.returncode == 0, res.all
-    assert "Live trading is ON - LIVE through ATP is open for the owner's organisation only (B1)" in res.stdout
+    assert "Live trading is ON - LIVE through AiAlgoDesk is open for the owner's organisation only (B1)" in res.stdout
     assert "OWNER ACTION" not in res.all and "turn phase0_paper_only" not in res.all and "turn live_trading" not in res.all
     assert "PAPER-only lock: off (it follows the live switch" in res.stdout
     assert host.mutating(before) == [] and not host.state.get("unexpected_sql")       # read-only: no flag written

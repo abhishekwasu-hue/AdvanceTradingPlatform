@@ -351,7 +351,7 @@ def test_interview_deploy_goes_through_the_candidate_gate(monkeypatch):
     df = _sessions(days=5)
     candles = [{"timestamp": ts.isoformat(), "open": r.open, "high": r.high, "low": r.low, "close": r.close, "volume": r.volume} for ts, r in df.iterrows()]
     serve_candles(monkeypatch, candles)                                    # H-C1 a: server-fetched, not posted
-    # M68 PR-7: the evidence walks were recorded at the former ₹20 / 0.02 % paper charges (ATP now sets none); this test
+    # M68 PR-7: the evidence walks were recorded at the former ₹20 / 0.02 % paper charges (AiAlgoDesk now sets none); this test
     # keeps those charges so the same template is picked (one with no trades on these candles).
     from app.ai import interview
     from app.execution.paper_charges import PaperCharges

@@ -67,7 +67,7 @@ describe("Copilot i18n keys", () => {
     expect(lookup("watch.exitNow")).toBeTypeOf("string");
   });
 
-  it("puts the second-language line under the interview questions only (ATP review 12)", () => {
+  it("puts the second-language line under the interview questions only (AiAlgoDesk review 12)", () => {
     const idea = files.find((f) => f.rel.endsWith("IdeaBuilderTab.tsx"))!;
     // no fixed UI line (buttons, status, template cards) carries a Marathi line any more
     expect([...idea.text.matchAll(/\bline\("(\w+)"\)/g)]).toHaveLength(0);

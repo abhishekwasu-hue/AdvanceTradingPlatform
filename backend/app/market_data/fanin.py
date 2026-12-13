@@ -81,7 +81,7 @@ class SessionRef:
 
 
 def session_cap(broker: str) -> int:
-    """The ATP per-session budget, lowered to the broker's per-connection cap when one is recorded (never raised)."""
+    """The AiAlgoDesk per-session budget, lowered to the broker's per-connection cap when one is recorded (never raised)."""
     cap = config.BYOB_SESSION_SYMBOL_CAP
     broker_cap = terms_for(broker).symbol_cap
     return min(cap, broker_cap) if broker_cap else cap

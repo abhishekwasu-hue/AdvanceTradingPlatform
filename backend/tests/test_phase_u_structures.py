@@ -104,7 +104,7 @@ def test_custom_legs_resolve_validate_and_describe():
         parse_custom_legs([{"right": "CE", "role": "SHORT"}])
     with pytest.raises(ValueError, match="same contract"):
         parse_custom_legs([{"right": "CE", "role": "SHORT"}, {"right": "CE", "role": "LONG", "strike_rule": "ATM"}])
-    with pytest.raises(ValueError, match="ratio"):                         # M68 PR-4 (TS1-047): no ATP ceiling, 1 or more
+    with pytest.raises(ValueError, match="ratio"):                         # M68 PR-4 (TS1-047): no AiAlgoDesk ceiling, 1 or more
         parse_custom_legs([{"right": "CE", "role": "SHORT", "ratio": -1}, {"right": "PE", "role": "SHORT"}])
     assert parse_custom_legs([{"right": "CE", "role": "SHORT", "ratio": 9}, {"right": "PE", "role": "SHORT"}])[0].ratio == 9
     with pytest.raises(ContractResolutionError, match="has no legs"):

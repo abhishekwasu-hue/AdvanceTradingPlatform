@@ -249,7 +249,7 @@ describe("FNO-1 order ticket", () => {
     const market = askOf(TT, { ...newDraft("BUY", { product: "MIS" }), lots: 1, orderType: "MARKET" }, "ref-3");
     expect(market.rest_if_waiting).toBeUndefined();                                        // a market order never waits
     const live = askOf(TT, { ...newDraft("BUY", { product: "MIS" }), lots: 1, orderType: "LIMIT", price: "240", mode: "LIVE" }, "ref-4");
-    expect(live.rest_if_waiting).toBeUndefined();                                          // a LIVE order never waits in ATP
+    expect(live.rest_if_waiting).toBeUndefined();                                          // a LIVE order never waits in AiAlgoDesk
     // M96-Q1 (owner, changed): the ticket has a LIVE choice now; replaced "no mode / no LIVE" - nothing pre-selects LIVE.
     expect(newDraft("BUY", { lots: 1, product: "MIS", orderType: "MARKET" }).mode).toBe("PAPER");
   });

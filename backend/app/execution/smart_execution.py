@@ -16,7 +16,7 @@ LIVE on (the same code; the `phase0_paper_only` lock and the `live_trading` flag
 * **marketable limit (TM-3)** - where the adapter says market orders are not allowed, a limit a protection band past the
   price, the band from the user's own setting (`order_type_for`); exits use it too and are never blocked (ADR-0004);
 * **margin (TM-10)** - the broker's basket margin with the hedge benefit through the user's own session where the
-  adapter has one; else ATP's estimate, labelled so; plus the free balance after the order (`margin_view`);
+  adapter has one; else AiAlgoDesk's estimate, labelled so; plus the free balance after the order (`margin_view`);
 * **physical settlement** - stock F&O positions in the money or within the user's band, a set number of days before
   expiry, with the delivery value in rupees (`settlement_flags`; Positions and Telegram).
 
@@ -33,7 +33,7 @@ FLAG = "smart_execution"
 NAMESPACE = "smart_execution"
 COMPLETE, INCOMPLETE, NOTHING_PLACED = "COMPLETE", "INCOMPLETE", "NOTHING_PLACED"
 ACTION_COMPLETE_REST, ACTION_CLOSE_FILLED, ACTION_CLOSE_REST = "complete_rest", "close_filled", "close_rest"
-ESTIMATE_LABEL = "ATP's estimate, not your broker's number"
+ESTIMATE_LABEL = "AiAlgoDesk's estimate, not your broker's number"
 T = TypeVar("T")
 
 
@@ -227,7 +227,7 @@ class MarginView:
 def margin_view(broker_margin: Optional[Dict[str, Any]], estimate: Dict[str, Any], free_before: Optional[float], *,
                 free_source: str, broker_name: Optional[str] = None) -> MarginView:
     """The broker's basket margin (required with the hedge, and without it when the broker says) where it answered,
-    else ATP's labelled estimate (`fno_basket.hedge_margin`); the free balance after = before - required."""
+    else AiAlgoDesk's labelled estimate (`fno_basket.hedge_margin`); the free balance after = before - required."""
     notes: List[str] = []
     required: Optional[float]
     if broker_margin and broker_margin.get("required") is not None:
@@ -244,7 +244,7 @@ def margin_view(broker_margin: Optional[Dict[str, Any]], estimate: Dict[str, Any
         label = ESTIMATE_LABEL
         source = "estimate"
         if broker_margin is not None and broker_margin.get("error"):
-            notes.append("Your broker's margin could not be read just now: this is ATP's estimate.")
+            notes.append("Your broker's margin could not be read just now: this is AiAlgoDesk's estimate.")
         if required is None:
             notes.append("A sold leg without its hedge needs your broker's SPAN margin, which this estimate does not have.")
     free_after = round(free_before - float(required), 2) if free_before is not None and required is not None else None

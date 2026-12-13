@@ -17,7 +17,7 @@ import { onCandles } from "./watchScreen";
  * hands back only this timeframe's shapes). Drawn as given: projections dashed, faded from `light_from`, labels as
  * given; colours only from the `--chart-amw-*` tokens. B4: the only indicator it adds is the RSI pane with the owner's
  * own RSI period (from his AMW A1 settings; none set = no pane) and the engine's divergence lines on it.
- * ON by default where the bot is on; the trader can turn it off in Indicators (stored as `amw_a1:off` in the view).
+ * Owner 8 Dec: OFF by default - shown only when the trader turns it on in Indicators (stored as `amw_a1` in the view).
  * A description of closed bars: it places, proposes and changes nothing.
  */
 export const AMW_LAYER_ID = "amw_a1";

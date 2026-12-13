@@ -1,4 +1,4 @@
-"""AMW vision round 2 (owner order 15): the DATA the vision read gets, gathered from ATP's own sources. Nothing here
+"""AMW vision round 2 (owner order 15): the DATA the vision read gets, gathered from AiAlgoDesk's own sources. Nothing here
 decides, ranks or changes the model's answer; nothing places, blocks or changes an order (ADR-0004 / ADR-0006). The
 margin call is a read-only broker quote.
 
@@ -6,10 +6,10 @@ margin call is a read-only broker quote.
   exactly the closed bars the engine sees; the Daily window is the runner's `daily_days` (>= 400 days -> >= 250 closed
   daily bars).
 - Option chain: the owner's own broker session, the trading expiry of each instrument (per-instrument rule in the vision
-  settings, NEAREST by default), lot size from the instrument master (never assumed), sessions to expiry from ATP's
+  settings, NEAREST by default), lot size from the instrument master (never assumed), sessions to expiry from AiAlgoDesk's
   calendar.
 - Owner settings: his saved Trade settings and the AMW bot settings, read as stored; an unreadable / unset value is None
-  ("not given" for the model). There is no risk:reward setting in ATP, so it is always "not given".
+  ("not given" for the model). There is no risk:reward setting in AiAlgoDesk, so it is always "not given".
 - Trade horizon: vision setting `horizon_sessions` (default 2) as bars of the trading timeframe.
 - Track record: JSON rows in `runtime_counters` (name `amw_vision_track`), graded mechanically by atp_private.
 - Order 16 (overseer corrections): the read is NIFTY only (owner: cost); SENSEX trades come from the NIFTY read - its last
@@ -17,7 +17,7 @@ margin call is a read-only broker quote.
   given"): ATM IV (the shared IV reader), ATM IV percentile against the day's last recorded ATM IV of up to
   IV_HISTORY_SESSIONS past sessions (the chain recorder's own rows; quoted IVs on both sides), HV over HV_SESSIONS closed
   daily bars (close-to-close, annualised), IV - HV, skew (mean OTM put IV - OTM call IV over the near-ATM strike pairs,
-  as the Option chain page measures it), India VIX (the broker's last price). Events before expiry: ATP has no event
+  as the Option chain page measures it), India VIX (the broker's last price). Events before expiry: AiAlgoDesk has no event
   calendar -> None. The owner's method settings (IV-high threshold, strike rule, allowed structures per DTE bucket) are
   read from the vision settings as stored; unset = None.
 """
@@ -92,7 +92,7 @@ def _join(parts: Sequence[str]) -> str | None:
 
 def owner_settings(trade: Mapping[str, Any], bot: Mapping[str, Any], method: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """The model's settings block from the saved Trade settings (read by the caller) and the AMW bot settings.
-    Only stored values; nothing is filled in. risk_reward: ATP has no such setting -> None ("not given")."""
+    Only stored values; nothing is filled in. risk_reward: AiAlgoDesk has no such setting -> None ("not given")."""
     def g(k):
         v = trade.get(k)
         return None if v in (None, "") else v
@@ -150,7 +150,34 @@ async def candles(session: AsyncSession, user: Any, broker: Any, instrument: str
     if built.request is None:
         return {}, None, notes + ["no closed bar of the trading timeframe"]
     out = {tf: bars_of(fr) for tf, fr in built.request.frames.items() if tf in TIMEFRAMES}
-    return out, built.request.as_of, notes
+    return same_last_close(out), built.request.as_of, notes
+
+
+TF_MINUTES = {"1h": 60, "15m": 15, "5m": 5}
+
+
+def same_last_close(frames: dict[str, list[dict[str, Any]]]) -> dict[str, list[dict[str, Any]]]:
+    """Owner 10 Dec: every chart ends on the SAME last close - the lower timeframe's last price. The exchange's closing
+    session makes the daily candle's close differ from the last traded price; the larger frame's bar that holds the
+    trading timeframe's last bar takes that bar's close (its high / low widened to hold it, never narrowed)."""
+    from app.amw_vision.watcher import ist
+    low = frames.get(TRADING_TF) or []
+    if not low:
+        return frames
+    last = low[-1]
+    out = dict(frames)
+    for tf, bars in frames.items():
+        if tf == TRADING_TF or not bars:
+            continue
+        b = bars[-1]
+        if tf in TF_MINUTES:
+            holds = b["t"] <= last["t"] < b["t"] + timedelta(minutes=TF_MINUTES[tf])
+        else:
+            holds = ist(b["t"]).date() == ist(last["t"]).date()
+        if holds and b["close"] != last["close"]:
+            px = last["close"]
+            out[tf] = [*bars[:-1], {**b, "close": px, "high": max(b["high"], px), "low": min(b["low"], px)}]
+    return out
 
 
 # ------------------------------------------------------------------ option chain (the owner's own broker session)
@@ -178,15 +205,18 @@ def as_date(v: Any) -> date | None:
         return None
 
 
-async def chain(session: AsyncSession, adapter: Any, instrument: str, rule: str, today: date) -> tuple[dict | None, str | None]:
-    """(chain dict, problem). The trading expiry by the instrument's own rule; lot size from the master only."""
+async def chain(session: AsyncSession, adapter: Any, instrument: str, rule: str, today: date,
+                expiry: date | None = None) -> tuple[dict | None, str | None]:
+    """(chain dict, problem). The trading expiry by the instrument's own rule (or the given `expiry`: the vision
+    auto-trade's chosen one); lot size from the master only."""
     from app.instruments import master
     from app.instruments.contracts import ExpiryRule, select_expiry
     from app.instruments.master import INDEX_EXCHANGE
     from app.market_data.calendar import family_holidays, trading_days_until
     sym = instrument.upper()
-    exps = await master.expiries(session, sym, on_or_after=today)
-    expiry = select_expiry(exps, ExpiryRule(rule), today) if exps else None
+    if expiry is None:
+        exps = await master.expiries(session, sym, on_or_after=today)
+        expiry = select_expiry(exps, ExpiryRule(rule), today) if exps else None
     try:
         got = await adapter.get_option_chain(sym, expiry)
     except Exception as exc:  # noqa: BLE001 - no chain = "not given" for the model, never a crash
@@ -320,12 +350,33 @@ async def india_vix(adapter: Any) -> float | None:
 
 async def with_vol(session: AsyncSession, adapter: Any, tenant_id: int, instrument: str, cd: dict[str, Any] | None,
                    daily: Sequence[Mapping[str, Any]], now: datetime, vix: float | None) -> dict[str, Any] | None:
-    """The chain dict with its volatility facts (`vol`) and `events` (None = not given: ATP has no event calendar)."""
+    """The chain dict with its volatility facts (`vol`) and `events` before its expiry (events_before)."""
     if cd is None:
         return None
     from app.engine_provider.frames import IST
-    hist = await atm_iv_history(session, tenant_id, instrument, now.astimezone(IST).date())
-    return {**cd, "vol": vol_facts(cd, now, daily=daily, history=hist, vix=vix), "events": None}
+    today = now.astimezone(IST).date()
+    hist = await atm_iv_history(session, tenant_id, instrument, today)
+    events = await events_before(session, tenant_id, instrument, today, as_date(cd.get("expiry")))
+    return {**cd, "vol": vol_facts(cd, now, daily=daily, history=hist, vix=vix), "events": events}
+
+
+async def events_before(session: AsyncSession, tenant_id: int, instrument: str, today: date, expiry: date | None) -> list[str] | None:
+    """Vision live fix 1 (8): the scheduled market events from today to the expiry (the Risk Guardian calendar,
+    `market_events`: global rows and the tenant's own, for every symbol / the index bucket / this instrument), as
+    "<date> <kind>: <description>". None = not given: no expiry, or the calendar holds no upcoming event at all (not kept)."""
+    from sqlalchemy import or_
+
+    from app.db.models import MarketEventRecord as E
+    if expiry is None:
+        return None
+    mine = or_(E.tenant_id.is_(None), E.tenant_id == tenant_id)
+    kept = await session.scalar(select(E.id).where(mine, E.event_date >= today).limit(1))
+    if kept is None:
+        return None
+    rows = await session.scalars(select(E).where(
+        mine, E.event_date >= today, E.event_date <= expiry,
+        or_(E.underlying.is_(None), E.underlying.in_(("*", "INDEX", instrument.upper())))).order_by(E.event_date, E.id))
+    return [f"{r.event_date.isoformat()} {r.kind}: {r.description}".strip().rstrip(":") for r in rows]
 
 
 async def margin(session: AsyncSession, adapter: Any, instrument: str, expiry: date | None, legs: Sequence[Mapping[str, Any]],
@@ -385,5 +436,55 @@ async def save_item(session: AsyncSession, key: str, item: Mapping[str, Any]) ->
 
 
 __all__ = ["TIMEFRAMES", "TRADING_TF", "VISION_KEY", "TRACK", "VisionSettings", "parse_vision", "horizon", "owner_settings",
-           "bars_of", "candles", "chain_dict", "chain", "margin", "track_items", "save_item", "hv", "vol_facts",
+           "bars_of", "candles", "same_last_close", "chain_dict", "chain", "margin", "track_items", "save_item", "hv", "vol_facts",
            "atm_iv_history", "india_vix", "with_vol", "DEFAULT_TRADES"]
+
+
+# ------------------------------------------------------------------ GIFT Nifty (owner addendum 4)
+async def gift_price(session: Any, user: Any) -> tuple[float | None, str | None, float | None]:
+    """GIFT NIFTY's last price from the existing TODAY-GIFT path (Upstox global instruments, GLOBAL_INDEX|SGX NIFTY, through
+    the quotes route with the owner's own broker session), its quote time and the broker's "previous close" of the same quote
+    (kept only for the owner's check of which session that close is - VL-Q20, choice C); (None, None, None) when no price."""
+    from app.market_data import strip_routes
+    rows, _ = await strip_routes._live(session, user, (strip_routes.GIFT,))
+    row = rows.get(strip_routes.GIFT[1]) or {}
+    ltp, prev = row.get("ltp"), row.get("prev_close")
+    if row.get("missing") or not isinstance(ltp, (int, float)) or not ltp > 0:
+        return None, None, None
+    return float(ltp), row.get("timestamp"), (float(prev) if isinstance(prev, (int, float)) and prev > 0 else None)
+
+
+def _ist_text(v: Any) -> str | None:
+    """A time as 'DD Mon HH:MM IST' (text that is not a time stays as given)."""
+    from app.amw_vision.watcher import ist
+    if v in (None, ""):
+        return None
+    try:
+        return ist(v if not isinstance(v, (int, float)) else datetime.fromtimestamp(v / 1000 if v > 1e11 else v, UTC)).strftime(
+            "%d %b %H:%M IST")
+    except (TypeError, ValueError):
+        return str(v)
+
+
+def gift_input(last: float | None, quote_at: Any, snap: Mapping[str, Any] | None, prev_close: float | None,
+               broker_prev: float | None = None) -> dict:
+    """The model's GIFT Nifty block: the gap = GIFT now - GIFT at the previous NIFTY close (same instrument); implied open =
+    previous NIFTY close + gap. Anything missing -> {"note": why} ("GIFT not available"). Owner 10 Dec ("Gift Niftycha data
+    ha Vision kade gela pahije"): with no snapshot the quote still goes, with its change against GIFT's own broker previous
+    close (`broker_prev`; no implied open)."""
+    if last is None:
+        return {"note": "no GIFT NIFTY quote"}
+    if not snap or not isinstance(snap.get("price"), (int, float)):
+        note = "no GIFT snapshot at the previous NIFTY close"
+        if broker_prev is None or not broker_prev > 0:
+            return {"note": note}
+        change = round(last - float(broker_prev), 2)
+        return {"note": note, "last": round(last, 2), "quote_at": _ist_text(quote_at), "broker_prev_close": round(float(broker_prev), 2),
+                "change_points": change, "change_pct": round(change / float(broker_prev) * 100.0, 2),
+                "prev_close": round(float(prev_close), 2) if prev_close is not None else None}
+    if prev_close is None:
+        return {"note": "no previous NIFTY close"}
+    gap = round(last - float(snap["price"]), 2)
+    return {"last": round(last, 2), "quote_at": _ist_text(quote_at), "at_prev_close": float(snap["price"]),
+            "snapshot_at": _ist_text(snap.get("at")), "gap_points": gap, "gap_pct": round(gap / float(snap["price"]) * 100.0, 2),
+            "prev_close": round(float(prev_close), 2), "implied_open": round(float(prev_close) + gap, 2)}

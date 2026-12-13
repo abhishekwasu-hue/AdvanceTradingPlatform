@@ -1,6 +1,6 @@
 /**
  * M68 PR-0 (owner order M68, TS-2): Settings › Trade settings - every trading choice in one place, each "Not set" until the
- * trader saves his own. ATP pre-fills nothing. The server holds the one registry (backend/app/me/trade_settings.py) and
+ * trader saves his own. AiAlgoDesk pre-fills nothing. The server holds the one registry (backend/app/me/trade_settings.py) and
  * sends every field with its words, kind, choices and bounds (GET /api/me/trade-settings), so this page never keeps its
  * own copy. A field that nothing reads yet ("not wired") is not sent to a trader at all; a platform admin sees it under
  * Advanced. Facts (set by the exchange or the broker) are shown as information, never as a control.
@@ -72,7 +72,7 @@ export interface OrderDefaults {
   protectionPct?: number;
 }
 
-/** The trader's own saved Order defaults (only the ones he saved; nothing is ever filled in by ATP). */
+/** The trader's own saved Order defaults (only the ones he saved; nothing is ever filled in by AiAlgoDesk). */
 export function orderDefaultsOf(view: TradeSettingsView | null | undefined): OrderDefaults {
   const out: OrderDefaults = {};
   const field = (key: string) => view?.sections.flatMap((s) => s.fields).find((f) => f.key === key && f.saved);
@@ -99,7 +99,7 @@ export interface ExitDefaults {
   combinedCheck?: "TOUCH" | "CLOSE";
 }
 
-/** The trader's own saved Exits values a form starts from (only the ones he saved; nothing is filled in by ATP). */
+/** The trader's own saved Exits values a form starts from (only the ones he saved; nothing is filled in by AiAlgoDesk). */
 export function exitDefaultsOf(view: TradeSettingsView | null | undefined): ExitDefaults {
   const out: ExitDefaults = {};
   for (const f of view?.sections.flatMap((s) => s.fields) ?? []) {
@@ -124,7 +124,7 @@ export interface PaperChargesOwn {
   slippagePct?: number;
 }
 
-/** The trader's own saved Paper account values (only the ones he saved; nothing is filled in by ATP). */
+/** The trader's own saved Paper account values (only the ones he saved; nothing is filled in by AiAlgoDesk). */
 export function paperChargesOf(view: TradeSettingsView | null | undefined): PaperChargesOwn {
   const out: PaperChargesOwn = {};
   const v = (key: string) => view?.sections.flatMap((s) => s.fields).find((f) => f.key === key && f.saved)?.value;
@@ -151,7 +151,7 @@ export interface PositionSize {
   quantity?: number;
 }
 
-/** The trader's own saved Position size (only what he saved; ATP never fills a size in). */
+/** The trader's own saved Position size (only what he saved; AiAlgoDesk never fills a size in). */
 export function positionSizeOf(view: TradeSettingsView | null | undefined): PositionSize {
   const out: PositionSize = {};
   const v = (key: string) => view?.sections.flatMap((s) => s.fields).find((f) => f.key === key && f.saved)?.value;

@@ -149,10 +149,23 @@ export function ReportBody({ report, onOpen }: { report: DailyReport; onOpen: (s
           {report.sectors.map((s) => (
             <li key={s.sector} className="flex items-center justify-between gap-space-2 rounded-control border border-subtle px-space-3 py-space-1 text-t13">
               <span className="min-w-0 truncate text-fg">{s.sector} <span className="text-fg-muted">· {s.stocks}</span></span>
-              <b className={`font-tabular ${changeTone(s.avg_change_pct)}`}>{formatPct(s.avg_change_pct)}</b>
+              <span className="flex shrink-0 items-baseline gap-space-2">
+                {s.adv_pct_change != null && (
+                  <span className={`font-tabular text-t12 ${changeTone(s.adv_pct_change)}`} title="Change in the share of its stocks that rose, against the previous report (percentage points)"
+                    data-sector-change>
+                    {`${s.adv_pct_change > 0 ? "+" : ""}${formatNumber(s.adv_pct_change, 1)} pts`}
+                  </span>
+                )}
+                <b className={`font-tabular ${changeTone(s.avg_change_pct)}`}>{formatPct(s.avg_change_pct)}</b>
+              </span>
             </li>
           ))}
         </ul>
+        {report.most_improved_sector && (
+          <p className="mt-space-1 text-t12 text-fg-muted" data-most-improved>
+            Most improved since {report.previous_trade_date ?? "the previous report"}: <b className="text-fg">{report.most_improved_sector}</b>
+          </p>
+        )}
         <Text report={report} k="sectors_read" />
       </Part>
       <Part title={`Stocks (${report.stocks.length})`} line={line}>

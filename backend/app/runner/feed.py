@@ -1,6 +1,6 @@
 """Runner S2: where the runner's bars and prices come from - the user's OWN broker session on his own machine.
 
-ATP never streams market data to the runner (design section 4). `BrokerFeed` reads candles and LTPs from his broker
+AiAlgoDesk never streams market data to the runner (design section 4). `BrokerFeed` reads candles and LTPs from his broker
 adapter (Angel One first, RUN-Q3; any `BrokerInterface` works). `FakeFeed` serves fixed bars and prices for tests and
 dry runs; it is PAPER-only - the runner refuses every LIVE entry while it is the feed.
 

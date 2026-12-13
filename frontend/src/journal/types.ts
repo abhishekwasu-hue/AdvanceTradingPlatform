@@ -158,7 +158,7 @@ export interface JournalSettingsResponse {
 export type EntryKind = "trade" | "manual";
 export type Outcome = "win" | "loss" | "flat" | "open";
 
-/** One row of GET /journal/entries: an ATP trade row or a manual (outside-ATP) entry. */
+/** One row of GET /journal/entries: an AiAlgoDesk trade row or a manual (outside-AiAlgoDesk) entry. */
 export interface JournalListRow {
   kind: EntryKind;
   id: number;
@@ -330,13 +330,13 @@ export interface JournalEntryFull {
   user_tags: string[];
   checklist: ChecklistItem[];
   attachments: JournalAttachment[];
-  /** M88: an outside-ATP entry also has its own chart (entry and exit marked) and that chart as an image. */
+  /** M88: an outside-AiAlgoDesk entry also has its own chart (entry and exit marked) and that chart as an image. */
   charts: { entry: string; exit: string | null; trade?: string; trade_image?: string };
   /** M88: a manual entry that came from a file he imported. */
   imported?: boolean;
   /** P2-8 J1-1: "BROKER" = read from his own broker's trade book. */
   origin?: string | null;
-  /** P2-8 J1-2: which chart pictures are stored (an ATP trade). */
+  /** P2-8 J1-2: which chart pictures are stored (an AiAlgoDesk trade). */
   snapshots?: { entry: boolean; exit: boolean };
   /** P2-8 J1-3: the structure this leg belongs to, with every leg. */
   spread?: SpreadSummary & { leg_rows: SpreadLegRow[] };
@@ -344,7 +344,7 @@ export interface JournalEntryFull {
   plan_actual?: string[];
 }
 
-/** POST /journal/manual: a trade done outside ATP, as the trader records it. */
+/** POST /journal/manual: a trade done outside AiAlgoDesk, as the trader records it. */
 export interface ManualTradeBody {
   symbol: string;
   direction: "LONG" | "SHORT";

@@ -24,7 +24,7 @@ MODES = (NOTIFY, ONE_CLICK, AUTO_PAPER, AUTO_LIVE)
 ROUTE_NOTIFY, ROUTE_PROPOSE, ROUTE_PAPER, ROUTE_REFUSE = "NOTIFY", "PROPOSE", "PAPER", "REFUSE"
 ROUTES = (ROUTE_NOTIFY, ROUTE_PROPOSE, ROUTE_PAPER, ROUTE_REFUSE)
 
-WHY_LIVE = "Auto LIVE is not available: ATP places no broker API order in N1 (PAPER only)"
+WHY_LIVE = "Auto LIVE is not available: AiAlgoDesk places no broker API order in N1 (PAPER only)"
 WHY_LIVE_LOCKED = "Auto LIVE refused: live trading is switched off by the admin"
 WHY_AUTO_APPROVAL = "Approval-only mode is on: Auto PAPER becomes a proposal a person approves"
 WHY_AUTO_OFF = "Auto PAPER is not enabled for this organisation: a proposal instead"

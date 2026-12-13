@@ -9,7 +9,7 @@ for each tenant that uses the Copilot, through the tenant's own broker session, 
   and the higher timeframe, market structure, nearest support / resistance, volatility, bias).
 * **Market cues** - India VIX (fear gauge) and the main indices' day change, from daily candles.
   These come from the broker the tenant already has; with the flag `market_store_reads` (M71 W2-B) the NSE ones come
-  from the NSE daily files ATP stores (zero broker calls), a cue not stored there from the broker as before. The
+  from the NSE daily files AiAlgoDesk stores (zero broker calls), a cue not stored there from the broker as before. The
   symbol snapshots keep the tenant's broker read: they are shared in the organisation, and the store's intraday bars
   are per reader (M71Q-2), never one member's bars for everyone.
 * **Global cues** - US index futures and indices, Asia, Brent crude, gold, the dollar, USD/INR and

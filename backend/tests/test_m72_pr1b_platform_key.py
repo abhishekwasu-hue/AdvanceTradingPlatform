@@ -2,7 +2,7 @@
 
 - `ai_platform_key` OFF: every provider is exactly today's.
 - ON: the user's own key first, then the organisation's own key, then the platform key - only inside the plan's monthly
-  platform budget and the per-user daily cap, both Not set until the owner sets them (ATP chooses no number; the Free plan
+  platform budget and the per-user daily cap, both Not set until the owner sets them (AiAlgoDesk chooses no number; the Free plan
   stays rules-only until it has a budget). A cap reached is a hard stop, then the rules.
 - The key lives on the host only and is never logged, stored or returned.
 Every key here is an obviously fake string and every provider a mocked transport: no test reaches a real provider.

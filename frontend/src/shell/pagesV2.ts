@@ -75,7 +75,7 @@ export const PAGE_COMPONENTS_V2: Partial<Record<ShellKey, LazyExoticComponent<Co
  * real open positions at the entry price - no live price, no P&L and nothing made up (src/trading/PositionsV2.tsx).
  */
 /*
- * Item 5: the chat-first Copilot (`/copilot` only) answers from ATP's shared data and says itself what is missing ("I
+ * Item 5: the chat-first Copilot (`/copilot` only) answers from AiAlgoDesk's shared data and says itself what is missing ("I
  * don't know the option chain: connect your broker ..."), so the gate does not hide it; `/copilot/<tab>` stays gated.
  */
 export const OWN_BROKER_STATES: readonly string[] = ["/", "/positions", "/copilot"];

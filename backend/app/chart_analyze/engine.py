@@ -1,7 +1,7 @@
-"""Analyze a chart: the one vision call, on ATP's existing AI path (no new way of holding keys).
+"""Analyze a chart: the one vision call, on AiAlgoDesk's existing AI path (no new way of holding keys).
 
 Which AI answers, in this order:
-1. **The user's own key (BYOK)**, where ATP already allows it: the `vision_byok` flag is on for the organisation, the
+1. **The user's own key (BYOK)**, where AiAlgoDesk already allows it: the `vision_byok` flag is on for the organisation, the
    user switched Vision on and has a key for the chosen provider (`app.ai.byok`). The user's own daily / monthly BYOK
    caps apply (hard stop), the call is logged in `llm_calls` as billed to the user's key, and the key is opened only
    for this call and only for its owner (`byok.open_key`), exactly as the Vision audit does.
@@ -14,7 +14,7 @@ The model's reply goes back to the engine (the private package) to be parsed; no
 
 Settings redesign A (flag `ai_one_key`, needs `ui_v2`): the order above becomes `app.ai.resolve.provider_for_user` - the
 user's ONE connected key (no Vision switch needed), else the organisation's provider, else the refusal
-`ai_not_connected`. A key whose free tier may train on what it is sent (Gemini, review R4 / SR-2) gets ATP's private
+`ai_not_connected`. A key whose free tier may train on what it is sent (Gemini, review R4 / SR-2) gets AiAlgoDesk's private
 method instructions only after the user confirmed the key is on a paid plan (`ai_paid_plan_needed` until then).
 """
 from dataclasses import dataclass
@@ -152,7 +152,7 @@ async def _ask_one_key(session: AsyncSession, user: User, tenant: Tenant, instr:
     if isinstance(llm, ai_resolve.UserKeyProvider):
         record = await byok.connected_key(session, user)
         if record is None or not await byok.paid_plan_confirmed(session, user, record):
-            # R4 / SR-2: ATP's private method instructions never go to a key that may train on them.
+            # R4 / SR-2: AiAlgoDesk's private method instructions never go to a key that may train on them.
             raise EngineUnavailable(ai_resolve.PAID_PLAN_MESSAGE, code=ai_resolve.PAID_PLAN_CODE)
         llm.prompt_version = instr.prompt_version
         llm.estimate_usd = _estimate(llm.name, llm.model, settings)

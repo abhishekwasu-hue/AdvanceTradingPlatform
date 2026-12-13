@@ -437,7 +437,7 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
   });
 }
 
-/** M68 PR-7 (D4, TS-3): his paper account has no starting capital yet - ATP pre-fills none. The confirm step ASKS for it,
+/** M68 PR-7 (D4, TS-3): his paper account has no starting capital yet - AiAlgoDesk pre-fills none. The confirm step ASKS for it,
  * focused, with "Save as my default"; once saved the order is checked again and ONE PAPER order is placed. Baselines (NEW):
  * `order-ticket-capital-v2-<width>-light.png` at 1440 and 390. */
 const NEEDS_CAPITAL = "Needs your setting: Starting capital (Settings › Trade settings › Paper account)";
@@ -536,8 +536,8 @@ test.describe("M96-Q1 ticket mode at 390", () => {
 });
 
 // Route 3 (BIZ-1 B2, owner 14 Nov): while LIVE is not open for him, the dead Live choice becomes "Trade in your broker
-// app" - his own order to copy, his broker's own home; nothing is placed by ATP. R3_PROOF: before / after screenshots.
-const SL_LINE = "Place your stop-loss (SL / GTT) in your broker app too - ATP cannot exit this order for you.";
+// app" - his own order to copy, his broker's own home; nothing is placed by AiAlgoDesk. R3_PROOF: before / after screenshots.
+const SL_LINE = "Place your stop-loss (SL / GTT) in your broker app too - AiAlgoDesk cannot exit this order for you.";
 for (const width of [390, 360, 1440] as const) {
   test.describe(`Route 3 ticket broker app at ${width}`, () => {
     test.use(width === 1440 ? { viewport: { width, height: 900 } } : { viewport: { width, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
@@ -555,11 +555,11 @@ for (const width of [390, 360, 1440] as const) {
       await expect(ticket.locator("[data-ticket='live-off']")).toHaveText("Live trading is switched off by the admin.");
       const action = ticket.getByTestId("ticket-broker-app");
       await expect(action).toHaveText("Trade in your broker app");
-      // owner 14 Nov: the stop-loss reminder beside the button, with HIS saved Stop-loss setting (nothing ATP-chosen)
+      // owner 14 Nov: the stop-loss reminder beside the button, with HIS saved Stop-loss setting (nothing AiAlgoDesk-chosen)
       const reminder = ticket.locator("[data-broker-app='ticket'] [data-sl-reminder]");
       await expect(reminder).toContainText(SL_LINE);
       await expect(reminder.locator("[data-sl-own]")).toHaveText(/Your stop-loss setting:\s*30% from entry/);
-      await expect(ticket.locator("[data-ticket='review']")).toBeDisabled();       // LIVE through ATP stays shut
+      await expect(ticket.locator("[data-ticket='review']")).toBeDisabled();       // LIVE through AiAlgoDesk stays shut
       if (width !== 1440) await expectPhoneLayout(page);         // the phone checks; 1440 is the desktop look
       if (proof) await ticket.screenshot({ path: `${proof}/after-ticket-${width}.png`, animations: "disabled" });
       await action.click();
@@ -575,7 +575,7 @@ for (const width of [390, 360, 1440] as const) {
       await expect(sheet.locator("[data-copy='stop']")).toBeVisible();
       if (width !== 1440) await expectPhoneLayout(page);         // the phone checks; 1440 is the desktop look
       if (proof) await page.screenshot({ path: `${proof}/after-sheet-${width}.png`, animations: "disabled" });
-      expect(seen.posts.filter((p) => /\/paper\/fno\/order/.test(p.url))).toEqual([]);   // ATP placed nothing
+      expect(seen.posts.filter((p) => /\/paper\/fno\/order/.test(p.url))).toEqual([]);   // AiAlgoDesk placed nothing
     });
 
     test("before (flag off): the LIVE choice shows its sentence and no action", async ({ page }) => {
@@ -593,7 +593,7 @@ for (const width of [390, 360, 1440] as const) {
 }
 
 // Owner 24 Nov ("PAPER Limit thambat nahi"): a PAPER Limit the price has not reached waits for it; how it fires is his own
-// choice (Touch / Candle close; none = his saved setting). A LIVE Limit never waits in ATP. WAIT_SHOTS=<dir>: the proof shots.
+// choice (Touch / Candle close; none = his saved setting). A LIVE Limit never waits in AiAlgoDesk. WAIT_SHOTS=<dir>: the proof shots.
 for (const [width, height, phone] of [[390, 844, true], [1440, 900, false]] as const) {
   test.describe(`Ticket waits for a PAPER limit at ${width}`, () => {
     test.use(phone ? { viewport: { width, height }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : { viewport: { width, height } });
@@ -625,7 +625,7 @@ for (const [width, height, phone] of [[390, 844, true], [1440, 900, false]] as c
         await tap(page.locator("[data-chain-actions] [data-action='buy']"));
         await tap(ticket.locator("[data-ticket='mode'] [data-option='LIVE']"));
         await tap(ticket.getByRole("radio", { name: "Limit" }));
-        await expect(ticket.locator("[data-ticket='wait']")).toHaveCount(0);            // a LIVE order never waits in ATP
+        await expect(ticket.locator("[data-ticket='wait']")).toHaveCount(0);            // a LIVE order never waits in AiAlgoDesk
       });
     }
   });

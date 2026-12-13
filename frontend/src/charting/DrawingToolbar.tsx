@@ -9,6 +9,7 @@ import { drawingsApi, type DrawingKind } from "./drawings";
 import type { LightweightEngine } from "./lightweight";
 import { DrawingController, type ToolView } from "./tools";
 import { bindTools } from "./toolsBinding";
+import { readMagnet } from "../chart/drawingRail";
 
 export const TOOLBAR_KINDS: { kind: DrawingKind; label: string; title: string }[] = [
   { kind: "trendline", label: "Line", title: "Trend line: two clicks" },
@@ -36,6 +37,7 @@ export function useDrawingTools(engine: LightweightEngine | null, element: HTMLE
   useEffect(() => {
     if (!enabled || !engine || !element || !symbol) return undefined;
     const ctl = new DrawingController(drawingsApi, symbol, exchange, timeframeRef.current);
+    ctl.setMagnet(readMagnet());                     // CH-EW: the Magnet switch as this device left it
     ctlRef.current = ctl;
     const unbind = bindTools(engine, ctl, element, window);
     const unsubscribe = ctl.subscribe(setView);

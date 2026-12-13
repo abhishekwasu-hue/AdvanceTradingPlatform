@@ -3,7 +3,7 @@
 Root cause: the chart read measured the areas' roles against the LAST CLOSE (the zones tool got `price = last_close`),
 while Trade's market_zones.compute_current_role reads the role against the CURRENT LTP (page_dashboard: "the role is
 decided only against the current LTP: above it = resistance / supply, below = support / demand"). With the last daily
-close inside a buyer area and the live price below it, ATP said "Demand · price inside"; Trade says supply (seller).
+close inside a buyer area and the live price below it, AiAlgoDesk said "Demand · price inside"; Trade says supply (seller).
 
 Covered here (synthetic numbers only, no market data):
 * the exact situation: a daily buyer area, the last closed bar inside it, the live price below it -> a seller area

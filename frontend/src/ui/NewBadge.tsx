@@ -4,7 +4,7 @@ import { GRADIENT_FILL } from "./accents";
 
 /**
  * UI-H colour accents CA2: the "New" badge - the word "New" always, on the blue -> violet gradient while colour_v2 is
- * on (white on it is AA), the brand chip otherwise. The one badge for something newly added to ATP.
+ * on (white on it is AA), the brand chip otherwise. The one badge for something newly added to AiAlgoDesk.
  */
 export function NewBadge({ className = "" }: { className?: string }) {
   const colour = useColourV2();

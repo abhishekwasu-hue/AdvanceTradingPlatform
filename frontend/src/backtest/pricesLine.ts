@@ -2,11 +2,11 @@ import type { OHLCVBar } from "../types";
 
 /** Owner order 23 Oct: every backtest result says where its prices came from and the date range, in plain words. */
 
-export const STORED_HISTORY_NOTE = "No broker connected: Daily backtests use ATP's stored end-of-day history. Intraday backtests need your broker.";
+export const STORED_HISTORY_NOTE = "No broker connected: Daily backtests use AiAlgoDesk's stored end-of-day history. Intraday backtests need your broker.";
 
 /** Day-one fix 3: the broker is connected but not logged in today - say that, not "No broker connected". */
 export function storedHistoryLoginNote(broker: string): string {
-  return `Not logged in to ${broker} today: Daily backtests use ATP's stored end-of-day history. Intraday backtests need today's login.`;
+  return `Not logged in to ${broker} today: Daily backtests use AiAlgoDesk's stored end-of-day history. Intraday backtests need today's login.`;
 }
 
 /** Day-one fix 3: the stored history a Daily backtest reads (the server reads at least about a year of Daily bars). */

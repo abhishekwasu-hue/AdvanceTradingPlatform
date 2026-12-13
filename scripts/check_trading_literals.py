@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """M68 TS-7 (owner order M68): no new hard-coded trading value in execution / risk / strategy / ticket code.
 
-The rule (M68, binding): ATP never pre-chooses, caps or silently changes a trading choice. Every user choice lives in
+The rule (M68, binding): AiAlgoDesk never pre-chooses, caps or silently changes a trading choice. Every user choice lives in
 the ONE settings registry (backend/app/me/trade_settings.py, Settings > Trade settings), "Not set" until the user saves
 it. Fixed in code are only the exchange / broker facts (lot multiple, freeze quantity, market hours, tick size, product
 codes, order-type support, statutory charges...) - the TS-1 audit rows TS1-084 to TS1-096 (docs/design/M68_TS1_AUDIT.md).
@@ -130,8 +130,8 @@ ALLOWED: Dict[Tuple[str, str, str], str] = {
     (_RISK + "vix_gate.py", "size_multiplier", "1.0"): "1.0 = the size unchanged (no cut); a cut comes only from his own VIX gate settings (TS1-056)",
     (_RISK + "vix_gate.py", "time", "time(9, 20)"): "the fallback of the operator's VIX_GATE_CHECK_AT (when the day's India VIX reading is read); the gate is his own switch, OFF unless he sets it (TS1-056)",
     # --- bounds: "a real number of the right sign" (M68 PR-5, TS1-049) -------------------------------------------------------
-    (_RISK + "by_default.py", "risk_per_trade_pct", "(0.0, 100.0)"): "bounds of his own value: a % at most 100 (TS1-049), no ATP cap",
-    (_RISK + "by_default.py", "daily_loss_pct", "(0.0, 100.0)"): "bounds of his own value: a % at most 100 (TS1-049), no ATP cap",
+    (_RISK + "by_default.py", "risk_per_trade_pct", "(0.0, 100.0)"): "bounds of his own value: a % at most 100 (TS1-049), no AiAlgoDesk cap",
+    (_RISK + "by_default.py", "daily_loss_pct", "(0.0, 100.0)"): "bounds of his own value: a % at most 100 (TS1-049), no AiAlgoDesk cap",
     (_RISK + "by_default.py", "max_correlated_risk_pct", "(0.0, 50.0)"): "OPEN (found by TS-7, not in the TS-1 table): the N1 F2 correlated-risk cap's own top of 50 %; logged as M68Q-PR9-2",
     # --- read-only legacy markers: a stored old built-in reads "Not set" (TT12-1 rule; never applied) -----------------------
     (_RISK + "by_default.py", "risk_per_trade_pct", "1.0"): "LEGACY_DEFAULTS: read-only marker of the pre-TT-12 built-in (TS1-025); never applied",

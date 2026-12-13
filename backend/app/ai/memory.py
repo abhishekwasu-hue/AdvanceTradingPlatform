@@ -2,7 +2,7 @@
 
 * Stored: his own `user_prefs` namespace `ai_memory` (instruments, timeframes, style) - only what HE saved (Settings > AI).
   No migration.
-* Suggested (never stored by ATP): `suggest` reads his own watchlists, his own trades and his own Copilot questions and
+* Suggested (never stored by AiAlgoDesk): `suggest` reads his own watchlists, his own trades and his own Copilot questions and
   lists the instruments and timeframes they name, with where each came from; he picks what to keep. The style is never
   guessed (his own word only).
 * Used: `for_planner` gives the saved memory to the Copilot planner as data for HIS question (`note`) while the flag

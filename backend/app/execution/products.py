@@ -5,7 +5,7 @@
   futures and options. Exits and protective stops must use the same product as the entry, or the
   broker would treat the exit as a fresh intraday position.
 
-M68 PR-1 (TS1-005): ATP never picks the holding of a NEW entry. `product_for` needs the holding the user chose (the
+M68 PR-1 (TS1-005): AiAlgoDesk never picks the holding of a NEW entry. `product_for` needs the holding the user chose (the
 order's, the bot's or his Trade settings, app/execution/order_defaults.py); None is refused (`HoldingNotSet`), never read
 as INTRADAY. The MIS / CNC / NRML codes are broker facts (TS1-091). `product_for_trade` is the EXIT side: the position's
 own record (`trades.holding`, written for every trade) - an exit always uses the product the position was opened with.
@@ -19,7 +19,7 @@ CASH_EXCHANGES = ("NSE", "BSE")
 
 
 class HoldingNotSet(ValueError):
-    """A new entry with no holding chosen by the user (M68: ATP does not choose one)."""
+    """A new entry with no holding chosen by the user (M68: AiAlgoDesk does not choose one)."""
 
 
 def product_for(holding: Optional[str], instrument_kind: Optional[str], exchange: Optional[str]) -> str:

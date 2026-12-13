@@ -14,7 +14,7 @@ re-read timing (`plan_conditions._NEXT`) is not touched, and the route rolls its
     - price CLOSE: `trigger_plans.reached` (the live engine's function, on a detached copy of the plan) with that
       session's one-minute bars, as of each close of his timeframe (`trigger_rules.close_trigger`'s armed-after rule);
     - AREA / STRUCTURE: `plan_conditions.read` (the live engine's ONE reading source: the signal engine when it reads
-      this chart for him, else ATP's readers; never both) as of each closed candle of his timeframe. Each row names
+      this chart for him, else AiAlgoDesk's readers; never both) as of each closed candle of his timeframe. Each row names
       the source that met it, as the live trigger note does.
   At most MAX_READS method readings and MAX_SECONDS per dry run (operational bounds): a longer replay is refused with
   plain words before it starts, and a replay cut by time says which sessions were not replayed - never a guess.

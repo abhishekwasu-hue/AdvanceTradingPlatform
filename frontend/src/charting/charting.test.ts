@@ -14,7 +14,9 @@ function sample(kind: DrawingKind): DrawingV1 {
     hline: [{ p: 101.5 }], vline: [{ t: T1 }], text: [{ t: T1, p: 99 }],
     long_position: [{ t: T1, p: 100 }, { p: 95 }, { p: 112 }], short_position: [{ t: T1, p: 100 }, { p: 106 }, { p: 90 }],
   };
-  const anchors = special[kind] ?? [T1, T2, T3].slice(0, ANCHOR_RULES[kind].length).map((t, i) => ({ t, p: 100 + i }));
+  // CH-EW: a wave kind takes up to 6 points, a day apart from T1
+  const times = ANCHOR_RULES[kind].length <= 3 ? [T1, T2, T3] : ANCHOR_RULES[kind].map((_, i) => new Date(Date.parse(T1) + i * 86_400_000).toISOString());
+  const anchors = special[kind] ?? times.slice(0, ANCHOR_RULES[kind].length).map((t, i) => ({ t, p: 100 + i }));
   return { kind, anchors, ...(kind === "text" ? { text: "note" } : {}) };
 }
 

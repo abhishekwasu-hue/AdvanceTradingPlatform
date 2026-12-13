@@ -11,7 +11,7 @@ import { BROKER_TABLE, brokerRow, factRows, factsText, kiteEntryLink, openBroker
 
 /**
  * Route 3 (BIZ-1 B2-B4): "Trade in your broker app" - one button for the ticket, the basket, Reverse, signal cards,
- * scan matches and paper-bot signals. The user places the order himself on his broker's own page; ATP sends nothing
+ * scan matches and paper-bot signals. The user places the order himself on his broker's own page; AiAlgoDesk sends nothing
  * to any broker. Where a verified pre-filled format exists (Kite Publisher) and fits his order, the broker's page opens
  * pre-filled; otherwise a small sheet shows his own order facts to copy and opens his broker's official home.
  * Shown only with `ui_v2` and `broker_app_links` on (the server's /paper/fno/broker-app says so too).
@@ -40,11 +40,11 @@ export function useBrokerApp(fetcher: typeof request = request): BrokerAppInfo |
 const BUTTON = "inline-flex min-h-11 items-center justify-center gap-space-1 rounded-control border border-border bg-surface-1 px-space-3 text-t14 font-semibold text-fg hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50";
 const SMALL = "inline-flex min-h-11 items-center gap-space-1 rounded-control px-space-2 text-t13 font-medium text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand";
 
-/** Owner 14 Nov: the stop-loss reminder - ATP sends nothing to his broker, so it cannot exit an order placed there. */
-export const SL_REMINDER = "Place your stop-loss (SL / GTT) in your broker app too - ATP cannot exit this order for you.";
+/** Owner 14 Nov: the stop-loss reminder - AiAlgoDesk sends nothing to his broker, so it cannot exit an order placed there. */
+export const SL_REMINDER = "Place your stop-loss (SL / GTT) in your broker app too - AiAlgoDesk cannot exit this order for you.";
 
 /** The reminder line (warn tone), plus HIS OWN saved Stop-loss setting to copy when he saved one - nothing else
- * (no ATP-chosen stop). `stop`: from `ownStopSetting`; `onCopy` adds a Copy for it (the sheet). */
+ * (no AiAlgoDesk-chosen stop). `stop`: from `ownStopSetting`; `onCopy` adds a Copy for it (the sheet). */
 export function StopLossReminder({ stop, copied = null, onCopy }: {
   stop: { text: string; copy: string } | null; copied?: string | null; onCopy?: (name: string, text: string) => void;
 }) {
@@ -129,7 +129,7 @@ export function BrokerFactsSheet({ open, onOpenChange, facts, broker }: {
   async function onCopy(name: string, text: string) { if (await copy(text)) setCopied(name); }
   return (
     <Dialog open={open} onOpenChange={onOpenChange} title="Trade in your broker app"
-      description={<span data-broker-sheet-note>Copy your order, then place it in {row ? row.label : "your broker app"}. ATP places nothing.</span>}>
+      description={<span data-broker-sheet-note>Copy your order, then place it in {row ? row.label : "your broker app"}. AiAlgoDesk places nothing.</span>}>
       <BrokerFactsBody facts={facts} broker={broker} copied={copied} stop={stop} onCopy={(n, t) => { void onCopy(n, t); }} />
     </Dialog>
   );

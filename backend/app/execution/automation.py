@@ -1,7 +1,7 @@
 """M68 PR-6 (owner order M68, TS-1 rows TS1-060 to 063): the user's own Automation settings, read wherever an automatic
 entry is decided.
 
-The rule (M68, binding): ATP never pre-chooses whether an entry is placed automatically or waits for the user's Approve,
+The rule (M68, binding): AiAlgoDesk never pre-chooses whether an entry is placed automatically or waits for the user's Approve,
 nor the limits on an approval request or on the scanner's Auto PAPER. Each is the user's own value, in this order (the
 first one set wins):
 
@@ -22,7 +22,7 @@ Not set (M68, provisional defaults in docs/OPEN_QUESTIONS.md M68Q-PR6-1..4):
 * **New price after a move of** (`requote_drift_pct`): no limit - Approve places at the price then (a price already
   through the stop or target 1 still ends the request: that is the signal's own level, not a setting).
 * **New prices offered at most** (`max_requotes`): none offered - a move beyond his own limit ends the request and
-  nothing is placed (ATP raises no new request it was not told to).
+  nothing is placed (AiAlgoDesk raises no new request it was not told to).
 * **Scanner entries at most / wait per symbol / stays armed for** (`scan_auto_*`): the scanner places no Auto PAPER
   entry (a proposal instead, "Needs your setting: ..."), and arming asks for them.
 
@@ -67,7 +67,7 @@ class Automation:
     scan_auto_cooldown_minutes: int | None = None
     scan_auto_arming_days: int | None = None
     plan_trigger_action: str | None = None          # M75 W-8 (M75Q-2): "When a plan triggers" - AUTO | APPROVAL, Not set = None
-    plan_broker_gtt: str | None = None              # M75 W-10 (M75Q-1): BROKER | ATP, Not set = None (ATP's engine)
+    plan_broker_gtt: str | None = None              # M75 W-10 (M75Q-1): BROKER | AiAlgoDesk, Not set = None (AiAlgoDesk's engine)
 
     def scan_missing(self) -> list[str]:
         """The scanner limits he has not set (field names), in the form's order."""

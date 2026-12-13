@@ -21,7 +21,7 @@ from app.study import snapshot as S
 from tests.test_m77_sx2_studies import BODY, _flags, _inputs, _member, client, served  # noqa: F401 - the app client and the served fixture
 
 ADVICE = re.compile(r"\b(buy|sell|target|stop[- ]loss|entry|recommend\w*|profit)\b", re.I)
-ANSWER = {"status": "ready", "message": None, "as_of": "2026-03-24T04:00:00+00:00", "notes": ["Read from ATP's stored candles."],
+ANSWER = {"status": "ready", "message": None, "as_of": "2026-03-24T04:00:00+00:00", "notes": ["Read from AiAlgoDesk's stored candles."],
           "disclaimer": "Educational only.", "card": {
               "story": "Price is in a range under the seller area.", "trend": {"text": "Down on the 15-minute chart."},
               "current_state": "Testing the area.", "rsi": "No divergence.",

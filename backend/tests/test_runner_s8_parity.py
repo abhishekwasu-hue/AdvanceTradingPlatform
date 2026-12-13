@@ -1,4 +1,4 @@
-"""Runner S8 (docs/design/RUNNER_PARITY.md): PAPER parity - the same recorded bar series through ATP's own PAPER worker path
+"""Runner S8 (docs/design/RUNNER_PARITY.md): PAPER parity - the same recorded bar series through AiAlgoDesk's own PAPER worker path
 and through the runner loop gives the same trades. Fails on any mismatch.
 
 Server half (this process): the trading worker's own cycle (`TradingWorker.run_cycle`) for one organisation per case, its
@@ -94,7 +94,7 @@ KEYS = {row["instrument_key"]: row["tradingsymbol"] for row in P.contracts()}
 
 @pytest.fixture(scope="module")
 def market_store():
-    """The synthetic contracts in ATP's instrument master and the index's licensed Daily bars (expiry-day close)."""
+    """The synthetic contracts in AiAlgoDesk's instrument master and the index's licensed Daily bars (expiry-day close)."""
     from app.market_lake import ingest
     from app.market_lake.bhavcopy_backfill import bar_end
 

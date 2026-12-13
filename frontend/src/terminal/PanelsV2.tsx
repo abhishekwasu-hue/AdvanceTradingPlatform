@@ -58,7 +58,7 @@ import { Details } from "../ui/numbersFirst";
 const ChartsPageV2 = lazy(() => import("../chart/ChartsPageV2"));
 
 /**
- * Trading Terminal T1: the panels. Each one wraps an existing part of ATP - nothing is rewritten:
+ * Trading Terminal T1: the panels. Each one wraps an existing part of AiAlgoDesk - nothing is rewritten:
  * - Chart: the Charts page itself (src/chart/ChartsPageV2.tsx, embedded - owner 4 Dec: every Charts tab feature, as it is).
  * - Option chain: a compact ladder around the ATM (or his strikes) whose call / put cells open the existing action sheet
  *   of the chain's trading layer (src/fno/ChainTradingV2.tsx useChainTrading); his own strikes carry "P".

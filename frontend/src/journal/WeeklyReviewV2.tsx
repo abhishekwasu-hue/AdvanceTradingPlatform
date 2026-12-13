@@ -133,7 +133,7 @@ export function WeeklyReviewV2({ state, week, onWeek, onRetry, onOpen, acceptedO
                   <span className="w-24 shrink-0 whitespace-nowrap font-tabular text-t13 text-fg-muted">{e.at ? formatDateIST(e.at) : "–"}</span>
                   <span className="min-w-0 flex-1 truncate text-t14 font-semibold text-fg">{e.symbol}
                     <span className="ml-space-2 font-normal text-fg-muted">{e.setup ?? ""}</span>
-                    {e.outside && <span className={`${chipClass({ tone: "warn" })} ml-space-2`}>Outside ATP</span>}
+                    {e.outside && <span className={`${chipClass({ tone: "warn" })} ml-space-2`}>Outside AiAlgoDesk</span>}
                   </span>
                   <span className="shrink-0 text-right"><PnlV2 value={e.pnl} /></span>
                   <span className="hidden w-16 shrink-0 text-right sm:inline"><RV2 value={e.r} /></span>

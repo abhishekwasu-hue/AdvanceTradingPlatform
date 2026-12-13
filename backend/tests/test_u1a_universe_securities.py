@@ -160,5 +160,5 @@ def test_archive_source_is_polite_and_returns_bytes_with_checksum(monkeypatch):
     src = sources.NseArchiveSource({"equity_list": "https://example.invalid/EQUITY_L.csv"}, pause_seconds=0)
     got = _run(src.fetch("equity_list"))
     assert got.content.startswith(b"SYMBOL") and len(got.checksum) == 64 and got.source == "nse_archives"
-    assert seen and "ATP" in seen[0]
+    assert seen and "AiAlgoDesk" in seen[0]
     assert _run(src.fetch("not_configured")) is None

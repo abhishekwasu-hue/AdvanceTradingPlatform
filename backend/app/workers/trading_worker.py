@@ -101,7 +101,7 @@ WAITING_FOR_CONFIRMED_DATA = "Waiting for Upstox/Dhan data: no new entries; exit
 WORKER_NAME = "trading_worker"
 LOCK_KEY = "atp:trading_worker:lock"
 
-# M68 PR-3 (TS1-026, owner decision D1 on its provisional default M68Q-1): ATP adds no intraday cut-off and no
+# M68 PR-3 (TS1-026, owner decision D1 on its provisional default M68Q-1): AiAlgoDesk adds no intraday cut-off and no
 # square-off of its own. A position is squared off at its owner's own Settings > Trade settings > Exits > Square-off time,
 # a bot takes no new entry outside its creator's own Automation > New entries from / until
 # (app/execution/exit_settings.py); Not set = neither. The broker's own MIS square-off near the close is a broker fact.
@@ -199,7 +199,7 @@ class CycleReport:
     lake_bars: int = 0           # B2: 1-minute bars written to the lake this cycle
     feed_bars: int = 0           # M71 PL-1b: universe-feed bars written to the data owner's private store this cycle
     login_reminders: int = 0     # D5: pre-open daily-login reminders raised this cycle
-    auto_logins: int = 0         # BRK-1 B: TOTP connections ATP logged in by itself this cycle
+    auto_logins: int = 0         # BRK-1 B: TOTP connections AiAlgoDesk logged in by itself this cycle
     oi_snapshots: int = 0        # OI Banner O2: option-chain OI slots stored this cycle
     eod_summaries: int = 0       # Phase AX: end-of-day summary notifications raised this cycle
     news_items: int = 0          # Phase BB: new feed items stored this cycle
@@ -349,6 +349,7 @@ class TradingWorker:
         self._preopen_task: Optional[asyncio.Task[None]] = None
         # SRV2 (owner 18 Nov, flag srv2_bot, owner only): the owner's 15M SRv2 bot - its own loop (2 s steps), PAPER, own store.
         self._srv2_task: asyncio.Task[None] | None = None
+        self._amw_vision_task: asyncio.Task[None] | None = None
         # IST date of the last instrument-master sync (Phase F1): once a day, pre-market.
         self._last_master_sync_day = None
         self._last_universe_sync_day = None   # U1-a
@@ -459,6 +460,8 @@ class TradingWorker:
             self._srv2_task.cancel()                 # SRV2: the bot's own store keeps its state; the next worker carries on
             from app.srv2bot import job as srv2_job
             srv2_job.stop_services()                 # SRV2 P3: the Vision / Telegram threads stop with the worker
+        if self._amw_vision_task is not None and not self._amw_vision_task.done():
+            self._amw_vision_task.cancel()           # VISION LIVE: a read left running is marked interrupted by the next loop
         if self._breakout_fitness_task is not None and not self._breakout_fitness_task.done():
             self._breakout_fitness_task.cancel()     # U6 BK5: resumable - stored templates are skipped next time
         if self._journal_sync_task is not None and not self._journal_sync_task.done():
@@ -717,6 +720,8 @@ class TradingWorker:
                 self._spawn_preopen_charts(now)
                 # SRV2 (owner 18 Nov, flag srv2_bot, owner only): the owner's 15M SRv2 bot runs in its own loop task.
                 self._spawn_srv2_bot()
+                # VISION LIVE (owner order, flag amw_vision, owner only): watcher + queued vision reads in their own loop task.
+                self._spawn_amw_vision()
                 # PW5: snoozed proposals whose time is up are announced once more (in-app, push, Telegram) before the
                 # outbox drain, market open or not - a snooze "until 09:00" must ring at 09:00.
                 try:
@@ -1139,7 +1144,8 @@ class TradingWorker:
                 # blocked; LIVE rows are never read here (the broker settles them). Every few minutes, cheap when none.
                 if self._last_expiry_sweep is None or (now - self._last_expiry_sweep).total_seconds() >= expiry_settlement.SWEEP_SECONDS:
                     try:
-                        settled = await expiry_settlement.settle_expired(session, now)
+                        from app.paper.own_expiry_close import own_expiry_close
+                        settled = await expiry_settlement.settle_expired(session, now, own_close_of=own_expiry_close)
                         report.positions_closed += len(settled.settled)
                         self._last_expiry_sweep = now
                     except Exception as exc:  # noqa: BLE001 - tried again next pass; never stops trading
@@ -1575,7 +1581,7 @@ class TradingWorker:
             if adapter is not None:
                 adapters[_adapter_key(account.broker_name, account.account_label)] = adapter
 
-        # BT1b (flag byob_data_tier): prefer a broker whose data terms allow display in ATP (Upstox, Dhan) as the
+        # BT1b (flag byob_data_tier): prefer a broker whose data terms allow display in AiAlgoDesk (Upstox, Dhan) as the
         # organisation's data source; its cache is kept to this organisation (below) and it is never streamed into the
         # platform-wide tick keys or the lake (each user's own session streams through the fan-in instead).
         byob = await self._byob_on(session, tenant_id)
@@ -1616,7 +1622,7 @@ class TradingWorker:
                     dep.last_error = message
                     _waiting(dep, now, WAIT_BROKER_LOGIN)
                 await session.commit()
-            # M55 S2 (A3, ADR-0004): the exits still run - a PAPER exit needs only a price, here the newest one ATP already
+            # M55 S2 (A3, ADR-0004): the exits still run - a PAPER exit needs only a price, here the newest one AiAlgoDesk already
             # holds without a broker call (its own hub, else the shared stream keys - never another organisation's own
             # data with byob on; app/market_data/exit_prices.py). A LIVE exit is still attempted through whatever session
             # its trade resolves; when none can send it, the CRITICAL notification below says so. No entry is evaluated.
@@ -1712,7 +1718,7 @@ class TradingWorker:
         with exit_reads():
             open_families = getattr(self, "_open_families", None) or {"NSE"}
             # M68 PR-3 (D1): each INTRADAY position is squared off at its owner's own Square-off time (Not set: never by
-            # ATP); a held spread settles on its expiry day at its venue's settlement time (M55 T1). Every open venue's
+            # AiAlgoDesk); a held spread settles on its expiry day at its venue's settlement time (M55 T1). Every open venue's
             # positions are monitored too (a position whose square-off could not close stays watched - ADR-0004).
             settling = {f for f in open_families if (cut := intraday_cutoffs(f)[1]) is not None and now_ist.time() >= cut}
             report.positions_closed += await self._square_off_all(session, tenant_id, market_data, exit_broker, user_id, families=open_families,
@@ -1775,7 +1781,7 @@ class TradingWorker:
         data_key = next((k for k, a in adapters.items() if a is data_broker), getattr(data_broker, "name", ""))
         if byob and data_key.split("@")[0] not in confirmed:
             # BT1b / BT1-4: with the bring-your-own-broker data tier on, no new evaluation on a broker whose terms do not
-            # allow its data in ATP (execution-only / pending). Exits, square-off and the stop guard above still ran.
+            # allow its data in AiAlgoDesk (execution-only / pending). Exits, square-off and the stop guard above still ran.
             for dep in deployments:
                 dep.last_error = WAITING_FOR_CONFIRMED_DATA
                 _waiting(dep, now, WAIT_DATA_BROKER)
@@ -1873,7 +1879,7 @@ class TradingWorker:
                         await session.commit()
                         continue
                     dep_user = resolved
-                    # M68 PR-3 (TS1-026, D1): the creator's own entry window (Not set: no ATP cut-off; exits ran above).
+                    # M68 PR-3 (TS1-026, D1): the creator's own entry window (Not set: no AiAlgoDesk cut-off; exits ran above).
                     window_why = (await exit_settings.load(session, dep_user)).entry_window_reason(family, now_ist.time())
                     self._window_why[dep.id] = window_why
                     entries_allowed = window_why is None
@@ -2291,7 +2297,7 @@ class TradingWorker:
 
     def _spawn_srv2_bot(self) -> None:
         """SRV2: start the 15M SRv2 bot's loop task once (app/srv2bot/job.py); it checks the flag and the owner itself on every
-        step, so OFF means each step returns at once. PAPER, its own store: no ATP order, position or exit."""
+        step, so OFF means each step returns at once. PAPER, its own store: no AiAlgoDesk order, position or exit."""
         if self._srv2_task is not None and not self._srv2_task.done():
             return
         from app.srv2bot import job as srv2_job
@@ -2303,6 +2309,17 @@ class TradingWorker:
             self._srv2_task = asyncio.get_running_loop().create_task(srv2_job.loop_forever(self.session_factory, usable))
         except RuntimeError:
             self._srv2_task = None
+
+    def _spawn_amw_vision(self) -> None:
+        """VISION LIVE: start the vision analyst's loop task once (app/amw_vision/live.py); it checks the flag and the owner
+        itself on every step, so OFF means each step returns at once. Information only: no order, position or exit."""
+        if self._amw_vision_task is not None and not self._amw_vision_task.done():
+            return
+        from app.amw_vision import live as vision_live
+        try:
+            self._amw_vision_task = asyncio.get_running_loop().create_task(vision_live.loop_forever(self.session_factory))
+        except RuntimeError:
+            self._amw_vision_task = None
 
     def _spawn_vision_drain(self) -> None:
         """BYOK-V2: audits queued Vision reports (the users' own keys, comment only) in a background task with its own
@@ -2435,7 +2452,7 @@ class TradingWorker:
                 return False
         holding, holding_problem = await self._bot_holding(session, dep, user)
         if holding is None:
-            # M68 PR-1 (TS1-008): ATP does not choose a holding; nothing is placed and the bot card says which setting.
+            # M68 PR-1 (TS1-008): AiAlgoDesk does not choose a holding; nothing is placed and the bot card says which setting.
             dep.last_signal_at = signal_ts
             dep.last_error = f"Signal at {signal_ts.isoformat()} skipped. {holding_problem}"[:500]
             self._why(dep, "needs_setting", closed_bar, holding_problem)
@@ -2491,7 +2508,7 @@ class TradingWorker:
             self._why(dep, "proposed" if waiting else held_back(dep.last_error), closed_bar, None if waiting else dep.last_error)
             return proposed
         if await automation.entry_mode(session, dep, user.id) is None:
-            # M68 PR-6: ATP does not choose between placing by itself and asking first; nothing is placed, the card says which.
+            # M68 PR-6: AiAlgoDesk does not choose between placing by itself and asking first; nothing is placed, the card says which.
             mode_problem = automation.needs_setting("approval_mode")
             dep.last_signal_at = signal_ts
             dep.last_error = f"Signal at {signal_ts.isoformat()} skipped. {mode_problem}"[:500]
@@ -2587,14 +2604,14 @@ class TradingWorker:
     async def _propose_entry(self, session: AsyncSession, dep: StrategyDeploymentRecord, signal, signal_ts: datetime, now: datetime,
                              user_id: int, *, market_data: MarketDataService | None = None, frames=None) -> bool:
         """Z3 / BT2: an approval-only deployment's signal -> one ENTRY proposal (PAPER). Returns False: nothing executed.
-        A LIVE deployment places nothing through ATP in Phase 0 (it says so on the deployment instead).
+        A LIVE deployment places nothing through AiAlgoDesk in Phase 0 (it says so on the deployment instead).
         M55 T2: an option / future / structure deployment is proposed with its legs resolved here by the same resolver
         and the same inputs as the automatic entry (`resolve_structure` / `resolve_contract`); Approve places exactly
         those legs through the automatic entry's own order path (app/execution/approval.py::execute_entry)."""
         skip = None
         structure = None
         if dep.mode == ExecutionMode.LIVE.value:
-            skip = "Approval-only (Phase 0): ATP places no LIVE entry - deploy in PAPER to get entry proposals"
+            skip = "Approval-only (Phase 0): AiAlgoDesk places no LIVE entry - deploy in PAPER to get entry proposals"
         else:
             rules = ContractRules.from_deployment(dep)
             if rules.derived:

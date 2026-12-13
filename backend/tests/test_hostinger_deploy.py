@@ -238,7 +238,7 @@ def test_forwarded_headers_are_trusted_from_the_caddy_network_only():
 
 
 def test_other_projects_sites_are_imported_from_the_host_only():
-    """OPS-SHARE (owner 5 Nov): another project on this host (BagMitra) is served by ATP's Caddy through one site file
+    """OPS-SHARE (owner 5 Nov): another project on this host (BagMitra) is served by AiAlgoDesk's Caddy through one site file
     per project on the host, never through a change to the tracked Caddyfile (check_repo refuses a dirty checkout)."""
     domain = (ROOT / "deploy/Caddyfile").read_text()
     assert domain.rstrip().endswith("import /etc/caddy/sites/*.caddy")   # a glob: no file on the host = only a warning

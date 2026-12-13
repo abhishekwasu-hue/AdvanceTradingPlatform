@@ -32,7 +32,7 @@ const STATUS = {
   today: { mtm: 2650, booked: 1900, note: "Booked today plus your open positions' profit or loss since entry, at their last price." },
   open: { count: 2, priced: 2, mtm: 750, as_of: "2026-10-27T05:00:00Z" },
   funds: { balance: 1_001_900, available: 993_300, source: "practice", note: "Your practice balance minus the margin estimate." },
-  margin: { used: 8600, estimated: true, not_estimated: 0, note: "ATP's estimate, not your broker's number." },
+  margin: { used: 8600, estimated: true, not_estimated: 0, note: "AiAlgoDesk's estimate, not your broker's number." },
   mode: { mode: "PAPER", live_allowed: false, message: "Practice mode: no real order is sent and no money moves." },
   feed: { state: "live", message: "Live prices from Upstox.", broker_name: "Upstox" },
   kill_switch: { engaged: false, scope: null, message: "New orders are allowed." },
@@ -692,7 +692,7 @@ function termRoutes(seen: RSeen) {
       if (body.margin_pair) {
         const lots = body.legs.reduce((a, l) => a + l.lots, 0);
         const required = 16_000 * lots;
-        out.margin_pair = { source: "estimate", estimate: true, label: "ATP's estimate, not your broker's number", required, without_hedge: null, benefit: null,
+        out.margin_pair = { source: "estimate", estimate: true, label: "AiAlgoDesk's estimate, not your broker's number", required, without_hedge: null, benefit: null,
           available: STATUS.funds.available, available_note: STATUS.funds.note, free_after: STATUS.funds.available - required, free_before: STATUS.funds.available,
           free_source: "practice", notes: [] };
       }
@@ -1918,7 +1918,7 @@ test.describe("v2 terminal 1920: free edges and swapping panels (owner 19 Nov)",
 // Made-up readings only. CONCLUSION_SHOTS=<dir> writes the before / after screenshots for the owner's comparison page.
 const CONCLUSION = {
   symbol: "NIFTY", expiry: "2026-11-03", tf: "15m", as_of: "2026-10-27T05:00:00Z", fingerprint: "e2e1",
-  note: "Information only: what ATP's readings show, never a recommendation. The decision is yours.",
+  note: "Information only: what AiAlgoDesk's readings show, never a recommendation. The decision is yours.",
   readings: [
     { source: "chart", label: "15-minute structure", tf: "15m", direction: "up", as_of: "2026-10-27T04:45:00Z" },
     { source: "oi", label: "OI", tf: null, direction: "up", as_of: "2026-10-27T04:55:00Z", stale: false },

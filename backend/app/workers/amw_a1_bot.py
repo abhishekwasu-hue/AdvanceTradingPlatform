@@ -3,7 +3,7 @@ the AMW A1 engine as a bot.
 
 B2a - signals. The engine of the private package (app/amw_a1/loader.py) is a second engine on the closed-bar runner
 (app/workers/engine_runner.py, spec `ENGINE`): the same scheduling, due bar, per-symbol lock, data gaps, holiday calendar
-and ATP's own data path, with its own settings row, run-state / dedupe / day-log names, lock prefix and dedupe model id.
+and AiAlgoDesk's own data path, with its own settings row, run-state / dedupe / day-log names, lock prefix and dedupe model id.
 Its signals go into the existing signals table through `persist_signal_history` (the Signals inbox shows them as
 "AMW A1 bot"), with the runner's own structure-word card text (`language.check`).
 
@@ -201,7 +201,7 @@ def _outcome(status: str, reason: str | None, now: datetime, **extra: Any) -> di
 
 async def contract_rules(session: Any, user: Any, bot: Mapping[str, Any]) -> tuple[Any | None, str | None]:
     """(ContractRules, None) from the bot's own values, else his Trade settings > Options; (None, the plain reason) when a
-    needed one says nothing. Nothing here is chosen by ATP."""
+    needed one says nothing. Nothing here is chosen by AiAlgoDesk."""
     from app.core.enums import ExpiryRule, InstrumentKind, OptionPosition, StrikeRule
     from app.instruments import option_defaults
     from app.instruments.contracts import ContractRules
@@ -276,7 +276,7 @@ async def decide(session: Any, key: str, internal: Mapping[str, Any], raw: Any, 
     if internal.get("bar_close") is None:
         return _outcome(NO_ENTRY, "The read bar's price is not known; no entry", now)
     if internal.get("invalidation") is None:
-        # Every order in ATP carries its strategy's stop level (the risk check and the contract plan refuse one without).
+        # Every order in AiAlgoDesk carries its strategy's stop level (the risk check and the contract plan refuse one without).
         return _outcome(NO_ENTRY, "The signal has no invalidation level; no entry", now)
     history = await session.get(SignalHistoryRecord, internal.get("history_id")) if internal.get("history_id") else None
     text = (json.loads(history.reasons_json or "[]") or [None])[0] if history is not None else None

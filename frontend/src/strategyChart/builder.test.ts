@@ -62,7 +62,7 @@ describe("SFC P5: the builder model", () => {
     const back = parseImport(file.text);
     expect("draft" in back && serialize(back.draft)).toEqual(out);
     expect(parseImport("not json")).toEqual({ error: "This is not a strategy file (it is not JSON)." });
-    expect(parseImport('{"name": "x"}')).toEqual({ error: "This is not an ATP strategy file (atp.strategy/2)." });
+    expect(parseImport('{"name": "x"}')).toEqual({ error: "This is not an AiAlgoDesk strategy file (atp.strategy/2)." });
     expect(toDraft({ schema: "atp.strategy/2", name: "x" }).exit.stop).toBeNull();
   });
 

@@ -90,5 +90,5 @@ async def terminal_conclusion_summary(body: SummaryBody, user: User = Depends(re
         if not read.get("retry_after"):
             gather.remember(key, read, now)
     text, why = await summary.summarize(provider, read)
-    return {"ready": True, "text": text, "reason": None if text else "The summary was withheld: it did not pass ATP's checks. The readings above are unchanged.",
+    return {"ready": True, "text": text, "reason": None if text else "The summary was withheld: it did not pass AiAlgoDesk's checks. The readings above are unchanged.",
             "usage": metering.spent_by(provider), "fingerprint": read.get("fingerprint")}

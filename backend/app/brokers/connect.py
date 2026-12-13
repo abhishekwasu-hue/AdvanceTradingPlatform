@@ -120,7 +120,7 @@ class CatalogEntry(BaseModel):
     guide: CatalogGuide
     # BRK-1 B: the hidden fallback way - {"label", "fields", "renew_fields"} - or None (catalog.py).
     fallback: dict[str, Any] | None = None
-    # BRK-1 B: the address of ATP's own callback, to copy into the broker app's Redirect URL (Zerodha, Fyers); else None.
+    # BRK-1 B: the address of AiAlgoDesk's own callback, to copy into the broker app's Redirect URL (Zerodha, Fyers); else None.
     redirect_url: str | None = None
 
 
@@ -280,9 +280,9 @@ def _session_message(entry: cat.BrokerEntry, started: bool, *, auto: bool = True
     if entry.method == cat.LOGIN_CODE:
         return f"{opening}; press Log in, sign in and paste the address you land on."
     if entry.method == cat.OAUTH_REDIRECT:
-        return f"{opening}; press Log in and sign in on {entry.name} - ATP finishes the login by itself."
+        return f"{opening}; press Log in and sign in on {entry.name} - AiAlgoDesk finishes the login by itself."
     if entry.method == cat.TOTP_AUTO:
-        return f"{opening}; ATP logs in for you before the market opens, or press Renew to log in now."
+        return f"{opening}; AiAlgoDesk logs in for you before the market opens, or press Renew to log in now."
     return f"{opening}; press Log in to start today's session."
 
 
@@ -313,7 +313,7 @@ def connection_view(record: BrokerCredentialRecord, now: datetime | None = None)
         if state == "refused":
             return view(NOT_WORKING, "Upstox no longer accepts this Analytics Token; generate a new one in Upstox Developer Apps and paste it here.")
         if state == "unverified":
-            return view(NOT_WORKING, "Upstox has not confirmed the Analytics Token yet; ATP checks it again by itself - nothing to paste.")
+            return view(NOT_WORKING, "Upstox has not confirmed the Analytics Token yet; AiAlgoDesk checks it again by itself - nothing to paste.")
         return view(NEEDS_LOGIN, "Today's Upstox token has ended; paste your Analytics Token to stay connected for a year.", renew=True)
 
     if session_ok:
@@ -345,7 +345,7 @@ def connection_view(record: BrokerCredentialRecord, now: datetime | None = None)
 async def broker_catalog(request: Request, user: User = Depends(get_current_user),
                          session: AsyncSession = Depends(get_session)) -> list[dict[str, Any]]:
     """The easiest official way to connect each broker and only the fields it needs (static; see catalog.py). Every broker
-    is listed for every organisation (BRK-1: no ui_v2-only tile). BRK-1 B: a broker whose login returns to ATP's callback
+    is listed for every organisation (BRK-1: no ui_v2-only tile). BRK-1 B: a broker whose login returns to AiAlgoDesk's callback
     carries that callback's address (`redirect_url`), the one value the user copies into the broker's app."""
     rows = cat.catalog()
     for row in rows:
@@ -472,8 +472,8 @@ async def _connect_other(entry: cat.BrokerEntry, body: ConnectBody, user: User, 
         record, _ = await save_credentials(session, user, entry.broker, label, BrokerCredentials.model_validate(values), drop=drop)
         if entry.method == cat.OAUTH_REDIRECT and not by_fallback:
             # The key and secret cannot be proven without a login; the next step is the broker's own login page, which
-            # returns to ATP's callback by itself.
-            return NEEDS_LOGIN, f"Saved; now press Log in and sign in to {entry.name} - ATP finishes the login by itself."
+            # returns to AiAlgoDesk's callback by itself.
+            return NEEDS_LOGIN, f"Saved; now press Log in and sign in to {entry.name} - AiAlgoDesk finishes the login by itself."
         if entry.method in (cat.LOGIN_CODE, cat.OAUTH_REDIRECT):
             return NEEDS_LOGIN, f"Saved; now press Log in, sign in to {entry.name} and paste the address you land on."
         return await _verify(entry, session, user, record, label, renewing=False, method=method)
@@ -482,7 +482,7 @@ async def _connect_other(entry: cat.BrokerEntry, body: ConnectBody, user: User, 
     if existing is None:
         raise _Refusal(f"Connect {entry.name} first, then log in.")
     if entry.method == cat.OAUTH_REDIRECT and "request_token" not in values:
-        raise _Refusal(f"Press Log in and sign in to {entry.name}; ATP finishes the login by itself.", status=NEEDS_LOGIN)
+        raise _Refusal(f"Press Log in and sign in to {entry.name}; AiAlgoDesk finishes the login by itself.", status=NEEDS_LOGIN)
     if entry.method == cat.TOTP_AUTO and entry.fallback_renew_fields and not values:
         stored = _reload_credentials(existing)
         if stored is not None and not stored.totp_secret:

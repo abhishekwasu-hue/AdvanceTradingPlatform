@@ -10,7 +10,7 @@ import { parseRupees, platformAiApi, usedPct, type PlatformUsage } from "./platf
 /**
  * M72 PR-1b (M72Q-1): Settings › AI, while `ai_platform_key` is on and the platform key is what answers this user (no key
  * of his own or of his organisation). Numbers first: today's use against the limit that applies, and his own lower daily
- * limit (Not set by default; it can only lower the platform's). At the limit the AI stops and ATP's rules answer.
+ * limit (Not set by default; it can only lower the platform's). At the limit the AI stops and AiAlgoDesk's rules answer.
  * Places nothing; no navigation (M75): everything happens in this card.
  */
 export function PlatformAiUsageView({ usage, onSave, busy, notice }: {

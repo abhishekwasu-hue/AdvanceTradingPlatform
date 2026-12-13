@@ -14,7 +14,7 @@ Pine pivots as dynamic S/R); every knob is in ZoneSettings.sr_v3 with Trade's SR
   G. One 0-100 score + grade A / B / C - a ranking, not a probability.
 Role is by price: RESISTANCE above, SUPPORT below, ZONE when the price is inside (within a few points of) the zone.
 
-Differences from Trade (presentation only): timeframe keys are ATP's ("5m", "15m", "30m", "1h", "4h", "1d", "1w"); tags
+Differences from Trade (presentation only): timeframe keys are AiAlgoDesk's ("5m", "15m", "30m", "1h", "4h", "1d", "1w"); tags
 are ASCII (GAP_UP / GAP_DOWN / FLIP_RETESTED / REJxN / BOTH_SIDES / CHOPxN for Trade's arrows, ticks, x signs and the
 Marathi both-sides tag); tz-aware stamps are read in settings.session_timezone. Inputs are never mutated; too little
 data -> an empty list, never an exception.

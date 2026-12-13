@@ -38,7 +38,7 @@ export function DraftExplanation({ text }: { text: string }) {
 
 export default function DraftsPanel({ source, symbol }: { source: CandleSourceState; symbol: string }) {
   const t = useCopilotT();
-  // Owner order 23 Oct: no usable broker - the server tests the draft on ATP's stored Daily history (intraday: a plain refusal).
+  // Owner order 23 Oct: no usable broker - the server tests the draft on AiAlgoDesk's stored Daily history (intraday: a plain refusal).
   const stored = useFeatures().on("backtest_stored_history") && !!source.sampleHidden && !source.usable;
   const navigate = useNavigate();
   const inPlace = useInPlace();

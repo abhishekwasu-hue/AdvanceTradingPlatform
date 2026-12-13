@@ -76,7 +76,7 @@ describe("a seller pack on an index: nothing pre-chosen", () => {
     expect(withConstruction(bought, "WRITE", null)).toBe(bought);
   });
 
-  it("the width is whole strike steps, 1 or more (M68 PR-4: no ATP ceiling), else not chosen", () => {
+  it("the width is whole strike steps, 1 or more (M68 PR-4: no AiAlgoDesk ceiling), else not chosen", () => {
     expect(widthOf("3")).toBe(3);
     expect(widthOf(" 20 ")).toBe(20);
     expect(widthOf("21")).toBe(21);

@@ -1,4 +1,4 @@
-"""The owner's ruling (Oct 2026): ATP is English only, except the Copilot strategy interview. `scripts/check_english_only.py`
+"""The owner's ruling (Oct 2026): AiAlgoDesk is English only, except the Copilot strategy interview. `scripts/check_english_only.py`
 (CI, lint job) fails on Devanagari anywhere in the repository outside its explicit allow-list. These tests run it on the
 real repository (clean) and on small trees: a new Devanagari string outside the allow-list fails, the allow-listed
 interview files pass. Devanagari is written here with \\u escapes (which the check does not flag)."""

@@ -378,7 +378,7 @@ async def send_webhook(config: WebhookConfig, notification: NotificationRecord, 
     timestamp = str(int(_utcnow().timestamp()))
     headers = {"Content-Type": "application/json", "X-ATP-Timestamp": timestamp, "X-ATP-Signature": sign_webhook(config.secret, body, timestamp),
                "X-ATP-Event": notification.event_type, "X-ATP-Schema": "chartink/1" if chartink else WEBHOOK_SCHEMA,
-               "User-Agent": "ATP-Webhooks/1.0"}
+               "User-Agent": "AiAlgoDesk-Webhooks/1.0"}
     if idempotency_key:
         headers["Idempotency-Key"] = idempotency_key                # Z10-b: the same on every retry of this delivery
     await check_url_resolved(str(config.url))                       # P0.2 / S5: resolved right before the request
@@ -437,7 +437,7 @@ async def send_sms(config: Union[SmsConfig, WhatsAppConfig], notification: Notif
     try:
         for number in config.to_numbers:
             body, _ = render_sms(config, notification, number)
-            headers = {"Content-Type": config.content_type, "User-Agent": "ATP-Alerts/1.0", **config.headers}
+            headers = {"Content-Type": config.content_type, "User-Agent": "AiAlgoDesk-Alerts/1.0", **config.headers}
             if idempotency_key:
                 headers["Idempotency-Key"] = hashlib.sha256(f"{idempotency_key}|{number}".encode()).hexdigest()  # one per recipient
             try:
@@ -459,7 +459,7 @@ async def send_sms(config: Union[SmsConfig, WhatsAppConfig], notification: Notif
 
 
 async def broker_app_wanted(session: AsyncSession | None, notification: NotificationRecord) -> bool:
-    """Route 3 (BIZ-1 B5): an entry signal's alert adds one line pointing to "Trade in your broker app" in ATP, only
+    """Route 3 (BIZ-1 B5): an entry signal's alert adds one line pointing to "Trade in your broker app" in AiAlgoDesk, only
     with the `broker_app_links` flag on for the organisation. Every other alert is unchanged."""
     if session is None or notification.event_type != NotificationType.AI_PROPOSAL.value or not notification.ai_action_id:
         return False

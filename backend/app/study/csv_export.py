@@ -1,7 +1,8 @@
 """M77 SX-5: the study's tables as CSV (PD-1 "CSV (tables)"), rebuilt from the stored snapshot - same study = same bytes.
 
 Tables (each only when the study holds it): `structure`, `areas`, `option_context` (the summary and the OI walls),
-`ai_card`, SX-6 `trade_plan` (legs, numbers, exits), `scenarios`, `pre_trade_check`, `similar_setups`, `checklist`, and
+`ai_card`, SX-6 `trade_plan` (legs, numbers, exits), `scenarios`, `pre_trade_check`, `similar_setups`, INV-A `results` and
+`news`, `checklist`, and
 `bars-<tf>` per chart (the closed bars the chart drew). Plain numbers: no grouping, a dot
 for decimals, a missing value is an empty cell with its row's `note` column saying "not available" where it matters;
 times in IST ISO form. One table -> one CSV; all of them -> one ZIP (fixed file times, so the bytes repeat).
@@ -148,6 +149,17 @@ def tables(snap: Mapping[str, Any]) -> dict[str, bytes]:
             rows += [[g.get("holding"), "match", _time(m.get("entered_at")), _time(m.get("closed_at")), "", m.get("r"), m.get("outcome")]
                      for m in g.get("matches") or []]
         out["similar_setups"] = _csv(["holding", "row", "entered_at", "closed_at", "count", "r", "words"], rows)
+    res = data.get("results")
+    if res:                                                                              # INV-A item 5
+        keys = [str(f.get("key")) for f in res.get("figures") or []]
+        out["results"] = _csv(["period_type", "period", "period_end", "restated", *keys, "known_from"],
+                              [[kind, r.get("period"), r.get("period_end"), bool(r.get("restated")), *[r.get(k) for k in keys], _time(r.get("known_from"))]
+                               for kind, part in (("quarter", "quarters"), ("year", "years")) for r in res.get(part) or []])
+    news = data.get("news")
+    if news:
+        out["news"] = _csv(["time_ist", "headline", "category", "source", "unverified"],
+                           [[_time(i.get("at")), i.get("headline"), i.get("category"), i.get("source"), bool(i.get("unverified"))]
+                            for i in news.get("items") or []])
     notes = data.get("notes") or {}
     if notes.get("checklist"):
         out["checklist"] = _csv(["rule", "answer"], [[c.get("rule"), c.get("answer")] for c in notes["checklist"]])

@@ -1,13 +1,13 @@
 """M72 PR-5 (CP-4, finding F9, M72Q-3 default): the signal engine's reading for the Copilot's planner - public words only.
 
 `get_engine_read` is offered only while the organisation's `trade_engine` flag is ON and the private engine is installed
-(`engine_provider.loader.available()`); everyone else's chart questions use ATP's own zone layer (`get_chart_structure`
+(`engine_provider.loader.available()`); everyone else's chart questions use AiAlgoDesk's own zone layer (`get_chart_structure`
 + `get_market_zones`). It reads ONE symbol of the user's own engine runner settings, as of the last closed bar of his
 signal timeframe, exactly as his signals are read (the same request builder, his own stored rows / own session - M71Q-2,
 F15; nothing after that bar - no look-ahead). Only the runner's own user reads it (his deployment, his settings).
 
 What reaches the model (and the answer) is a fixed set of generic, public words (`public_reading`, pure):
-* each area as a PRICE RANGE with its side ("buyer" / "seller"), its state only when ATP has a public word for it
+* each area as a PRICE RANGE with its side ("buyer" / "seller"), its state only when AiAlgoDesk has a public word for it
   (`chart_analyze.contract.AREA_STATES`; any other package token is dropped), its timeframe and where it sits against the
   last close (above / below / inside, the distance in points to its near edge);
 * the structure: the higher timeframe's side (up / down / sideways / unclear) and the latest swing labels (HH / HL / LH /

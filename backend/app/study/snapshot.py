@@ -14,7 +14,7 @@ Two parts:
   drawings on the symbol and his own checklist rules). Only the caller's own rows, inside his organisation.
 
 What is read is the code the Charts page already reads (app/charts/read_chart.py, price_action_layer, zones_layer),
-unchanged; nothing here is new chart-reading logic. Reading source: "ATP structure readers" (the method engine's reading
+unchanged; nothing here is new chart-reading logic. Reading source: "AiAlgoDesk structure readers" (the method engine's reading
 arrives with M75 W-3; its name, version and settings are never written here - M77Q-2). SX-5 adds the AI card and the
 option context, read when the study is saved (app/study/sections.py); SX-6 adds his trade plan, the pre-trade check
 card, scenarios and similar past setups (app/study/plan_sections.py). A section without its source is stored as "not
@@ -45,16 +45,17 @@ from app.study import plan_sections as PS
 SCHEMA = "study/1"
 INFO_LINE = "Information and education only, not advice. Every trading decision is yours."
 READING_SOURCE = "atp"
-READING_SOURCE_WORDS = {"atp": "ATP structure readers", "engine": "method engine"}
+READING_SOURCE_WORDS = {"atp": "AiAlgoDesk structure readers", "engine": "method engine"}
 TIMEFRAMES: tuple[str, ...] = R.TIMEFRAMES               # 1m 3m 5m 15m 30m 1h 1d, smallest first
 MAX_TIMEFRAMES = 4
 
 # The sections a member may tick (PD-1: all on by default). The footer is on every page and is not a choice (PD-2.12).
 SECTIONS: tuple[str, ...] = ("cover", "charts", "structure", "areas", "ai_card", "option_context", "trade_plan",
-                             "pre_trade_check", "scenarios", "similar_setups", "notes")
+                             "pre_trade_check", "scenarios", "similar_setups", "results", "news", "notes")
 SECTION_TITLES = {"cover": "Study", "charts": "Charts", "structure": "Structure", "areas": "Areas", "ai_card": "AI explanation",
                   "option_context": "Option context", "trade_plan": "Trade plan", "pre_trade_check": "Pre-trade check",
-                  "scenarios": "Scenarios", "similar_setups": "Similar past setups", "notes": "Notes and checklist"}
+                  "scenarios": "Scenarios", "similar_setups": "Similar past setups", "results": "Results", "news": "News",
+                  "notes": "Notes and checklist"}
 # Sections read when the study is saved: the plain reason the study prints ("Not available: ...") when no read was given.
 NOT_BUILT = {
     "ai_card": "the AI explanation card is not saved with a study yet",
@@ -63,6 +64,8 @@ NOT_BUILT = {
     "pre_trade_check": PS.NO_CARD,
     "scenarios": PS.NO_SCENARIO_PLAN,
     "similar_setups": PS.NO_SETUP_PLAN,
+    "results": "the company's results are not saved with a study yet",       # INV-A item 5
+    "news": "the news is not saved with a study yet",
 }
 KIND_WORDS = {"EQ": "Equity", "INDEX": "Index", "FUT": "Future", "CE": "Option", "PE": "Option"}
 SOURCE_WORDS = {"lake": "market data store", "own": "your own price history", "shared": "your organisation's index history"}
@@ -110,6 +113,8 @@ class StudyInputs:
     what_if: list[dict[str, Any]] = field(default_factory=list)   # SX-6: his saved what-if scenarios (Settings what_if)
     pre_trade_check: Mapping[str, Any] | None = None     # SX-6: plan_sections.check_card_read
     similar_setups: Mapping[str, Any] | None = None      # SX-6: plan_sections.similar_read
+    results: Mapping[str, Any] | None = None             # INV-A item 5: research_sections.results_read
+    news: Mapping[str, Any] | None = None                # INV-A item 5: research_sections.news_read
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -305,6 +310,12 @@ def assemble(inputs: StudyInputs) -> dict[str, Any]:
     sources.append({"name": "Daily trend", "words": "the Daily trend fold" if pull["available"] else "not available", "as_of": pull["as_of"]})
     sources.append({"name": "Live price", "words": "your broker session" if live is not None else NO_QUOTE,
                     "as_of": quote.get("as_of") if live is not None else None})
+    if "results" in ticked:                                                                 # INV-A item 5
+        sources.append({"name": "Results", "words": "the stored company results" if inputs.results and not inputs.results.get("reason")
+                        else "not available", "as_of": _iso(when)})
+    if "news" in ticked:
+        sources.append({"name": "News", "words": "the stored news (feeds and cited entries)" if inputs.news and not inputs.news.get("reason")
+                        else "not available", "as_of": _iso(when)})
     data: dict[str, Any] = {}
     if "cover" in ticked:
         data["cover"] = {"live_price": {"value": live, "as_of": quote.get("as_of") if live is not None else None,
@@ -329,7 +340,8 @@ def assemble(inputs: StudyInputs) -> dict[str, Any]:
     not_available = {s: NOT_BUILT[s] for s in ticked if s in NOT_BUILT}
     parts: list[tuple[str, Mapping[str, Any] | None]] = [("ai_card", inputs.ai_card), ("option_context", inputs.option_context),
                                                          ("pre_trade_check", inputs.pre_trade_check),
-                                                         ("similar_setups", inputs.similar_setups)]
+                                                         ("similar_setups", inputs.similar_setups),
+                                                         ("results", inputs.results), ("news", inputs.news)]
     if inputs.trade_plan is not None and {"trade_plan", "scenarios"} & set(ticked):     # SX-6: numbers at the study's price
         plan, scen = PS.plan_parts(inputs.trade_plan, ref, when, [{k: v for k, v in a.items() if not k.startswith("_")} for a in areas],
                                    inputs.what_if)
@@ -345,7 +357,7 @@ def assemble(inputs: StudyInputs) -> dict[str, Any]:
             "instrument": {"key": inputs.key, "symbol": symbol, "exchange": exchange,
                            "kind": KIND_WORDS.get(str(inputs.instrument_kind or "").upper())},
             "timeframes": tfs, "sections": ticked, "section_titles": {s: SECTION_TITLES[s] for s in ticked},
-            "app_version": inputs.app_version, "reading_source": READING_SOURCE_WORDS.get(inputs.reading_source, "ATP structure readers"),
+            "app_version": inputs.app_version, "reading_source": READING_SOURCE_WORDS.get(inputs.reading_source, "AiAlgoDesk structure readers"),
             "data": data, "not_available": not_available,
             "footer": {"text": INFO_LINE, "sources": sources}}
 

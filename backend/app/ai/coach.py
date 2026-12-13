@@ -81,7 +81,7 @@ def _flag(fid: str, severity: str, title: str, text: str, tip: str, evidence: Op
 
 def review(trades: Iterable, lang: str = "en", risk: Optional[RiskConfig] = None, *, days: Optional[int] = None,
            mode: str = "ALL") -> dict:
-    lang = "en"         # ATP is English only
+    lang = "en"         # AiAlgoDesk is English only
     risk = risk or RiskConfig()
     rows = sorted((r for r in (_row(t) for t in trades) if r is not None), key=lambda r: r["exit"])
     period = {"days": days, "mode": mode, "from": rows[0]["day"].isoformat() if rows else None, "to": rows[-1]["day"].isoformat() if rows else None}

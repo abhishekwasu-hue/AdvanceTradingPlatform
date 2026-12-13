@@ -7,7 +7,7 @@ last bar, so a run costs one evaluation, not one per bar.
 
 The Signal: entry = the signal bar's close (a reference; the fill is the engine's), stop / target only from the user's
 own exit rules (DEF-0: none set = none on the signal; never a default target or R:R rule), no score claim. A stop on the
-wrong side of the close is no signal ("the stop is not on the losing side") - never moved by ATP.
+wrong side of the close is no signal ("the stop is not on the losing side") - never moved by AiAlgoDesk.
 The entry window (his own operational setting) refuses a signal outside it. Entries-per-day, trailing and time exits act
 on trades, not signals: the trade walker of P1 / the worker of P6 apply them.
 """

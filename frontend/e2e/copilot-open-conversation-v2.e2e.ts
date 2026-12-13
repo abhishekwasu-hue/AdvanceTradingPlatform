@@ -8,7 +8,7 @@ import { mockApi } from "./mockApi";
  * ("Read the NIFTY chart", or a quick button) left the screen on the chips and the OLDEST kept answer under them - an
  * earlier chart read with its own close and date (30 Oct) - for the whole read, while the four quick buttons were
  * disabled with no visible change ("pressing does nothing"). Now: the asked turn comes into view at once with its
- * "Reading ATP's data…" line, a kept turn says it was asked earlier, and the buttons show they wait. Mocked API only;
+ * "Reading AiAlgoDesk's data…" line, a kept turn says it was asked earlier, and the buttons show they wait. Mocked API only;
  * CPFIX_SHOTS=<dir> writes the proof shots.
  */
 const SHOTS = process.env.CPFIX_SHOTS;
@@ -67,7 +67,7 @@ test("a question in an open conversation shows its own turn at once; kept turns 
   if (SHOTS) { await page.waitForTimeout(1000); await page.screenshot({ path: `${SHOTS}/${TAG}-wait-390-dark.png` }); }
   // while the read runs: the asked turn is in view with its waiting line; the buttons visibly wait
   const mine = page.locator("[data-turn='3']");
-  await expect(mine).toContainText("Reading ATP's data");
+  await expect(mine).toContainText("Reading AiAlgoDesk's data");
   await expect.soft(mine).toBeInViewport();
   await expect(mine.locator("[data-turn-at]")).toHaveCount(0);
   await expect(page.locator("[data-quick='brief']")).toBeDisabled();

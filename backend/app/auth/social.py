@@ -8,7 +8,7 @@ credentials are set, the authorization URL and the code -> `ProviderIdentity` ex
 short-lived HttpOnly cookie), callback (state check, exchange, then sign in / pending link / sign-up), the pending-step
 endpoints and Settings › Account link / unlink.
 
-Accounts: `user_identities` (provider + subject unique: one provider account = one ATP account; one provider per user).
+Accounts: `user_identities` (provider + subject unique: one provider account = one AiAlgoDesk account; one provider per user).
 A sign-in with a linked identity signs that account in. A provider-verified e-mail that matches an account without that
 link never signs in silently: it becomes a pending link that the account's password (and two-factor code) confirms.
 

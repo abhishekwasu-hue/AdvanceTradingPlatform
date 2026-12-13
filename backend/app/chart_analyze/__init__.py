@@ -4,8 +4,8 @@ educational reading of it - the situation and the possibilities, never advice. B
 Modules: `settings` (admin settings with their defaults), `imaging` (safe decode and re-encode), `linkfetch` (the
 SSRF-safe link fetch), `storage` (the private per-tenant file store), `provider` (the boundary to the private package),
 `contract` (the output contract and its validation), `limits` (plan limits and the AI cost cap), `engine` (the AI call
-on ATP's existing AI path), `service` (items, history, delete, retention), `share` (the organisation-only share link and its structure-only
-copy), `hybrid` and `reading_png` (M59 CR-4: ATP's own structure reading for the symbol / timeframe the user picks, drawn
+on AiAlgoDesk's existing AI path), `service` (items, history, delete, retention), `share` (the organisation-only share link and its structure-only
+copy), `hybrid` and `reading_png` (M59 CR-4: AiAlgoDesk's own structure reading for the symbol / timeframe the user picks, drawn
 by code on a server-rendered chart) and `routes` (the API).
 
 Nothing here places, changes or proposes an order.

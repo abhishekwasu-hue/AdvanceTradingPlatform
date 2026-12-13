@@ -277,7 +277,7 @@ export function useBrokerLogin(refresh: () => void): BrokerLogin {
 }
 
 /**
- * Day-one fix 3: the one tap beside "Daily backtests use ATP's stored end-of-day history": "Log in to <Broker>" when a
+ * Day-one fix 3: the one tap beside "Daily backtests use AiAlgoDesk's stored end-of-day history": "Log in to <Broker>" when a
  * broker is stored but not logged in today (its existing login path), otherwise the Broker page.
  */
 export function StoredLoginAction() {
@@ -306,7 +306,7 @@ export function StoredLoginAction() {
 }
 
 /**
- * Day-one fix 2 (README row 19): the one line above a page that runs on ATP's stored Daily history before the day's
+ * Day-one fix 2 (README row 19): the one line above a page that runs on AiAlgoDesk's stored Daily history before the day's
  * broker login - what the page shows now (`what`, one plain sentence) and the one tap that renews the login (or connects
  * a broker). Neutral styling: nothing is wrong, live prices are simply not there yet.
  */

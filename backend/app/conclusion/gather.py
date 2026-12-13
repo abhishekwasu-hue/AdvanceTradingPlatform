@@ -234,7 +234,7 @@ async def conclusion(session: AsyncSession, user: User, symbol: str, expiry: str
                                                      positions=positions if isinstance(positions, list) else [],
                                                      today=now.astimezone(IST).date().isoformat()),
                             "glance": R.glance(readings, symbol),
-                            "note": "Information only: what ATP's readings show, never a recommendation. The decision is yours."}
+                            "note": "Information only: what AiAlgoDesk's readings show, never a recommendation. The decision is yours."}
     if chart == "busy":
         body["retry_after"] = RETRY_AFTER_SECONDS
     body["fingerprint"] = fingerprint(body)

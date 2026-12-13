@@ -12,7 +12,7 @@ order; no order path imports this module, and the AI never calls it (ADR-0006).
   underlying and expiries plus the basket's new legs, from the same engine in one call. The open legs are valued at their
   entry price, so the combined curve is the book's own result at expiry.
 * **R4 Margin pair** (`term_margin_pair`) - `margin_pair`: required (the broker's basket margin through the user's OWN
-  session where the adapter has the call, else ATP's labelled estimate - `smart_execution.margin_view`, the confirm step's
+  session where the adapter has the call, else AiAlgoDesk's labelled estimate - `smart_execution.margin_view`, the confirm step's
   own rule) and available (the Terminal status bar's funds, `terminal.status.funds_of`).
 """
 from __future__ import annotations
@@ -166,7 +166,7 @@ async def positions_payoff(session: AsyncSession, user: User, underlying: str, e
 # --- R4 margin pair ------------------------------------------------------------------------------------------------------
 
 async def margin_pair(session: AsyncSession, user: User, legs: list[fno_basket.LegAsk], numbers: dict[str, Any], product: str) -> dict[str, Any]:
-    """Required (the broker's basket margin through his own session where the adapter has it, else ATP's labelled
+    """Required (the broker's basket margin through his own session where the adapter has it, else AiAlgoDesk's labelled
     estimate) and available (the Terminal status funds), with what is left. Reads only; a failing broker read falls
     back to the estimate and says so."""
     from app.brokers.models import BrokerOrderRequest
@@ -255,7 +255,7 @@ async def roll_preview(session: AsyncSession, user: User, trade_ids: list[int], 
         if t.exit_time is not None or t.mode != fno_ticket.MODE:
             continue
         if f is None:
-            errors.append(f"{t.symbol} is not an option or future ATP can read.")
+            errors.append(f"{t.symbol} is not an option or future AiAlgoDesk can read.")
             continue
         underlying = master.underlying_of(str(f["underlying"]))
         underlyings.add(underlying)

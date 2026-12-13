@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 
 /**
- * P1-4 (owner order "ATP session: chart and colour", Part 2.3): an embedded chart inside a scrolling page works like a
+ * P1-4 (owner order "AiAlgoDesk session: chart and colour", Part 2.3): an embedded chart inside a scrolling page works like a
  * map embed on a touch screen. Before it is activated a one-finger vertical swipe scrolls the PAGE (the chart still
  * answers to a sideways drag and a pinch, through the library); a tap activates it (a subtle outline) and from then on
  * every touch moves the chart (ChartV2 `captureTouch`); a tap outside it, or EMBED_IDLE_MS with no touch on it,

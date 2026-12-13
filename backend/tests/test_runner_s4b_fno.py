@@ -9,9 +9,9 @@
      bar after it is never read), exit time at the expiry close;
    - an index future: PAPER entry and square-off;
    - the process never loads a forbidden module; the audit chain is intact.
-2. The broker side: ATP's contract names are bound to Angel One's own scrip-master rows (the real adapter, a fake scrip
+2. The broker side: AiAlgoDesk's contract names are bound to Angel One's own scrip-master rows (the real adapter, a fake scrip
    master over httpx's mock transport); a contract it does not list, or lists with another lot size, is refused.
-3. LIVE: a runner without ATP's state (not paired) refuses every LIVE entry in plain words (S4c: tests/test_runner_s4c_state.py).
+3. LIVE: a runner without AiAlgoDesk's state (not paired) refuses every LIVE entry in plain words (S4c: tests/test_runner_s4c_state.py).
 """
 import asyncio
 import json
@@ -99,7 +99,7 @@ def test_every_step_is_paper_audited_and_the_process_loads_no_forbidden_module(j
     assert [m for m in job["loaded"] if is_forbidden(m, RUNTIME_FORBIDDEN)] == []
 
 
-# --- the broker side: ATP's names on Angel One's own rows -------------------------------------------------------------
+# --- the broker side: AiAlgoDesk's names on Angel One's own rows -------------------------------------------------------------
 def _angel(rows: list[dict]):
     from app.brokers.angel_one import AngelOneBroker
     from app.brokers.models import BrokerCredentials
@@ -153,7 +153,7 @@ def test_a_feed_without_broker_names_keeps_atps_names():
 
 # --- LIVE ------------------------------------------------------------------------------------------------------------
 def test_live_is_refused_on_a_runner_that_has_no_atp_state(tmp_path):
-    """S4c replaced the S4b refusal: LIVE needs ATP's signed state (tests/test_runner_s4c_state.py); unpaired = unknown."""
+    """S4c replaced the S4b refusal: LIVE needs AiAlgoDesk's signed state (tests/test_runner_s4c_state.py); unpaired = unknown."""
     from app.core import runtime_mode
     from app.runner.feed import FakeFeed
     from app.runner.loop import LIVE_NO_ATP_STATE, Runner

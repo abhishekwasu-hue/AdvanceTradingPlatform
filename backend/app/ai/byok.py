@@ -332,7 +332,7 @@ def active_provider(prefs: Optional[UserVisionPrefsRecord], keys: List[UserAiKey
                     allowed: Tuple[str, ...] = BYOK_PROVIDERS) -> Optional[str]:
     """The provider the user's charts go to: the one asked for, else the one chosen in the prefs, else the first with a
     key. None when that provider has no key. MO2 A: `allowed` is the Vision card's three by default, so the Vision
-    reviews and the older chart path never send a chart (or ATP's method) to a provider added for the Connect AI panel;
+    reviews and the older chart path never send a chart (or AiAlgoDesk's method) to a provider added for the Connect AI panel;
     `connected_key` passes every Connect AI provider."""
     have = {k.provider for k in keys if k.provider in allowed}
     wanted = requested or (prefs.provider if prefs is not None else None)

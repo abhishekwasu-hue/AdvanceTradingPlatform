@@ -5,36 +5,36 @@ SQLite store:
 1. exits first, always: the INTRADAY square-off at his own time and a held structure's expiry settlement
    (`trading/square_off.py`, the worker's own code), then the position monitor's sweep - his stops, targets and exit
    rules (`trading/position_monitor.py`, the one close path). The local kill switch, his LIVE switch, the F&O ban list
-   and the ATP link are never read on this path (ADR-0004: exits are never blocked); a LIVE position's exit goes out
+   and the AiAlgoDesk link are never read on this path (ADR-0004: exits are never blocked); a LIVE position's exit goes out
    through his own broker session even with his LIVE switch off;
 2. entries: for each ACTIVE deployment, his broker's candles -> closed bars only -> the strategy (the DSL / inbuilt
    templates, ADR-0005) -> a Signal -> `execute_signal_for_user`, the ONE entry pipeline the server uses (kill switch,
    platform controls, his own risk settings, router, OPS throttle, algo tag, market protection, PAPER broker for PAPER).
    One position per deployment and one entry per signal bar (the worker's idempotency key).
 
-PAPER is the default. A LIVE entry needs, on top of the deployment's own LIVE choice and ATP's LIVE switches (Phase 0
+PAPER is the default. A LIVE entry needs, on top of the deployment's own LIVE choice and AiAlgoDesk's LIVE switches (Phase 0
 lock), his own local switch (`settings.live_enabled`) and a real broker feed; the switch is read again right before the
 order. Every order intent and result is written to the local audit log (`audit.py`).
 
 S4 (the link, `link.py`; S5 wired in, `broker_session.py`): each cycle first refreshes his broker session (the daily login
 when due, the adapter from the keystore), then runs the exits, then ticks the link (heartbeat, his own commands, his
-saved rules, the mirror) and only then the entries. While ATP has not answered for longer than his grace setting, new
+saved rules, the mirror) and only then the entries. While AiAlgoDesk has not answered for longer than his grace setting, new
 entries pause (a plain line in link.log); exits never wait for the link.
 
 S4b (`derivatives.py`): options / futures single-leg and multi-leg deployments run as on the server - the contract or the
-structure from the deployment's OWN settings (`resolve_contract` / `resolve_structure`, against the contracts ATP sent,
+structure from the deployment's OWN settings (`resolve_contract` / `resolve_structure`, against the contracts AiAlgoDesk sent,
 S4), executed by the server's own pipelines (`execute_signal_for_user` with the contract; `multileg.execute_structure`:
 hedge legs first, incomplete structures, the F&O ban list for entries only). The exits add the PAPER expiry settlement
 (`paper/expiry_settlement.py`, the expiry-day close from his broker's Daily bar) and the incomplete-structure exits
 (`execution/incomplete_structures.run_exits`), as the worker runs them.
 
-S4c: ATP's signed state in the heartbeat answer (`link.Link.live_refusal`): a LIVE entry needs ATP's `live_open` for his
-organisation (the B1 rule on ATP's side), received within his grace setting, AND his local LIVE file AND the deployment's
+S4c: AiAlgoDesk's signed state in the heartbeat answer (`link.Link.live_refusal`): a LIVE entry needs AiAlgoDesk's `live_open` for his
+organisation (the B1 rule on AiAlgoDesk's side), received within his grace setting, AND his local LIVE file AND the deployment's
 own LIVE choice; otherwise it is skipped with a plain reason. His organisation's flags arrive in the same answer and are
-written into the local store, so the pipeline reads ATP's answers. Exits never read any of it (ADR-0004).
+written into the local store, so the pipeline reads AiAlgoDesk's answers. Exits never read any of it (ADR-0004).
 
 Not yet (each says so in the deployment's own words): strategy templates (they need the reader port, S1 note).
-Approval-only entries are refused by the pipeline's own gate (proposals are answered in ATP: S4).
+Approval-only entries are refused by the pipeline's own gate (proposals are answered in AiAlgoDesk: S4).
 """
 from __future__ import annotations
 
@@ -74,12 +74,12 @@ logger = logging.getLogger("app.runner")
 
 LIVE_SWITCH_OFF = "LIVE is off on this runner - your own LIVE switch is not on (nothing was placed)"
 LIVE_NEEDS_BROKER = "LIVE needs your own broker session on this runner - it is running on a test feed (nothing was placed)"
-# S4c: LIVE_NO_ATP_STATE (S4b) is replaced by ATP's signed state (link.STATE_NEVER / STATE_STALE / STATE_CLOSED); the
-# name stays for its importers and is the text of a runner that is not paired (no link: no ATP state).
-LIVE_NO_ATP_STATE = ("LIVE needs ATP's answer: this runner is not paired with ATP, so ATP's LIVE state for your organisation "
+# S4c: LIVE_NO_ATP_STATE (S4b) is replaced by AiAlgoDesk's signed state (link.STATE_NEVER / STATE_STALE / STATE_CLOSED); the
+# name stays for its importers and is the text of a runner that is not paired (no link: no AiAlgoDesk state).
+LIVE_NO_ATP_STATE = ("LIVE needs AiAlgoDesk's answer: this runner is not paired with AiAlgoDesk, so AiAlgoDesk's LIVE state for your organisation "
                      "is unknown - nothing was placed; exits continue")
 NOT_YET_TEMPLATES = "Strategy templates run on the runner in a later step - nothing was placed"
-NOT_YET_OI_GATES = "Your OI gates need ATP's option-chain data, which the runner does not have yet - nothing was placed"
+NOT_YET_OI_GATES = "Your OI gates need AiAlgoDesk's option-chain data, which the runner does not have yet - nothing was placed"
 NO_USER = "No user for this deployment on the runner - nothing was placed"
 
 
@@ -110,7 +110,7 @@ class Runner:
         self.sessions = sessions or _session_factory        # the runner's local store (tests: their own file)
         self.link = link                                    # S4: None = not paired (dry runs, tests): no link gate
         self.broker_session = broker_session                # S4: S5's login + keystore adapter (None: the given feed)
-        self.binder = ContractBinder()                      # S4b: ATP's contract names on his broker's instruments
+        self.binder = ContractBinder()                      # S4b: AiAlgoDesk's contract names on his broker's instruments
         self._last_expiry_sweep: datetime | None = None
 
     # --- one cycle ------------------------------------------------------------------------------------------------
@@ -130,7 +130,7 @@ class Runner:
                     summary.errors.append(f"broker session: {exc}")
             async with self.sessions() as session:
                 try:
-                    await phase0_lock.is_on(session, None)      # ATP's PAPER-only lock, as the worker refreshes it
+                    await phase0_lock.is_on(session, None)      # AiAlgoDesk's PAPER-only lock, as the worker refreshes it
                 except Exception as exc:  # noqa: BLE001 - unknown state: the last read (or the safe default) stands
                     logger.warning("Runner: PAPER-only lock not read (%s)", exc)
                     await session.rollback()
@@ -245,7 +245,7 @@ class Runner:
             summary.entries_paused = "Local kill switch is on - no new entries; exits continue"
             return
         if self.link is not None and (offline := self.link.entries_paused(now)):
-            summary.entries_paused = offline                     # ATP unreachable past his grace: entries only
+            summary.entries_paused = offline                     # AiAlgoDesk unreachable past his grace: entries only
             return
         if self.link is not None and (no_plan := self.link.plan_refusal()):
             summary.entries_paused = no_plan                     # S4c: his plan's `runner` field says no: entries only
@@ -284,7 +284,7 @@ class Runner:
         return None
 
     def _atp_live_refusal(self, now: datetime, tenant_id: int | None) -> str | None:
-        """S4c: ATP's LIVE state for his organisation from the link's last signed answer (fresh within his grace setting),
+        """S4c: AiAlgoDesk's LIVE state for his organisation from the link's last signed answer (fresh within his grace setting),
         or the plain reason it is not open. Not paired: unknown, refused (`LIVE_NO_ATP_STATE`). Sets the lock state the
         pipeline and the broker chokepoint read (`runtime_mode.live_open`)."""
         if self.link is None:
@@ -307,7 +307,7 @@ class Runner:
             return await self._skip(session, dep, now, NO_USER)
         live = dep.mode == ExecutionMode.LIVE.value
         if live and (refusal := self._atp_live_refusal(now, dep.tenant_id)):
-            return await self._skip(session, dep, now, refusal)                          # S4c: ATP's state, in plain words
+            return await self._skip(session, dep, now, refusal)                          # S4c: AiAlgoDesk's state, in plain words
         if live and phase0_lock.locked(dep.tenant_id):
             return await self._skip(session, dep, now, phase0_lock.WORKER_NOT_EVALUATED)   # as the worker: not evaluated
         if live and (refusal := self._live_refusal()):

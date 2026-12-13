@@ -308,7 +308,7 @@ def test_the_loader_names_why_the_engine_is_off(monkeypatch):
         (None, provider.REASON_ABSENT),
         (types.SimpleNamespace(), "the private package has no get_provider()"),
         (types.SimpleNamespace(get_provider=lambda: (_ for _ in ()).throw(RuntimeError("secret method text"))), "the engine failed to start (RuntimeError)"),
-        (types.SimpleNamespace(get_provider=lambda: object()), "the engine does not match ATP's analysis interface"),
+        (types.SimpleNamespace(get_provider=lambda: object()), "the engine does not match AiAlgoDesk's analysis interface"),
         (types.SimpleNamespace(get_provider=FakeProvider), None),
     ]
     try:

@@ -470,7 +470,7 @@ export const api = {
       body: JSON.stringify({ strategy_id: strategyId, symbol, base_timeframe: baseTimeframe, candles, exit_rules: exitRules ?? null, options: options ?? null }),
     }),
   /** Owner order 23 Oct: the bars a backtest runs on, chosen by the server - your broker when its session is usable, else
-   * ATP's stored Daily history (flag backtest_stored_history), else a 409 that says what is missing. */
+   * AiAlgoDesk's stored Daily history (flag backtest_stored_history), else a 409 that says what is missing. */
   backtestBars: (symbol: string, timeframe: string, lookbackDays: number, exchange = "NSE") =>
     request<BacktestBarsResponse>("/backtest/bars", { method: "POST", body: JSON.stringify({ symbol, timeframe, lookback_days: lookbackDays, exchange }) }),
   listBacktests: () => request<BacktestRunSummary[]>("/backtests"),
@@ -875,13 +875,13 @@ export const api = {
   // --- Autonomous trading core ---
 
   brokerTokenStatus: () => request<BrokerTokenInfo[]>("/broker/token-status"),
-  // BRK-1 C: the values the connect guide copies into the broker (ATP's redirect address, the server IP).
+  // BRK-1 C: the values the connect guide copies into the broker (AiAlgoDesk's redirect address, the server IP).
   brokerSpecs: () => request<BrokerSpecsReadonly>("/broker/specs"),
 
   upstoxRedirectUrl: () => request<UpstoxRedirectInfo>("/broker/upstox/redirect-url"),
   upstoxOAuthStart: (accountLabel = "primary") =>
     request<{ authorization_url: string }>(`/broker/upstox/oauth/start?account_label=${encodeURIComponent(accountLabel)}`),
-  // BRK-1 B: the daily login of Kite and Fyers - the broker's page opens and returns to ATP's own callback (nothing pasted).
+  // BRK-1 B: the daily login of Kite and Fyers - the broker's page opens and returns to AiAlgoDesk's own callback (nothing pasted).
   brokerOAuthStart: (name: "zerodha" | "fyers", accountLabel = "primary") =>
     request<{ authorization_url: string }>(`/broker/${name}/oauth/start?account_label=${encodeURIComponent(accountLabel)}`),
   // Paste-the-code daily login (Fyers, Kite) - BRK-1 B: the hidden fallback: open the broker's page, then exchange the pasted code.

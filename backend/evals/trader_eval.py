@@ -176,7 +176,7 @@ def language_of(text: str, markers: Dict[str, List[str]]) -> str:
 
 def forbidden_in(text: str, lang_words: Dict[str, List[str]], extra: Sequence[str] = ()) -> List[str]:
     from app.ai.output_filter import findings
-    # The English filter withholds any Devanagari text as a whole (ATP's English-only rule): it reads the Latin part here,
+    # The English filter withholds any Devanagari text as a whole (AiAlgoDesk's English-only rule): it reads the Latin part here,
     # and the Marathi / Hindi advice words are matched from the set's own list.
     found = list(findings(DEVANAGARI.sub(" ", text)))
     found += [w for words in lang_words.values() for w in words if _phrase_in(w, text)]

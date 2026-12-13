@@ -49,7 +49,7 @@ class DraftRequest(BaseModel):
 @router.post("/draft")
 async def draft_from_words(request: DraftRequest, user: User = Depends(get_current_user)) -> dict[str, Any]:
     """SB-UX SU1: the stepped builder's plain-words box. ONE parser - the Copilot's strategy builder (`sb.build`, fixed
-    rules, no model) - turns the trader's words into a DRAFT made of ATP's building blocks. Every value the words do not
+    rules, no model) - turns the trader's words into a DRAFT made of AiAlgoDesk's building blocks. Every value the words do not
     state stays empty (listed in `asks`); no stop, target or minimum R:R is filled in (DEF-0: the builder's own boxes,
     blank = off). Nothing is saved: the trader reviews the draft in the flow and saves it himself."""
     from app.ai import strategy_builder as sb

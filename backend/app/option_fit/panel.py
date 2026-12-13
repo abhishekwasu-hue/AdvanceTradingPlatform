@@ -224,9 +224,11 @@ class Computed:
     levels: Any = None                  # P4: the reading's levels as used (invalidation, first projection; scaled)
 
 
-async def compute(session: AsyncSession, tenant_id: int, symbol: str, now: datetime) -> Computed | str:
-    """The option_fit result for `symbol` from the organisation's newest vision reading, the live chain (the owner's broker
-    session) and the owner's own settings; else the NOTES key that says what is missing."""
+async def compute(session: AsyncSession, tenant_id: int, symbol: str, now: datetime,
+                  answer: Mapping[str, Any] | None = None, expiry: Any = None) -> Computed | str:
+    """The option_fit result for `symbol` from the organisation's newest vision reading (or the given `answer`: the vision
+    auto-trade's CHECK answer), the live chain (the owner's broker session) and the owner's own settings; else the NOTES
+    key that says what is missing."""
     from app.amw_a1.chart import stored_settings
     from app.amw_vision import supply as D
     from app.market_data.calendar import IST
@@ -239,7 +241,9 @@ async def compute(session: AsyncSession, tenant_id: int, symbol: str, now: datet
     vs = D.parse_vision(raw)
     if sym != READ_INSTRUMENT and sym not in vs.trades:
         return "symbol"
-    answer, stored_at = await latest_answer(session, tenant_id)
+    stored_at: datetime | None = now
+    if answer is None:
+        answer, stored_at = await latest_answer(session, tenant_id)
     if answer is None:
         return "answer"
     got = await owner_session(session, tenant_id, now)
@@ -248,7 +252,8 @@ async def compute(session: AsyncSession, tenant_id: int, symbol: str, now: datet
     from app.brokers.token_lifecycle import build_adapter
     adapter = build_adapter(got[1])
     today = now.astimezone(IST).date()
-    cd, _problem = await D.chain(session, adapter, sym, vs.rule_for(sym), today)
+    cd, _problem = await D.chain(session, adapter, sym, vs.rule_for(sym), today,
+                                 **({"expiry": expiry} if expiry is not None else {}))   # the vision auto-trade's choice
     if not cd:
         return "chain"
     vix = await D.india_vix(adapter)

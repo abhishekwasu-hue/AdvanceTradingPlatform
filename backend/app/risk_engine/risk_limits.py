@@ -30,7 +30,7 @@ from typing import Any
 from app.core.models import RiskConfig
 
 PAGE_PATH = "/settings/risk-limits"
-# M68 PR-5 (TS1-050): a field's only top is "a finite number" (a % at most 100); ATP sets no cap of its own on a user's
+# M68 PR-5 (TS1-050): a field's only top is "a finite number" (a % at most 100); AiAlgoDesk sets no cap of its own on a user's
 # limit. The bottoms only keep a value positive (a whole count at least 1).
 BIG = 1_000_000_000
 ADMIN_TEXT = "Ask your admin"
@@ -79,7 +79,7 @@ CHECKS: tuple[Check, ...] = (
     Check("risk_sizing", "Risk-based sizing", "The size is your risk per trade divided by the stop distance, in whole lots.",
           (Field("risk_per_trade_pct", "% of account", "%", 0, 100, optional=True),
            Field("risk_per_trade_rupees", "Rupees", "₹", 0, BIG, optional=True)), any_field=True),
-    # M94 R3 (app/risk_engine/giveback.py): today's peak is closed + open P&L as ATP sees it; it starts afresh each trading day.
+    # M94 R3 (app/risk_engine/giveback.py): today's peak is closed + open P&L as AiAlgoDesk sees it; it starts afresh each trading day.
     Check("profit_giveback", "Profit give-back stop",
           "Once today's profit falls back this share from its peak, no new entry for the rest of today. Exits always work.",
           (Field("giveback_pct", "Of today's peak profit", "%", 0, 100),)),
@@ -207,7 +207,7 @@ DD_CUT_NEEDED = "Drawdown steps: enter how much the first step cuts the size."
 
 
 def needs_settings_of(values: dict[str, Any], enabled: list[str] | set[str] | None, pause: Any) -> list[str]:
-    """M68 PR-5 (TS1-051 / 054): the choices ATP no longer makes for a check the trader switched on - when a
+    """M68 PR-5 (TS1-051 / 054): the choices AiAlgoDesk no longer makes for a check the trader switched on - when a
     losses-in-a-row pause with no minutes ends, and how much the first drawdown step cuts the size. `enabled` None:
     every check whose value is set counts as on (the older Risk page, which has no switches). Pure."""
     def on(check_id: str) -> bool:

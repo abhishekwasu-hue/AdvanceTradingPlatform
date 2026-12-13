@@ -48,14 +48,14 @@ const labels = (markup: string) => [...markup.matchAll(/<button[^>]*aria-label="
 
 describe("drawing settings per kind", () => {
   it("lines get colour, width and style; extension only where the picture uses it; a label its colour and text", () => {
-    expect(drawingSettings("trendline")).toEqual({ colour: true, line: true, extend: true, text: false });
-    expect(drawingSettings("channel")).toEqual({ colour: true, line: true, extend: true, text: false });
-    expect(drawingSettings("ray")).toEqual({ colour: true, line: true, extend: false, text: false });
-    expect(drawingSettings("hline")).toEqual({ colour: true, line: true, extend: false, text: false });
-    expect(drawingSettings("rectangle")).toEqual({ colour: true, line: true, extend: false, text: false });
-    expect(drawingSettings("fib_retracement")).toEqual({ colour: true, line: true, extend: false, text: false });
-    expect(drawingSettings("text")).toEqual({ colour: true, line: false, extend: false, text: true });
-    expect(drawingSettings("long_position")).toEqual({ colour: false, line: false, extend: false, text: false });
+    expect(drawingSettings("trendline")).toEqual({ colour: true, line: true, extend: true, text: false, wave: false });
+    expect(drawingSettings("channel")).toEqual({ colour: true, line: true, extend: true, text: false, wave: false });
+    expect(drawingSettings("ray")).toEqual({ colour: true, line: true, extend: false, text: false, wave: false });
+    expect(drawingSettings("hline")).toEqual({ colour: true, line: true, extend: false, text: false, wave: false });
+    expect(drawingSettings("rectangle")).toEqual({ colour: true, line: true, extend: false, text: false, wave: false });
+    expect(drawingSettings("fib_retracement")).toEqual({ colour: true, line: true, extend: false, text: false, wave: false });
+    expect(drawingSettings("text")).toEqual({ colour: true, line: false, extend: false, text: true, wave: false });
+    expect(drawingSettings("long_position")).toEqual({ colour: false, line: false, extend: false, text: false, wave: false });
     for (const kind of Object.keys(ANCHOR_RULES) as DrawingKind[]) expect(drawingSettings(kind)).toBeTruthy();
   });
 

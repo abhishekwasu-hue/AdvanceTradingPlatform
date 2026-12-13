@@ -298,7 +298,7 @@ describe("8b-a the setup-aware chain: marks only from the user's own settings, f
     const html = renderToStaticMarkup(<SetupPanelV2 state={{ status: "ready", data: ANSWER }} symbol="NIFTY" expiry="2026-11-03" onExpiry={noop} onClear={noop} />);
     const words = text(html);
     expect(words).toContain("From your settings");
-    expect(words).toContain("ATP does not pick strikes");
+    expect(words).toContain("AiAlgoDesk does not pick strikes");
     expect(words).toContain("Main strike: 24,400 Put");
     expect(hasCallWords(words)).toBe(false);
     expect(words).not.toMatch(ADVICE);

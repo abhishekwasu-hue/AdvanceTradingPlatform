@@ -1,8 +1,8 @@
 """Trade port, part B (order_safety): pure order-path helpers, Upstox market protection (off by default), and the audit
-of ATP's LIVE paths - SL-M sized to the filled quantity, wings before shorts (strict full-wing check behind a default-off
+of AiAlgoDesk's LIVE paths - SL-M sized to the filled quantity, wings before shorts (strict full-wing check behind a default-off
 flag), the kill switch closing shorts first.
 
-Helper tests ported from Trade@0df3e09d0aa5942e3352327d5b998c5f6939ac61, tests/test_order_safety.py, adapted to ATP's
+Helper tests ported from Trade@0df3e09d0aa5942e3352327d5b998c5f6939ac61, tests/test_order_safety.py, adapted to AiAlgoDesk's
 broker-neutral shapes."""
 import asyncio
 import gzip
@@ -115,7 +115,7 @@ def test_upstox_gets_its_own_product_code_never_atps_word(monkeypatch):
     assert [upstox_product(p) for p in ("nrml", "I", "D", "MTF", None, "")] == ["D", "I", "D", "MTF", "D", "D"]
 
 
-# --- ATP LIVE-path audit --------------------------------------------------------------------------------------------------
+# --- AiAlgoDesk LIVE-path audit --------------------------------------------------------------------------------------------------
 def test_protective_stop_is_sized_to_the_filled_quantity():
     broker = _BookBroker(fills=200, status="OPEN")                     # 200 of 500 filled, the rest cancelled
     result = _run(_router(broker).execute(_signal(), TradingDayState()))

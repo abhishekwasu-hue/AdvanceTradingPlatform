@@ -1,4 +1,4 @@
-"""F&O workspace 8b, slice 1 (owner order ATP_SESSION_FNO_WORKSPACE.md, sections 8b and 9): the read-only ATP-only reads.
+"""F&O workspace 8b, slice 1 (owner order ATP_SESSION_FNO_WORKSPACE.md, sections 8b and 9): the read-only AiAlgoDesk-only reads.
 
 - the routes exist only behind their flags, are GET only, and the route table classifies them;
 - the risk budget is the caller's own risk settings, and says it blocks nothing (the risk line is a warning only);

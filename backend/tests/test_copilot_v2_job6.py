@@ -1,6 +1,6 @@
 """Item 5 (owner's handover), job 6: the strategy builder. The trader's own idea, in his words, as a DRAFT paper strategy
-made only of ATP's building blocks: what his words state is used as written, what they do not state is asked (never
-filled in), parts ATP cannot build are named, and nothing is saved, deployed or started - the draft goes to the Trading bot
+made only of AiAlgoDesk's building blocks: what his words state is used as written, what they do not state is asked (never
+filled in), parts AiAlgoDesk cannot build are named, and nothing is saved, deployed or started - the draft goes to the Trading bot
 page, where the trader reviews, saves and starts it himself."""
 import asyncio
 import json

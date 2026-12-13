@@ -12,7 +12,7 @@ import { ColourV2Provider } from "../ui/colourV2";
 
 /**
  * Chart + colour order, Part 3 (docs/design/CHART_COLOUR_REVIEW.md, PR sequence item 8): the shared components that
- * carry colour by meaning. The brand accent stays ATP blue: ONE solid brand button per screen, everything else outlined
+ * carry colour by meaning. The brand accent stays AiAlgoDesk blue: ONE solid brand button per screen, everything else outlined
  * or ghost. Switch the theme and the colour-blind option from the toolbar.
  */
 function Row({ title, note, children }: { title: string; note?: string; children: ReactNode }) {

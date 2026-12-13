@@ -2,7 +2,7 @@
 
 One send per user per report (never twice), ON by default for a user with Telegram connected, his opt-out (Settings >
 Alerts and the signed Stop link) respected, nothing while the flag is off, the message inside Telegram's 4096-character
-limit with the information line and a link into ATP, the PDF attached, paced (and a 429's retry_after obeyed), a chat
+limit with the information line and a link into AiAlgoDesk, the PDF attached, paced (and a 429's retry_after obeyed), a chat
 that blocked the bot marked and never retried, and the admin's sent / failed counts. A mock Telegram only.
 """
 import asyncio

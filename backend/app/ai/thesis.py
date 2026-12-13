@@ -359,7 +359,7 @@ async def narrate(provider, thesis: dict, lang: str) -> Tuple[Optional[str], str
                         return None, f"{kind} check failed: {', '.join(bad[:5])}"
                     continue
                 kind = "wording"
-                ok, bad = wording.check_wording(text)     # ATP review 11
+                ok, bad = wording.check_wording(text)     # AiAlgoDesk review 11
                 if ok:
                     kind = "advice/guarantee"
                     screened = output_filter.screen(text, lang, where="thesis")          # H-C1 c
@@ -407,7 +407,7 @@ async def build(session: AsyncSession, tenant_id: int, symbol: str, *, lang: str
     """The thesis of `symbol` from the organisation's market memory; None when the memory has no read of
     the symbol yet. Stored as a ThesisRecord (one row per build) when `store`."""
     now = now or datetime.now(timezone.utc)
-    lang = "en"         # ATP is English only
+    lang = "en"         # AiAlgoDesk is English only
     symbol = symbol.strip().upper()
     memory = memory if memory is not None else await market_memory.latest(session, tenant_id, now=now)
     snapshot = next((s for s in memory.get("symbols", []) if s["symbol"] == symbol), None)
@@ -442,7 +442,7 @@ async def current(session: AsyncSession, tenant_id: int, symbol: str, *, lang: s
                   news_items: Optional[List[dict]] = None, provider=None) -> Optional[dict]:
     """Today's stored thesis when it is fresh (STALE_MINUTES) and in the asked language; otherwise a new build."""
     now = now or datetime.now(timezone.utc)
-    lang = "en"         # ATP is English only
+    lang = "en"         # AiAlgoDesk is English only
     symbol = symbol.strip().upper()
     row = await latest_record(session, tenant_id, symbol, lang)
     if row is not None and not refresh and row.day == _ist_day(now) and now - _utc(row.created_at) < timedelta(minutes=STALE_MINUTES):

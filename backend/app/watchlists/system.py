@@ -6,7 +6,8 @@ Groups, in display order:
 2. **Index stocks** - one list per index with its current constituents, named "<INDEX> stocks (<count>)".
 3. **Sectors** - one list per sector with every classified NSE company of that sector (NSE's industry classification,
    `classifications` scheme NSE), named for traders ("Banking", "IT", "Automobile", "Pharma", ...; `data/sectors.json`).
-4. **F&O** - "F&O stocks (<count>)": the stocks with derivatives (`fo_membership`).
+4. **Themes** - INV-A item 3: one list per theme basket of `data/themes.json` (fixed NSE symbols, named by theme).
+5. **F&O** - "F&O stocks (<count>)": the stocks with derivatives (`fo_membership`).
 
 Where the data comes from: nothing here downloads. The lists are rebuilt from tables the universe sync already fills
 (U1-a securities, U1-b index membership and classification, U1-c F&O membership) and mapped to the broker instrument
@@ -51,11 +52,12 @@ from app.watchlists.service import ITEM_SYMBOL_RE
 
 log = logging.getLogger(__name__)
 
-GROUPS: Tuple[str, ...] = ("INDICES", "INDEX_STOCKS", "SECTORS", "FNO")
-GROUP_LABELS: Dict[str, str] = {"INDICES": "Indices", "INDEX_STOCKS": "Index stocks", "SECTORS": "Sectors", "FNO": "F&O"}
+GROUPS: Tuple[str, ...] = ("INDICES", "INDEX_STOCKS", "SECTORS", "THEMES", "FNO")
+GROUP_LABELS: Dict[str, str] = {"INDICES": "Indices", "INDEX_STOCKS": "Index stocks", "SECTORS": "Sectors", "THEMES": "Themes", "FNO": "F&O"}
 KEY_RE = re.compile(r"^[a-z0-9-]{1,80}$")
 NAME_MAX = 60
 SECTORS_FILE = Path(__file__).resolve().parents[1] / "universe" / "data" / "sectors.json"
+THEMES_FILE = Path(__file__).resolve().parents[1] / "universe" / "data" / "themes.json"
 # The BSE indices the brokers list (not in the NSE catalogue): (display symbol, names the masters use).
 BSE_INDICES: Tuple[Tuple[str, Tuple[str, ...]], ...] = (("SENSEX", ("SENSEX", "BSE SENSEX", "S&P BSE SENSEX")),
                                                           ("BANKEX", ("BANKEX", "BSE BANKEX", "S&P BSE BANKEX")))
@@ -80,6 +82,11 @@ def item_key(item: Dict[str, str]) -> str:
 
 def sector_specs() -> List[dict]:
     return json.loads(SECTORS_FILE.read_text(encoding="utf-8"))["lists"]
+
+
+def theme_specs() -> List[dict]:
+    """INV-A item 3: the theme baskets [{name, symbols}] in display order."""
+    return json.loads(THEMES_FILE.read_text(encoding="utf-8"))["lists"]
 
 
 @dataclass
@@ -227,7 +234,15 @@ async def build(session: AsyncSession) -> Built:
         items = _unique(sorted(sector_members[name], key=lambda i: i["symbol"]))
         out.lists.append(BuiltList(f"sector-{slug(name)}", "SECTORS", _name(name), items))
 
-    # 4. F&O stocks (the index underlyings are in "Indices").
+    # 4. Themes (INV-A item 3): fixed NSE symbols per basket, in the file's order; a symbol not in the master is unmapped.
+    for spec in theme_specs():
+        key = f"theme-{slug(spec['name'])}"
+        out.sourced.add(key)
+        items = _unique(i for sym in spec["symbols"] if (i := stock(None, sym, spec["name"])) is not None)
+        if items:
+            out.lists.append(BuiltList(key, "THEMES", _name(spec["name"]), items))
+
+    # 5. F&O stocks (the index underlyings are in "Indices").
     fo = (await session.execute(select(FoMembershipRecord.underlying, FoMembershipRecord.isin)
                                 .where(FoMembershipRecord.valid_to.is_(None), FoMembershipRecord.is_index.is_(False)))).all()
     if fo:

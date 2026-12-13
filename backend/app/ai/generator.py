@@ -130,7 +130,7 @@ async def generate(session: AsyncSession, tenant: Tenant, user: User, prompt: st
         except (ValueError, ValidationError) as exc:
             last_error = str(exc)[:400]
             continue
-        # ATP review 11: the explanation a person reads must not read as advice or a promise - one more round naming
+        # AiAlgoDesk review 11: the explanation a person reads must not read as advice or a promise - one more round naming
         # the words; on the last attempt it is withheld (the rules and the checklist still stand).
         bad_words = banned_terms(" ".join([explanation or "", *map(str, warnings)]))
         if bad_words and attempt < MAX_ATTEMPTS - 1:

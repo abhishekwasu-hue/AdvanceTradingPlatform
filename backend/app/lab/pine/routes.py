@@ -30,8 +30,8 @@ router = APIRouter(prefix="/api/lab/pine", tags=["strategy-lab"])
 TRANSLATE_LIMIT, TRANSLATE_WINDOW = 30, 60
 translate_rate_limit = user_rate_limit("lab_pine_translate", limit=TRANSLATE_LIMIT, window_seconds=TRANSLATE_WINDOW)
 TF_PATTERN = r"^(1m|3m|5m|15m|30m|1h|1d|1w|1M)$"
-NOTE = ("Translated from the Pine Script subset; the script itself is never run. Values follow ATP's own indicator code, "
-        "so they match ATP's charts, screens and backtests and converge to, but are not promised to equal, TradingView's.")
+NOTE = ("Translated from the Pine Script subset; the script itself is never run. Values follow AiAlgoDesk's own indicator code, "
+        "so they match AiAlgoDesk's charts, screens and backtests and converge to, but are not promised to equal, TradingView's.")
 
 
 async def _enabled(session: AsyncSession, user: User) -> None:

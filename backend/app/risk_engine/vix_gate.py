@@ -17,7 +17,7 @@ Ported from the Trade repo `check_vix_spike_halt.py` (`run_vix_spike_check`, `up
 * **Timing (Trade parity).** Before `VIX_GATE_CHECK_AT` the gate is open (Trade's check has not run). After it plus
   `VIX_GATE_GRACE_MINUTES`, on a weekday, no valid reading today counts as a spike (Trade's fail-safe: a VIX it could
   not read halts the day). In between, with no reading yet, it is open with a note.
-* **High level size cut (ATP addition).** The latest fresh valid reading at or above his own level cuts the risk per
+* **High level size cut (AiAlgoDesk addition).** The latest fresh valid reading at or above his own level cuts the risk per
   trade of new entries on those underlyings by his own size cut %. A 100% cut refuses the entry.
 
 * **Store-first (M71 W2-D, flag `market_store_reads`).** The previous close comes from the own store's Daily (the NSE
@@ -28,7 +28,7 @@ Ported from the Trade repo `check_vix_spike_halt.py` (`run_vix_spike_check`, `up
   Off: exactly as before.
 
 Differences from Trade, on purpose: a spike in any reading of the day pauses the rest of the day (Trade reads once at
-09:20); ATP has no "directional" trade type that Trade exempts; no Telegram message per run. Exits never come here:
+09:20); AiAlgoDesk has no "directional" trade type that Trade exempts; no Telegram message per run. Exits never come here:
 stops, targets, time exits and "Exit now" are not gated (ADR-0004). Nothing here places or changes an order.
 """
 from __future__ import annotations
@@ -75,7 +75,7 @@ def in_scope(symbol: str, underlyings: Sequence[str]) -> bool:
 
 
 def is_bullish(direction: Optional[str]) -> bool:
-    """Trade's gate stops plain BULLISH trades only; ATP's long entry on the underlying is that."""
+    """Trade's gate stops plain BULLISH trades only; AiAlgoDesk's long entry on the underlying is that."""
     value = getattr(direction, "value", direction)
     return str(value or "").upper() in ("LONG", "BULLISH")
 

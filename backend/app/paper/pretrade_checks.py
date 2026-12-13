@@ -1,6 +1,6 @@
 """M76 MP-2: the pre-trade check service behind the ONE check card (docs/design/M76_REVIEW.md sections 8-9).
 
-Rules (owner order M76 + amendment 1-5): ATP WARNS, never blocks or decides. Every finding is ONE line of facts with
+Rules (owner order M76 + amendment 1-5): AiAlgoDesk WARNS, never blocks or decides. Every finding is ONE line of facts with
 numbers, compared only with a plain fact or a value the trader saved himself (none saved = no line). A finding never
 disables Place, never touches an exit, never places or changes an order. Each type has its own switch (Settings › Trade
 settings › Warnings, app/paper/pretrade_warnings.py); a type he accepted today for this contract is not shown again today.

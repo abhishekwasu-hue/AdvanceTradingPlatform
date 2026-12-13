@@ -290,7 +290,7 @@ export function RulesList({ rules, compact = false }: { rules: StrategyRules; co
   );
 }
 
-/** Owner 18 Nov: the read's levels on ATP's chart of the stored candles; the tags (L1 ...) match the Levels list. */
+/** Owner 18 Nov: the read's levels on AiAlgoDesk's chart of the stored candles; the tags (L1 ...) match the Levels list. */
 export function BookChartImage({ chart, title }: { chart: BookChart; title: string }) {
   return (
     <figure className="py-space-3" data-testid="book-chart">

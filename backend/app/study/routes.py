@@ -52,7 +52,7 @@ rate_limited = user_rate_limit("study_save", config.STUDY_SAVES_PER_MINUTE, 60.0
                                "You saved several studies just now - wait a minute, then save again.")
 Timeframe = Literal["1m", "3m", "5m", "15m", "30m", "1h", "1d"]
 Section = Literal["cover", "charts", "structure", "areas", "ai_card", "option_context", "trade_plan", "pre_trade_check",
-                  "scenarios", "similar_setups", "notes"]
+                  "scenarios", "similar_setups", "results", "news", "notes"]
 
 
 def _aware(v: datetime | None) -> datetime | None:
@@ -180,10 +180,12 @@ async def create_study(body: CreateBody, user: User = Depends(get_current_user),
     plan_on = bool({"trade_plan", "scenarios", "similar_setups", "option_context"} & ticked)
     resolved = await PS.resolve_plan(session, user, exchange, symbol, body.plan.model_dump() if body.plan else None, now) if plan_on else None
     plan_legs = (resolved or {}).get("legs") if resolved and not resolved.get("reason") else None
+    kind = await S.instrument_kind(session, exchange, symbol)
+    from app.study import research_sections as RS
     inputs = S.StudyInputs(
         created_at=now,
         key=key,  # gitleaks:allow - the study's own idempotency-key variable, not a secret
-        instrument_kind=await S.instrument_kind(session, exchange, symbol), timeframes=tfs,
+        instrument_kind=kind, timeframes=tfs,
         sections=list(body.sections) if body.sections is not None else list(S.SECTIONS), frames=frames, zones=zones,
         daily_context=ctx, quote=await S.live_quote(session, user, exchange, symbol),
         drawings=await S.own_drawings(session, user, exchange, symbol),
@@ -196,7 +198,9 @@ async def create_study(body: CreateBody, user: User = Depends(get_current_user),
         what_if=await PS.what_if_read(session, user) if "scenarios" in ticked else [],
         pre_trade_check=await PS.check_card_read(user, symbol, [c.model_dump() for c in body.check_cards or []], now)
         if "pre_trade_check" in ticked else None,
-        similar_setups=await PS.similar_read(session, user, resolved, now) if "similar_setups" in ticked else None)
+        similar_setups=await PS.similar_read(session, user, resolved, now) if "similar_setups" in ticked else None,
+        results=await RS.results_read(session, user, kind, symbol, now) if "results" in ticked else None,      # INV-A item 5
+        news=await RS.news_read(session, user, symbol, now) if "news" in ticked else None)
     snap = await pal._in_slot(session, user_id, S.assemble, inputs)       # the reads above are done; the build runs off-loop
     data = S.canonical(snap)
     try:

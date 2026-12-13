@@ -16,7 +16,7 @@ const CONNECTED = [{ broker_name: "upstox", account_label: "primary", token_stat
   needs_login: false, oauth_supported: true, oauth_callback_url: null, login_url_supported: false, code_param: null }];
 const study = (id: number, title: string | null, symbol: string, tfs: string[], created: string, size: number) => ({
   id, title, symbol, exchange: "NSE", instrument_kind: "Index", timeframes: tfs, created_at: created, fingerprint: `f${id}`.padEnd(12, "0"),
-  size_bytes: size, reading_source: "ATP structure readers",
+  size_bytes: size, reading_source: "AiAlgoDesk structure readers",
   sections: ["cover", "charts", "structure", "areas", "ai_card", "option_context", "trade_plan", "pre_trade_check", "scenarios", "similar_setups", "notes"] });
 const STUDIES = [study(9, "Bank look before the weekly expiry", "NIFTY BANK", ["1d", "1h", "15m"], "2026-10-19T05:20:00+00:00", 741_100),
   study(7, null, "NIFTY 50", ["15m"], "2026-10-17T09:40:00+00:00", 220_400), study(4, "Range top", "NIFTY 50", ["1h", "5m"], "2026-10-12T06:05:00+00:00", 318_000)];
@@ -89,7 +89,7 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
         await page.locator("[data-open-save-study]").click();
         const sheet = page.locator("[data-save-study]");
         await expect(sheet).toBeVisible();
-        await expect(sheet.locator("[data-study-section]:checked")).toHaveCount(11);           // PD-1: all on by default
+        await expect(sheet.locator("[data-study-section]:checked")).toHaveCount(13);           // PD-1: all on by default
         await expect(sheet.locator("[data-study-format='pdf']")).toBeChecked();
         if (width < 768) await expectPhoneLayout(page);
         await shot(page, "sheet-top", width, theme);

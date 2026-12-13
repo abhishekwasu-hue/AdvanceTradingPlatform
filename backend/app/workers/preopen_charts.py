@@ -1,4 +1,4 @@
-"""Pre-open charts from ATP's own job (owner 4 Nov: "Default yes" - A: ATP sends the pre-open charts; the last unfilled
+"""Pre-open charts from AiAlgoDesk's own job (owner 4 Nov: "Default yes" - A: AiAlgoDesk sends the pre-open charts; the last unfilled
 gap as a band; the official close with every distance from it; the phase in the title).
 
 Once per trading day, from PREOPEN_CHARTS_AT_IST (operational time only, never reading logic) for PREOPEN_CHARTS_WINDOW_MINUTES:
@@ -57,7 +57,7 @@ def _private() -> Any:
     """The private package's pre-open module, or None (absent / broken: the job does nothing, never a crash)."""
     try:
         module = importlib.import_module(MODULE)
-    except Exception as exc:  # noqa: BLE001 - a missing or broken private package must not break ATP
+    except Exception as exc:  # noqa: BLE001 - a missing or broken private package must not break AiAlgoDesk
         logger.info("Pre-open charts off: %s not importable (%s)", MODULE, exc.__class__.__name__)
         return None
     return module if callable(getattr(module, "build", None)) else None

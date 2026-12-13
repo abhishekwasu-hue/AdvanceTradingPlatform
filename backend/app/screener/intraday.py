@@ -7,7 +7,7 @@ path only, last bar only - a symbol without a band in its quote is "not checked"
   only where the value carries over to NSE (`ref`: "Reference value - edit before use"); a value in another market's
   units (a share count, a currency amount, a price) is Not set (`value` None, M94-Q2) and the run asks for it (the
   validator refuses "parameter $name has no value" until he sets it). A parameter the study gives no number for takes
-  the ATP function default where one exists (M94-Q3), else Not set.
+  the AiAlgoDesk function default where one exists (M94-Q3), else Not set.
 * A 0 in a volume parameter means "no volume condition", as in the breakout parameters (`tod_vol_mult`).
 * The short counterparts New Day Low, Bottom Reversal and Turbo Breakdown are their own ids (M94-Q12); their text is
   generated from the long screen by the library's mirror rule (`mirror.mirror`), never written by hand, and the tests
@@ -43,7 +43,7 @@ Value = float | int | str | bool
 @dataclass(frozen=True)
 class Param:
     """One editable setting. `value` None = Not set (the run asks for it); `ref` = a reference value from the study that
-    carries over to NSE, shown with REF_LABEL; otherwise a set value is the ATP function default (M94-Q3)."""
+    carries over to NSE, shown with REF_LABEL; otherwise a set value is the AiAlgoDesk function default (M94-Q3)."""
     name: str
     value: Value | None
     doc: str
@@ -51,7 +51,7 @@ class Param:
 
     def as_dict(self) -> dict[str, Any]:
         return {"name": self.name, "value": self.value, "doc": self.doc, "ref": self.ref,
-                "note": NOT_SET if self.value is None else REF_LABEL if self.ref else "ATP default"}
+                "note": NOT_SET if self.value is None else REF_LABEL if self.ref else "AiAlgoDesk default"}
 
 
 @dataclass(frozen=True)

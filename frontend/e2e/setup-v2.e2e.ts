@@ -218,7 +218,7 @@ test.describe("setup wizard 390 x 844", () => {
       await expect(form.locator(`[data-field='${field}']`)).toHaveAttribute("placeholder", "Off");
     }
     await expect(form.locator("[data-risk-sentence]")).toHaveCount(0);
-    await form.locator("[data-field='dailyLossPct']").fill("140");          // M68 PR-5 (TS1-049): no ATP cap, only "at most 100 %"
+    await form.locator("[data-field='dailyLossPct']").fill("140");          // M68 PR-5 (TS1-049): no AiAlgoDesk cap, only "at most 100 %"
     await form.locator("[data-field='dailyLossPct']").blur();
     await expect(form).toContainText("Daily loss limit must be more than 0 and at most 100.");
     await form.locator("[data-field='dailyLossPct']").fill("2");

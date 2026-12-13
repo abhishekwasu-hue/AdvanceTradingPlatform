@@ -1,4 +1,4 @@
-"""Pre-open charts from ATP's own job (owner 4 Nov, app/workers/preopen_charts.py, flag preopen_charts): once a trading
+"""Pre-open charts from AiAlgoDesk's own job (owner 4 Nov, app/workers/preopen_charts.py, flag preopen_charts): once a trading
 day inside the send window, per organisation with the flag ON and stored engine runner settings, the private package's
 charts go to the runner user's own Telegram chat. A made-up private module and engine only (no method here)."""
 from __future__ import annotations

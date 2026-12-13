@@ -156,7 +156,7 @@ describe("Copilot data helpers", () => {
   });
 });
 
-describe("AI Core error boundary (ATP review 10)", () => {
+describe("AI Core error boundary (AiAlgoDesk review 10)", () => {
   it("shows the still core once the 3D scene throws, and tells the parent", async () => {
     const { CoreBoundary } = await import("./components/AICore");
     let told = 0;

@@ -40,7 +40,7 @@ async function viewRoutes(page: Page, seen: Seen) {
     return r.fulfill({ json: { ended: true } });
   });
   await page.route(A("/me/support-access$"), (r: Route) => r.fulfill({ json: { views: [
-    { id: 41, by: "ATP support", reason: "The person asked why a trading bot stopped", started_at: "2026-10-21T10:00:00Z", ended_at: "2026-10-21T10:20:00Z", active: false, read_only: true, requests: 18 },
+    { id: 41, by: "AiAlgoDesk support", reason: "The person asked why a trading bot stopped", started_at: "2026-10-21T10:00:00Z", ended_at: "2026-10-21T10:20:00Z", active: false, read_only: true, requests: 18 },
   ] } }));
 }
 
@@ -146,7 +146,7 @@ test.describe("View as user behaviour", () => {
     const seen: Seen = { starts: [], ends: [], meAs: [] };
     await openAdmin(page, "/settings/account", { routes: (p) => viewRoutes(p, seen) });
     const card = page.locator("[data-support-access]");
-    await expect(card).toContainText("ATP support viewed your account (read only)");
+    await expect(card).toContainText("AiAlgoDesk support viewed your account (read only)");
     await expect(card).toContainText("Reason: The person asked why a trading bot stopped");
   });
 });

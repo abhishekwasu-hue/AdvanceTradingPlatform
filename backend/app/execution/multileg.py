@@ -66,6 +66,7 @@ from app.trading.persistence import build_trading_day_state, persist_trade
 logger = logging.getLogger(__name__)
 
 
+
 @dataclass
 class StructureResult:
     executed: bool
@@ -103,7 +104,8 @@ async def execute_structure(
     deployment_id: Optional[int] = None, risk_config: Optional[RiskConfig] = None, account_id: Optional[int] = None,
     underlying_exit: bool = False, holding: str | None = None,
     origin: str = approval_gate.ORIGIN_AUTOMATIC, approval_action_id: int | None = None,
-    chart_exits: dict[str, dict[str, Any]] | None = None,
+    chart_exits: dict[str, dict[str, Any]] | None = None, exit_plan: dict[str, Any] | None = None,
+    entry_limit: bool = False,
 ) -> StructureResult:
     """M55 T2: `origin` / `approval_action_id` as on `execute_signal_for_user` - "approval" with the id of an APPROVED
     entry proposal (app/execution/approval.py::execute_entry) is the only way a structure passes approval-only mode;
@@ -144,8 +146,11 @@ async def execute_structure(
                                     broker_name=getattr(broker, "name", None) if broker is not None else None)
     # Z3 / BT2 + M55 T2: under approval-only mode a structure passes only as an APPROVED entry proposal's execution
     # (origin "approval" with its id, checked against the database); every other caller is refused.
+    # Owner AT-Q1: the vision bot's own entry (its strategy id, no deployment) is not under approval-only mode.
+    vision = (origin == approval_gate.ORIGIN_VISION and strategy_id == approval_gate.VISION_STRATEGY and deployment_id is None)
     gate = await approval_gate.gate_refusal(session, user.tenant_id, deployment_id=deployment_id,
-                                            origin=origin if origin == approval_gate.ORIGIN_APPROVAL else approval_gate.ORIGIN_AUTOMATIC,
+                                            origin=origin if origin == approval_gate.ORIGIN_APPROVAL else
+                                            approval_gate.ORIGIN_VISION if vision else approval_gate.ORIGIN_AUTOMATIC,
                                             approval_action_id=approval_action_id if origin == approval_gate.ORIGIN_APPROVAL else None,
                                             user_id=user.id)
     if gate:
@@ -330,12 +335,24 @@ async def execute_structure(
     if chart_exits:
         # OPT-FIT P4: the reading's underlying levels the group also closes at, his switch (position_monitor reads them).
         group_meta["chart_exits"] = chart_exits
+    if exit_plan:
+        # Vision auto-trade AT-Q4 (owner): the T1-half / stop-to-cost step (app/execution/vision_exit_plan.py reads it).
+        group_meta["vision_exit_plan"] = exit_plan
     fills: Dict[str, Tuple[float, Optional[str]]] = {}
 
     from app.execution import smart_execution
     from app.platform.controls import flag_enabled
     smart = await flag_enabled(session, smart_execution.FLAG, user.tenant_id)
     run: Optional[LegsRun] = None
+    limit_band: float | None = None
+    if entry_limit and execution_mode == ExecutionMode.LIVE:
+        # Vision auto-trade (owner order point 2 / OF-Q5): LIVE entry legs go as LIMIT orders at his own price-protection
+        # band past the quoted premium, on either engine; the band not set = nothing is sent (never a made-up band).
+        limit_band = (await order_defaults.load(session, user)).price_protection_pct
+        if limit_band is None:
+            reasons = notes + [f"LIVE LIMIT entry: {order_defaults.needs_setting('price_protection_pct')} - nothing was sent"]
+            await _reject_all(session, orders, reasons)
+            return StructureResult(executed=False, reasons=reasons, orders=orders, metrics=metrics)
     if smart:
         # SE-7: LIVE and PAPER on the smart-execution engine (one code path; PAPER through the PaperExecutionAdapter).
         if execution_mode == ExecutionMode.LIVE:
@@ -357,7 +374,7 @@ async def execute_structure(
         run = await place_legs(venue, entry_specs(structure, quantity), strategy_id=strategy_id, tenant=tenant,
                                band_pct=(await order_defaults.load(session, user)).price_protection_pct, prices=premiums,
                                live=execution_mode == ExecutionMode.LIVE,
-                               product=product)
+                               product=product, limit_only=entry_limit and execution_mode == ExecutionMode.LIVE)
         notes.extend(run.notes)
         if execution_mode == ExecutionMode.PAPER:
             notes.append("Paper fills at the quoted premiums")
@@ -390,7 +407,8 @@ async def execute_structure(
                 order.algo_tag = tag
         await session.commit()
         placed_ok, failure = await _place_live_legs(broker, structure, quantity, strategy_id, tenant, fills, notes,
-                                                    leg_tags=leg_tags, product=product)
+                                                    leg_tags=leg_tags, product=product,
+                                                    limits=_limit_prices(structure, premiums, limit_band))
         if not placed_ok:
             reasons = notes + [failure]
             await _reject_all(session, orders, reasons, failed=True)
@@ -597,7 +615,7 @@ async def _held_margin_blocked(session: AsyncSession, user: User) -> float:
 async def _hold_margin_refusal(session: AsyncSession, user: User, structure: ResolvedStructure, premiums: dict[str, float],
                                lots: int, *, metrics: StructureMetrics, price_source: BrokerInterface | None,
                                advisory: bool = False) -> tuple[str | None, str, float | None]:
-    """M55 T1: a PAPER spread held for days blocks its margin overnight, so it is checked at entry: ATP's labelled
+    """M55 T1: a PAPER spread held for days blocks its margin overnight, so it is checked at entry: AiAlgoDesk's labelled
     estimate (`fno_basket.hedge_margin`, the defined max loss) against his practice balance less what his other held
     spreads block. M68 PR-5 (TS1-041): a written straddle / strangle held by his switch has no defined max loss, so its
     margin is the option backtest's span_like rule (`option_structure_margin`: the short legs' underlying notional x the
@@ -723,12 +741,13 @@ def leg_entry_tag(broker: BrokerInterface, tenant: Tenant | None, strategy_id: s
 async def _place_live_legs(
     broker: BrokerInterface, structure: ResolvedStructure, quantity: float, strategy_id: str, tenant: Optional[Tenant],
     fills: dict[str, tuple[float, str | None]], notes: list[str], leg_tags: dict[str, str] | None = None, *,
-    product: str,
+    product: str, limits: dict[str, float] | None = None,
 ) -> Tuple[bool, str]:
     """Wings first, then shorts - and a short is sent only once every wing's fill is *confirmed* in the broker's
     book (P0.5 / T3), so the account is never short without its protection. A leg that does not fill inside the
     poll window is cancelled and the structure fails; every confirmed leg is unwound. A fill price is recorded only
-    when the book reports one, never as 0.0. Returns (ok, failure_text)."""
+    when the book reports one, never as 0.0. Returns (ok, failure_text). `limits` (vision auto-trade LIVE): each leg's
+    LIMIT price by tradingsymbol instead of a market order."""
     algo_id = order_algo_id(tenant.algo_id if tenant is not None else None, broker.name)   # D1: registered, else generic
     max_tag = getattr(broker, "max_tag_length", None) or 20
     router = OrderRouter(mode=ExecutionMode.LIVE, risk_config=RiskConfig(), broker=broker)
@@ -754,7 +773,8 @@ async def _place_live_legs(
         for leg in legs:
             request = BrokerOrderRequest(
                 symbol=leg.contract.tradingsymbol, exchange=leg.contract.exchange, transaction_type=leg.side,
-                quantity=quantity * leg.ratio, order_type="MARKET", product=product,
+                quantity=quantity * leg.ratio, order_type="LIMIT" if limits else "MARKET", product=product,
+                price=(limits or {}).get(leg.contract.tradingsymbol),
                 tag=(leg_tags or {}).get(leg.contract.tradingsymbol)
                 or build_order_tag(strategy_id=strategy_id, leg=LEG_ENTRY, algo_id=algo_id, max_length=max_tag, broker=broker.name,
                                    client_id=new_client_order_id()),
@@ -778,6 +798,15 @@ async def _place_live_legs(
             fills[leg.contract.tradingsymbol] = (round(price, 2), response.order_id)
             notes.append(f"Live {leg.side.value} {leg.contract.tradingsymbol} via {broker.name}: {response.order_id} filled @ {price:g}")
     return True, ""
+
+
+def _limit_prices(structure: ResolvedStructure, premiums: dict[str, float], band: float | None) -> dict[str, float] | None:
+    """Each leg's marketable LIMIT price at the user's band past its quoted premium (None = market orders)."""
+    if band is None:
+        return None
+    from app.execution.marketable_limit import marketable_limit_price
+    return {leg.contract.tradingsymbol: marketable_limit_price(premiums[leg.contract.tradingsymbol], leg.side, band)
+            for leg in structure.legs}
 
 
 async def _unwind(broker: BrokerInterface, placed: List, quantity: float, strategy_id: str, algo_id: Optional[str], max_tag: int,

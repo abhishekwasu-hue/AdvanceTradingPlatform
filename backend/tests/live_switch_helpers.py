@@ -23,7 +23,7 @@ def set_live(on: bool | None) -> None:
 
 
 def make_owner_org(monkeypatch, tenant_id: int) -> int:
-    """B1 (owner 14 Nov): LIVE through ATP's server is for the owner's organisation only. A test that sends LIVE makes its
+    """B1 (owner 14 Nov): LIVE through AiAlgoDesk's server is for the owner's organisation only. A test that sends LIVE makes its
     organisation the owner's the real way: an active platform administrator in it, named by `LIVE_OWNER_USER_ID`.
     Returns that owner account's id."""
     import secrets

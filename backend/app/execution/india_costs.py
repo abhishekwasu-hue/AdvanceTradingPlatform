@@ -1,7 +1,7 @@
 """Indian trading costs by DATE - statutory charges per executed leg, with each rate as it was on the trade day.
 
 Ported from Trade@0df3e09d0aa5942e3352327d5b998c5f6939ac61, elliott/costs.py (index options), extended to futures and
-equity so one table drives every estimate in ATP (paper fills, backtests, the options backtester).
+equity so one table drives every estimate in AiAlgoDesk (paper fills, backtests, the options backtester).
 
 Per leg (buy or sell x price x quantity), the rates of THAT day:
   STT    options: sell premium only - 0.017% to 31 May 2016, 0.05% from 1 Jun 2016, 0.0625% from 1 Apr 2023, 0.1% from
@@ -254,7 +254,7 @@ SEGMENTS = tuple(STT_SELL)
 
 
 def segment_for(instrument_kind: Optional[str], *, delivery: bool = False) -> str:
-    """ATP instrument kinds -> cost segment. UNDERLYING is equity (intraday unless `delivery`)."""
+    """AiAlgoDesk instrument kinds -> cost segment. UNDERLYING is equity (intraday unless `delivery`)."""
     k = (instrument_kind or "UNDERLYING").upper()
     if k == "OPTION":
         return "OPTION"

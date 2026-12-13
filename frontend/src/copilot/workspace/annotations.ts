@@ -6,7 +6,7 @@ import { readLayer, type ReadChart } from "../../chart/readChart";
 
 /**
  * M75 W-3 (owner order M75 CW-2, flag `copilot_workspace`): the workspace's annotations - ONE reading from ONE source
- * (ATP's chart readers, or the signal engine when it reads this chart for him), drawn by code: areas as filled bands with
+ * (AiAlgoDesk's chart readers, or the signal engine when it reads this chart for him), drawn by code: areas as filled bands with
  * their side, timeframe and state; the swings HH / HL / LH / LL; BOS / CHoCH; an RSI divergence when present; the
  * structure level. Every number comes from the server's response (`GET /api/charts/read` -> `annotations`); nothing here
  * reads the candles or the picture. Pure: the component wires it.

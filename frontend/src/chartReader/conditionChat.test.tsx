@@ -25,7 +25,7 @@ describe("the condition chat", () => {
     expect(chatBands(Array.from({ length: 20 }, () => turn()))).toHaveLength(12);       // the latest only, never a cluttered chart
   });
 
-  it("the chat's bands draw on top of ATP's own reading, which stays as it was", () => {
+  it("the chat's bands draw on top of AiAlgoDesk's own reading, which stays as it was", () => {
     const base = { levels: [], areas: [{ low: 1, high: 2 }] };
     expect(withExtra(base, [])).toBe(base);
     expect(withExtra(base, chatBands([turn()])).areas).toHaveLength(3);

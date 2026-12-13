@@ -2,9 +2,9 @@
 
 * Daily bars: the licensed NSE daily files (`eod_routes._daily`: `nse_bhav:*`, adjusted for splits / bonuses) - never a
   live tick, an intraday bar or a row a broker session fetched. Weekly bars are built from those Daily bars.
-* Per symbol: OHLC, % change, volume against its own recent average, delivery % (only where a stored file carries it),
+* Per symbol: OHLC, % change, volume against its own recent average, delivery % and trades (the stored full bhavcopy, INV-A),
   the position against the recent high / low and the last confirmed swing high / low, structure on the Daily and
-  Weekly chart (ATP's own reading, `price_action_layer.compute_layer` + `read_chart.structure_part`), the stored areas
+  Weekly chart (AiAlgoDesk's own reading, `price_action_layer.compute_layer` + `read_chart.structure_part`), the stored areas
   (the market-zones snapshot as of that close, platform scope) and the F&O open interest change and PCR from the stored
   F&O bhavcopy where it holds them.
 * Breadth (advances / declines, share at a new recent high / low) and sectors (NSE's industry from the index's own list).
@@ -156,6 +156,17 @@ async def fo_figures(session: AsyncSession, item: Item, day: date) -> dict[str, 
     return out
 
 
+async def _delivery(session: AsyncSession, item: Item, day: date) -> tuple[float | None, int | None]:
+    """(delivery %, number of trades) of a stock on `day` from md_delivery_daily; (None, None) for an index or a day
+    whose full bhavcopy is not held."""
+    if item.kind != "EQ":
+        return None, None
+    from app.market_lake import delivery
+    row = (await delivery.on_day(session, [f"NSE:{item.symbol}"], day)).get(f"NSE:{item.symbol}")
+    return (_r(row.deliv_pct, 1) if row is not None and row.deliv_pct is not None else None,
+            int(row.trades) if row is not None and row.trades is not None else None)
+
+
 async def symbol_row(session: AsyncSession, item: Item, day: date, recent_bars: int) -> dict[str, Any]:
     """One symbol's EOD figures on `day` (the close of that bhavcopy day); `missing` when the store has no close then."""
     from app.market_data import eod_routes
@@ -176,11 +187,12 @@ async def symbol_row(session: AsyncSession, item: Item, day: date, recent_bars: 
     frame = layer_frame(rows)
     structure = await asyncio.to_thread(read_structure, frame)
     prev = float(rows[-2].close) if len(rows) > 1 else None
+    deliv = await _delivery(session, item, day)
     base.update(
         missing=False, open=_r(last.open), high=_r(last.high), low=_r(last.low), close=_r(close), prev_close=_r(prev),
         change_pct=pct(close, prev), volume=int(last.volume or 0) if item.kind == "EQ" else None,
         volume_ratio=_r(float(last.volume or 0) / vol_avg, 2) if item.kind == "EQ" and vol_avg else None,
-        delivery_pct=None,                                    # no stored daily file carries delivery yet (M88R-Q1)
+        delivery_pct=deliv[0], trades=deliv[1],              # INV-A item 1: from the stored full bhavcopy (None when not held)
         recent_high=_r(recent_high), recent_low=_r(recent_low),
         new_recent_high=recent_high is not None and close > recent_high, new_recent_low=recent_low is not None and close < recent_low,
         range_position_pct=round((close - w_lo) / (w_hi - w_lo) * 100.0, 1) if w_hi > w_lo else None,
@@ -216,4 +228,30 @@ def sectors(rows: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
     out = [{"sector": name, "stocks": len(m), "avg_change_pct": _r(average(x.get("change_pct") for x in m)),
             "advances": sum(1 for x in m if (x.get("change_pct") or 0) > 0), "declines": sum(1 for x in m if (x.get("change_pct") or 0) < 0)}
            for name, m in groups.items()]
+    for s in out:
+        ups, total = int(s["advances"] or 0), int(s["stocks"] or 0)
+        s["adv_pct"] = _r(100.0 * ups / total, 1) if total else None
     return sorted(out, key=lambda s: (-(s["avg_change_pct"] if s["avg_change_pct"] is not None else -1e9), s["sector"]))
+
+
+def sector_change(sectors: Sequence[dict[str, Any]], previous: Sequence[dict[str, Any]] | None) -> str | None:
+    """INV-A item 4 (owner 12 Dec, from the Investing daily digest): each sector against the previous stored report -
+    `prev_adv_pct` (the share of its stocks that advanced then), `adv_pct_change` (now minus then, percentage points)
+    and `avg_change_vs_prev` (the average change now minus then). None where the previous report has no such sector
+    (a new sector, or no previous report). Returns the sector whose advancing share rose the most (None when none rose).
+    Plain differences of the stored figures: no threshold, no label of good or bad."""
+    prev = {str(p.get("sector")): p for p in previous or []}
+    best: tuple[float, str] | None = None
+    for s in sectors:
+        p = prev.get(s["sector"])
+        then_adv = p.get("adv_pct") if p is not None else None
+        if p is not None and then_adv is None and p.get("stocks"):
+            then_adv = _r(100.0 * int(p.get("advances") or 0) / int(p["stocks"]), 1)     # a report stored before this field
+        s["prev_adv_pct"] = then_adv
+        s["adv_pct_change"] = (_r(s["adv_pct"] - then_adv, 1) if s.get("adv_pct") is not None and then_adv is not None else None)
+        then_avg = p.get("avg_change_pct") if p is not None else None
+        s["avg_change_vs_prev"] = (_r(s["avg_change_pct"] - then_avg) if s.get("avg_change_pct") is not None and then_avg is not None else None)
+        ch = s["adv_pct_change"]
+        if ch is not None and ch > 0 and (best is None or ch > best[0] or (ch == best[0] and s["sector"] < best[1])):
+            best = (ch, s["sector"])
+    return best[1] if best else None

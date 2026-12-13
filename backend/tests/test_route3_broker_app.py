@@ -1,9 +1,9 @@
 """Route 3 (BIZ-1, owner 14 Nov): "Trade in your broker app" for every user - the user places the order himself on his
-broker's own page; ATP sends nothing to any broker.
+broker's own page; AiAlgoDesk sends nothing to any broker.
 
 * B2-B4: `GET /api/paper/fno/broker-app` says whether the feature is on (flag `broker_app_links`, off by default), the
   organisation's broker name and, for Zerodha only, the public Kite Publisher key. Reads only.
-* B5: an entry signal's Telegram / push alert adds one line pointing to the button on the signal in ATP (flag on only),
+* B5: an entry signal's Telegram / push alert adds one line pointing to the button on the signal in AiAlgoDesk (flag on only),
   with no price, side or level beyond the alert's own text.
 * B6: the `free` plan is shown as "Basic" (id unchanged); Pro carries `runner` (defined, not enforced).
 """
@@ -95,9 +95,9 @@ def test_hidden_without_the_paper_pages():
 def test_the_line_names_the_button_and_links_the_signal_only(monkeypatch):
     monkeypatch.setattr(app_config, "PUBLIC_BASE_URL", "https://atp.example.in", raising=False)
     note = _n(ai_action_id=12)
-    assert deeplink.broker_app_line(note) == "Trade in your broker app: open this signal in ATP."
+    assert deeplink.broker_app_line(note) == "Trade in your broker app: open this signal in AiAlgoDesk."
     assert deeplink.broker_app_line(note, html_link=True) == (
-        '<a href="https://atp.example.in/signals?proposal=12">Trade in your broker app: open this signal in ATP.</a>')
+        '<a href="https://atp.example.in/signals?proposal=12">Trade in your broker app: open this signal in AiAlgoDesk.</a>')
     assert not any(w in deeplink.BROKER_APP_TEXT.lower() for w in ("buy", "sell", "target", "stop", "price"))
     monkeypatch.setattr(app_config, "PUBLIC_BASE_URL", "", raising=False)
     monkeypatch.setattr(app_config, "FRONTEND_URL", "/", raising=False)
@@ -137,7 +137,7 @@ def test_telegram_entry_signal_gets_the_line_only_with_the_flag(monkeypatch):
     assert "Trade in your broker app" not in _telegram_text(me, entry)                      # flag off: unchanged
     _flag("broker_app_links", me["tenant_id"])
     text = _telegram_text(me, entry)
-    assert text.endswith(f'<a href="https://atp.example.in/signals?proposal={entry}">Trade in your broker app: open this signal in ATP.</a>')
+    assert text.endswith(f'<a href="https://atp.example.in/signals?proposal={entry}">Trade in your broker app: open this signal in AiAlgoDesk.</a>')
     assert "Higher low held at the buyer area" in text                                        # the alert's own text, unchanged
     exit_id = _entry_action(me["tenant_id"], action="EXIT_POSITION")
     assert "Trade in your broker app" not in _telegram_text(me, exit_id)                    # only an entry signal
@@ -145,7 +145,7 @@ def test_telegram_entry_signal_gets_the_line_only_with_the_flag(monkeypatch):
 
 def test_push_body_line():
     note = _n(message="Higher low held")
-    assert dispatcher.with_broker_app_line("Higher low held", note, True) == "Higher low held\nTrade in your broker app: open this signal in ATP."
+    assert dispatcher.with_broker_app_line("Higher low held", note, True) == "Higher low held\nTrade in your broker app: open this signal in AiAlgoDesk."
     assert dispatcher.with_broker_app_line("Higher low held", note, False) == "Higher low held"
 
 

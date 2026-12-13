@@ -5,13 +5,16 @@
  */
 import { ApiError } from "../api/errors";
 import { request } from "../api/client";
+import { isWaveDegree, isWaveKind, type WaveSettings } from "./waves";
 
 export const DRAWING_SCHEMA = "drawing/1";
 export const EXPORT_FORMAT = "atp-drawings/1";
 
 export type DrawingKind =
   | "trendline" | "ray" | "measure" | "rectangle" | "fib_retracement" | "fib_extension" | "channel"
-  | "hline" | "vline" | "text" | "long_position" | "short_position";
+  | "hline" | "vline" | "text" | "long_position" | "short_position"
+  /** CH-EW (owner 8 Dec): Elliott wave drawings (waves.ts) */
+  | "ew_impulse" | "ew_correction" | "ew_triangle" | "ew_double" | "ew_triple";
 
 /** Per kind, which coordinates each anchor must carry: "tp" time and price, "p" price only, "t" time only. */
 export const ANCHOR_RULES: Record<DrawingKind, ("tp" | "p" | "t")[]> = {
@@ -19,6 +22,8 @@ export const ANCHOR_RULES: Record<DrawingKind, ("tp" | "p" | "t")[]> = {
   fib_retracement: ["tp", "tp"], fib_extension: ["tp", "tp", "tp"], channel: ["tp", "tp", "tp"],
   hline: ["p"], vline: ["t"], text: ["tp"],
   long_position: ["tp", "p", "p"], short_position: ["tp", "p", "p"],
+  ew_impulse: ["tp", "tp", "tp", "tp", "tp", "tp"], ew_correction: ["tp", "tp", "tp", "tp"],
+  ew_triangle: ["tp", "tp", "tp", "tp", "tp", "tp"], ew_double: ["tp", "tp", "tp", "tp"], ew_triple: ["tp", "tp", "tp", "tp", "tp", "tp"],
 };
 
 export interface Anchor { t?: string; p?: number }
@@ -31,6 +36,8 @@ export interface DrawingV1 {
   style?: DrawingStyle;
   text?: string;
   levels?: number[];
+  /** CH-EW: a wave drawing's degree and label switch (wave kinds only). */
+  wave?: WaveSettings;
 }
 
 export interface StoredDrawing {
@@ -67,6 +74,9 @@ export function drawingProblem(d: DrawingV1): string | null {
     if (need[i].includes("p") && (a.p == null || !Number.isFinite(a.p))) return `${d.kind} anchor ${i + 1} needs a price`;
   }
   if (d.levels && !d.kind.startsWith("fib_")) return "levels apply to Fibonacci drawings only";
+  if (d.wave && !isWaveKind(d.kind)) return "wave settings apply to Elliott wave drawings only";
+  if (d.wave?.degree !== undefined && !isWaveDegree(d.wave.degree)) return "unknown wave degree";
+  if (d.wave?.labels !== undefined && typeof d.wave.labels !== "boolean") return "wave labels must be on or off";
   if (d.kind === "text" && !(d.text ?? "").trim()) return "a text drawing needs text";
   if (d.text && /[<>]/.test(d.text)) return "text may not contain < or >";
   if (d.text && d.text.length > TEXT_MAX) return `text may be at most ${TEXT_MAX} characters`;

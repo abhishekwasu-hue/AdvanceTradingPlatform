@@ -6,12 +6,12 @@ user-started AI call (`app.ai.resolve.provider_for_user`) when the flag `ai_plat
 organisation and neither the user's own key (`ai_one_key`) nor the organisation's own key is there. `ai_one_key` keeps its
 meaning (the user's own key in one paste, OKT-9).
 
-Limits - ATP chooses no number (M72Q-1, M68). Each is Not set until the owner sets it, and Not set = the rules answer:
+Limits - AiAlgoDesk chooses no number (M72Q-1, M68). Each is Not set until the owner sets it, and Not set = the rules answer:
 - the plan's monthly platform budget in rupees: Admin (platform control `ai_platform_limits`), else the host's
   `AI_PLATFORM_BUDGET_INR_<PLAN>` (`app.plans.registry.platform_ai_budget_inr`). The Free plan has none until he sets one.
 - the per-user daily cap in rupees: Admin, else the host's `AI_PLATFORM_USER_DAILY_CAP_INR`; the user's own lower cap
   (`user_prefs` namespace `ai_usage`) can only lower it.
-Both are checked before EVERY model call. A cap reached is a hard stop for the AI, then ATP's rules answer (never another
+Both are checked before EVERY model call. A cap reached is a hard stop for the AI, then AiAlgoDesk's rules answer (never another
 key). Spend is metered in `usage_records` under the `ai_platform_*` metrics (the organisation's own-key budget never counts
 them) with the user on `source`, and every call is logged in `llm_calls` like the organisation's key. Nothing leaves for
 the provider before the organisation's owner accepted the current data-sharing consent (P0.8-D), and a read-only support
@@ -63,11 +63,11 @@ REASON_BUDGET_SPENT = "budget_spent"
 REASON_DAILY_CAP = "daily_cap"
 REASON_CONSENT = "consent"
 MESSAGES = {
-    REASON_BUDGET_NOT_SET: "AI answers are not set up for your plan yet, so answers come from ATP's rules.",
-    REASON_CAP_NOT_SET: "AI answers are not set up for your plan yet, so answers come from ATP's rules.",
-    REASON_BUDGET_SPENT: "Your plan's AI budget for this month is used up. Answers come from ATP's rules until the 1st.",
-    REASON_DAILY_CAP: "You reached your AI limit for today. Answers come from ATP's rules until it starts again tomorrow.",
-    REASON_CONSENT: "The account owner has not accepted the current data-sharing consent, so answers come from ATP's rules.",
+    REASON_BUDGET_NOT_SET: "AI answers are not set up for your plan yet, so answers come from AiAlgoDesk's rules.",
+    REASON_CAP_NOT_SET: "AI answers are not set up for your plan yet, so answers come from AiAlgoDesk's rules.",
+    REASON_BUDGET_SPENT: "Your plan's AI budget for this month is used up. Answers come from AiAlgoDesk's rules until the 1st.",
+    REASON_DAILY_CAP: "You reached your AI limit for today. Answers come from AiAlgoDesk's rules until it starts again tomorrow.",
+    REASON_CONSENT: "The account owner has not accepted the current data-sharing consent, so answers come from AiAlgoDesk's rules.",
 }
 LIMIT_REASONS = (REASON_BUDGET_SPENT, REASON_DAILY_CAP)
 
@@ -101,7 +101,7 @@ def _clean(text: Any) -> str:
     return byok.sanitize_error(text, (_secret(),))
 
 
-# --- limits (Admin first, then the host; ATP chooses none) ---------------------------------------------------------------
+# --- limits (Admin first, then the host; AiAlgoDesk chooses none) ---------------------------------------------------------------
 
 def _number(value: Any) -> float | None:
     if value is None or isinstance(value, bool):
@@ -307,7 +307,7 @@ class PlatformKeyProvider(MeteredProvider):
 
 @dataclass
 class PlatformRules(RuleBasedProvider):
-    """ATP's rules in place of the platform key, with the machine reason (`platform_reason`) next to the plain one."""
+    """AiAlgoDesk's rules in place of the platform key, with the machine reason (`platform_reason`) next to the plain one."""
 
     platform_reason: str = ""
 

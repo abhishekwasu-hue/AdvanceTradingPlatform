@@ -4,8 +4,8 @@ Copilot's chart workspace - Analyze a chart's hybrid mode on a chart the user di
 POST /api/chart-analyze/workspace  {"symbol": "NIFTY", "timeframe": "15m"}
 
 * The code reading always comes first and costs nothing (W-3, `GET /api/charts/read`); this route adds the AI card.
-* It is Analyze a chart's hybrid run, reused unchanged (`service.analyze` -> `_run_hybrid`): ATP's own reading of the
-  stored candles, drawn by code on ATP's own rendered chart, and - only when the private engine has the hybrid entry
+* It is Analyze a chart's hybrid run, reused unchanged (`service.analyze` -> `_run_hybrid`): AiAlgoDesk's own reading of the
+  stored candles, drawn by code on AiAlgoDesk's own rendered chart, and - only when the private engine has the hybrid entry
   point - its AI part on those generic facts and that picture (never a price read from a picture). The run is a normal
   hybrid item of the user (source "workspace", the rendered chart as its picture), so the plan's daily / monthly
   analysis counts, the cost cap and the AI key (his own or the organisation's) apply exactly as on Analyze a chart.
@@ -44,11 +44,11 @@ WORKSPACE_FLAG = "copilot_workspace"
 SOURCE = "workspace"
 OFF = "The AI part of the reading is off for your account; the code reading above is complete on its own."
 NO_AI_PART = "The AI part is not available on this server yet; the code reading above is complete on its own."
-NO_DATA = "The AI part needs ATP's stored candles for this chart; the code reading above is complete on its own."
+NO_DATA = "The AI part needs AiAlgoDesk's stored candles for this chart; the code reading above is complete on its own."
 RUNNING = "The AI part for this bar is being read already."
 TRIED = ("The AI part could not run for this bar; it is tried again once the next bar closes. The code reading above is "
          "complete on its own.")
-WITHHELD = "(A number in this line is not in ATP's reading, so the line is withheld.)"
+WITHHELD = "(A number in this line is not in AiAlgoDesk's reading, so the line is withheld.)"
 # The short card (W8): the AI's words and the facts table's rows. Never the setup block (its trigger / invalidation
 # references and setup names), the key levels or a scenario's invalidation price (M75Q-3) - the code reading draws the levels.
 CARD_KEYS = ("story", "trend", "current_state", "rsi", "evidence", "scenarios", "what_to_wait_for")
@@ -90,7 +90,7 @@ def ground(card: Any, allowed: set[str]) -> Any:
 
 
 def allowed_numbers(result: dict[str, Any]) -> set[str]:
-    """The numbers the card may use: the facts the engine received (ATP's reading of the stored candles) and ATP's own
+    """The numbers the card may use: the facts the engine received (AiAlgoDesk's reading of the stored candles) and AiAlgoDesk's own
     words for them (the timeframe labels)."""
     from app.ai.grounding import allowed_from_text, numbers_in_values
     reading: dict[str, Any] = result["reading"] if isinstance(result.get("reading"), dict) else {}

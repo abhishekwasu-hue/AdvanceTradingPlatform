@@ -150,6 +150,14 @@ export function templateLines(id: string, params: Record<string, unknown>, candl
       add("dc-lower", `Donchian ${n(params.n, 20)} low`, ch.lower);
       break;
     }
+    case "A5": {
+      // TPL-CLEAN Step 1b: A5 covers C5 (retest of an N-bar high / low) - the same Donchian lines, from A5's own bar count
+      if (s(params.retest_of, "") !== "donchian") break;
+      const ch = donchian(candles, n(params.range_n, 20));
+      add("dc-upper", `Donchian ${n(params.range_n, 20)} high`, ch.upper);
+      add("dc-lower", `Donchian ${n(params.range_n, 20)} low`, ch.lower);
+      break;
+    }
     case "B7": {
       const bb = bollinger(close, n(params.n, 20), 2);
       add("bb-upper", `Bollinger ${n(params.n, 20)} upper`, bb.upper);

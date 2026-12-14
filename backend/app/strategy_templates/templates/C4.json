@@ -1,6 +1,8 @@
 {
   "schema": "atp.template/1",
   "id": "C4",
+  "merged_into": "A5",
+  "merged_settings": {"retest_of": "trendline_projected", "invalidation": "both", "stop_mult": 1.0, "exit_rule": "level"},
   "version": 1,
   "name": "Trendline breakout and retest",
   "family": "C",

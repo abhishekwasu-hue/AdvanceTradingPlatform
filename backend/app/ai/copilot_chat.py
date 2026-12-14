@@ -45,7 +45,7 @@ CHART_NOTE = "Structure reading from AiAlgoDesk's zone layers (the full Price Ac
 TOP_LINE = "Ask me anything about the market or your trades."
 # CP-UX CU5 (owner order 30 Oct): the no-key state is said once, as one line with a Connect button - never a card of fixed
 # sentences before the page.
-NO_KEY_TITLE = "AI is off — answers are from rules"
+NO_KEY_TITLE = "Connect your own AI key"   # owner decision AI-KEY-Q3: only this line (was CU5's "AI is off — answers are from rules")
 NO_KEY_LINE = "Connect your own AI key to have the answers worded by AI."
 KEY_SETTINGS = "/settings/ai"                                # Settings redesign B: the AI section page
 DEFAULT_SYMBOL = "NIFTY"

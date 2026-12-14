@@ -69,6 +69,12 @@ export const END_VAR = "--chat-bubble-end";
 /** The end padding of a list that scrolls on its own (the shared watchlist): its last row scrolls clear of the bubble. */
 export const LIST_END_PAD = "pb-[max(var(--space-2),calc(var(--chat-bubble-end,0px)+var(--space-3)))]";
 
+/**
+ * SCR-CLEAN F8: phone room at the right of an in-flow row that ends in a control (Find setups' Conditions header and its
+ * empty line), the bubble's width while it is shown (0 otherwise): the control never sits under the bubble at any scroll.
+ */
+export const BUBBLE_SIDE_ROOM = "max-sm:pr-[var(--chat-bubble-end,0px)]";
+
 /** The room the page's end needs so its last row sits above the bubble: null while the bubble is not on screen. */
 export function bubbleRoom(bubble: Box, viewportHeight: number): { clear: number; end: number } | null {
   if (bubble.bottom <= bubble.top || bubble.right <= bubble.left) return null;

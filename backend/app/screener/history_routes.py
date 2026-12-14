@@ -12,7 +12,7 @@ from __future__ import annotations
 import asyncio
 import json
 import uuid
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Set, Tuple, Union
 
 import pandas as pd
@@ -171,9 +171,54 @@ async def _split_blackouts(session: AsyncSession, symbol: str, frame: pd.DataFra
     return out
 
 
-async def _bars_by_symbol(session: AsyncSession, symbol: str, start: date, end: date) -> pd.DataFrame:
+async def _lake_futures(session: AsyncSession, underlying: str, start: date, end: date) -> dict[date, dict[date, float]]:
+    """SCR-CLEAN F10: the stored daily bars' volume of an NSE index's futures (the F&O bhavcopy, `NFO:<UL>:FUT:<expiry>`)
+    whose expiry is on or after `start`: expiry -> {session: volume}."""
+    from app.db.models import MdCandleRecord
     from app.market_lake.asof import candles_as_of
     from app.market_lake.bhavcopy_backfill import SOURCE, TIMEFRAME, bar_end
+    prefix = f"NFO:{underlying}:FUT:"
+    lo, hi = bar_end(start) - timedelta(hours=1), bar_end(end)
+    keys = (await session.scalars(select(MdCandleRecord.instrument_key).distinct().where(
+        MdCandleRecord.timeframe == TIMEFRAME, MdCandleRecord.source == SOURCE["fo"], MdCandleRecord.ts > lo,
+        MdCandleRecord.ts <= hi, MdCandleRecord.instrument_key.startswith(prefix)))).all()
+    out: dict[date, dict[date, float]] = {}
+    for key in keys:
+        try:
+            expiry = date.fromisoformat(key[len(prefix):])
+        except ValueError:
+            continue
+        if expiry < start:
+            continue
+        rows = await candles_as_of(session, key, TIMEFRAME, lo, hi, sources=[SOURCE["fo"]])
+        out[expiry] = {(r.ts.astimezone(H.IST).date() if r.ts.tzinfo else r.ts.date()): float(r.volume or 0) for r in rows}
+    return out
+
+
+async def _index_symbol_bars(session: AsyncSession, symbol: str, start: date, end: date) -> pd.DataFrame:
+    """SCR-CLEAN F10: an index's own stored daily bars with its near-month future's volume, as the live run does
+    (`index_volume`): an index has no traded volume of its own. A BSE index, or a session without a stored future bar,
+    gets 0 - which the screen reads as "volume not available" (`index_volume.screen_frame`, M93-Q3)."""
+    from app.ai.tools.copilot import lake_key
+    from app.market_data import index_volume
+    from app.market_lake.asof import candles_as_of
+    from app.market_lake.bhavcopy_backfill import TIMEFRAME, bar_end
+    rows = await candles_as_of(session, lake_key(symbol), TIMEFRAME, bar_end(start) - timedelta(hours=1), bar_end(end))
+    frame = _frame([(r.ts if r.ts.tzinfo else r.ts.replace(tzinfo=UTC), float(r.open), float(r.high), float(r.low),
+                     float(r.close), 0.0) for r in rows])
+    if frame.empty:
+        return frame
+    underlying = index_volume.index_underlying(symbol, "NSE")
+    futures = await _lake_futures(session, underlying, start, end) if underlying else {}
+    return frame.assign(volume=index_volume.near_month_daily_volume(H.session_dates(frame.index), futures))
+
+
+async def _bars_by_symbol(session: AsyncSession, symbol: str, start: date, end: date) -> pd.DataFrame:
+    from app.market_data.index_volume import is_index
+    from app.market_lake.asof import candles_as_of
+    from app.market_lake.bhavcopy_backfill import SOURCE, TIMEFRAME, bar_end
+    if is_index(symbol):
+        return await _index_symbol_bars(session, symbol, start, end)
     rows = await candles_as_of(session, f"NSE:{symbol}", TIMEFRAME, bar_end(start) - timedelta(hours=1), bar_end(end), sources=[SOURCE["cm"]])
     return _frame([(r.ts if r.ts.tzinfo else r.ts.replace(tzinfo=timezone.utc), float(r.open), float(r.high), float(r.low),
                     float(r.close), float(r.volume or 0)) for r in rows])
@@ -186,6 +231,7 @@ async def load(session: AsyncSession, universe: Universe, start: date, end: date
     dates the membership is needed on (every session in [start, end] when None). Review of S6a: `scales_out` receives
     the as-of-date price scales of ISIN-adjusted symbols; `excluded_out` the (symbol, date) pairs of unadjusted bars whose
     window (`windows` = lookback, horizon sessions) spans a split or bonus."""
+    from app.market_data.index_volume import is_index
     from app.universe.asof import isin_for, symbol_on
     from app.universe.indices import coverage_from, members_on
     notes: List[str] = []
@@ -234,7 +280,8 @@ async def load(session: AsyncSession, universe: Universe, start: date, end: date
         frame = await _bars_by_isin(session, own_isin, start, end, scale if scales_out is not None else None) if own_isin else pd.DataFrame()
         if frame.empty:
             frame = await _bars_by_symbol(session, sym, start, end)
-            unadjusted.append(sym)
+            if not is_index(sym):              # SCR-CLEAN F10: an index has no splits / bonuses to adjust for
+                unadjusted.append(sym)
             if excluded_out is not None:
                 excluded_out.update((sym, d) for d in await _split_blackouts(session, sym, frame, *windows))
         elif scales_out is not None and any(v != (1.0, 1.0) for v in scale.values()):

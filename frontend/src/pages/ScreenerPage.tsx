@@ -40,6 +40,7 @@ import { SaveMatchesButton } from "../screener/SaveMatchesButton";
 import { isTaxonomy, type Taxonomy, type TaxScreen } from "../screener/taxonomy";
 import "../screener/screener.css";
 import { useFeatures } from "../ui/useFeatures";
+import { BUBBLE_SIDE_ROOM } from "../shell/ChatBubbleV2";
 import PageDishV2 from "../growth/PageDishV2";
 import { PageHeader } from "../ui/PageHeader";
 import { StartScan, startWays, type StartWay } from "../screener/StartScan";
@@ -403,6 +404,7 @@ export default function ScreenerPage({ conditionsOpen: openAtStart = false }: Pa
     let note: string | null = null;
     let loading = false;
     let builtin = false;                                // SCR-FIX D10: the built-in NIFTY 50 names stand in (dated, said)
+    let fno = false;                                    // SCR-CLEAN F9: the picked list is an F&O list
     if (chosenKey) {
       const got = lists[chosenKey];
       if (chosenKey === DEFAULT_KEY && builtinDefault) {
@@ -418,6 +420,7 @@ export default function ScreenerPage({ conditionsOpen: openAtStart = false }: Pa
         const group = universes?.groups.find((g) => g.lists.some((l) => l.key === chosenKey));
         const entry = group?.lists.find((l) => l.key === chosenKey);
         label = entry && group ? listLabel(entry, group.group) : got.name;
+        fno = group?.group === "FNO";
         if (got.truncated) note = `This list has ${got.source_count} stocks; the first ${max} are scanned.`;
       }
     } else if (choice.startsWith("wl:")) {
@@ -428,11 +431,11 @@ export default function ScreenerPage({ conditionsOpen: openAtStart = false }: Pa
     } else {
       chosen = parseSymbols(symbolsText, max);
     }
-    if (loading) return { symbols: [] as string[], name: label, note: null, loading, builtin: false };
+    if (loading) return { symbols: [] as string[], name: label, note: null, loading, builtin: false, fno: false };
     const eff = effectiveUniverse(chosen, nifty50);
     if (eff.fellBack && !note) note = choice === CUSTOM ? "Type at least one symbol. Until then the scan runs on NIFTY 50." : "This list has no stocks yet, so the scan runs on NIFTY 50.";
     if (eff.fellBack && !serverNifty) builtin = true;
-    return { symbols: eff.symbols, name: eff.fellBack ? "NIFTY 50" : label, note, loading, builtin };
+    return { symbols: eff.symbols, name: eff.fellBack ? "NIFTY 50" : label, note, loading, builtin, fno: fno && !eff.fellBack };
   }, [plan.max_symbols, lists, chosenKey, builtinDefault, universesDone, universes, choice, myLists, symbolsText]);
   const legacySymbols = useMemo(() => parseSymbols(symbolsText), [symbolsText]);
   const symbols = universeV2 ? universe.symbols : legacySymbols;
@@ -872,21 +875,21 @@ export default function ScreenerPage({ conditionsOpen: openAtStart = false }: Pa
                        }}
                        words={ideaOn ? (
                          <Suspense fallback={<SkeletonRows rows={2} label="Loading" />}>
-                           <IdeaPanel baseTf={scanTf} onOpen={openIdea} />
+                           <IdeaPanel baseTf={scanTf} onOpen={openIdea} fnoList={universeV2 ? universe.fno : undefined} />
                          </Suspense>
                        ) : undefined} />
           </div>
 
           {/* Conditions: the old Custom scan page, folded in - one line until opened */}
           <section aria-labelledby="conditions-title" className="screener-conditions rounded-panel border border-border bg-surface-1 p-4" data-testid="conditions">
-            <div className="flex items-center justify-between gap-3">
+            <div className={cx("flex items-center justify-between gap-3", BUBBLE_SIDE_ROOM)}>
               <h2 id="conditions-title" className="text-t15 font-semibold text-fg">Conditions (<span className="font-tabular">{stages.length}</span>)</h2>
               <Button size="sm" variant="ghost" onClick={() => setConditionsOpen((v) => !v)} aria-expanded={conditionsOpen}
                       aria-controls={conditionsOpen ? "conditions-body" : undefined} data-testid="conditions-toggle">
                 {conditionsOpen ? "Hide" : "Show"} <ChevronDown size={14} aria-hidden className={cx("transition-transform", conditionsOpen && "rotate-180")} />
               </Button>
             </div>
-            {!conditionsOpen && !hasStages && <p className="mt-1 text-t13 text-fg-muted">Pick a scan above, or add your first condition.</p>}
+            {!conditionsOpen && !hasStages && <p className={cx("mt-1 text-t13 text-fg-muted", BUBBLE_SIDE_ROOM)}>Pick a scan above, or add your first condition.</p>}
             {conditionsOpen && (
               <div id="conditions-body" className="mt-3 space-y-3">
                 <label className="block">

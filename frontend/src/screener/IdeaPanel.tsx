@@ -33,6 +33,9 @@ export interface IdeaPanelProps {
   initialText?: string;
   initialResult?: IdeaResponse | null;
   initialVersions?: IdeaVersion[];
+  /** SCR-CLEAN F9: the list the scan runs on is an F&O list (its example then names F&O; any other list's does not,
+   * since "F&O" in an idea adds an F&O filter). Absent: as before (the F&O example). */
+  fnoList?: boolean;
 }
 
 export const EDIT_EXAMPLES = ["drop the volume condition", "also RSI above 50", "weekly instead of daily"];
@@ -49,6 +52,13 @@ export function changeLine(v: IdeaVersion): string | null {
 }
 
 export const EXAMPLE_IDEA = "F&O stocks in a Daily uptrend, at a demand zone on falling volume, RSI near 40";
+/** SCR-CLEAN F9: the example for a list that is not the F&O list (NIFTY 50, a sector, a watchlist): no F&O filter. */
+export const EXAMPLE_IDEA_ANY_LIST = "Stocks in a Daily uptrend, at a demand zone on falling volume, RSI near 40";
+
+/** The example that fits the picked list. */
+export function exampleIdea(fnoList = true): string {
+  return fnoList ? EXAMPLE_IDEA : EXAMPLE_IDEA_ANY_LIST;
+}
 const NOT_AVAILABLE = "Not available on your account yet";
 
 function errorText(e: unknown): string {
@@ -63,7 +73,9 @@ export function ideaSummary(r: IdeaResponse): string {
   return `${usable} ${usable === 1 ? "part" : "parts"} of your idea became ${r.stages.length === 1 ? "a block" : "blocks"}. Check each one, then open them in the builder.`;
 }
 
-export default function IdeaPanel({ baseTf, onOpen, api = screenerApi, initialText = "", initialResult = null, initialVersions }: IdeaPanelProps) {
+export default function IdeaPanel({ baseTf, onOpen, api = screenerApi, initialText = "", initialResult = null, initialVersions,
+  fnoList = true }: IdeaPanelProps) {
+  const example = exampleIdea(fnoList);
   const [text, setText] = useState(initialText);
   const [versions, setVersions] = useState<IdeaVersion[]>(
     initialVersions ?? (initialResult ? [{ text: initialText, edits: [], result: initialResult }] : []));
@@ -109,13 +121,13 @@ export default function IdeaPanel({ baseTf, onOpen, api = screenerApi, initialTe
     <div data-testid="idea-panel" className="space-y-4 text-t13">
       <label className="block text-t12 text-fg-muted" htmlFor="idea-text">Your idea, in plain words</label>
       <textarea id="idea-text" value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={1000}
-                placeholder={EXAMPLE_IDEA} data-testid="idea-text"
+                placeholder={example} data-testid="idea-text"
                 className="w-full resize-y rounded-control border border-border bg-surface-inset px-2 py-2 text-t13 text-fg placeholder:text-fg-muted/60 focus:outline-none focus:ring-2 focus:ring-brand" />
       <div className="flex flex-wrap items-center gap-2">
         <Button variant={result ? "secondary" : "primary"} onClick={doRead} loading={busy} disabled={text.trim().length < 3} data-testid="idea-read">
           {result ? "Read it again" : "Make the scan"}
         </Button>
-        {!text && <Button size="sm" onClick={() => setText(EXAMPLE_IDEA)} data-testid="idea-example">Use the example</Button>}
+        {!text && <Button size="sm" onClick={() => setText(example)} data-testid="idea-example">Use the example</Button>}
       </div>
 
       {error && <p role="alert" className="text-t12 text-warn">{error}</p>}

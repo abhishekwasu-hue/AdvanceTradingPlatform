@@ -108,6 +108,7 @@ export function RequestAccessForm({ initialEmail = "", captcha = null, mailOff =
   const [name, setName] = useState("");
   const [note, setNote] = useState("");
   const [token, setToken] = useState<string | null>(null);
+  const [round, setRound] = useState(0);            // a token is single use: a new widget after a refused attempt
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -115,13 +116,14 @@ export function RequestAccessForm({ initialEmail = "", captcha = null, mailOff =
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!EMAIL_SHAPE.test(email.trim())) { setError("Please enter a valid e-mail address."); return; }
-    if (captcha && !token) { setError("Please complete the check above the button."); return; }
+    if (captcha && !token) { setError("Please complete the security check above the button."); return; }
     setBusy(true);
     setError(null);
     try {
       setDone((await sendInviteRequest(email, note, name, token)).message);
     } catch (err) {
       setError(friendlyError(err));
+      if (token) { setToken(null); setRound((n) => n + 1); }
     } finally {
       setBusy(false);
     }
@@ -147,7 +149,7 @@ export function RequestAccessForm({ initialEmail = "", captcha = null, mailOff =
           className={`${inputClass} resize-y py-space-2`} />
         <p id={ids.noteCount} className="text-right text-t12 text-fg-muted">{note.length} / {NOTE_MAX}</p>
       </div>
-      {captcha && <CaptchaWidget config={captcha} onToken={setToken} />}
+      {captcha && <CaptchaWidget key={round} config={captcha} onToken={setToken} />}
       {error && <p role="alert" className="text-t14 text-down">{error}</p>}
       <Button type="submit" variant="primary" loading={busy} className="!h-12 w-full text-t14">
         {busy ? "Sending…" : "Request access"}

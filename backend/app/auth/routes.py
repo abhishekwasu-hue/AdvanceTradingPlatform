@@ -199,12 +199,10 @@ class SignUpOpenResponse(BaseModel):
 
 
 async def require_signup_captcha(token: str | None, http_request: Request) -> None:
-    """Sign-up access order (S7): "Create account" and "Request access" need a CAPTCHA token when it is set up."""
-    if not captcha.signup_configured():
-        return
-    ip = http_request.client.host if http_request.client else None
-    if not await captcha.verify(token, ip):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="captcha_required", headers={"X-Captcha": "required"})
+    """Sign-up access order (S7) / CAPTCHA order item 4: Create account, Request access, the social finish step and Forgot
+    password need a CAPTCHA token when it is set up (the provider's siteverify with the caller's IP); 403
+    `captcha_required` for a missing / bad token, 503 `captcha_unavailable` when the provider cannot answer."""
+    await captcha.require(token, http_request.client.host if http_request.client else None)
 
 
 @router.get("/sign-up-open", response_model=SignUpOpenResponse)
@@ -331,10 +329,12 @@ async def login(request: LoginRequest, http_request: Request, response: Response
                             headers={"Retry-After": str(refused.retry_after)} if refused.retry_after else None)
     if captcha.configured() and captcha.required(await recent_failures(session, email)):   # LD-7: no count without a captcha
         ip = http_request.client.host if http_request.client else None
-        if not await captcha.verify(request.captcha_token, ip):
+        outcome = await captcha.check(request.captcha_token, ip)
+        if outcome != "ok":
+            # CAPTCHA order item 4: a provider outage refuses with a retry message (never skips the check).
             await record_login_event(session, email=email, user=None, success=False, reason="captcha", request=http_request)
             await session.commit()
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="captcha_required", headers={"X-Captcha": "required"})
+            raise captcha.refusal(outcome)
 
     user = await session.scalar(select(User).where(User.email == email))
     # LD-7: no pool connection is held while bcrypt runs (reads only so far; the writes below open a new transaction).
@@ -623,6 +623,8 @@ RESET_TTL_MINUTES = 60
 
 class ForgotPasswordRequest(BaseModel):
     email: EmailStr
+    # CAPTCHA order item 4: required when the widget is set up (captcha.signup_configured).
+    captcha_token: str | None = Field(default=None, max_length=4096)
 
 
 class ResetInfoResponse(BaseModel):
@@ -716,6 +718,7 @@ async def forgot_password(request: ForgotPasswordRequest, http_request: Request,
     """Always 202 with the same message, whether or not the email exists (no account enumeration).
     When the user's organisation has an email alert channel the link is sent through it;
     otherwise the organisation owner can generate one from the Team tab."""
+    await require_signup_captcha(request.captcha_token, http_request)
     user = await session.scalar(select(User).where(User.email == request.email.lower()))
     if user is not None and user.is_active and await rate_allow("auth_forgot_account", f"u{user.id}", *FORGOT_PER_ACCOUNT):
         token, _ = await _issue_reset(session, user, http_request, None)

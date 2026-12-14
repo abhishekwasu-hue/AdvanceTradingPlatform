@@ -290,10 +290,10 @@ def test_captcha_required_on_create_account_and_request_when_set_up(admin, monke
     monkeypatch.setattr(config, "CAPTCHA_SITE_KEY", "site-key-public")
     seen: list[str | None] = []
 
-    async def verify(token, ip, client_=None):
+    async def check(token, ip, client_=None):
         seen.append(token)
-        return token == "good"
-    monkeypatch.setattr(captcha, "verify", verify)
+        return "ok" if token == "good" else "bad"
+    monkeypatch.setattr(captcha, "check", check)
     assert client.get("/api/auth/sign-up-open").json()["captcha"] == {"provider": "turnstile", "site_key": "site-key-public"}
     email = f"cap-form-{_uid()}@example.com"
     assert client.post("/api/auth/register", json={"email": email, "password": PASSWORD}).status_code == 403

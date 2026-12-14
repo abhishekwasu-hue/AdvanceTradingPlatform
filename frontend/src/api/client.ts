@@ -567,8 +567,8 @@ export const api = {
   sendFeedback: (body: { message: string; app_version: string; screen: string }) =>
     request<{ id: number; created_at: string | null }>("/feedback", { method: "POST", body: JSON.stringify(body) }),
 
-  login: (email: string, password: string) =>
-    request<TokenResponse>("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }),
+  login: (email: string, password: string, captchaToken?: string) =>
+    request<TokenResponse>("/auth/login", { method: "POST", body: JSON.stringify({ email, password, ...(captchaToken ? { captcha_token: captchaToken } : {}) }) }),
 
   me: () => request<UserResponse>("/auth/me"),
 
@@ -582,7 +582,7 @@ export const api = {
   socialConfirmLink: (token: string, password: string, code?: string) =>
     request<TokenResponse>("/auth/social/link/confirm", { method: "POST", body: JSON.stringify({ token, password, code: code || undefined }) }),
   // 202 { status: "check_email" } when the e-mail was typed here: the account is made only once the mailed link is opened.
-  socialComplete: (token: string, body: { email?: string; invite_code?: string; legal_acceptance?: Record<string, LegalAckBody> }) =>
+  socialComplete: (token: string, body: { email?: string; invite_code?: string; legal_acceptance?: Record<string, LegalAckBody>; captcha_token?: string }) =>
     request<TokenResponse | { status: "check_email"; email: string; sent: boolean }>("/auth/social/complete", { method: "POST", body: JSON.stringify({ token, ...body }) }),
   signInIdentities: () => request<SignInIdentities>("/auth/identities"),
   socialVerify: (token: string) =>
@@ -616,8 +616,8 @@ export const api = {
    * access order: `mode` (closed | code | open) and the CAPTCHA widget's public settings when one is required. */
   signUpOpen: () => request<SignUpAccess>("/auth/sign-up-open"),
 
-  forgotPassword: (email: string) =>
-    request<{ detail: string }>("/auth/password/forgot", { method: "POST", body: JSON.stringify({ email }) }),
+  forgotPassword: (email: string, captchaToken?: string) =>
+    request<{ detail: string }>("/auth/password/forgot", { method: "POST", body: JSON.stringify({ email, ...(captchaToken ? { captcha_token: captchaToken } : {}) }) }),
 
   resetInfo: (token: string) =>
     request<{ email_hint: string; valid: boolean; reason: string | null; linked?: string[] }>(`/auth/password/reset/${encodeURIComponent(token)}`),

@@ -117,6 +117,10 @@ export default function SignInScreen({ initial }: { initial?: { access?: SignUpA
   const signUpMode = signUpModeOf(access);
   // Live mail not set up (the server says so): no screen promises an e-mail that cannot arrive (ui_v2).
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  // CAPTCHA order: a token is single use - after every attempt the widget starts again (a new key) for a new one.
+  const [captchaRound, setCaptchaRound] = useState(0);
+  // Sign in asks for the check only after the server said so (the existing after-failures rule: 403 captcha_required).
+  const [loginCaptcha, setLoginCaptcha] = useState(false);
   // Sign-up access order: an admin-approved invite link (`?signup_invite=`).
   const [signupToken, setSignupToken] = useState<string | null>(null);
   const [signupInfo, setSignupInfo] = useState<{ valid: boolean; email: string | null; reason: string | null } | null>(null);
@@ -228,6 +232,7 @@ export default function SignInScreen({ initial }: { initial?: { access?: SignUpA
 
   function switchTo(next: SignInMode) {
     setError(null);
+    setCaptchaToken(null);
     setNotice(null);
     setMode(next);
   }
@@ -238,7 +243,7 @@ export default function SignInScreen({ initial }: { initial?: { access?: SignUpA
     setBusy(true);
     try {
       if (mode === "signin") {
-        const challenge = await login(email, password);
+        const challenge = await login(email, password, captchaToken ?? undefined);
         if (challenge) { setMfaToken(challenge); setMode("mfa"); }
       } else if (mode === "mfa" && mfaToken) {
         await completeMfaLogin(mfaToken, mfaCode.replace(/\s+/g, ""));
@@ -249,7 +254,7 @@ export default function SignInScreen({ initial }: { initial?: { access?: SignUpA
       } else if (mode === "reset" && resetToken) {
         await resetPassword(resetToken, password);
       } else if (mode === "forgot") {
-        setNotice((await api.forgotPassword(email)).detail);
+        setNotice((await api.forgotPassword(email, captchaToken ?? undefined)).detail);
       } else if (mode === "register") {
         await register(email, password, betaCode.trim() || undefined, legalDocs && legalAccepted ? acceptanceFor(legalDocs) : undefined,
           captchaToken ?? undefined);
@@ -261,6 +266,7 @@ export default function SignInScreen({ initial }: { initial?: { access?: SignUpA
         const mailed = await socialComplete(pendingToken, {
           email: pendingInfo?.needs_email ? email : undefined, invite_code: betaCode.trim() || undefined,
           legal_acceptance: legalDocs && legalAccepted ? acceptanceFor(legalDocs) : undefined,
+          ...(captchaToken ? { captcha_token: captchaToken } : {}),
         });
         if (mailed) {
           setMailedTo(mailed);
@@ -276,6 +282,7 @@ export default function SignInScreen({ initial }: { initial?: { access?: SignUpA
         return;
       }
       if (mode === "register" && err instanceof ApiError && /"code"\s*:\s*"beta_(invite|cohort)_/.test(err.body)) setBetaField(true);
+      if (mode === "signin" && err instanceof ApiError && err.body.includes("captcha_required")) setLoginCaptcha(true);
       // Z10-f: a document changed while the form was open (or the list did not load) - load it again and ask again.
       if (err instanceof ApiError && (err.body.includes("legal_version_changed") || err.body.includes("legal_acceptance_required"))) {
         setLegalAccepted(false);
@@ -283,6 +290,7 @@ export default function SignInScreen({ initial }: { initial?: { access?: SignUpA
       }
       setError(friendlyError(err));
     } finally {
+      if (captchaToken) { setCaptchaToken(null); setCaptchaRound((n) => n + 1); }
       setBusy(false);
     }
   }
@@ -300,11 +308,15 @@ export default function SignInScreen({ initial }: { initial?: { access?: SignUpA
     : mode === "confirm" ? (pendingInfo ? `Create an AiAlgoDesk account for ${pendingInfo.email ?? "this email"}. The ${pendingInfo.label} account you signed up with will sign in to it. If you did not ask for this, close this page - nothing is created.` : "Checking your link…")
     : mode === "complete" ? (pendingInfo ? (pendingInfo.needs_email ? `${pendingInfo.label} did not share an email. Enter yours - we send a link to confirm it.` : `Signing up with ${pendingInfo.label} as ${pendingInfo.email ?? ""}.`) : "Checking…")
     : "Start on paper first.";
+  // CAPTCHA order item 3: the widget on Create account, Forgot password, the provider finish step, and Sign in after the
+  // server asked for it - only while a site key is set up (ui_v2).
+  const captchaStep = v2 && !!access?.captcha
+    && (mode === "register" || mode === "forgot" || mode === "complete" || (mode === "signin" && loginCaptcha));
   const blocked = (needsLegal && legalDocs !== null && !legalAccepted)
     || (mode === "invite" && !(invite && invite.valid)) || (mode === "reset" && !(resetHint && resetHint.valid))
     || (mode === "signupInvite" && !(signupInfo && signupInfo.valid))
     || (v2 && access?.mail === false && mode === "complete" && pendingInfo?.needs_email === true)
-    || (mode === "register" && v2 && !!access?.captcha && !captchaToken)
+    || (captchaStep && !captchaToken)
     || ((mode === "link" || mode === "complete" || mode === "confirm") && !pendingInfo) || (mode === "link" && pendingInfo?.has_password === false)
     || (mode === "complete" && mailedTo !== null);
   const newPassword = mode === "register" || mode === "invite" || mode === "reset" || mode === "signupInvite";
@@ -402,7 +414,7 @@ export default function SignInScreen({ initial }: { initial?: { access?: SignUpA
                 </button>
               ))}
               {needsLegal && legalDocs && <LegalConsentField checked={legalAccepted} onChange={setLegalAccepted} />}
-              {mode === "register" && v2 && access?.captcha && <CaptchaWidget config={access.captcha} onToken={setCaptchaToken} />}
+              {captchaStep && access?.captcha && <CaptchaWidget key={`${mode}-${captchaRound}`} config={access.captcha} onToken={setCaptchaToken} />}
               {notice && <p role="status" className="text-t14 text-up">{notice}</p>}
               {error && (
                 <p id={ids.error} role="alert" className="flex items-start gap-space-2 rounded-control bg-warn-tint px-space-3 py-space-2 text-t14 text-fg">

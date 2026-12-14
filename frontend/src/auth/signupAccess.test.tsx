@@ -170,3 +170,29 @@ describe("live mail not set up: no e-mail is promised", () => {
     }
   });
 });
+
+describe("CAPTCHA order: the shared Turnstile widget, only when a site key is set up", () => {
+  const TS = { provider: "turnstile", site_key: "1x00000000000000000000AA" };
+  it.each(["register", "forgot", "request"] as const)("%s: the widget is there with a site key", (mode) => {
+    const out = card({ ...(mode === "request" ? CLOSED : OPEN), mail: true, captcha: TS }, mode);
+    expect(out).toContain('data-captcha="turnstile"');
+  });
+
+  it.each(["register", "forgot", "request", "signin"] as const)("%s: nothing without a site key (exactly as before)", (mode) => {
+    expect(card({ ...(mode === "request" ? CLOSED : OPEN), mail: true, captcha: null }, mode)).not.toContain("data-captcha");
+  });
+
+  it("Sign in: no widget until the server asks (the after-failures rule)", () => {
+    expect(card({ ...OPEN, captcha: TS }, "signin")).not.toContain("data-captcha");
+  });
+
+  it("the submit waits for the check", () => {
+    const out = card({ ...OPEN, mail: true, captcha: TS }, "register");
+    expect(out).toMatch(/<button[^>]*type="submit"[^>]*disabled=""/);
+  });
+
+  it("the script is Cloudflare's own, loaded by the component only (never in index.html)", async () => {
+    const widget = (await import("./CaptchaWidget.tsx?raw")).default;
+    expect(widget).toContain("https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit");
+  });
+});

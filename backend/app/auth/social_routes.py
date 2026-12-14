@@ -49,6 +49,7 @@ from app.auth.routes import (
     _token_response,
     join_by_invite,
     login_rate_limit,
+    require_signup_captcha,
     self_signup_account,
 )
 from app.auth.security import password_usable, verify_password_async
@@ -394,6 +395,8 @@ class CompleteSignupRequest(BaseModel):
     email: EmailStr | None = None
     invite_code: str | None = Field(default=None, max_length=64)
     legal_acceptance: LegalAcceptance | None = Field(default=None, max_length=3)
+    # CAPTCHA order item 4: required when the widget is set up (captcha.signup_configured).
+    captcha_token: str | None = Field(default=None, max_length=4096)
 
 
 EXPIRED = "This step took too long. Please start again."
@@ -505,6 +508,7 @@ async def complete_signup(request: CompleteSignupRequest, http_request: Request,
     pending = social.decode_pending(request.token, kind="signup")
     if pending is None or await social.pending_used(pending):
         raise HTTPException(status_code=400, detail=EXPIRED)
+    await require_signup_captcha(request.captcha_token, http_request)
     provider = social.get(pending.provider)
     assert provider is not None
     if await social.find_identity(session, provider.id, pending.subject) is not None:

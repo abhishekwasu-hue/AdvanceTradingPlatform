@@ -105,7 +105,7 @@ LIVE stays OFF (the owner's switch). Marketplace, public API, self-signup and pa
 | CLOSE-MSG | in progress: one message per multi-leg close, severity by problem not by P&L sign | merged + tests + Telegram proof | - |
 | SLIP-ZERO | in progress: Step 0 APPROVED (14 Dec); building 1 (Closed today cards), 2a-2c (ticks only, one pass, PAPER bid/ask fill), 4 (broker / market label); backstop OFF | merged + tests + phone / desktop screenshots + a PAPER combined exit with software delay ~ 0 | - |
 | PREM-FLOOR | folded into EXIT-ONLY (14 Dec) | - | - |
-| EXIT-ONLY | in progress: Step 0 APPROVED (14 Dec); building items 1-5 (stacked on SLIP-ZERO) | merged + tests + a PAPER spread whose hedge decays to near zero and nothing closes | - |
+| EXIT-ONLY | in progress: Step 0 APPROVED (14 Dec); scope narrowed by owner: only the platform-made premium floor (no tick stand-in stop) + reset of open PAPER stand-ins; stacked on SLIP-ZERO | merged + tests + a PAPER spread whose hedge decays to near zero and nothing closes | - |
 | ORD-RANGE | in progress: Orders tab today by default + date range + exact server counts; Results / Money period check | merged + tests + phone / desktop screenshots | - |
 | LIVE-CHART | in progress: Step 0 cause (code + owner read-only server command); build 1-3 started; item 4 after the cause | merged + tests + GIF + phone / desktop screenshots | - |
 | CH-EW | Elliott wave drawing tools (impulse, correction, triangle, combinations) with settings (degree, colour, line, labels, magnet) + a chart screenshot (download / copy / share) on every v2 chart (owner 8 Dec) | INBOX 8 Dec; DECISIONS 8 Dec (CH-EW) | merged; deployed; drawn and screenshotted on production (phone + desktop); owner ✅ |

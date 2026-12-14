@@ -273,6 +273,7 @@ def test_a12_a_live_resting_exit_without_a_session_waits_and_sends_nothing(monke
 
 # --- A17: template / combined exits act on PAPER and LIVE alike ----------------------------------------------------------
 
+@pytest.mark.real_order_defaults   # his Price protection not set: the exits go at MARKET, which this order book fills
 def test_a17_all_open_collects_the_selected_mode_and_the_combined_exit_closes_live_positions(monkeypatch, paper_lock_on):
     t, _Book, _live_trade = _live_setup()
     ids = [_live_trade(t, symbol=symbol, exit_order_id=None) for symbol in ("RXA", "RXB")]
@@ -304,6 +305,9 @@ def test_a17_all_open_collects_the_selected_mode_and_the_combined_exit_closes_li
         report = _tick(t, {"RXA": 90.0, "RXB": 90.0}, datetime.now(UTC), monkeypatch)     # MTM -20: stop reached
         assert report.errors == [] and len(broker.placed) == 2
         assert {o.symbol for o in broker.placed} == {"RXA", "RXB"} and all(o.transaction_type.value == "SELL" for o in broker.placed)
+        # SLIP-ZERO 2b: every leg goes out in one pass; their fills are booked on the next pass (nothing is sent twice).
+        report = _tick(t, {"RXA": 90.0, "RXB": 90.0}, datetime.now(UTC), monkeypatch)
+        assert report.errors == [] and len(broker.placed) == 2
         assert all(_get(TradeRecord, i).exit_time is not None for i in ids)
         assert _get(GroupExitRecord, row.id).status == gx.DONE
     finally:

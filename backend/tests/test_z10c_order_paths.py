@@ -53,6 +53,9 @@ ORDER_CALL_SITES: Dict[Tuple[str, str], Tuple[str, str]] = {
         (PROTECTIVE, "re-arms a missing broker-side stop of an open LIVE position"),
     # TM-3: re-prices a marketable LIMIT that is already working (entry or exit) through the adapter it is handed; places
     # nothing new. Classed ENTRY - the strictest - so rule 2 proves no API route reaches it.
+    # SLIP-ZERO 2b: re-prices the working marketable-limit EXIT of a firing combined exit at his own price protection.
+    ("app.execution.trigger_engine._reprice_live_limits", "modify_order"):
+        (EXIT, "re-prices the working exit limits of a firing LIVE combined exit (SLIP-ZERO 2b); places nothing new"),
     ("app.execution.marketable_limit.reprice_until_filled", "modify_order"):
         (ENTRY, "re-prices an already-placed marketable limit at a broker without market orders (TM-3)"),
 }

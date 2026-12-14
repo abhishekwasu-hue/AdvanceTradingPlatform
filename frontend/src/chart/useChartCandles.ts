@@ -98,6 +98,22 @@ export function candleErrorText(error: unknown, symbol: string): string {
   return "Prices could not be loaded from your broker. Check your connection, then try again.";
 }
 
+/** LIVE-CHART (1): the server's lines (`gaps`, backend app/market_store/models.py and reader.py, kind NEWEST) that say the
+ * NEWEST bars were not read - no own broker session, the broker's limit, a failed read. Shown with the chart, so a chart
+ * of stored bars never looks current while it is not. Older-history lines are left out (they never hide current prices). */
+export const NEWEST_GAP_LINES: readonly string[] = [
+  "Connect your broker for intraday bars.",
+  "The newest bars wait for the broker's limit - run again shortly.",
+  "The newest bars could not be read from your broker.",
+  "Today's bar could not be read from your broker.",
+  "The exchange's daily file for the newest session is not stored yet.",
+];
+
+/** The first newest-bars line of a read's `gaps`, or null. Pure. */
+export function newestGapLine(gaps: readonly string[] | null | undefined): string | null {
+  return gaps?.find((g) => NEWEST_GAP_LINES.includes(g.trim()))?.trim() ?? null;
+}
+
 /** C1: the empty state's words - the server's reason when it sent one, else a plain fallback. */
 export function emptyCandlesText(reason: string | null | undefined, symbol: string): string {
   return reason?.trim() || `No candles yet for ${symbol}. Your broker sent no data for this period.`;
@@ -115,6 +131,8 @@ export interface FeedEvents {
   /** C1: the broker sent no candles at all on the first read - the server's plain reason (shown over the empty chart;
    * the chart is never replaced with nothing). null once bars arrive. */
   empty?: (text: string | null) => void;
+  /** LIVE-CHART (1): the server's line that the newest bars were not read (newestGapLine), or null. */
+  note?: (text: string | null) => void;
 }
 
 /** UI2-4d: when a chart's reads may go out. Running, each refresh tick reads; paused (off screen, a hidden tab), nothing
@@ -143,25 +161,40 @@ export class FeedGate {
  * drops a read nobody waits for; the plain API call ignores it). */
 export type FetchCandles = (...args: [...Parameters<typeof api.marketDataCandles>, AbortSignal?]) => ReturnType<typeof api.marketDataCandles>;
 
+/** Owner order LIVE-CHART (1): the first read of a chart waits this long; then the chart says why it has no prices (and
+ * offers Try again) instead of "Loading prices…" for ever. A late answer is still taken. */
+export const CANDLE_WAIT_MS = 10_000;
+export const CANDLE_WAIT_TEXT = "Prices are delayed: your broker has not sent them in 10 seconds. Try again in a moment.";
+
 /** One chart's reads: the timeframe's whole history until one read succeeds (a failed first read is retried whole on
  * the next tick, never as a short refresh), then the newest days. After `stop` no answer is used, so a late answer
- * never lands on another chart - even one with the same symbol and timeframe (a retry, or switching back). Pure. */
+ * never lands on another chart - even one with the same symbol and timeframe (a retry, or switching back).
+ * LIVE-CHART (1): a first read with no answer after `waitMs` says so (CANDLE_WAIT_TEXT) and lets the next tick ask
+ * again; its late answer still shows, unless a newer read already did. Pure. */
 export class CandleFeed {
   private loaded = false;
   private stopped = false;
   private inFlight = false;
 
   constructor(private readonly fetchDays: (days: number) => Promise<CandlesResponse>, private readonly symbol: string,
-              private readonly timeframe: TimeframeId, private readonly on: FeedEvents) {}
+              private readonly timeframe: TimeframeId, private readonly on: FeedEvents, private readonly waitMs = CANDLE_WAIT_MS) {}
 
   async tick(): Promise<void> {
     if (this.stopped || this.inFlight) return;
     this.inFlight = true;
     const first = !this.loaded;
+    let waited = false;
     if (first) this.on.loading(true);
+    const timer = first && this.waitMs > 0 ? setTimeout(() => {
+      if (this.stopped || this.loaded) return;
+      waited = true;
+      this.inFlight = false;                                       // the next tick (or Try again) may ask again
+      this.on.loading(false);
+      this.on.error(CANDLE_WAIT_TEXT);
+    }, this.waitMs) : null;
     try {
       const r = await this.fetchDays(first ? historyDaysFor(this.timeframe) : refreshDaysFor(this.timeframe));
-      if (this.stopped) return;
+      if (this.stopped || (first && this.loaded)) return;          // a newer read already showed the history
       const entry: CandleEntry | undefined = r.symbols[this.symbol];
       if (!entry || entry.error) throw entry?.error === "budget used" ? new Error("budget used") : new SymbolReadError(entry?.error ?? null);
       if (first && entry.bars.length === 0) {
@@ -173,14 +206,20 @@ export class CandleFeed {
       }
       if (first) this.on.replace(entry.bars, entry.volume_source ?? null);
       else this.on.merge(refreshBars(entry.bars, this.timeframe), entry.volume_source ?? null);
+      this.on.note?.(newestGapLine(entry.gaps));
       this.loaded = true;
       this.on.empty?.(null);
       this.on.error(null);
+      if (waited) this.on.loading(false);
     } catch (e) {
-      if (!this.stopped && first) this.on.error(candleErrorText(e, this.symbol));     // a failed refresh keeps the chart
+      // a failed refresh keeps the chart; a late failure replaces "delayed" with the real reason
+      if (!this.stopped && first && !this.loaded) this.on.error(candleErrorText(e, this.symbol));
     } finally {
-      this.inFlight = false;
-      if (!this.stopped && first) this.on.loading(false);
+      if (timer !== null) clearTimeout(timer);
+      if (!waited) {
+        this.inFlight = false;
+        if (!this.stopped && first) this.on.loading(false);
+      }
     }
   }
 
@@ -193,6 +232,8 @@ export interface ChartCandles {
   error: string | null;
   /** C1: why the chart is empty (the broker sent no candles), or null. */
   empty: string | null;
+  /** LIVE-CHART (1): why the newest bars are missing (the server's line), or null. */
+  note: string | null;
   loadingOlder: boolean;
   exhausted: boolean;
   volumeSource: CandleVolumeSource | null;
@@ -216,6 +257,7 @@ export function useChartCandles({ enabled, symbol, exchange, timeframe, refreshM
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [empty, setEmpty] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [exhausted, setExhausted] = useState(false);
   const [volumeSource, setVolumeSource] = useState<CandleVolumeSource | null>(null);
@@ -236,7 +278,7 @@ export function useChartCandles({ enabled, symbol, exchange, timeframe, refreshM
 
   useEffect(() => {
     guard.current.reset();
-    setCandles([]); setError(null); setEmpty(null); setExhausted(false); setLoadingOlder(false); setVolumeSource(null);
+    setCandles([]); setError(null); setEmpty(null); setNote(null); setExhausted(false); setLoadingOlder(false); setVolumeSource(null);
     if (!enabled || !sym) return undefined;
     const v2 = { forming: DAILY_OR_LONGER.has(timeframe), volume_from_future: true };
     const stop = new AbortController();
@@ -247,6 +289,7 @@ export function useChartCandles({ enabled, symbol, exchange, timeframe, refreshM
       merge: (bars, volume) => { setCandles((prev) => mergeBars(prev, bars)); setVolumeSource(volume); },
       error: setError,
       empty: setEmpty,
+      note: setNote,
     });
     const g = new FeedGate(() => void feed.tick(), pausedRef.current);
     gate.current = g;
@@ -279,5 +322,5 @@ export function useChartCandles({ enabled, symbol, exchange, timeframe, refreshM
   }, [enabled, sym, timeframe, exchange]);
 
   const retry = useCallback(() => setNonce((n) => n + 1), []);
-  return { candles, loading, error, empty, loadingOlder, exhausted, volumeSource, loadOlder, retry };
+  return { candles, loading, error, empty, note, loadingOlder, exhausted, volumeSource, loadOlder, retry };
 }

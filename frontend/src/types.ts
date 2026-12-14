@@ -2404,7 +2404,9 @@ export interface CandlesResponse {
     /** UI2-4a2: an index's volume from its near-month future (asked for with `volume_from_future`). */
     volume_source?: CandleVolumeSource | null;
     /** C1: present when the broker sent no candles at all - the plain reason the chart shows. */
-    empty_reason?: string }>; warnings: string[]; note: string;
+    empty_reason?: string;
+    /** M71 W2-A (store reads): plain lines about bars the store could not serve (older history, the newest bars). */
+    gaps?: string[] }>; warnings: string[]; note: string;
   data_tier?: DataTierBadgeInfo;
 }
 

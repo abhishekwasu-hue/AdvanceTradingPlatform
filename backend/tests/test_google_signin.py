@@ -372,7 +372,9 @@ def test_callback_inactive_user_is_refused(configured, fake):
 def test_unknown_email_with_self_signup_off_is_refused_with_the_message(configured, fake, monkeypatch):
     _flags(monkeypatch, self_signup=False)
     response = _callback(fake, "gs-stranger@example.com")
-    assert _location(response)["query"] == {"social_error": "no_account", "provider": "google"}
+    # Sign-up access order item 6: Closed -> "Request access" opens with the e-mail filled (never a bare refusal).
+    assert _location(response)["query"] == {"social_error": "request_access", "provider": "google",
+                                            "request_email": "gs-stranger@example.com"}
     assert _user("gs-stranger@example.com") is None                     # no account was created
     event = _events("gs-stranger@example.com")[-1]
     assert event.success is False and event.reason == "google_no_account"

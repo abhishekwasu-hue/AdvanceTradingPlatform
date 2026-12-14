@@ -963,9 +963,11 @@ async def features_for_tenant(session: AsyncSession, tenant_id: Optional[int]) -
         if name in answer:
             answer[name] = False
     if answer.get("ai_platform_key") and tenant_id is not None:
-        # Owner decision AI-KEY: the platform AI key is the owner's organisation's only (app/ai/platform_key.platform_on).
-        from app.ai import platform_key
-        answer["ai_platform_key"] = await platform_key.is_owner_org(session, tenant_id)
+        # Owner decision AI-KEY: the platform AI key is the owner's organisation's only (app/ai/platform_key.platform_on,
+        # same rule as platform_key.is_owner_org; read here through phase0_lock so the runner's closure reaches no app.ai).
+        from app.platform import phase0_lock
+        owner = await phase0_lock.owner_tenant_id(session)
+        answer["ai_platform_key"] = owner is not None and int(tenant_id) == owner
     return answer
 
 

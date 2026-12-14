@@ -288,8 +288,9 @@ def test_deployment_api_accepts_structures_and_previews_legs(monkeypatch):
     _store_broker(headers, token_status="VALID")
     bad = _create(headers, symbol="NIFTY 50", instrument_kind="FUTURE", option_strategy="IRON_CONDOR")
     assert bad.status_code == 400
-    bad = _create(headers, symbol="NIFTY 50", instrument_kind="OPTION", option_strategy="BULL_PUT_SPREAD", premium_stop_pct=30)
-    assert bad.status_code == 400 and "net credit" in bad.json()["detail"]
+    # owner order EXIT-ONLY: premium_stop_pct is accepted and ignored on any request (was a 400 "net credit" on a structure)
+    from app.deployments.routes import ContractRulesRequest
+    assert ContractRulesRequest(instrument_kind="OPTION", option_strategy="BULL_PUT_SPREAD", premium_stop_pct=30).premium_stop_pct is None
     ok = _create(headers, symbol="NIFTY 50", instrument_kind="OPTION", option_strategy="IRON_CONDOR", spread_width=2,
                  strike_rule="OTM", strike_offset=2, target_credit_pct=50, stop_credit_pct=100)
     assert ok.status_code == 201, ok.text

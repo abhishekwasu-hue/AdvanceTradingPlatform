@@ -54,7 +54,7 @@ def test_round_trip_and_replace():
     {"option_strategy": "CUSTOM"},                      # its legs are drawn per deployment
     {"instrument_kind": "CRYPTO"},
     {"strike_offset": -1},                              # M68 PR-4 (TS1-047): no AiAlgoDesk ceiling, only "a real distance"
-    {"premium_stop_pct": 4},
+    # owner order EXIT-ONLY: {"premium_stop_pct": 4} is no longer refused - accepted and ignored (test below)
     {"max_lots": 0},
     {"max_lots": -3},                                   # M68 PR-4 (TS1-046): no 500-lot ceiling
     {"max_lots": "2"},                                  # strict: a string is not a number
@@ -79,6 +79,14 @@ def test_bad_values_are_refused(body):
     who = _who("td-bad")
     got = _put(who, body, namespace=NS)
     assert got.status_code == 422, (body, got.text)
+
+
+def test_a_premium_stop_pct_is_accepted_and_never_kept():
+    """Owner order EXIT-ONLY: no premium floor / ceiling of any kind - a saved premium stop % is ignored (as the deployment API)."""
+    who = _who("td-xo")
+    got = _put(who, {"premium_stop_pct": 40}, namespace=NS)
+    assert got.status_code == 200, got.text
+    assert got.json()["value"]["premium_stop_pct"] is None
 
 
 def test_fields_are_the_reviewed_list_and_never_a_live_or_routing_field():

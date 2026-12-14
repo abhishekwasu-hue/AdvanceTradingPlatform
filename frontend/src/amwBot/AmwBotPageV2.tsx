@@ -227,10 +227,7 @@ export function SettingsForm({ page, onSaved }: { page: BotPage; onSaved: (p: Bo
               <NumberInput id="strike_offset" value={form.strike_offset} disabled={locked || busy} error={allErrors.strike_offset}
                 placeholder={fromTrade} onChange={(v) => set("strike_offset", v)} />
             </Field>
-            <Field id="premium_stop_pct" label="Premium stop (%)" hint="Empty: none." error={allErrors.premium_stop_pct}>
-              <NumberInput id="premium_stop_pct" value={form.premium_stop_pct} disabled={locked || busy} error={allErrors.premium_stop_pct}
-                placeholder="Empty" onChange={(v) => set("premium_stop_pct", v)} />
-            </Field>
+            {/* Owner order EXIT-ONLY: no "Premium stop (%)" field (no premium floor / ceiling of any kind) */}
           </>
         )}
       </div>

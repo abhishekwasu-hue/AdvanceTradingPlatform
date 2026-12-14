@@ -141,11 +141,12 @@ describe("FNO-2 basket: ready strategies from the chain on screen", () => {
   });
   const shape = (legs: NewLeg[]) => legs.map((l) => [l.side, l.strike, l.right, l.price, l.stopLoss ?? null, l.lots]);
 
-  it("bull put and bear call spreads: the strike sold, the wing the user's width away, hedge first, stop from the user's setting", () => {
+  it("bull put and bear call spreads: the strike sold, the wing the user's width away, hedge first, no stop prefilled", () => {
     expect(strikeStep(chainRows())).toBe(100);
-    expect(shape(readyStrategy("Bull put spread", inputs()).legs)).toEqual([["BUY", 24300, "PE", 100, null, 1], ["SELL", 24500, "PE", 200, 300, 1]]);
+    // Owner order EXIT-ONLY: a premium stop % never prefills a sold leg's stop (was 300 / 350 from stop_pct 50 / 40)
+    expect(shape(readyStrategy("Bull put spread", inputs()).legs)).toEqual([["BUY", 24300, "PE", 100, null, 1], ["SELL", 24500, "PE", 200, null, 1]]);
     expect(shape(readyStrategy("Bear call spread", inputs({ settings: { width_steps: 3, lots: 2, stop_pct: 40 } })).legs))
-      .toEqual([["BUY", 24800, "CE", 100, null, 2], ["SELL", 24500, "CE", 250, 350, 2]]);
+      .toEqual([["BUY", 24800, "CE", 100, null, 2], ["SELL", 24500, "CE", 250, null, 2]]);
     expect(readyStrategy("Bull put spread", inputs()).legs.every((l) => l.iv !== null && l.label === null)).toBe(true);
   });
 

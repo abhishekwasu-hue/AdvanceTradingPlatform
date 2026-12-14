@@ -73,25 +73,42 @@ def underlying_exit(direction: str, stop_loss: Optional[float], target1: Optiona
     return None
 
 
+# One index-option tick: the old "no stop" stand-in a bought option without a stop of the user's carried before
+# EXIT-ONLY (paper/fno_ticket.position_stop now stores 0). A row still carrying it is not his stop.
+NO_STOP_STAND_IN = 0.05
+
+
+def option_own_stop(trade: TradeRecord) -> float | None:
+    """Owner order EXIT-ONLY: the premium stop the USER typed on an option position, else None.
+
+    None for 0 ("no stop", DEF-0 D7), for the old one-tick stand-in on a bought option, and for a level the platform
+    derived from a "premium stop %" setting (`trade.premium_stop_pct` set: a floor / ceiling, which is no longer an exit).
+    """
+    stop = float(trade.stop_loss or 0.0)
+    if stop <= 0 or getattr(trade, "premium_stop_pct", None) is not None:
+        return None
+    if trade.direction == "LONG" and stop <= NO_STOP_STAND_IN + 1e-9:
+        return None
+    return stop
+
+
 def check_contract_exit(trade: TradeRecord, contract_price: float, underlying_price: Optional[float]) -> Optional[Tuple[str, float]]:
     """Exit decision for a derived-contract trade (Phase F4).
 
     * OPTION: the strategy's levels are on the underlying, so a stop/target crossed by
       `underlying_price` exits at the *contract's* current price (reason suffixed "(underlying)").
-      Independently, the premium safety net: a bought option whose premium fell to its floor
-      (`trade.stop_loss`), or a written option whose premium rose to its ceiling, exits at the
-      contract price. With no underlying quote the premium check still runs.
+      Owner order EXIT-ONLY: there is no premium floor / ceiling of the platform's. The only premium stop is the one
+      the user typed on his ticket (`option_own_stop`): reached, that one leg exits, reason "Stop Loss". With no
+      underlying quote that check still runs.
     * FUTURE / UNDERLYING: the transplanted levels are on the contract's own price - plain
       `check_exit`.
     """
     kind = (trade.instrument_kind or "UNDERLYING").upper()
     if kind != "OPTION":
         return check_exit(trade, contract_price)
-    bought = trade.direction == "LONG"
-    # DEF-0 D3 / D7: no premium stop set = stop 0 (a written option's real ceiling sits above its premium; a bought
-    # option's floor of 0 is never reached)
-    if (bought and contract_price <= trade.stop_loss) or (not bought and trade.stop_loss > 0 and contract_price >= trade.stop_loss):
-        return ("Premium floor" if bought else "Premium ceiling"), contract_price
+    stop = option_own_stop(trade)
+    if stop is not None and touched(stop, BELOW if trade.direction == "LONG" else ABOVE, contract_price, contract_price):
+        return "Stop Loss", contract_price
     if underlying_price is not None and trade.underlying_direction:
         hit = underlying_exit(trade.underlying_direction, trade.underlying_stop_loss, trade.underlying_target1,
                               trade.underlying_target2, underlying_price)

@@ -4,13 +4,15 @@ Run as a separate process by tests/test_runner_s4b_fno.py with the runner folder
 SQLite file, no Redis - as `python -m app.runner` does). The contracts reach the store through S4's own
 `sync.apply_reference` (AiAlgoDesk's instrument master spelling); a PAPER-only fake feed serves the underlying bars, the
 premiums and the index's Daily bars. Deployments (one saved DSL strategy: CLOSE crosses above SMA(5), his own ATR stop):
-  A  index option, single leg: buy the ATM CE, nearest expiry, his own premium stop, INTRADAY;
+  A  index option, single leg: buy the ATM CE, nearest expiry, INTRADAY (owner order EXIT-ONLY: a "premium stop %"
+     setting makes no leg stop; after T1 he types his own 30% stop on the open position, as on his ticket);
   B  index bull put spread (two legs), width 2 steps, INTRADAY - smart execution ON in the local store (hedge first);
   C  stock option, single leg, INTRADAY - entered while the stock is not banned;
   D  the same stock, set ACTIVE after the ban list names it - its entry must be refused;
   E  index option, single leg, OTM by 2 steps, his own SWING holding - held past its expiry;
   F  index future, nearest expiry, INTRADAY.
-Steps: T1 entries -> the ban list names the stock, D active -> T2 A's and C's premiums below their stops (C's exit runs
+Steps: T1 entries -> his typed stops on A and C, the ban list names the stock, D active -> T2 A's and C's premiums below
+their stops (C's exit runs
 with the ban on), D refused -> T3 his square-off time (B's two legs closed, E kept) -> T4 two days later: E settled at the
 expiry-day close of the Daily bar of that day (the forming Daily bar after it says otherwise: not read).
 Prints ONE json line. Generic made-up numbers only (no market data).
@@ -171,8 +173,10 @@ async def main() -> dict:
         await sync.apply_reference(session, {"ban_list": {"underlyings": [STOCK]}, "instruments": contracts()})
         d = await session.get(StrategyDeploymentRecord, ids["D"])
         d.status = "ACTIVE"
+        for t in await session.scalars(select(TradeRecord).where(TradeRecord.deployment_id.in_([ids["A"], ids["C"]]))):
+            t.stop_loss = round(t.entry_price * 0.7, 2)      # his own stop, typed on the open position (EXIT-ONLY)
         await session.commit()
-    prices["NIFTY 24500 CE 17 NOV 26"] = 60.0                # below A's own 30% premium stop
+    prices["NIFTY 24500 CE 17 NOV 26"] = 60.0                # below A's own typed 30% stop
     prices["RUNNERB 1000 CE 26 NOV 26"] = prices["RUNNERB 1020 CE 26 NOV 26"] = 10.0   # below C's
     out["t2"] = await snapshot(await runner.run_cycle(now=T2))
     out["t3"] = await snapshot(await runner.run_cycle(now=T3))

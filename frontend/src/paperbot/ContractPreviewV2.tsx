@@ -12,8 +12,9 @@ import { formatDateIST } from "../ui/format";
  * the server's own picker (POST /deployments/preview-contract, the same rules the bot uses). Nothing starts; a cash
  * symbol (the underlying itself) needs no preview.
  */
+// Owner order EXIT-ONLY: premium_stop_pct is no longer sent (no premium floor / ceiling of any kind)
 const RULE_KEYS: (keyof ContractRules)[] = ["instrument_kind", "option_position", "expiry_rule", "strike_rule", "strike_offset",
-  "premium_stop_pct", "max_lots", "strike_filters", "option_strategy", "spread_width", "target_credit_pct", "stop_credit_pct",
+  "max_lots", "strike_filters", "option_strategy", "spread_width", "target_credit_pct", "stop_credit_pct",
   "underlying_breach_exit", "custom_legs"];
 
 export function rulesOf(request: DeploymentCreateRequest): ContractRules {

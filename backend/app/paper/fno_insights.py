@@ -321,11 +321,11 @@ async def setup_strikes(session: AsyncSession, user: User, signal_id: str, *, sp
     today = today or datetime.now(IST).date()
     items = []
     for d in deps:
-        # 8b-b "Trade this setup": his own lots and sold-leg premium stop from the same deployment (None = not set: the
-        # ticket / basket then starts from his own defaults or asks him; nothing is made up here).
+        # 8b-b "Trade this setup": his own lots from the same deployment (None = not set: the ticket / basket then starts
+        # from his own defaults or asks him; nothing is made up here). Owner order EXIT-ONLY: no sold-leg stop from a
+        # bot's "premium stop %" (stop_pct stays in the answer, always None).
         entry: Dict[str, Any] = {"id": d.id, "settings": strike_rules.describe(d, side),
-                                 "lots": int(d.max_lots) if d.max_lots else None,
-                                 "stop_pct": float(d.premium_stop_pct) if d.premium_stop_pct is not None else None}
+                                 "lots": int(d.max_lots) if d.max_lots else None, "stop_pct": None}
         entry.update(await strike_rules.deployment_legs(session, d, side, float(price), today))
         items.append(entry)
     return {**base, "items": items}

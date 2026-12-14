@@ -1,4 +1,10 @@
-"""The INTRADAY square-off at the owner's own time, and the expiry settlement of a structure held for days.
+"""The INTRADAY square-off at the owner's own time.
+
+Owner order EXIT-ONLY: a structure held for days is no longer closed here at its venue's square-off time (15:15 NSE) on
+its expiry day. It expires at the market close: PAPER legs are settled after the close at the exchange's settlement value
+(app/paper/expiry_settlement.py - intrinsic value against the expiry-day close, exit time 15:30 IST); a LIVE leg gets no
+order of AiAlgoDesk's at expiry (the exchange settles it; reconciliation records what the broker reports) unless the
+user's own stop / target / exit closed it earlier.
 
 Moved here unchanged from the worker (`TradingWorker._square_off_all`, which now calls it) so the user's runner
 (Runner S2, docs/design/USER_RUNNER.md) runs the same exits as the server - never a second copy (ADR-0004: exits are
@@ -27,8 +33,8 @@ PriceLookup = Callable[[str, str], Awaitable[float]]
 
 
 def held_spread_expires(trade: TradeRecord, today: date | None) -> bool:
-    """M55 T1: a deployment's structure held for days (SWING legs in a group) settles at the square-off time of its expiry
-    day, as the option backtest settles it (SETTLEMENT_FROM). Single swing positions are unchanged."""
+    """M55 T1: a deployment's structure held for days (SWING legs in a group) whose expiry day has come. Owner order
+    EXIT-ONLY: read for information only - `square_off_due` no longer closes it (it expires at the market close)."""
     expiry = getattr(trade, "expiry", None)
     return (today is not None and expiry is not None and bool(trade.leg_group_id) and trade.deployment_id is not None
             and expiry <= today)
@@ -40,26 +46,25 @@ async def square_off_due(
     today: date | None = None, settle_families: set | None = None, now_ist: datetime | None = None,
 ) -> int:
     """M68 PR-3 (TS1-026, D1): the INTRADAY positions whose owner's own Square-off time has come (Not set: none - AiAlgoDesk
-    squares off nothing by itself), and the held spreads expiring today on a venue in `settle_families` (M55 T1).
-    `now_ist` None (a direct call): every INTRADAY position of `families` whose owner set a time, as at that time."""
+    squares off nothing by itself). `now_ist` None (a direct call): every INTRADAY position of `families` whose owner set
+    a time, as at that time. `today` / `settle_families`: kept for the callers; owner order EXIT-ONLY - a held spread is
+    never closed here on its expiry day (module docstring)."""
     open_trades = list(await session.scalars(
         select(TradeRecord).where(TradeRecord.tenant_id == tenant_id, TradeRecord.exit_time.is_(None))
     ))
     venues = await pm.trade_venues(session, open_trades)       # BK2-8: a row without an exchange follows its deployment
     closed = 0
     groups: dict[str, list[TradeRecord]] = {}
-    expiring: dict[str, list[TradeRecord]] = {}
     own: dict[int, exit_settings.ExitSettings] = {}
-    settle = families if settle_families is None else settle_families
+    del today, settle_families
     for trade in open_trades:
         family = session_family(venues[trade.id])
         if families is not None and family not in families:
             continue
         if (getattr(trade, "holding", None) or "INTRADAY") == "SWING":
-            group_id = trade.leg_group_id      # held_spread_expires is False without a group, so None never lands here
-            if group_id and (settle is None or family in settle) and held_spread_expires(trade, today):
-                expiring.setdefault(group_id, []).append(trade)   # M55 T1: settles on its expiry day
-            continue   # Phase AS: a swing position is held overnight by design
+            # Phase AS: a swing position is held overnight by design; EXIT-ONLY: on its expiry day it expires at the
+            # market close (PAPER: app/paper/expiry_settlement.py; LIVE: the exchange settles it) - never closed here.
+            continue
         if trade.user_id not in own:
             own[trade.user_id] = await exit_settings.load(session, tenant_id=tenant_id, user_id=trade.user_id)
         cut = own[trade.user_id].square_off_at(family)
@@ -91,7 +96,6 @@ async def square_off_due(
         except Exception as exc:  # noqa: BLE001 - left open, squared off again next cycle
             logger.error("Square-off of trade %s failed: %s", trade_id, exc)
     jobs = [(gid, legs, "Intraday square-off") for gid, legs in groups.items()]
-    jobs += [(gid, legs, "Expiry settlement") for gid, legs in expiring.items()]
     for group_id, legs, reason in jobs:
         # MED-1 (naked-short guard): a structure's legs close through close_group - shorts first, and its wings are
         # held while a LIVE short has not closed (selling them first would leave a naked short).

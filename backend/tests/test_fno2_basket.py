@@ -406,7 +406,8 @@ def test_ready_strategy_settings_are_the_users_own_else_not_set():
     _run(deploy(t["user_id"], "BANKNIFTY", 3, 2, None, "other_symbol"))
     _run(deploy(t["user_id"], "NIFTY 50", 4, 2, 60.0, "mine"))
     out = client.get("/api/paper/fno/basket/settings", headers=t["headers"], params={"underlying": "NIFTY"}).json()
-    assert out["source"] == "mine on NIFTY 50" and out["width_steps"] == 4 and out["lots"] == 2 and out["stop_pct"] == 60.0
+    # owner order EXIT-ONLY: a bot's premium stop % never prefills a sold leg's stop (was stop_pct 60.0)
+    assert out["source"] == "mine on NIFTY 50" and out["width_steps"] == 4 and out["lots"] == 2 and out["stop_pct"] is None
     out = client.get("/api/paper/fno/basket/settings", headers=t["headers"], params={"underlying": "FINNIFTY"}).json()
     assert out["source"] is not None                                          # their latest options settings when none on it
     # his Trade settings win over a bot's (Position size > Lots; Options > Spread width once that field is his to save)
@@ -414,9 +415,10 @@ def test_ready_strategy_settings_are_the_users_own_else_not_set():
     assert saved.status_code == 200, saved.text
     out = client.get("/api/paper/fno/basket/settings", headers=t["headers"], params={"underlying": "NIFTY"}).json()
     assert out["lots"] == 3 and out["width_steps"] == 4
-    # M68 PR-2: each value says where it came from - his lots from Trade settings, the width and the stop from his bot
-    assert out["sources"] == {"lots": "your Trade settings", "width_steps": "your bot mine on NIFTY 50", "stop_pct": "your bot mine on NIFTY 50"}
-    assert "3 lots (your Trade settings)" in out["note"] and "60% above its price (your bot mine on NIFTY 50)" in out["note"]
+    # M68 PR-2: each value says where it came from - his lots from Trade settings, the width from his bot (owner order
+    # EXIT-ONLY: no stop from it - was "stop_pct": "your bot mine on NIFTY 50" and "60% above its price")
+    assert out["sources"] == {"lots": "your Trade settings", "width_steps": "your bot mine on NIFTY 50", "stop_pct": None}
+    assert "3 lots (your Trade settings)" in out["note"] and "no stop-loss on a sold leg until you set one" in out["note"]
     assert out["note"].startswith("Wings 4 strikes apart (your bot mine on NIFTY 50)")
 
 

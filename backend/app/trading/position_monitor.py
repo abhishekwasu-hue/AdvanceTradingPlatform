@@ -47,7 +47,7 @@ from app.instruments.registry import get_contract_spec
 from app.journal import capture as journal_capture
 from app.notifications.service import notify
 from app.trading import stop_state
-from app.trading.exit_logic import check_contract_exit
+from app.trading.exit_logic import NO_STOP_STAND_IN, check_contract_exit, option_own_stop
 from app.trading.exit_rules import ExitRules, apply_exit_rules
 
 logger = logging.getLogger(__name__)
@@ -1441,16 +1441,16 @@ async def _scale_out(session: AsyncSession, trade: TradeRecord, price: float) ->
                         warnings=[f"Scale-out: {lots} of {held} lots closed"])
 
 
-# Owner 1 Dec (basket legs): "long position exit jhali but short position continue aahe - asa hota kama naye, karan te basket
-# aahe ani te margin use karte". A manual basket's legs (app/paper/fno_groups.py: `group_meta` basket_group, no leg_group_id)
-# keep their own stops, but an automatic exit never closes a bought (hedge) leg alone while a sold leg of its basket is open.
-NO_OWN_STOP = 0.05          # a bought option's stop at or below one index-option tick is "no stop of his own" (fno_ticket.position_stop)
+# A manual basket's legs (app/paper/fno_groups.py: `group_meta` basket_group, no leg_group_id) keep their own stops and
+# targets. Owner order EXIT-ONLY: a leg's own exit closes that leg only (the earlier "an exit on a hedge closes the whole
+# basket" rule of 1 / 3 Dec is withdrawn); a basket closes as a whole only by his own Exit basket / combined exit.
+NO_OWN_STOP = NO_STOP_STAND_IN   # the old one-tick "no stop" stand-in of a bought option (kept for imports)
 
 
 def basket_key(trade: TradeRecord) -> str | None:
     """The manual basket a leg belongs to (TT-8's stored group), or None. A deployment structure (leg_group_id) is not one.
     Owner 3 Dec: an option leg placed as its own order belongs to the group of the separate-order legs on the same
-    underlying and side, any expiry (fno_groups.linked_key) - the same rule as a basket: an exit on a hedge closes the shorts first."""
+    underlying and side, any expiry (fno_groups.linked_key). Read by the square-off (the user's own Square-off time)."""
     if trade.leg_group_id:
         return None
     from app.paper.fno_groups import linked_key, stored_group
@@ -1458,40 +1458,12 @@ def basket_key(trade: TradeRecord) -> str | None:
 
 
 def has_own_stop(trade: TradeRecord) -> bool:
-    """False for a position carrying the platform's "no stop" stand-in: 0 (a sold option / any position) or, for a bought
-    option, one tick (fno_ticket.position_stop: the whole premium is at risk). DEF-0 D7 / M96-Q1."""
-    stop = float(trade.stop_loss or 0.0)
-    if stop <= 0:
-        return False
-    if (trade.instrument_kind or "").upper() == "OPTION" and trade.direction == "LONG":
-        return stop > NO_OWN_STOP + 1e-9
-    return True
-
-
-def unhedging(trade: TradeRecord, basket_legs: list[TradeRecord]) -> bool:
-    """True when closing this leg alone would leave a sold leg of its basket without it: a bought leg, with a sold leg of
-    the same basket still open."""
-    from app.execution.group_exits import is_short
-    return not is_short(trade) and any(is_short(l) and l.id != trade.id and l.exit_time is None for l in basket_legs)
-
-
-async def _close_basket(session: AsyncSession, trade: TradeRecord, basket_legs: list[TradeRecord], price: float, reason: str,
-                        price_lookup: PriceLookup, venues: dict[int, str], *, broker: BrokerInterface | None,
-                        user_id: int | None, underlying_price: float | None) -> list[CloseOutcome]:
-    """An automatic exit reached a hedge leg of a basket: the WHOLE basket closes (close_group: the sold legs first, and the
-    hedges are held while a sold leg has not closed). The exit is never blocked (ADR-0004); it is never a hedge alone."""
-    legs = [l for l in basket_legs if l.exit_time is None]
-    prices: dict[int, float] = {trade.id: price}
-    for leg in legs:
-        if leg.id in prices:
-            continue
-        try:
-            prices[leg.id] = await price_lookup(leg.symbol, venues.get(leg.id) or leg.exchange or "NFO")
-        except Exception as exc:  # noqa: BLE001 - that leg is left open this pass (a short without a quote holds its hedges)
-            logger.warning("Basket exit: no price for %s (trade %s): %s", leg.symbol, leg.id, exc)
-    logger.info("Trade %s (%s): an automatic exit on a basket hedge closes the whole basket %s", trade.id, reason, basket_key(trade))
-    return await close_group(session, legs, prices, f"{reason} - whole basket", broker=broker, user_id=user_id,
-                             underlying_price=underlying_price)
+    """False for a position carrying no stop of the user's own: 0 (any position), or on an option the old one-tick
+    stand-in or a floor / ceiling derived from a "premium stop %" setting (exit_logic.option_own_stop, owner order
+    EXIT-ONLY). DEF-0 D7 / M96-Q1."""
+    if (trade.instrument_kind or "").upper() == "OPTION":
+        return option_own_stop(trade) is not None
+    return float(trade.stop_loss or 0.0) > 0
 
 
 async def monitor_open_positions(
@@ -1505,7 +1477,7 @@ async def monitor_open_positions(
     recorded and the sweep continues - the other positions still need watching.
 
     Z3 / BT2 (`exit_approval`, None = unchanged): for a position it returns True for, reaching a *target* asks "Exit
-    now?" (an EXIT_POSITION proposal) instead of closing. Every protective exit - the stop, a premium floor/ceiling,
+    now?" (an EXIT_POSITION proposal) instead of closing. Every protective exit - the stop (his own premium stop too),
     a time exit, a structure rule - still closes here at once, before and regardless of any proposal or snooze
     (ADR-0004); `determine_exit_price` checks the stop first, so a pending question never shadows it.
 
@@ -1536,13 +1508,8 @@ async def monitor_open_positions(
             logger.error("Monitoring group %s failed: %s", group_id, exc)
             outcomes.extend(CloseOutcome(trade_id=i, closed=False, warnings=[f"Monitoring failed: {exc}"]) for i in leg_ids)
         marked = marked or any(leg.mark_time is not None for leg in legs)
-    baskets: dict[str, list[TradeRecord]] = {}
     for trade in open_trades:
-        key = basket_key(trade)
-        if key:
-            baskets.setdefault(key, []).append(trade)
-    for trade in open_trades:
-        if trade.leg_group_id or trade.exit_time is not None:      # closed earlier in this sweep with its whole basket
+        if trade.leg_group_id or trade.exit_time is not None:      # a structure leg (judged above) or closed already
             continue
         try:
             price = await price_lookup(trade.symbol, venues[trade.id])
@@ -1565,17 +1532,13 @@ async def monitor_open_positions(
                         trade_broker = broker if trade.mode == ExecutionMode.LIVE.value else None
                         if trade.mode == ExecutionMode.LIVE.value and trade_broker is None:
                             trade_broker = await broker_for_trade(session, trade)
-                        legs = baskets.get(basket_key(trade) or "", [])
-                        if unhedging(trade, legs):
-                            outcomes.extend(await _close_basket(session, trade, legs, price, time_reason, price_lookup, venues,
-                                                                broker=broker, user_id=user_id, underlying_price=None))
-                            continue
+                        # Owner order EXIT-ONLY: his own rule on a leg closes that leg only - never the whole basket.
                         outcomes.append(await close_position(session, trade, price, time_reason, broker=trade_broker, user_id=user_id))
                         continue
                 underlying_price = None
                 if (trade.instrument_kind or "UNDERLYING") == "OPTION" and trade.underlying_symbol:
                     # The strategy's levels live on the underlying (Phase F4); without its quote the
-                    # premium floor/ceiling still protects the position this cycle.
+                    # stop he typed on the option still protects the position this cycle.
                     try:
                         underlying_price = await price_lookup(trade.underlying_symbol, underlying_exchange(trade.underlying_symbol))
                     except Exception as exc:  # noqa: BLE001
@@ -1600,13 +1563,8 @@ async def monitor_open_positions(
                     asks.append((trade, reason, price))          # asked after the sweep: no question ever delays another exit
                     outcomes.append(CloseOutcome(trade_id=trade.id, closed=False, warnings=[f"{reason}: waiting for \"Exit now?\" approval"]))
                     continue
-                legs = baskets.get(basket_key(trade) or "", [])
-                if unhedging(trade, legs):
-                    if reason == "Premium floor" and not has_own_stop(trade):
-                        continue       # the one-tick stand-in is no stop of his: a basket hedge never goes on it
-                    outcomes.extend(await _close_basket(session, trade, legs, exit_price, reason, price_lookup, venues,
-                                                        broker=broker, user_id=user_id, underlying_price=underlying_price))
-                    continue
+                # Owner order EXIT-ONLY: a leg's own stop / target closes that leg only - never the whole basket
+                # (the 1 Dec / 3 Dec "whole basket" rule is withdrawn by the owner).
                 trade_broker = broker if trade.mode == ExecutionMode.LIVE.value else None
                 if trade.mode == ExecutionMode.LIVE.value and trade_broker is None:
                     trade_broker = await broker_for_trade(session, trade)

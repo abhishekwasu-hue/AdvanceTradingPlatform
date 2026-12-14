@@ -179,7 +179,9 @@ async def settings(session: AsyncSession, user: User, underlying: str) -> dict[s
                        else (int(dep.max_lots), bot) if dep is not None and dep.max_lots else (None, None))
     width, width_from = ((int(own_width), "your Trade settings") if own_width
                          else (int(dep.spread_width), bot) if dep is not None and dep.spread_width else (None, None))
-    stop, stop_from = ((float(dep.premium_stop_pct), bot) if dep is not None and dep.premium_stop_pct is not None else (None, None))
+    # Owner order EXIT-ONLY: a bot's "premium stop %" never prefills a leg's stop-loss (no premium floor / ceiling of any
+    # kind); a sold leg's stop is only the one he types on the leg.
+    stop, stop_from = None, None
     parts = [f"wings {width} strikes apart ({width_from})" if width else "no spread width set (a spread asks for it)",
              f"{lots} lot{'s' if lots != 1 else ''} ({lots_from})" if lots else "no lots set (enter them at each leg)",
              f"a sold leg's stop-loss {stop:g}% above its price ({stop_from})" if stop is not None else "no stop-loss on a sold leg until you set one"]

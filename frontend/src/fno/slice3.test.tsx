@@ -43,15 +43,15 @@ const ANSWER: SetupStrikes = {
 describe("8b-b Trade this setup: the existing ticket / basket, pre-filled from his own settings", () => {
   const live = liveChain();
 
-  it("two legs open the basket with his lots, the chain's prices and his sold-leg stop", () => {
+  it("two legs open the basket with his lots and the chain's prices - no sold-leg stop from a bot's premium stop %", () => {
     const t = setupTrade(ITEM, "NIFTY", "2026-11-03", live.rows);
     expect(t.kind).toBe("basket");
     if (t.kind !== "basket") return;
     expect(t.legs.map((l) => [l.strike, l.right, l.side, l.lots, l.price])).toEqual([[24400, "PE", "SELL", 2, 150], [24200, "PE", "BUY", 2, 50]]);
-    expect(t.legs[0].stopLoss).toBe(225);              // 50% above 150, on the tick
+    expect(t.legs[0].stopLoss).toBeNull();             // owner order EXIT-ONLY: was 225 (50% above 150) - he types his own
     expect(t.legs[1].stopLoss).toBeNull();             // a held leg needs none
     expect(t.lotsFromSettings).toBe(true);
-    expect(t.stopsToSet).toBe(0);
+    expect(t.stopsToSet).toBe(1);
   });
 
   it("settings without lots or a stop leave the lots empty (M68 PR-2: the basket asks) and ask him for the exit level - nothing is made up", () => {

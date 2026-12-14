@@ -57,7 +57,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Annotated, Any, Dict, List, Literal, Optional, Tuple, Type
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, ValidationError, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, ValidationError, field_validator, model_validator
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -346,7 +346,9 @@ class TradingDefaultsPrefs(_Prefs):
     expiry_rule: Optional[Literal["NEAREST", "NEXT", "MONTHLY"]] = None
     strike_rule: Optional[Literal["ATM", "ITM", "OTM"]] = None
     strike_offset: int | None = Field(default=None, ge=0)             # M68 PR-4 (TS1-046 / 047): no AiAlgoDesk ceiling
-    premium_stop_pct: Optional[float] = Field(default=None, ge=5, le=95, allow_inf_nan=False)
+    # Owner order EXIT-ONLY: no premium floor / ceiling of any kind - accepted (older clients, saved rows) and ignored, as the
+    # deployment API's field (deployments/routes.ContractRulesRequest)
+    premium_stop_pct: Optional[float] = None
     max_lots: int | None = Field(default=None, ge=1)
     # CUSTOM is left out: its legs are drawn per deployment on the full form, so there is nothing to pre-fill.
     option_strategy: Optional[OptionStrategyName] = None
@@ -358,6 +360,12 @@ class TradingDefaultsPrefs(_Prefs):
     entry_mode: Optional[Literal["AUTO", "APPROVAL"]] = None
     exit_rules: Optional[ExitDefaults] = None
     ticket: Optional[TicketDefaults] = None
+
+    @field_validator("premium_stop_pct", mode="before")
+    @classmethod
+    def _ignored_premium_stop(cls, value: Any) -> None:
+        del value
+        return None
 
 
 class MyLimitsPrefs(_Prefs):

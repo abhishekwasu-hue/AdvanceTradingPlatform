@@ -11,10 +11,10 @@ import logging
 import re
 from dataclasses import asdict, replace
 from datetime import date, datetime
-from typing import List, Literal, Optional
+from typing import Any, List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -135,7 +135,9 @@ class ContractRulesRequest(BaseModel):
     # and the exchange's freeze quantity splits a large order. Not sent = the user's own Trade settings > Options
     # (`_own_option_defaults`); Not set there either = a 422 at the field ("Needs your setting: ...", TS-3).
     strike_offset: int | None = Field(default=None, ge=0)
-    premium_stop_pct: Optional[float] = Field(default=None, ge=5, le=95)
+    # Owner order EXIT-ONLY: no premium floor / ceiling of any kind - the field is still accepted (older clients send
+    # it) and ignored: it is never stored or used (`_ignored_premium_stop`).
+    premium_stop_pct: Optional[float] = None
     max_lots: int | None = Field(default=None, ge=1)
     strike_filters: Optional[StrikeFiltersRequest] = None
     # Phase H2: multi-leg structures. SINGLE keeps the Phase F single leg.
@@ -147,6 +149,12 @@ class ContractRulesRequest(BaseModel):
     underlying_breach_exit: Optional[bool] = Field(default=None, description="DEF-0: close the structure when the underlying breaches a short strike / breakeven (off unless set)")
     # Phase U: the legs of a CUSTOM structure (2..6), each on the deployment's expiry rule.
     custom_legs: Optional[List["CustomLegRequest"]] = Field(default=None, max_length=MAX_CUSTOM_LEGS)
+
+    @field_validator("premium_stop_pct", mode="before")
+    @classmethod
+    def _ignored_premium_stop(cls, value: Any) -> None:
+        del value
+        return None
 
     def custom_leg_specs(self) -> List[CustomLeg]:
         return [leg.to_spec() for leg in (self.custom_legs or [])]

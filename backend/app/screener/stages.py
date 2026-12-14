@@ -10,7 +10,7 @@ Nothing runs here: parse, validate, split.
 """
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List
 
 from app.screener import nodes as n
 
@@ -42,16 +42,54 @@ def split(ast: n.Node) -> List[Dict[str, Any]]:
     return [{"text": n.to_text(i), "wrapped": n._wrap(i, AND_PREC), "ast": n.to_json(i)} for i in items]
 
 
-def library_source(screen_id: str) -> Tuple[Optional[Tuple[str, str, Dict[str, Any], str]], Optional[str]]:
-    """A pre-built Legends, breakout, (M94) intraday or (M97) Supply & Demand screen -> ((text, base_tf, params, name),
-    None) or (None, why). An intraday or Supply & Demand scanner's Not set parameters are left out of `params` (M94-Q2)."""
+def library_source(screen_id: str, settings: dict[str, Any] | None = None
+                   ) -> tuple[tuple[str, str, dict[str, Any], str] | None, str | None]:
+    """A pre-built screen -> ((text, base_tf, params, name), None) or (None, why). SCR-CLEAN: an old folded id (or a twin's
+    `<long id>.short`) opens the merged screen with the settings that give its old matches; a merged screen runs the old
+    definition(s) its settings pick (side both: the two sides joined by OR). `merged.SettingsError` for a setting the
+    screen does not have."""
+    from app.screener import library as lib
+    from app.screener import merged as mg
+    merged_id, chosen = mg.canonical(screen_id, settings)
+    found: list[tuple[str, str, dict[str, Any]]] = []
+    name: str | None = None
+    for ident in mg.parts(merged_id, chosen):
+        one, why = _one_source(ident)
+        if one is None:
+            return None, why
+        text, base_tf, params, own_name = one
+        found.append((text, base_tf, params))
+        name = name or own_name
+    joined, why = lib.join_parts(found)
+    if joined is None:
+        return None, why
+    return (*joined, name or merged_id), None
+
+
+def library_unset(screen_id: str, settings: dict[str, Any] | None = None) -> list[str]:
+    """The Not set parameters (M94-Q2) of what `library_source` opens: an intraday or Supply & Demand scanner's, both sides'."""
+    from app.screener import intraday as itd
+    from app.screener import merged as mg
+    from app.screener import sd_scanners as sds
+    merged_id, chosen = mg.canonical(screen_id, settings)
+    out: list[str] = []
+    for ident in mg.parts(merged_id, chosen):
+        scanner = itd.scanner(ident) or sds.scanner(ident)
+        out += [u for u in (scanner.unset() if scanner is not None else []) if u not in out]
+    return out
+
+
+def _one_source(screen_id: str) -> tuple[tuple[str, str, dict[str, Any], str] | None, str | None]:
+    """One pre-built Legends, breakout, (M94) intraday or (M97) Supply & Demand screen id's own definition -> ((text,
+    base_tf, params, name), None) or (None, why). An intraday or Supply & Demand scanner's Not set parameters are left
+    out of `params` (M94-Q2)."""
     if screen_id.startswith("legends."):
         from app.screener import legends as lg
         card = lg.load().card(screen_id)
         if card is None:
             return None, "no such Legends card"
         return (card.source, card.base_tf, card.defaults(), card.name), None
-    if screen_id.startswith("breakouts."):
+    if screen_id.split(".", 1)[0] in ("breakouts", "breakouts_bk3", "breakouts_bk4"):      # SCR-CLEAN: BK3 / BK4 open too
         from app.screener.breakouts.templates import BY_ID, screenql, template_params
         template = BY_ID.get(screen_id.split(".", 1)[1])
         if template is None:
@@ -100,4 +138,4 @@ def library_source(screen_id: str) -> Tuple[Optional[Tuple[str, str, Dict[str, A
                   " screens are opened from the server (the starters are built in the page)")
 
 
-__all__ = ["FLAG", "inline", "split", "library_source"]
+__all__ = ["FLAG", "inline", "split", "library_source", "library_unset"]

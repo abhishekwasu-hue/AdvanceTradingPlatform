@@ -14,6 +14,7 @@ from app.charts import wyckoff_layer
 from app.platform import controls, flag_catalog, flag_state, trader_pack
 from app.price_action import wyckoff
 from app.screener import parse, wyckoff_gate
+from app.screener import merged as mg
 from app.screener import taxonomy as tx
 from app.screener import wyckoff_scanners as wys
 from app.screener.registry import FUNCTIONS, WYCKOFF_FLAG, WYCKOFF_FUNCTIONS, WYCKOFF_KWARGS
@@ -275,8 +276,8 @@ def test_every_scanner_validates_with_its_reference_values_and_matches_its_shape
 def test_the_scanners_are_filed_in_the_taxonomy_behind_the_flag():
     tax = tx.load()
     filed = {s.id: s for s in tax.screens if s.source == "wyckoff"}
-    assert set(filed) == set(wys.BY_ID)
-    assert filed["wyckoff.spring"].tags["direction"] == "long" and filed["wyckoff.utad"].tags["direction"] == "short"
+    assert set(filed) == set(wys.BY_ID) - mg.FOLDED                         # SCR-CLEAN: a short twin is the Side of its long screen
+    assert filed["wyckoff.spring"].tags["direction"] == "both" and mg.canonical("wyckoff.utad") == ("wyckoff.spring", {"side": "short"})
     assert tx.sources()["wyckoff"].flag == WYCKOFF_FLAG and tx.lint() == []
     raw = json.loads(tx.DATA_FILE.read_text())
     assert [row for row in raw["screens"] if row["source"] == "wyckoff"] == wys.taxonomy_rows()

@@ -252,7 +252,11 @@ def test_every_long_screen_has_a_checked_mirror_or_a_reason():
     taxonomy = tx.load()
     entries = {m["mirror_of"]: m for m in lib.mirrors(taxonomy)}
     long_ids = {s.id for s in taxonomy.screens if s.tags.get("direction") == "long"}
-    assert set(entries) == long_ids
+    # SCR-CLEAN: only a mirror with a text is listed (the reason it has none is developer text, never a card line)
+    assert set(entries) <= long_ids and all(m["text"] for m in entries.values())
+    for ident in long_ids - set(entries):
+        resolved, _ = lib.resolve(next(s for s in taxonomy.screens if s.id == ident))
+        assert resolved is None or lib.mirror_of(resolved)["text"] is None, ident
     frame = synthetic_bars(400, tf="1d", seed=5)
     level = float(frame["high"].max() + frame["low"].min())
     for screen in taxonomy.screens:
@@ -278,7 +282,7 @@ def test_every_long_screen_has_a_checked_mirror_or_a_reason():
     # what the reviewed filing expects (OPEN_QUESTIONS TX2-2): the starters and five Legends mirror; two Legends do not
     assert entries["starter.oversold"]["text"] == "RSI(14) >= 70"
     assert entries["legends.turtle_channel_breakout"]["text"] == "low < Min(low, 20)[1]"
-    assert entries["legends.minervini_trend_template"]["text"] is None and entries["legends.darvas_box_breakout"]["text"] is None
+    assert "legends.minervini_trend_template" not in entries and "legends.darvas_box_breakout" not in entries
 
 
 # --- watch-then-trigger lists ------------------------------------------------------------------------------------------
@@ -375,7 +379,8 @@ def test_mirrors_leave_out_cards_whose_own_flag_is_off(tx2_on):
         flag = sorted(set(own.values()))[0]
         _set_flags(**{flag: True})
         listed = {m["mirror_of"] for m in client.get("/api/screener/library/mirrors", headers=headers).json()["mirrors"]}
-        long_cards = {s.id for s in tx.load().screens if own.get(s.id) == flag and s.tags.get("direction") == "long"}
+        long_cards = {s.id for s in tx.load().screens if own.get(s.id) == flag and s.tags.get("direction") == "long"
+                      and lib.mirror_of(lib.resolve(s)[0])["text"]}               # SCR-CLEAN: those with a mirror text
         assert long_cards and long_cards <= listed                               # that slice's long cards are back
     finally:
         _set_flags(screener_legends=False, **{flag: False for flag in set(own.values())})

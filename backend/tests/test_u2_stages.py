@@ -121,7 +121,14 @@ def test_a_family_whose_further_flag_is_off_is_not_read_through_stages(u2_on):
         assert hidden.status_code == 404 and "turned off" in hidden.json()["detail"], hidden.text
         _set_flags(screener_breakouts_bk3=True)
         shown = client.post("/api/screener/stages", json={"library_id": "breakouts_bk3.daily_vcp"}, headers=headers)
-        assert "turned off" not in shown.json()["detail"], shown.text      # past the family check (not opened here)
+        assert shown.status_code == 200, shown.text                       # SCR-CLEAN: BK3 / BK4 screens open now
+        watch = client.post("/api/screener/stages", json={"library_id": "breakouts_bk3.daily_vcp", "settings": {"mode": "watchlist"}},
+                            headers=headers)
+        old = client.post("/api/screener/stages", json={"library_id": "breakouts_bk3.daily_vcp_watchlist"}, headers=headers)
+        assert watch.status_code == 200 and watch.json()["text"] == old.json()["text"] != shown.json()["text"]
+        bad = client.post("/api/screener/stages", json={"library_id": "breakouts_bk3.daily_vcp", "settings": {"side": "short"}},
+                          headers=headers)
+        assert bad.status_code == 422 and "no setting side" in bad.text
     finally:
         _set_flags(screener_breakouts=False, screener_breakouts_bk3=False)
 

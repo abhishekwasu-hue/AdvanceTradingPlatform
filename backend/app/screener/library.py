@@ -8,7 +8,9 @@ and watch-then-trigger lists - behind the `screener_tx2` flag (off by default), 
   templates (`templates.screenql`).
 * **Mirror screens.** Every long pre-built screen gets its short / breakdown mirror (`<id>.short`), generated, never
   maintained by hand: the breakout templates' mirror is the template's own down side (the breakout engine defines it);
-  every other screen goes through `mirror.mirror` (the same rules on reflected prices), or says why it has none.
+  every other screen goes through `mirror.mirror` (the same rules on reflected prices). SCR-CLEAN: a long screen with a
+  short twin is one screen with a Side setting (`merged.py`) and has no generated mirror; a screen whose rules cannot be
+  mirrored has no entry (the reason is developer text, never shown on a card).
 * **Confluence.** `confluence()` ranks symbols by how many different methods (taxonomy axis 1) flag them, then by how
   many screens, then by symbol - a count of agreement with each screen's result as its evidence, never a score, a pick
   or a recommendation.
@@ -22,9 +24,10 @@ Research only (ADR-0006): nothing here places, changes or blocks an order.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
+from app.screener import merged as mg
 from app.screener import mirror as mr
 from app.screener import nodes as n
 from app.screener import taxonomy as tx
@@ -62,11 +65,15 @@ class Resolved:
     base_tf: str
     params: Dict[str, Any] = field(default_factory=dict)
     mirror_of: Optional[str] = None
+    settings: dict[str, str] = field(default_factory=dict)      # SCR-CLEAN: a merged screen's settings (Side, timeframe, ...)
 
     def as_dict(self) -> Dict[str, Any]:
-        return {"ref": self.ref, "name": self.name, "method": self.method, "setup": self.setup, "direction": self.direction,
-                "source": self.source, "text": self.text, "base_tf": self.base_tf, "params": dict(self.params),
-                "mirror_of": self.mirror_of}
+        out = {"ref": self.ref, "name": self.name, "method": self.method, "setup": self.setup, "direction": self.direction,
+               "source": self.source, "text": self.text, "base_tf": self.base_tf, "params": dict(self.params),
+               "mirror_of": self.mirror_of}
+        if self.settings:
+            out["settings"] = dict(self.settings)
+        return out
 
 
 # The breakout template sources: BK1/BK2's, BK3's and BK4's (registered separately so each keeps its own flag).
@@ -83,66 +90,107 @@ def _breakout_text(screen_id: str, direction: Optional[str] = None) -> Tuple[Opt
     return text, template.signal_tf, why
 
 
-def resolve(screen: tx.Screen) -> Tuple[Optional[Resolved], Optional[str]]:
-    """(the screen as ScreenQL, None) or (None, why it cannot run as text)."""
-    text: Optional[str]
+def _one(source: str, ident: str) -> tuple[tuple[str, str, dict[str, Any]] | None, str | None]:
+    """One filed (or folded, SCR-CLEAN) screen id's own definition -> ((text, base_tf, params), None) or (None, why)."""
     params: Dict[str, Any] = {}
-    if screen.source == "starter":
-        if screen.id not in STARTERS:
+    if source == "starter":
+        if ident not in STARTERS:
             return None, "no text for this starter"
-        text, base_tf = STARTERS[screen.id]
-    elif screen.source == "legends":
+        text, base_tf = STARTERS[ident]
+    elif source == "legends":
         from app.screener import legends as lg
-        card = lg.load().card(screen.id)
+        card = lg.load().card(ident)
         if card is None:
             return None, "no such Legends card"
         text, base_tf, params = card.source, card.base_tf, card.defaults()
-    elif screen.source in BREAKOUT_SOURCES:
-        text, base_tf, why = _breakout_text(screen.id)
-        if text is None:
+    elif source in BREAKOUT_SOURCES:
+        found_text, base_tf, why = _breakout_text(ident)
+        if found_text is None:
             return None, why
-    elif screen.source == "intraday":
+        text = found_text
+    elif source == "intraday":
         from app.screener import intraday as itd
-        scanner = itd.scanner(screen.id)
+        scanner = itd.scanner(ident)
         if scanner is None:
             return None, "no such intraday scanner"
         # M94: the set values only - a Not set parameter stays a $parameter, so a run asks for it (M94-Q2)
         text, base_tf, params = scanner.text, scanner.base_tf, scanner.defaults()
-    elif screen.source == "vsa":
+    elif source == "vsa":
         from app.screener import vsa_scanners as vss
-        found = vss.scanner(screen.id)
+        found = vss.scanner(ident)
         if found is None:
             return None, "no such volume spread scanner"
         text, base_tf, params = found.text, found.base_tf, found.defaults()      # M99 P3: every value a reference value
-    elif screen.source == "wyckoff":
+    elif source == "wyckoff":
         from app.screener import wyckoff_scanners as wys
-        found_wy = wys.scanner(screen.id)
+        found_wy = wys.scanner(ident)
         if found_wy is None:
             return None, "no such Wyckoff scanner"
         text, base_tf, params = found_wy.text, found_wy.base_tf, found_wy.defaults()   # M99 P4: every value a reference value
-    elif screen.source == "supply_demand":
+    elif source == "supply_demand":
         from app.screener import sd_scanners as sds
-        found = sds.scanner(screen.id)
+        found = sds.scanner(ident)
         if found is None:
             return None, "no such Supply & Demand scanner"
         # M97 PR-2: as the intraday source - the set values only; a Not set parameter stays a $parameter
         text, base_tf, params = found.text, found.base_tf, found.defaults()
-    elif screen.source == "fib_ew":
+    elif source == "fib_ew":
         from app.screener import fib_ew_scanners as fes
-        found = fes.scanner(screen.id)
+        found = fes.scanner(ident)
         if found is None:
             return None, "no such Fibonacci + Elliott scanner"
         text, base_tf, params = found.text, found.base_tf, found.defaults()      # M99 P5: every value a reference value
-    elif screen.source == "pa":
+    elif source == "pa":
         from app.screener import pa_scanners as pas
-        found = pas.scanner(screen.id)
+        found = pas.scanner(ident)
         if found is None:
             return None, "no such price pattern scanner"
         text, base_tf, params = found.text, found.base_tf, found.defaults()       # M99 P6: every value a reference value
     else:
-        return None, f"the {screen.source!r} source has no ScreenQL text"
-    return Resolved(screen.id, screen.name, screen.method, screen.setup, str(screen.tags.get("direction", "long")), screen.source,
-                    text, base_tf, params), None
+        return None, f"the {source!r} source has no ScreenQL text"
+    return (text, base_tf, params), None
+
+
+def join_parts(found: Sequence[tuple[str, str, dict[str, Any]]]) -> tuple[tuple[str, str, dict[str, Any]] | None, str | None]:
+    """SCR-CLEAN: one definition as it is; a twin's two sides joined by OR (same timeframe, same parameter values - the two
+    sides of one detector share them; anything else is refused, never guessed)."""
+    if len(found) == 1:
+        return found[0], None
+    tfs = {tf for _, tf, _ in found}
+    params: dict[str, Any] = {}
+    for _, _, p in found:
+        for k, v in p.items():
+            if k in params and params[k] != v:
+                return None, f"the two sides set ${k} differently"
+            params[k] = v
+    if len(tfs) != 1:
+        return None, "the two sides read different timeframes"
+    ast = n.Logic("ANY", [parse(text) for text, _, _ in found])
+    return (n.to_text(ast), found[0][1], params), None
+
+
+def resolve(screen: tx.Screen, settings: dict[str, Any] | None = None) -> tuple[Resolved | None, str | None]:
+    """(the screen as ScreenQL, None) or (None, why it cannot run as text). SCR-CLEAN: a merged screen runs the old
+    definition(s) its settings pick (defaults when none are given; `merged.SettingsError` for an unknown setting)."""
+    _, chosen = mg.canonical(screen.id, settings)
+    found: list[tuple[str, str, dict[str, Any]]] = []
+    for ident in mg.parts(screen.id, chosen):
+        one, why = _one(screen.source, ident)
+        if one is None:
+            return None, why
+        found.append(one)
+    joined, why = join_parts(found)
+    if joined is None:
+        return None, why
+    text, base_tf, params = joined
+    direction = mg.side_direction(screen.id, chosen) or str(screen.tags.get("direction", "long"))
+    if screen.id in mg.VARIANTS and screen.source in BREAKOUT_SOURCES:
+        from app.screener.breakouts.templates import BY_ID
+        template = BY_ID.get(mg.parts(screen.id, chosen)[0].split(".", 1)[1])
+        if template is not None:          # the option's own reading: a long-only option ("up") of a two-sided merge
+            direction = "long" if template.direction == "up" else ("short" if template.direction == "down" else "both")
+    return Resolved(screen.id, screen.name, screen.method, screen.setup, direction, screen.source, text, base_tf, params,
+                    settings=chosen), None
 
 
 def inline_params(ast: n.Node, params: Dict[str, Any]) -> n.Node:
@@ -171,7 +219,8 @@ def mirror_of(resolved: Resolved) -> Dict[str, Any]:
              "method": resolved.method, "setup": resolved.setup, "direction": "short", "base_tf": resolved.base_tf,
              "source": resolved.source, "text": None, "reason": None, "how": "reflected"}
     if resolved.source in BREAKOUT_SOURCES:
-        text, _, why = _breakout_text(resolved.ref, "down")
+        ident = mg.parts(mg.canonical(resolved.ref)[0], resolved.settings)[0]     # a merged screen: its option's template
+        text, _, why = _breakout_text(ident, "down")
         entry.update(text=text, reason=None if text else f"No mirror: {why}.", how="template_down_side")
         return entry
     m = mr.mirror(inline_params(parse(resolved.text), resolved.params))
@@ -180,38 +229,53 @@ def mirror_of(resolved: Resolved) -> Dict[str, Any]:
 
 
 def mirrors(taxonomy: tx.Taxonomy, hidden_sources: Iterable[str] = ()) -> List[Dict[str, Any]]:
-    """One entry per visible long pre-built screen (screens that read both sides need none)."""
+    """One entry per visible long pre-built screen that has a generated mirror text. Screens that read both sides need
+    none (SCR-CLEAN: a long screen with a short twin is one screen with a Side setting, so it has no generated mirror);
+    a long screen whose rules cannot be mirrored gets no entry - the reason is developer text, never a card line."""
     out: List[Dict[str, Any]] = []
     for screen in tx.visible(taxonomy, hidden_sources):
-        if screen.tags.get("direction") != "long":
+        if screen.tags.get("direction") != "long" or mg.settings_for(screen.id) == [mg.SIDE]:
             continue
-        resolved, why = resolve(screen)
+        resolved, _ = resolve(screen)
         if resolved is None:
-            out.append({"id": screen.id + MIRROR_SUFFIX, "mirror_of": screen.id, "name": f"{screen.name} (mirror, down side)",
-                        "method": screen.method, "setup": screen.setup, "direction": "short", "base_tf": None,
-                        "source": screen.source, "text": None, "reason": f"No mirror: {why}.", "how": None})
             continue
-        out.append(mirror_of(resolved))
+        entry = mirror_of(resolved)
+        if entry["text"]:
+            out.append(entry)
     return out
 
 
-def resolve_ref(ref: str, taxonomy: tx.Taxonomy, hidden_sources: Iterable[str] = ()) -> Tuple[Optional[Resolved], Optional[str]]:
-    """A pre-built id or its `.short` mirror -> runnable screen (saved screens are resolved by the route, per tenant)."""
+def _labelled(name: str, screen_id: str, settings: dict[str, str]) -> str:
+    """A merged screen's name with the options it runs (the confluence rows tell an old id's side or timeframe apart)."""
+    picked = [dict(s.options)[settings[s.key]] for s in mg.settings_for(screen_id) if s.key in settings]
+    return f"{name} - {', '.join(picked)}" if picked else name
+
+
+def resolve_ref(ref: str, taxonomy: tx.Taxonomy, hidden_sources: Iterable[str] = (),
+                settings: dict[str, Any] | None = None) -> tuple[Resolved | None, str | None]:
+    """A pre-built id or its `.short` mirror -> runnable screen (saved screens are resolved by the route, per tenant).
+    SCR-CLEAN: an old folded id (and a twin's `<long id>.short`) resolves to the merged screen with the settings that give
+    its old matches."""
     hidden = set(hidden_sources)
-    base = ref[:-len(MIRROR_SUFFIX)] if ref.endswith(MIRROR_SUFFIX) else ref
-    screen = next((s for s in taxonomy.screens if s.id == base and s.source not in hidden), None)
+    is_mirror = ref.endswith(MIRROR_SUFFIX) and ref not in mg.ALIASES
+    base = ref[:-len(MIRROR_SUFFIX)] if is_mirror else ref
+    try:
+        screen_id, chosen = mg.canonical(base, settings)
+    except mg.SettingsError as exc:
+        return None, str(exc)
+    screen = next((s for s in taxonomy.screens if s.id == screen_id and s.source not in hidden), None)
     if screen is None:
         return None, f"{ref}: no such screen in the library (or its feature is off)"
-    resolved, why = resolve(screen)
+    resolved, why = resolve(screen, chosen)
     if resolved is None:
         return None, f"{ref}: {why}"
-    if base == ref:
-        return resolved, None
+    if not is_mirror:
+        return replace(resolved, ref=ref, name=_labelled(resolved.name, screen_id, chosen)), None
     if resolved.direction != "long":
         return None, f"{ref}: only long screens have a mirror"
     entry = mirror_of(resolved)
     if entry["text"] is None:
-        return None, f"{ref}: {entry['reason']}"
+        return None, f"{ref}: this screen has no mirror"
     return Resolved(ref, entry["name"], resolved.method, resolved.setup, "short", resolved.source, entry["text"], resolved.base_tf,
                     {}, mirror_of=resolved.ref), None
 

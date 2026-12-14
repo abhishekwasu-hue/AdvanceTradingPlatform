@@ -57,7 +57,8 @@ describe("/trades paging", () => {
   });
 
   it("Orders lists the newest trades and pages through with Show older trades", () => {
-    expect(ordersSource).toContain("api.listNewestTrades(pages * ORDERS_TRADES_PAGE)");
+    // ORD-RANGE: the newest trades of the picked period (GET /trades?from=&to=), paged the same way.
+    expect(ordersSource).toContain("api.listNewestTradesInRange(pages * ORDERS_TRADES_PAGE, range)");
     expect(ordersSource).toContain("Show older trades");
   });
 });

@@ -10,6 +10,29 @@ export type Fixture = Record<string, unknown>;
 export const T = JSON.parse(readFileSync(new URL("./fixtures/trading_v2.json", import.meta.url), "utf8")) as Fixture;
 const api = (path: string) => new RegExp(`/api(?:/v1)?${path}`);
 
+/** ORD-RANGE: a fixture time (UTC, with or without a zone) as its IST calendar day. */
+type MockTrade = { id: number; entry_time: string; exit_time: string | null };
+const utcMs = (t: string) => Date.parse(/Z|[+-]\d\d:\d\d$/.test(t) ? t : `${t}Z`);
+const istDayOf = (t: string) => new Date(utcMs(t) + 330 * 60_000).toISOString().slice(0, 10);
+const tradesOf = () => T.trades as MockTrade[];
+const inDays = (t: string | null, r: { from: string; to: string }) => !!t && istDayOf(t) >= r.from && istDayOf(t) <= r.to;
+function rangeOf(url: string): { from: string; to: string } | null {
+  const q = new URL(url).searchParams;
+  const from = q.get("from") ?? q.get("to");
+  return from ? { from, to: q.get("to") ?? from } : null;
+}
+/** Today in IST by the page's clock is not known here: the specs that read /trades/counts send a range. */
+const todayRange = () => { const d = istDayOf(new Date().toISOString()); return { from: d, to: d }; };
+function tradesInRange(trades: MockTrade[], r: { from: string; to: string }): MockTrade[] {
+  const place = (t: MockTrade) => (inDays(t.exit_time, r) ? utcMs(t.exit_time as string) : utcMs(t.entry_time));
+  return trades.filter((t) => inDays(t.entry_time, r) || inDays(t.exit_time, r)).sort((a, b) => place(b) - place(a) || b.id - a.id);
+}
+function fillCounts(trades: MockTrade[], r: { from: string; to: string }) {
+  const entries = trades.filter((t) => inDays(t.entry_time, r)).length;
+  const exits = trades.filter((t) => inDays(t.exit_time, r)).length;
+  return { fills: entries + exits, entries, exits, open_now: trades.filter((t) => t.exit_time === null).length };
+}
+
 export interface TradingMocks {
   /** No open positions and no trades. */
   empty?: boolean;
@@ -64,6 +87,10 @@ export async function mockTrading(page: Page, { empty = false, positionsFail = f
     if (method === "GET") {
       if (positionsFail && api("/positions$").test(path)) return route.fulfill({ status: 404, json: { detail: "Not found" } });
       if (exposureFail && api("/portfolio/exposure").test(path)) return route.fulfill({ status: 500, json: { detail: "Made-up failure" } });
+      // ORD-RANGE: GET /trades?from=&to= and GET /trades/counts answer for the IST days asked (as the server does).
+      const range = rangeOf(url);
+      if (api("/trades/counts(\\?|$)").test(path)) return route.fulfill({ json: fillCounts(empty ? [] : tradesOf(), range ?? todayRange()) });
+      if (range && api("/trades\\?").test(path)) return route.fulfill({ json: tradesInRange(empty ? [] : tradesOf(), range) });
       const hit = gets.find(([re]) => re.test(path));
       return hit ? route.fulfill({ json: hit[1]() }) : route.fallback();
     }

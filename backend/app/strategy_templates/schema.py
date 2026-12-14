@@ -306,12 +306,22 @@ class Template(_Strict):
     confirmations: Tuple[Confirmation, ...] = ()            # family G version 2: optional confirmations of the trigger
     # M94 (F8): the defaults are reference values from a study - the picker / form label "Reference values - edit before use"
     reference_values: StrictBool = False
+    # TPL-CLEAN Step 1 (owner order 13 Dec, APPROVED 14 Dec): one template per idea. A template folded into another keeps
+    # its file and keeps resolving (every strategy adopted from it runs exactly as before) but is no longer listed or
+    # adopted; `merged_settings` are the settings of `merged_into` that give the same signals (tests/test_tpl_clean_merges).
+    merged_into: str | None = Field(default=None, pattern=r"^[A-M][0-9]{1,2}$")
+    merged_settings: dict[str, Value] = Field(default_factory=dict)
+    merged_sides: Literal["long", "short", "both"] | None = None      # the sides of `merged_into` that give them
 
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True, populate_by_name=True)
 
     @model_validator(mode="after")
     def _consistent(self) -> "Template":
         keys = [p.key for p in self.params]
+        if (self.merged_settings or self.merged_sides) and self.merged_into is None:
+            raise ValueError("merged_settings belong to a template merged into another one")
+        if self.merged_into == self.id:
+            raise ValueError("a template cannot be merged into itself")
         if len(set(keys)) != len(keys):
             raise ValueError("parameter keys must be unique")
         if SIGNAL_TIMEFRAME in keys:

@@ -2,9 +2,9 @@
   "schema": "atp.template/1",
   "id": "H2",
   "version": 1,
-  "name": "ABCD",
+  "name": "ABCD / reverse ABCD",
   "family": "H",
-  "idea": "Within one session: a first leg makes a new session high (B), the pullback holds a higher low (C) above the session's low (A); the signal is the turn back up from C once C is a confirmed swing. The idea is wrong below C.",
+  "idea": "Within one session: a first leg makes a new session high (B), the pullback holds a higher low (C) above the session's low (A); the signal is the turn back up from C once C is a confirmed swing. The short side is the mirror (reverse ABCD). The idea is wrong beyond C.",
   "difficulty": "Intermediate",
   "style": "Intraday (session-based)",
   "allowed_timeframes": ["5m", "1m", "3m", "15m"],
@@ -22,7 +22,7 @@
     {"key": "exit_n", "label": "A new low against (bars)", "help": "For the template's exit signal: a close beyond the low (high for the downside) of this many bars before it.", "type": "int", "default": 1, "min": 1, "max": 100, "step": 1}
   ],
   "constraints": [],
-  "sides_default": "long",
+  "sides_default": "both",
   "setup": {
     "kind": "event",
     "long": "DayExtremeBreak(\"up\", $vol_mult, $vwap, $skip, $k)",

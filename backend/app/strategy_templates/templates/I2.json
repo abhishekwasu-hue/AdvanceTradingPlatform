@@ -1,6 +1,8 @@
 {
   "schema": "atp.template/1",
   "id": "I2",
+  "merged_into": "I1",
+  "merged_sides": "short",
   "version": 2,
   "name": "Supply zone short",
   "family": "I",

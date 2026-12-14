@@ -1,6 +1,8 @@
 {
   "schema": "atp.template/1",
   "id": "G10",
+  "merged_into": "G9",
+  "merged_settings": {"entry_style": "breakout", "wave_kind": "diagonal"},
   "version": 2,
   "name": "Ending diagonal: the break of its line",
   "family": "G",

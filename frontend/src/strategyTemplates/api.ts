@@ -20,6 +20,9 @@ export interface StrategyTemplate {
   reads_by_timeframe?: Record<string, { long: string | null; short: string | null }>;
   /** M94 (flag intraday_pack): the defaults are reference values from a study - shown as REFERENCE_LABEL. Absent from an older server. */
   reference_values?: boolean;
+  /** TPL-CLEAN Step 1: the cards folded into this one, each with the settings and sides that give its signals here.
+   * Absent from an older server. */
+  covers?: { name: string; settings: Record<string, string | number | boolean>; sides: "long" | "short" | "both" }[];
 }
 
 /** M94: the label of a template whose defaults are reference values (a label only: every value stays the user's own). */

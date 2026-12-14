@@ -90,13 +90,13 @@ def test_version_one_of_each_g_template_is_kept_word_for_word():
     for tid, digest in V1_SHA256.items():
         path = library.ARCHIVE_DIR / f"{tid}.v1.json"
         assert hashlib.sha256(path.read_bytes()).hexdigest() == digest, tid
-        old, new = v1(tid), library.get(tid)
+        old, new = v1(tid), library.get_version(tid, 2)       # TPL-CLEAN Step 1: G9's version 2 is archived (version 3 adds the wave kind)
         assert old.version == 1 and new.version == 2 and old.confirmations == () and C.validate_template(old) == []
         assert [p.key for p in new.params][:len(old.params)] == [p.key for p in old.params]        # the new settings at the end
         assert [p.key for p in new.params][len(old.params):] == list(COMPANION_KEYS)
         assert [c.by for c in new.confirmations] == ["divergence", "volume"]
-    assert [(t.id, t.version) for t in library.archived() if t.family == "G"] == sorted((tid, 1) for tid in G_IDS)
-    assert {t.id: t.version for t in library.templates() if t.family == "G"} == {tid: 2 for tid in G_IDS}   # the newest only
+    assert [(t.id, t.version) for t in library.archived() if t.family == "G"] == sorted([(tid, 1) for tid in G_IDS] + [("G1", 2), ("G8", 2), ("G9", 2)])
+    assert {t.id: t.version for t in library.templates() if t.family == "G"} == {tid: 3 if tid in ("G1", "G8", "G9") else 2 for tid in G_IDS}
 
 
 def test_the_companions_are_off_by_default_and_every_setting_is_bounded():
@@ -122,7 +122,7 @@ def test_the_companions_are_off_by_default_and_every_setting_is_bounded():
 def test_with_the_companions_off_version_two_compiles_to_version_one(tid):
     """Every variant of every version 1 switch, with the companions off: the same parts (expression for expression), the
     same flags and the same lookback; the params hash differs only because the version is in the provenance."""
-    old, new = v1(tid), library.get(tid)
+    old, new = v1(tid), library.get_version(tid, 2)
     paths = [{}] + C._switch_variants(old)
     for tf in ("15m", "1h"):
         for params in paths:
@@ -173,7 +173,7 @@ def test_a_version_one_id_keeps_resolving_to_exactly_its_behaviour():
 # ================================================================================================ the strategy id (80 chars)
 def test_the_version_two_id_leaves_out_trailing_defaults_and_stays_within_its_length():
     for tid in G_IDS:
-        t = library.get(tid)
+        t = library.get_version(tid, 2)                                   # G9: its archived version 2 (TPL-CLEAN Step 1)
         sid, settings = ids.adopt(t, "15m")
         assert sid == f"template:{tid}:2:15m:both:" and ids.decode(sid) == (t, settings)
         sid, settings = ids.adopt(t, "15m", params={"divergence": "hidden"})
@@ -398,7 +398,7 @@ def test_the_area_and_the_further_invalidation(case):
 
 def test_only_the_area_templates_offer_the_zone_edge():
     for tid in G_IDS:
-        texts = [x for v in library.get(tid).invalidation.variants.values() for x in (v.long, v.short)]
+        texts = [x for v in library.get_version(tid, 2).invalidation.variants.values() for x in (v.long, v.short)]
         assert any("SwingZoneEdge" in x for x in texts) == (tid in AREA_TEMPLATES), tid
 
 

@@ -331,14 +331,21 @@ def test_no_number_is_written_into_a_template_rule():
     """Owner rule: no fixed numbers in reading rules - every number is a setting ($name). Only the side words and the
     companion's own choice of output are literals."""
     import re
-    for template in (D2, B1, B3):
+    for template in (D2, B1, B3, library.get("D3"), library.get("H7")):
         texts = []
         for part in (template.setup, template.invalidation, template.exit_signal, template.context):
             if part is None:
                 continue
-            variants = [v for v in part.variants.values() if v] if hasattr(part, "variants") else [part]
-            texts += [x for v in variants for x in (v.long, v.short)]
+            variants, flat = [part], []
+            while variants:                                    # nested switches (TPL-7) flattened
+                v = variants.pop()
+                if hasattr(v, "variants"):
+                    variants += [x for x in v.variants.values() if x]
+                elif hasattr(v, "long"):
+                    flat.append(v)
+            texts += [x for v in flat for x in (v.long, v.short)]
         for text in texts:
+            text = text.replace("[1]", "")                   # the bar before (B5's text, in B1 v2): an offset, not a setting
             assert not re.search(r"(?<![\w$])\d", text), (template.id, text)
 
 
@@ -350,6 +357,8 @@ def test_template_ids_round_trip_and_are_canonical(template_id):
         sid, settings = ids.adopt(template, tf)
         assert sid.startswith(f"template:{template_id}:{template.version}:{tf}:both:")
         assert ids.decode(sid) == (template, settings)
+    if template_id == "B1":
+        return                 # TPL-CLEAN Step 1b: B1 v2's longest ids, one level kind at a time: tests/test_tpl_clean_b1d3h7.py
     worst = {}
     for p in template.params:                                  # the longest each value can be written
         if p.type == "float":
@@ -397,8 +406,8 @@ def test_signal_provenance_is_off_the_reasons_and_never_serialised():
     series = engine.compute(strat.recipe, {"15m": df})
     t = series.signal_bars()[0]
     sig = strat.analyze({"15min": df.iloc[:t + 1]}, "S")
-    assert sig.is_tradeable and sig.strategy_id == strat.id == "template:B1:1:15m:both:,,,,,"
-    assert sig.provenance == {"template": "B1", "version": "1", "settings": strat.recipe.params_hash,
+    assert sig.is_tradeable and sig.strategy_id == strat.id == "template:B1:2:15m:both:,,,,,,,,,,,"   # TPL-CLEAN Step 1b: v2
+    assert sig.provenance == {"template": "B1", "version": "2", "settings": strat.recipe.params_hash,
                               "setup": series.instance_id(t), "strategy_id": strat.id}
     text = " ".join(sig.reasons)
     for internal in ("Template", strat.recipe.params_hash, "@", "template:", "setup"):

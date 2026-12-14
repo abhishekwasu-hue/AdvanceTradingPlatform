@@ -90,10 +90,11 @@ describe("LibraryTools (U9 TX2)", () => {
     expect(html).not.toMatch(/[\u0900-\u097f]/);
   });
 
-  it("puts each long screen's mirror, or why it has none, on its gallery card", () => {
+  it("puts each long screen's mirror on its gallery card, and never the developer reason why one has none", () => {
     const html = renderToStaticMarkup(<ScreenGallery taxonomy={tax} canOpen={() => true} onOpen={() => undefined} mirrors={mirrorsByScreen(MIRRORS)} />);
     expect(text(html)).toContain("Mirror (down side): RSI(14) &gt;= 70");
-    expect(text(html)).toContain("No mirror: example");
+    expect(text(html)).not.toContain("No mirror");                       // SCR-CLEAN: the line is hidden instead
+    expect(html.match(/data-testid="screen-mirror"/g)).toHaveLength(MIRRORS.mirrors.filter((m) => m.text).length);
     const without = renderToStaticMarkup(<ScreenGallery taxonomy={tax} canOpen={() => true} onOpen={() => undefined} />);
     expect(without).not.toContain('data-testid="screen-mirror"');
   });

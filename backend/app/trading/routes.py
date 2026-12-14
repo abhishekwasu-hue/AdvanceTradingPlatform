@@ -1,5 +1,5 @@
 import json
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import UTC, date, datetime, time, timedelta, timezone
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
@@ -124,8 +124,8 @@ def _ist_range(start: Optional[date], end: Optional[date]) -> Optional[tuple[dat
         raise HTTPException(status_code=422, detail="The end date is before the start date.")
     if (end - start).days > TRADES_RANGE_MAX_DAYS:
         raise HTTPException(status_code=422, detail="The date range is too long.")
-    lo = datetime.combine(start, time(0, 0), tzinfo=IST).astimezone(timezone.utc)
-    hi = datetime.combine(end + timedelta(days=1), time(0, 0), tzinfo=IST).astimezone(timezone.utc)
+    lo = datetime.combine(start, time(0, 0), tzinfo=IST).astimezone(UTC)
+    hi = datetime.combine(end + timedelta(days=1), time(0, 0), tzinfo=IST).astimezone(UTC)
     return lo, hi
 
 

@@ -45,6 +45,14 @@ export interface UserResponse {
   scopes?: string[];
 }
 
+/** ORD-RANGE: GET /trades/counts - exact fill counts for an IST date range; `open_now` is not range-bound. */
+export interface TradeFillCounts {
+  fills: number;
+  entries: number;
+  exits: number;
+  open_now: number;
+}
+
 export interface TradeRecord {
   id: number;
   regime_at_entry?: string | null;

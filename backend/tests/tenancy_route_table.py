@@ -1121,6 +1121,7 @@ ROUTE_TABLE: Dict[Tuple[str, str], str] = {
     ("GET", "/api/telegram/inbound/status"): "member",
     ("POST", "/api/telegram/webhook/{webhook_token}"): P_TELEGRAM_WEBHOOK,
     ("GET", "/api/trades"): "member",
+    ("GET", "/api/trades/counts"): "member",                  # ORD-RANGE: fill counts for an IST date range (tenant, as /trades)
     ("GET", "/api/trades/cost-meter"): "member: the caller's own closed trades only (tenant and user), charges against gross P&L",
     ("PATCH", "/api/trades/{trade_id}/journal"): "trader",
     # AMW-2 (flag watchlists): the caller's own named watchlists (tenant and user)

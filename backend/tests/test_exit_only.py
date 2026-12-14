@@ -161,11 +161,11 @@ def test_the_interview_prefills_no_structure_target_or_stop():
 
 # --- expiry at the market close; LIVE sends nothing; his own kill switch still works ------------------------------------
 
-def _structure(who, mode, expiry, *, deployment_id=None):
+def _structure(who, mode, expiry, *, deployment_id=None, underlying="NIFTY", strikes=(24500, 24300)):
     group = f"xo-{uuid.uuid4().hex[:8]}"
     ids = []
-    for strike, d, role in ((24500, "SHORT", "SHORT"), (24300, "LONG", "LONG")):
-        ids.append(_trade(who, mode=mode, symbol=f"NIFTY {strike} PE 04 DEC 31", strategy_id="deploy:xo", instrument_kind="OPTION",
+    for strike, d, role in ((strikes[0], "SHORT", "SHORT"), (strikes[1], "LONG", "LONG")):
+        ids.append(_trade(who, mode=mode, symbol=f"{underlying} {strike} PE 04 DEC 31", strategy_id="deploy:xo", instrument_kind="OPTION",
                           exchange="NFO", expiry=expiry, direction=d, entry_price=100.0, quantity=75.0, stop_loss=0.0,
                           leg_role=role, leg_group_id=group, holding="SWING", deployment_id=deployment_id))
     return ids
@@ -225,6 +225,46 @@ def test_at_the_close_paper_settles_at_the_settlement_value_and_live_is_left_to_
     assert short.exit_reason == expiry_settlement.SETTLED_REASON and float(short.exit_price) == 100.0     # 24500 PE at 24400
     assert float(wing.exit_price) == 0.0                                                                   # 24300 PE: worthless
     assert all(rows[i].exit_time is None for i in live)                     # LIVE: the exchange settles it; no order of ours
+
+
+def test_a_stock_option_structure_settles_at_the_close_like_an_index_one():
+    from app.market_data.calendar import IST
+    from app.paper import expiry_settlement
+    from app.trading import square_off
+    who = _who("xo-stock")
+    expiry = date(2031, 12, 4)
+    index = _structure(who, "PAPER", expiry)
+    stock = _structure(who, "PAPER", expiry, underlying="RELIANCE", strikes=(2900, 2800))
+    single = _trade(who, mode="PAPER", symbol="RELIANCE 3000 CE 04 DEC 31", instrument_kind="OPTION", exchange="NFO", expiry=expiry,
+                    direction="LONG", entry_price=10.0, quantity=250.0, stop_loss=0.0, holding="SWING")
+
+    async def close_of(underlying, day):
+        return {"NIFTY": 24400.0, "RELIANCE": 2850.0}[underlying]
+
+    async def lookup(symbol, exchange):
+        return 1.0
+
+    async def before(at):
+        async with _session_factory() as session:
+            closed = await square_off.square_off_due(session, who["tenant_id"], lookup, None, who["user_id"], families={"NSE"},
+                                                     today=at.date(), settle_families={"NSE"}, now_ist=at)
+            report = await expiry_settlement.settle_expired(session, at, tenant_id=who["tenant_id"], close_of=close_of)
+            return closed, report.settled
+
+    async def settle(at):
+        async with _session_factory() as session:
+            return await expiry_settlement.settle_expired(session, at, tenant_id=who["tenant_id"], close_of=close_of)
+    for at in (datetime.combine(expiry, time(15, 15), tzinfo=IST), datetime.combine(expiry, time(15, 29), tzinfo=IST)):
+        assert _run(before(at)) == (0, [])                                  # nothing closed before the close
+    report = _run(settle(datetime.combine(expiry, time(15, 31), tzinfo=IST)))
+    assert sorted(report.settled) == sorted(index + stock)
+    assert (single, "stock F&O settles by delivery") in report.waiting      # a single stock option: delivery, unchanged
+    rows = _rows(who["tenant_id"])
+    assert float(rows[stock[0]].exit_price) == 50.0 and float(rows[stock[1]].exit_price) == 0.0   # 2900 / 2800 PE at 2850
+    assert all(rows[i].exit_reason == expiry_settlement.SETTLED_REASON for i in index + stock)
+    assert all(rows[i].exit_time == expiry_settlement.expiry_close_at(expiry).replace(tzinfo=None) or
+               rows[i].exit_time == expiry_settlement.expiry_close_at(expiry) for i in index + stock)   # booked at 15:30 IST
+    assert rows[single].exit_time is None
 
 
 def test_his_own_kill_switch_emergency_exit_still_closes_everything():

@@ -381,7 +381,7 @@ def test_resolution_order_user_key_then_the_organisations_key_then_the_rules(one
     assert isinstance(_run(resolved()), RuleBasedProvider)                     # 3. nothing: the rules
     with pytest.raises(HTTPException) as info:
         _run(_refuse(me, _run(resolved())))
-    assert info.value.detail == {"code": "ai_not_connected", "message": resolve.NOT_CONNECTED_MESSAGE}
+    assert info.value.detail == {"code": "ai_not_connected", "message": resolve.NOT_CONNECTED_MESSAGE, "settings": "/settings/ai"}
     _run(_tenant_key(me))
     assert isinstance(_run(resolved()), MeteredProvider)                       # 2. the organisation's key
     _connect(headers, A_KEY, consent=True)

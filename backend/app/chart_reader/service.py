@@ -60,7 +60,10 @@ SOURCES = ("lake", "upload")
 LABEL_LAKE = hybrid.LABEL_CODE_AI          # the M59 wording, one label for the product: "Advanced analysis (code + AI)"
 LABEL_UPLOAD = hybrid.LABEL_AI_ONLY        # "AI only"
 UPLOAD_INSTRUMENT = "Uploaded chart"
-NOT_CONNECTED = "The chart reader reads with your own Claude key. Connect it in Settings > AI; nothing runs until you press Read."
+# Owner decision AI-KEY: the same plain first words as every other AI button ("Connect your own AI key"), and the link.
+NOT_CONNECTED = ("Connect your own AI key in Settings › AI. The chart reader reads with your own Claude key; nothing runs "
+                 "until you press Read.")
+SETTINGS_AI_PATH = "/settings/ai"
 # Owner decision (7 Nov, "(b) user chi swatahchi AI key, pratyek user swatahchi key vaparel"): every user's reads run on that
 # user's OWN Claude key (Settings > AI, consent accepted) - never a server key; the user's own-key caps apply.
 OWN_KEY_PROVIDER = "anthropic"
@@ -472,7 +475,7 @@ async def read(session: AsyncSession, user: User, tenant: Tenant, settings: dict
         raise refused(422, "unknown_strategy", "Pick one of the listed strategies.")
     key = await own_key(session, user)
     if key is None:
-        raise refused(503, "not_connected", NOT_CONNECTED)
+        raise refused(503, "not_connected", NOT_CONNECTED, settings=SETTINGS_AI_PATH)
     two_chart = bool(reader.two_chart_conditions(strategy))
 
     if upload is not None:

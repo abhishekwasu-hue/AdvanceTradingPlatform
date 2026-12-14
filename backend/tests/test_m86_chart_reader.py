@@ -426,7 +426,7 @@ def test_missing_key_is_a_plain_not_connected_refusal(_reader, monkeypatch):
     monkeypatch.setenv("CHART_READ_API_KEY", "server-key-not-real")  # a server key is never used (owner 7 Nov)
     who = _user("nokey")
     got = _read(who)
-    assert got.status_code == 503 and got.json()["detail"] == {"message": service.NOT_CONNECTED, "code": "not_connected"}
+    assert got.status_code == 503 and got.json()["detail"] == {"message": service.NOT_CONNECTED, "code": "not_connected", "settings": "/settings/ai"}
     assert client.get(f"{BASE}/strategies", headers=who["headers"]).json()["connected"] is False
     _reader["own"]["on"] = True                                    # his own key connected
     assert _read(who).status_code == 200

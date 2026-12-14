@@ -960,6 +960,10 @@ async def features_for_tenant(session: AsyncSession, tenant_id: Optional[int]) -
     for name in engine_missing_flags():                     # item 7: no engine, no feature for users
         if name in answer:
             answer[name] = False
+    if answer.get("ai_platform_key") and tenant_id is not None:
+        # Owner decision AI-KEY: the platform AI key is the owner's organisation's only (app/ai/platform_key.platform_on).
+        from app.ai import platform_key
+        answer["ai_platform_key"] = await platform_key.is_owner_org(session, tenant_id)
     return answer
 
 

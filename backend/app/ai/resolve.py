@@ -43,7 +43,10 @@ logger = logging.getLogger(__name__)
 FLAG = "ai_one_key"
 PAGE_FLAG = "ui_v2"
 NOT_CONNECTED_CODE = "ai_not_connected"
-NOT_CONNECTED_MESSAGE = "Connect AI to use this. Paste one key and every AI feature works."
+# Owner decision AI-KEY: every user uses their own AI key (the platform key is the owner's organisation's only), so with no
+# key the answer says so plainly, with the way to fix it one tap away (Settings › AI) - never a silent rules answer.
+NOT_CONNECTED_MESSAGE = "Connect your own AI key in Settings › AI to use this. Paste one key and every AI feature works."
+SETTINGS_AI_PATH = "/settings/ai"
 LIMIT_CODE = "ai_limit_reached"
 LIMIT_MESSAGES = {"day": "You reached your AI limit for today. It starts again tomorrow, or raise the limit under Connect AI.",
                   "month": "You reached your AI limit for this month. It starts again on the 1st, or raise the limit under Connect AI."}
@@ -59,7 +62,15 @@ async def one_key_on(session: AsyncSession, tenant_id: int) -> bool:
 
 
 def not_connected_detail() -> Dict[str, str]:
-    return {"code": NOT_CONNECTED_CODE, "message": NOT_CONNECTED_MESSAGE}
+    return {"code": NOT_CONNECTED_CODE, "message": NOT_CONNECTED_MESSAGE, "settings": SETTINGS_AI_PATH}
+
+
+def no_key_note(provider: Any) -> dict[str, str] | None:
+    """Owner decision AI-KEY: for a feature that still answers from rules without AI (the strategist's validated rule
+    sets), the plain note that the AI part did not run and why - None when an AI key answered."""
+    if getattr(provider, "name", "rule_based") != "rule_based":
+        return None
+    return not_connected_detail()
 
 
 def not_connected() -> HTTPException:

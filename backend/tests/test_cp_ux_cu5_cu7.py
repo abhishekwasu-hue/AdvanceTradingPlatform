@@ -19,7 +19,7 @@ BACKEND = Path(__file__).resolve().parents[1]
 # --- CU5 ------------------------------------------------------------------------------------------------------------------
 
 def test_no_key_state_is_one_line_not_fixed_sentences():
-    assert chat.NO_KEY_TITLE == "AI is off — answers are from rules"
+    assert chat.NO_KEY_TITLE == "Connect your own AI key — answers are from rules until then"   # owner decision AI-KEY
     assert "fixed sentences" not in chat.NO_KEY_LINE and "free AI key" not in chat.NO_KEY_TITLE
 
 

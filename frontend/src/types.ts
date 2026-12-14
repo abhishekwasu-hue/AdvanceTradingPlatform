@@ -2707,6 +2707,8 @@ export interface StrategistResult {
   study: MarketStudy; style: string; base_timeframe: string; higher_timeframe: string; sides: string[];
   candidates: StrategyCandidate[]; best: string | null; notes: string[]; tested: number; data_source: string;
   ai_candidates: number; provider: string;
+  /** Owner decision AI-KEY: set when no AI key answered (the AI part did not run): the "Connect your own AI key" note. */
+  ai_key?: { code: string; message: string; settings: string } | null;
   request_parsed?: StrategistRequestParsed | null; language?: "en";
 }
 /** Phase BF: what the strategist understood from a plain-words request. */

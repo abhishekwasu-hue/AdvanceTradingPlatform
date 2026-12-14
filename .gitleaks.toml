@@ -27,4 +27,7 @@ regexes = [
   # scripts/check_public_repo.py: the sha256 pin of the fake AI key-format fixture (key_formats.json), read as an API key
   # by the generic rule whatever line the pin sits on
   '''^aeddf3fe84caf4396f3104d7d05ca09b04e263351bb9bf043113134110f2e8f1$''',
+  # scripts/check_public_repo.py: the sha256 pin of the synthetic strategist no-key fixture (strategist_no_key.json),
+  # read as an API key by the generic rule because the file name holds "key"
+  '''^89a78d87bb97452f718e1fbea7f0d424d6c19a9abf13c4527be26583553ec77b$''',
 ]

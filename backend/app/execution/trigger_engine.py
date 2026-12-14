@@ -53,6 +53,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.brokers.base import BrokerInterface
 from app.core.config import TRIGGER_ACK_TIMEOUT_SECONDS, TRIGGER_STALL_SECONDS, TRIGGER_TICK_MAX_AGE_SECONDS, TRIGGER_TICK_SECONDS
 from app.db.models import GroupExitRecord, PaperRestingOrderRecord, TradeRecord, User, WorkerHeartbeatRecord
+from app.execution import fresh_prices
 from app.execution import group_exits as gx
 from app.execution import resting_book as book
 from app.trading import trigger_rules
@@ -87,6 +88,12 @@ class EngineReport:
     cancelled: int = 0
     waiting: int = 0
     errors: List[str] = field(default_factory=list)
+
+
+def _iso(at: Optional[datetime]) -> Optional[str]:
+    if at is None:
+        return None
+    return (at if at.tzinfo else at.replace(tzinfo=timezone.utc)).isoformat()
 
 
 def last_run() -> Optional[datetime]:
@@ -669,13 +676,17 @@ async def reconcile_on_start(session: AsyncSession, now: Optional[datetime] = No
 
 async def _group_reading(row: GroupExitRecord, legs: List[Dict[str, Any]], reader: _Prices, candles: Optional[CandleFn],
                          now: datetime, exits: Optional[Dict[int, float]] = None,
-                         last_traded: Optional[Dict[int, Tuple[float, Optional[datetime]]]] = None) -> Optional[str]:
+                         last_traded: Optional[Dict[int, Tuple[float, Optional[datetime]]]] = None,
+                         info: Optional[Dict[str, Any]] = None) -> Optional[str]:
     """SL / TARGET when the group's measure reached it on this reading; None: not reached or no reading this pass.
 
-    CX-F1 (owner, 25 Oct): a ₹ / premium stop never waits silently on one leg without a fresh price - that leg counts at
-    its last traded price (`last_traded`: the monitor's last price, else its entry), marked stale on the exit
-    (`stale_json`, shown on the chip); a notice goes out once the leg stays stale for QUOTE_MAX_STALE_SECONDS. A spot
-    level never needs leg prices."""
+    SLIP-ZERO 2a (owner order, supersedes CX-F1's judging part): a ₹ / premium / spot stop is judged ONLY on fresh
+    readings - each leg's price from `reader` (the tick pass: a live tick at most TRIGGER_TICK_MAX_AGE_SECONDS old, else a
+    fresh quote at once; the cycle: its fresh quote). A leg without one counts at its last traded price (`last_traded`,
+    the monitor's last price) only when that price is itself at most TRIGGER_TICK_MAX_AGE_SECONDS old; otherwise the exit
+    is NOT judged this pass and the leg is recorded on `stale_json` (its last traded price kept as labelled display data
+    only) - the caller tells the user at once (cooldown), and the next pass (every second) reads again. `info` receives
+    the reading the decision was made on: value, pass (tick / cycle), source (tick / quote / ...), age in seconds."""
     if row.check_mode == gx.CLOSE:
         if candles is None or not row.timeframe_minutes or not row.spot_symbol or not row.spot_exchange:
             return None
@@ -688,6 +699,9 @@ async def _group_reading(row: GroupExitRecord, legs: List[Dict[str, Any]], reade
         closed = trigger_rules.closed_candles(bars, tf, now)
         if closed:
             row.last_value, row.last_checked_at = closed[-1].close, now
+            if info is not None:
+                info.update({"value": closed[-1].close, "pass": fresh_prices.pass_of(reader.fn), "source": "closed candle",
+                             "age": None})
         if gx.trailing_on(row):
             return _trailed_close_reading(row, closed, now)
         sl = row.current_sl if row.current_sl is not None else row.sl_value
@@ -696,24 +710,40 @@ async def _group_reading(row: GroupExitRecord, legs: List[Dict[str, Any]], reade
                                                                           armed_at=row.created_at) is not None:
                 return kind
         return None
+    used: List[Tuple[str, str]] = []
+    extra: List[Dict[str, Any]] = []
     if row.measure == gx.SPOT:
         if not row.spot_symbol or not row.spot_exchange:
             return None
         value = await reader.get(row.spot_symbol, row.spot_exchange)
+        gx.mark_stale(row, [] if value is not None else [{"trade_id": None, "symbol": row.spot_symbol, "price": None,
+                                                           "seen_at": None}], now)
+        used.append((row.spot_symbol, row.spot_exchange))
     else:
         booked = {int(k): float(v) for k, v in (exits or {}).items()}
         open_legs = [leg for leg in legs if int(leg["trade_id"]) not in booked]
         prices = {int(leg["trade_id"]): p for leg in open_legs
                   if (p := await reader.get(str(leg["symbol"]), str(leg["exchange"]))) is not None}
+        used.extend((str(leg["symbol"]), str(leg["exchange"])) for leg in open_legs if int(leg["trade_id"]) in prices)
         stale: List[Dict[str, Any]] = []
+        limit = fresh_prices.max_age()
         for leg in open_legs:
             tid = int(leg["trade_id"])
-            if tid not in prices and last_traded and tid in last_traded:
-                price, seen = last_traded[tid]
-                prices[tid] = price
-                stale.append({"trade_id": tid, "symbol": leg["symbol"], "price": price,
-                              "seen_at": seen.isoformat() if seen else None})
+            if tid in prices:
+                continue
+            price, seen = last_traded.get(tid, (None, None)) if last_traded else (None, None)
+            if seen is not None:
+                seen = seen if seen.tzinfo else seen.replace(tzinfo=timezone.utc)
+            age = (now - seen).total_seconds() if seen is not None else None
+            if price is not None and age is not None and age <= limit:
+                prices[tid] = float(price)               # the monitor's own price, itself fresh enough to judge on
+                extra.append({"source": "last traded", "age": max(0.0, age)})
+                continue
+            stale.append({"trade_id": tid, "symbol": leg["symbol"], "price": price if seen is not None else None,
+                          "seen_at": seen.isoformat() if seen else None})
         gx.mark_stale(row, stale, now)
+        if stale:
+            return None                                  # never judged on an old price (the caller alerts)
         if row.measure == gx.MTM_INR:                  # a leg closed by hand counts at its booked exit price (CXQ-2)
             value = gx.mtm(legs, {**prices, **booked})
         else:
@@ -721,6 +751,13 @@ async def _group_reading(row: GroupExitRecord, legs: List[Dict[str, Any]], reade
     if value is None:
         return None
     row.last_value, row.last_checked_at = value, now
+    if info is not None:
+        records = [fresh_prices.reading_of(reader.fn, sym, exch) or {"source": fresh_prices.SOURCE_PRICE, "age": None}
+                   for sym, exch in used] + extra
+        sources = sorted({str(r.get("source")) for r in records})
+        ages = [float(r["age"]) for r in records if r.get("age") is not None]
+        info.update({"value": value, "pass": fresh_prices.pass_of(reader.fn), "source": "+".join(sources) or None,
+                     "age": round(max(ages), 3) if ages else None})
     gx.apply_trail(row, value, now)                    # CX2: the stop may move in the trade's favour, never back
     return gx.decide(row, value)
 
@@ -776,12 +813,33 @@ async def _save_trail(session: AsyncSession, row: GroupExitRecord, before: Tuple
         set_committed_value(row, name, new)
 
 
-async def _claim_group(session: AsyncSession, row: GroupExitRecord, kind: str, now: datetime) -> bool:
-    """ARMED -> FIRING exactly once (the tick pass and the cycle never fire the same combined exit twice)."""
+def _slip_at_fire(row: GroupExitRecord, kind: str, now: datetime, reading: Optional[Dict[str, Any]],
+                  before: Optional[Dict[str, Any]]) -> str:
+    """SLIP-ZERO items 1 / 4: the exit's record at the moment it fires - the stop in force (and as set), the last reading
+    before (inside the stop), the first reading beyond it and the fire (each: time, value, pass tick / cycle, source, age).
+    The engine fires on the first reading beyond the stop, so the first crossing IS that reading (`software` = 0 on the
+    engine's own readings); the gap to `before` is how long the market was not read."""
+    if kind == gx.SL:
+        in_force, as_set = gx.stop_now(row), gx._float(row.sl_value)
+    else:
+        target = gx._float(row.target_value)
+        in_force, as_set = (abs(target) if row.measure == gx.MTM_INR and target is not None else target), target
+    reading = reading or {}
+    fired = {"at": now.isoformat(), "value": gx._float(row.last_value), "pass": reading.get("pass") or fresh_prices.PASS_CYCLE,
+             "source": reading.get("source"), "age": reading.get("age")}
+    return json.dumps({"version": row.version, "stop": {"kind": kind, "value": in_force, "set_value": as_set,
+                                                         "trailed": row.current_sl is not None},
+                       "before": before, "first_cross": dict(fired), "fired": fired, "legs": {}})
+
+
+async def _claim_group(session: AsyncSession, row: GroupExitRecord, kind: str, now: datetime,
+                       reading: Optional[Dict[str, Any]] = None, before: Optional[Dict[str, Any]] = None) -> bool:
+    """ARMED -> FIRING exactly once (the tick pass and the cycle never fire the same combined exit twice); the fire's
+    record (`slip_json`) is written in the same conditional UPDATE."""
     claimed = await session.execute(update(GroupExitRecord).where(
         GroupExitRecord.id == row.id, GroupExitRecord.status == gx.ARMED, GroupExitRecord.version == row.version).values(
         status=gx.FIRING, fired_kind=kind, fired_at=now, fired_value=row.last_value, passes_firing=0,
-        updated_at=now).execution_options(synchronize_session=False))
+        slip_json=_slip_at_fire(row, kind, now, reading, before), updated_at=now).execution_options(synchronize_session=False))
     if getattr(claimed, "rowcount", 0) != 1:
         await session.rollback()
         return False
@@ -810,33 +868,178 @@ async def _group_notify(session: AsyncSession, row: GroupExitRecord, title: str,
         await session.rollback()
 
 
+async def _paper_fills(session: AsyncSession, row: GroupExitRecord, legs: List[TradeRecord], prices: Dict[int, float],
+                       reader: _Prices, venues: Dict[int, str], stale: Set[int]) -> Dict[int, Dict[str, Any]]:
+    """SLIP-ZERO 2c: each PAPER leg's fill - a buy-back at the ASK, a sale at the BID of a quote read now (the stream
+    carries no depth), the LTP it was judged on when the quote has no such side or no quote can be read, then the user's
+    own paper slippage only if he saved one. Returns {trade id: record}; `prices` is updated to the fill prices."""
+    from app.paper import paper_settings
+    paper = [t for t in legs if t.mode == "PAPER" and t.id in prices]
+    if not paper:
+        return {}
+    own = await paper_settings.charges_of_ids(session, row.tenant_id, row.user_id)
+    depth_of = getattr(reader.fn, "depth", None)
+    quotes: List[Optional[Dict[str, Any]]] = [None] * len(paper)
+    if callable(depth_of):
+        quotes = list(await asyncio.gather(*[depth_of(t.symbol, venues[t.id]) for t in paper]))
+    out: Dict[int, Dict[str, Any]] = {}
+    for t, quote in zip(paper, quotes):
+        judged = prices[t.id]
+        bid = (quote or {}).get("bid")
+        ask = (quote or {}).get("ask")
+        price, source, pct = fresh_prices.paper_exit_fill(t.direction, judged, bid, ask, slippage_pct=own.slippage_pct,
+                                                          slippage_saved=own.slippage_saved)
+        if t.id in stale and source == fresh_prices.FILL_LTP:
+            source = fresh_prices.FILL_LAST_TRADED
+        prices[t.id] = price
+        out[t.id] = {"reading": round(judged, 4), "bid": bid, "ask": ask, "quote_at": (quote or {}).get("at"),
+                     "fill_source": source, "own_slippage_pct": pct}
+    return out
+
+
+async def _reprice_live_limits(session: AsyncSession, row: GroupExitRecord, legs: List[TradeRecord], prices: Dict[int, float],
+                               broker: Optional[BrokerInterface], band: Optional[float], slip: Dict[str, Any]) -> None:
+    """SLIP-ZERO 2b: a LIVE leg's marketable LIMIT exit still working at the broker is re-priced on every pass until it
+    fills - the user's own band past this pass's fresh price (`modify_order`). Never cancels, never blocks; a failed
+    modify keeps the order at its last limit and is tried again next pass."""
+    from app.core.enums import OrderSide
+    from app.execution.marketable_limit import DEFAULT_TICK, marketable_limit_price
+    from app.instruments.registry import get_contract_spec
+    from app.trading.position_monitor import is_pending_exit
+    if band is None:
+        return
+    for t in sorted(legs, key=lambda leg: (0 if gx.is_short(leg) else 1, leg.id)):      # sold legs first
+        rec = (slip.get("legs") or {}).get(str(t.id)) or {}
+        if t.mode != "LIVE" or rec.get("order_type") != "LIMIT" or t.id not in prices:
+            continue
+        if not t.exit_order_id or is_pending_exit(t.exit_order_id):
+            continue
+        spec = get_contract_spec(t.symbol)
+        tick = float(getattr(spec, "tick_size", 0) or 0) or DEFAULT_TICK
+        side = OrderSide.BUY if t.direction == "SHORT" else OrderSide.SELL
+        try:
+            limit = marketable_limit_price(float(prices[t.id]), side, float(band), tick)
+        except ValueError:
+            continue
+        limits = list(rec.get("limits") or [])
+        if limits and limits[-1] == limit:
+            continue
+        leg_broker = await _exit_session(session, t, broker)
+        if leg_broker is None:
+            continue
+        try:
+            await leg_broker.modify_order(t.exit_order_id, price=limit)
+        except Exception:  # noqa: BLE001 - it keeps working at its last limit; tried again next pass
+            logger.warning("Combined exit %s: re-pricing the exit of position %s failed", row.id, t.id, exc_info=True)
+            continue
+        rec["limits"] = (limits + [limit])[-20:]
+        slip.setdefault("legs", {})[str(t.id)] = rec
+
+
+def _gross(trade: TradeRecord) -> Optional[float]:
+    if trade.exit_price is None:
+        return None
+    sign = 1 if trade.direction == "LONG" else -1
+    return round(sign * (float(trade.exit_price) - float(trade.entry_price)) * float(trade.quantity), 2)
+
+
+def _record_legs(row: GroupExitRecord, slip: Dict[str, Any], trades: List[TradeRecord], *, sent: Dict[int, str],
+                 order: List[int], fills: Dict[int, Dict[str, Any]], outcomes: Dict[int, Any],
+                 closed_before: Set[int]) -> None:
+    """Each leg's line on the exit's record: what it was, when it was sent and booked, at what price and from which
+    source; a leg booked before the exit fired (closed by hand) is kept as such - its P&L is part of the structure's."""
+    legs = slip.setdefault("legs", {})
+    for t in trades:
+        rec = legs.setdefault(str(t.id), {})
+        rec.update({"symbol": t.symbol, "direction": t.direction, "quantity": float(t.quantity), "entry_price": float(t.entry_price),
+                    "mode": t.mode})
+        if t.id in order and rec.get("order_index") is None:
+            rec["order_index"] = order.index(t.id)
+        if t.id in sent and not rec.get("sent_at"):
+            rec["sent_at"] = sent[t.id]
+        outcome = outcomes.get(t.id)
+        if outcome is not None and getattr(outcome, "exit_order_type", None) and not rec.get("order_type"):
+            rec["order_type"] = outcome.exit_order_type
+            if outcome.exit_limit is not None:
+                rec["limits"] = [outcome.exit_limit]
+        if outcome is not None and getattr(outcome, "broker_exit_order_id", None):
+            rec["broker_order_id"] = outcome.broker_exit_order_id
+        if t.exit_time is not None and not rec.get("booked_at"):
+            if t.id in fills:                            # the PAPER fill of the pass that booked it
+                rec.update(fills[t.id])
+            rec.update({"booked_at": _iso(t.exit_time), "fill_price": gx._float(t.exit_price), "gross": _gross(t),
+                        "charges": gx._float(t.charges), "pnl": gx._float(t.pnl), "exit_reason": t.exit_reason})
+            if t.id in closed_before:
+                rec["closed_before_fire"] = True
+            if t.mode == "LIVE" and not rec.get("fill_source"):
+                rec["fill_source"] = "BROKER"            # the broker's own average fill price
+            if t.mode == "LIVE" and getattr(t, "exit_sent_at", None) is not None and rec.get("sent_at") is None:
+                rec["sent_at"] = _iso(t.exit_sent_at)
+    row.slip_json = json.dumps(slip)
+
+
 async def _close_group_legs(session: AsyncSession, row: GroupExitRecord, reader: _Prices, broker: Optional[BrokerInterface],
                             now: datetime, report: EngineReport) -> None:
-    """Close every leg of a FIRING combined exit that is still open - sold legs first, then the hedges (a short that does
-    not close keeps its hedges open; close_group alerts). Legs closed already (this pass, an earlier pass, or before a
-    restart) are skipped; each leg's own close claims it once, so nothing is closed twice."""
+    """Close every leg of a FIRING combined exit that is still open - sold legs first, then the hedges (a short whose exit
+    could not be sent keeps its hedges open; close_group alerts). Legs closed already (this pass, an earlier pass, or
+    before a restart) are skipped; each leg's own close claims it once, so nothing is closed twice.
+
+    SLIP-ZERO 2b / 2c: every leg goes out in this one pass (`close_group(send_all=True)`: no leg waits for another's
+    fill; a LIVE leg is booked on the next pass when its order fills); a LIVE leg goes as a marketable LIMIT at the
+    user's own price protection when he saved one (re-priced every pass until it fills), else a market order as
+    before; a PAPER leg fills at the bid / ask of a quote read now (+ his own slippage if saved). Each leg's send,
+    booking, fill price and fill source are recorded on the exit (`slip_json`)."""
+    from app.execution import order_defaults
     from app.trading.position_monitor import close_group, venue_for
     trades = [t for t in [await session.get(TradeRecord, i) for i in gx.trade_ids(row)] if t is not None]
     still_open = [t for t in trades if t.exit_time is None]
+    slip = gx.slip_state(row)
+    sent: Dict[int, str] = {}
+    fills: Dict[int, Dict[str, Any]] = {}
+    outcome_of: Dict[int, Any] = {}
+    order: List[int] = []
+    closed_before = {t.id for t in trades if t.exit_time is not None} if row.passes_firing == 0 else set()
     if still_open:
         if row.passes_firing == 0:                        # first pass: the legs' own waiting exits make way (SX4)
             for t in still_open:
                 await book.cancel_for_trade(session, t.id, "Cancelled: your combined exit is closing this position", now)
             await session.commit()
-        prices = {t.id: p for t in still_open if (p := await reader.get(t.symbol, await venue_for(session, t))) is not None}
-        for t in still_open:                           # CX-F1: no fresh quote -> the leg's real last traded price (never its entry)
+        venues = {t.id: await venue_for(session, t) for t in still_open}
+        prices = {t.id: p for t in still_open if (p := await reader.get(t.symbol, venues[t.id])) is not None}
+        fired = slip.get("fired")
+        if fired is not None and row.passes_firing == 0 and len(prices) == len(still_open):
+            booked = {t.id: float(t.exit_price) for t in trades if t.exit_time is not None and t.exit_price is not None}
+            fired["mtm"] = gx.mtm(gx.legs_of(row), {**prices, **booked})   # ₹ MTM of the fire readings (every measure)
+        stale: Set[int] = set()
+        for t in still_open:                           # CX-F1 (closing only): no fresh quote -> its real last traded price
             if t.id not in prices and t.mark_price is not None:
                 prices[t.id] = float(t.mark_price)
+                stale.add(t.id)
+        fills = await _paper_fills(session, row, still_open, prices, reader, venues, stale)
+        band: Optional[float] = None
+        if any(t.mode == "LIVE" for t in still_open):
+            user = await session.get(User, row.user_id)
+            band = (await order_defaults.load(session, user)).price_protection_pct   # his own; None = market orders
+            await _reprice_live_limits(session, row, still_open, prices, broker, band, slip)
         spot: Optional[float] = None
         if row.spot_symbol and row.spot_exchange:
             spot = await reader.get(row.spot_symbol, row.spot_exchange)
         reason = "Combined stop-loss" if row.fired_kind == gx.SL else "Combined target"
+
+        def on_send(leg: TradeRecord) -> None:
+            sent.setdefault(leg.id, datetime.now(timezone.utc).isoformat())
+            order.append(leg.id)
         outcomes = await close_group(session, still_open, prices, reason, broker=broker, user_id=row.user_id,
-                                     underlying_price=spot)
+                                     underlying_price=spot, send_all=True, limit_band_pct=band, on_send=on_send)
+        outcome_of = {o.trade_id: o for o in outcomes}
         report.filled += sum(1 for o in outcomes if o.closed)
         for t in still_open:
             await session.refresh(t)
         still_open = [t for t in still_open if t.exit_time is None]
+    try:
+        _record_legs(row, slip, trades, sent=sent, order=order, fills=fills, outcomes=outcome_of, closed_before=closed_before)
+    except Exception:  # noqa: BLE001 - the record never stops an exit
+        logger.exception("Trigger engine: combined exit %s - leg record failed", row.id)
     if not still_open:
         row.status = gx.DONE
         gx.add_log(row, gx.DONE, f"All {len(trades)} legs closed", now)
@@ -884,15 +1087,19 @@ async def run_group_exits(session: AsyncSession, tenant_id: int, reader: _Prices
                 exits = {t.id: float(t.exit_price) for t in trades if t.exit_time is not None and t.exit_price is not None}
                 last_traded = {t.id: gx.last_traded(t) for t in trades if t.exit_time is None}
                 before = (row.best_value, row.current_sl, row.locked_at)
-                kind = await _group_reading(row, gx.legs_of(row), reader, candles, now, exits, last_traded)
+                prior = ({"at": _iso(row.last_checked_at), "value": gx._float(row.last_value)}
+                         if row.last_checked_at is not None else None)
+                info: Dict[str, Any] = {}
+                kind = await _group_reading(row, gx.legs_of(row), reader, candles, now, exits, last_traded, info)
                 if gx.trailing_on(row):
                     await _save_trail(session, row, before)
                 if gx.stale_notice_due(row, now):
                     await _group_notify(session, row, "Combined exit: a leg has no fresh price",
-                                        gx.stale_words(row) + " Your combined exit keeps watching on its last traded price.",
+                                        gx.stale_words(row) + " Your combined exit is never judged on an old price: it was not "
+                                        "checked on this reading and is checked again on the next fresh price.",
                                         warning=True)
                 await session.commit()                     # the reading the exit was judged on
-                if kind is None or not await _claim_group(session, row, kind, now):
+                if kind is None or not await _claim_group(session, row, kind, now, info, prior):
                     continue
             await _close_group_legs(session, row, reader, broker, now, report)
         except Exception as exc:  # noqa: BLE001 - one exit never stops the others; a FIRING one is tried again next pass
@@ -1013,25 +1220,93 @@ async def tick_pass(session: AsyncSession, now: Optional[datetime] = None) -> En
     """One pass on the organisations' live ticks in this process: the touch triggers of every resting order, PAPER and
     LIVE alike (M55 S3, A12: one exit cadence). A LIVE exit goes out at the session of the broker account holding the
     position (`_exit_session`); with no usable session it waits, as on the cycle. Candle-close triggers wait for the
-    worker cycle (it holds the candles)."""
+    worker cycle (it holds the candles).
+
+    SLIP-ZERO 2a: the EXITS of an organisation (its combined exits and armed resting exits) are judged here every pass
+    even when it has no live stream: a symbol whose tick is missing or older than TRIGGER_TICK_MAX_AGE_SECONDS is read
+    at once through the organisation's fresh-quote source the worker cycle registered (`fresh_prices.register`) - never
+    on the old tick, and never a silent wait for the next cycle. Entries keep the live ticks only, as before."""
     from app.market_data import hub
     now = now or datetime.now(timezone.utc)
     total = EngineReport()
     paused: bool | None = None             # M55 A18: Redis read once per pass, not once per organisation
     for tenant_id in sorted(await tenants_with_resting(session)):
         ticks = hub.live_ticks(hub.org_namespace(tenant_id))
-        if not ticks:
+        quote = fresh_prices.source_for(tenant_id)
+        if not ticks and quote is None:
             continue
-        prices = _tick_prices(ticks, now)
-        exits = await run_exits(session, tenant_id, prices, now=now)      # exits first, never paused (M55 A18)
-        if paused is None:
-            paused = await entries_paused()
-        for report in (exits, await run_entries(session, tenant_id, prices, now=now, paused=paused)):
+        exit_prices = fresh_prices.FreshPrices(now=now, ticks=ticks, quote=quote, pass_name=fresh_prices.PASS_TICK)
+        reports = [await run_exits(session, tenant_id, exit_prices, now=now)]      # exits first, never paused (M55 A18)
+        if ticks:
+            if paused is None:
+                paused = await entries_paused()
+            reports.append(await run_entries(session, tenant_id, _tick_prices(ticks, now), now=now, paused=paused))
+        for report in reports:
             total.checked += report.checked
             total.filled += report.filled
             total.rejected += report.rejected
             total.errors.extend(report.errors)
     return total
+
+
+# --- SLIP-ZERO 2a: what the worker streams for armed exits, and the alert when it cannot -----------------------------------
+
+UNWATCHED_TITLE = "Your stops have no live price right now"
+_unwatched_told: Dict[int, float] = {}         # tenant -> monotonic time of the last alert (cooldown)
+
+
+async def armed_symbols(session: AsyncSession, tenant_id: int) -> Set[Tuple[str, str]]:
+    """Every (symbol, exchange) an armed or exiting exit of the organisation is judged or closed on: each leg of its
+    combined exits (and their spot level), each armed resting exit's contract and trigger symbol - kept in the
+    organisation's live stream at position priority (the worker adds them to the hub / stream subscription)."""
+    wanted: Set[Tuple[str, str]] = set()
+    rows = await session.scalars(select(GroupExitRecord).where(GroupExitRecord.tenant_id == tenant_id,
+                                                               GroupExitRecord.status.in_(gx.LIVE_STATUSES)))
+    for row in rows:
+        for leg in gx.legs_of(row):
+            if leg.get("symbol") and leg.get("exchange"):
+                wanted.add((str(leg["symbol"]), str(leg["exchange"])))
+        if row.spot_symbol and row.spot_exchange:
+            wanted.add((row.spot_symbol, row.spot_exchange))
+    resting = await session.scalars(select(PaperRestingOrderRecord).where(
+        PaperRestingOrderRecord.tenant_id == tenant_id, PaperRestingOrderRecord.purpose == book.EXIT,
+        PaperRestingOrderRecord.status.in_((book.RESTING, book.FIRING))))
+    for order in resting:
+        if order.symbol and order.exchange:
+            wanted.add((order.symbol, order.exchange))
+        if order.trigger_symbol and order.trigger_exchange:
+            wanted.add((order.trigger_symbol, order.trigger_exchange))
+    return wanted
+
+
+async def alert_unwatched(session: AsyncSession, tenant_id: int, why: str, now: Optional[datetime] = None) -> int:
+    """SLIP-ZERO 2a: the organisation's live price stream cannot run (`why`, plain words: e.g. the broker login ended)
+    while it has an armed combined exit or an armed stop - every user who owns one is told (in the app and on Telegram,
+    the ordinary notification path), at most once per EXIT_ALERT_COOLDOWN_SECONDS per organisation. Nothing is changed:
+    the exits keep being judged on every fresh price that exists, never on an old one. Returns how many were told."""
+    from app.core.config import EXIT_ALERT_COOLDOWN_SECONDS
+    from app.core.enums import NotificationSeverity, NotificationType
+    from app.notifications.service import notify
+    del now
+    last = _unwatched_told.get(tenant_id)
+    if last is not None and monotonic.monotonic() - last < EXIT_ALERT_COOLDOWN_SECONDS:
+        return 0
+    owners = set(await session.scalars(select(GroupExitRecord.user_id).where(
+        GroupExitRecord.tenant_id == tenant_id, GroupExitRecord.status.in_(gx.LIVE_STATUSES))))
+    owners |= set(await session.scalars(select(PaperRestingOrderRecord.user_id).where(
+        PaperRestingOrderRecord.tenant_id == tenant_id, PaperRestingOrderRecord.purpose == book.EXIT,
+        PaperRestingOrderRecord.status.in_((book.RESTING, book.FIRING)))))
+    owners.discard(None)
+    if not owners:
+        return 0
+    _unwatched_told[tenant_id] = monotonic.monotonic()
+    for user_id in sorted(owners):
+        await notify(session, tenant_id, NotificationType.SYSTEM_FAILURE, title=UNWATCHED_TITLE,
+                     message=(f"{why} Your combined exits and stop orders are never judged on an old price, so they are "
+                              "checked only when a fresh price comes in. Log in to your broker again on the Broker page, or "
+                              "use Exit on the position to act now."),
+                     severity=NotificationSeverity.CRITICAL, user_id=user_id)
+    return len(owners)
 
 
 async def tick_loop(session_factory: Callable[[], Any], stop: asyncio.Event, seconds: float = TRIGGER_TICK_SECONDS) -> None:

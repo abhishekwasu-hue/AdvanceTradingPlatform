@@ -111,6 +111,7 @@ ALLOWED: Dict[Tuple[str, str, str], str] = {
     (_EX + "router.py", "DEFAULT_MARKET_PROTECTION_PCT", "0.5"): "exit-only fallback (== marketable_limit.DEFAULT_PROTECTION_PCT); an entry's band is his own (M68 PR-1 TS1-011)",
     (_EX + "trigger_plans.py", "order_type", "LIMIT"): "his own target on the filled position, armed as a TARGET limit at HIS level (an exit, ADR-0004)",
     (_TRADING + "position_monitor.py", "order_type", "MARKET"): "a stop / target / time exit of his open position closes at market with the entry's own product (ADR-0004)",
+    (_TRADING + "position_monitor.py", "order_type", "LIMIT"): "SLIP-ZERO 2b: a combined exit is a marketable limit only at HIS OWN Order defaults price protection (not set = MARKET, ADR-0004)",
     (_TRADING + "stop_guard.py", "product", "MIS"): "re-arming the stop of his own open position: a non-carry-forward position's product is MIS (broker product code TS1-091; ADR-0004)",
     (_PAPER + "fno_position_actions.py", "order_type", "MARKET"): "Reverse: the other side of his own position at market with the position's own product (his action, as its confirm says)",
     # --- his own choice carried through (not a pre-choice) -------------------------------------------------------------------

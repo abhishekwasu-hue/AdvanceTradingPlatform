@@ -98,6 +98,13 @@ class CloseOutcome:
     # M55 S2 (A7): the broker answered the exit order REJECTED / CANCELLED (after any retries) - close_position logs it
     # at ERROR and raises the CRITICAL notification.
     exit_rejected: str | None = None
+    # SLIP-ZERO 2b (`defer_fill`): the broker took this exit order now; its fill is read and booked on the next pass (the
+    # re-exit guard finds it by its recorded id). `exit_order_type` / `exit_limit`: how it was sent (MARKET, or a
+    # marketable LIMIT at the user's own protection band).
+    exit_sent: bool = False
+    exit_working: bool = False           # the re-exit guard found this position's earlier exit order still working
+    exit_order_type: str | None = None
+    exit_limit: float | None = None
 
 
 def exchange_for_symbol(symbol: str) -> str:
@@ -721,6 +728,7 @@ async def _judge_earlier_exit(trade: TradeRecord, earlier_id: str, broker: Broke
         return _Earlier(False, price=(sum(q * p for q, p in prior) + ordered * fill) / whole)
     if not _stop_is_dead(status):
         outcome.exit_waiting = True
+        outcome.exit_working = True
         outcome.warnings.append(f"Earlier exit order {earlier_id} is still working ({earlier.status}) - waiting for it")
         return _Earlier(False)
 
@@ -750,7 +758,8 @@ async def _judge_earlier_exit(trade: TradeRecord, earlier_id: str, broker: Broke
 async def _square_off_live(
     trade: TradeRecord, broker: BrokerInterface, reason: str, reference_price: float, outcome: CloseOutcome,
     algo_id: Optional[str] = None, stop_dead: bool = False, exchange: Optional[str] = None,
-    ledger: Optional[_ExitLedger] = None, resume_only: bool = False,
+    ledger: Optional[_ExitLedger] = None, resume_only: bool = False, limit_band_pct: Optional[float] = None,
+    defer_fill: bool = False,
 ) -> Optional[float]:
     """Places whatever the broker needs to flatten this position and returns the realised exit
     price, or None when the position could not be flattened (the trade must then stay open).
@@ -758,7 +767,13 @@ async def _square_off_live(
     `stop_dead` (G-LIVE, LIVE_EXIT_IF_NO_STOP): the caller has just seen the stop missing / rejected and the broker
     clearly refuse a new one - there is no stop to cancel, so the exit must not wait on a cancel.
     `ledger` (close_position's, MED-2): claims the exit before anything is sent and records the broker's id as soon as
-    the broker takes it. `resume_only`: only finish an exit sent earlier (see `_judge_earlier_exit`)."""
+    the broker takes it. `resume_only`: only finish an exit sent earlier (see `_judge_earlier_exit`).
+
+    SLIP-ZERO 2b (a combined exit's legs, `close_group(send_all=True)`): `limit_band_pct` - the user's OWN price
+    protection (Order defaults); when given, the exit goes as a marketable LIMIT that far past `reference_price` (the
+    exchange takes no SL-M on options), re-priced by the caller on every later pass until it fills; None = a MARKET
+    order, exactly as before. `defer_fill` - return as soon as the broker took the order (`outcome.exit_sent`), so the
+    next leg goes out without waiting for this one's fill; the fill is booked on the next pass by the re-exit guard."""
     exchange = exchange or exchange_for_trade(trade)       # the caller passes venue_for(): the trade's session venue
     exit_side = OrderSide.SELL if trade.direction == "LONG" else OrderSide.BUY
     stop_after: Optional[BrokerOrderStatus] = None
@@ -836,6 +851,15 @@ async def _square_off_live(
 
         exit_tag = expected_exit_tag(trade, broker, algo_id)
         outcome.exit_tag = exit_tag
+        order_type = "MARKET"
+        limit_price: float | None = None
+        if limit_band_pct is not None and reference_price is not None and float(reference_price) > 0:
+            from app.execution.marketable_limit import DEFAULT_TICK, marketable_limit_price
+            spec = get_contract_spec(trade.symbol)
+            tick = float(getattr(spec, "tick_size", 0) or 0) or DEFAULT_TICK
+            order_type = "LIMIT"  # his own band makes the exit a marketable limit
+            limit_price = marketable_limit_price(float(reference_price), exit_side, float(limit_band_pct), tick)
+        outcome.exit_order_type, outcome.exit_limit = order_type, limit_price
         # M55 S2 (A7): a refused exit is sent again up to EXIT_REJECT_RETRIES more times in this check (default 0: one
         # send per check, as before; the next check always tries again while the rule holds).
         sends = 1 + max(0, int(config.EXIT_REJECT_RETRIES))
@@ -843,7 +867,8 @@ async def _square_off_live(
             try:
                 response = await broker.place_order(BrokerOrderRequest(
                     symbol=trade.symbol, exchange=exchange, transaction_type=exit_side, quantity=exit_quantity,
-                    order_type="MARKET", product=product_for_trade(trade),   # Phase AS: the entry's own product
+                    order_type=order_type, price=limit_price,            # SLIP-ZERO 2b: MARKET unless his own band is set
+                    product=product_for_trade(trade),   # Phase AS: the entry's own product
                     tag=exit_tag,
                 ))
             except Exception as exc:  # noqa: BLE001
@@ -879,6 +904,14 @@ async def _square_off_live(
         if ledger is not None:
             ledger.keep_claim = True          # P3: the broker took it - nothing from here on may release the claim
             await ledger.sent(response.order_id, outcome, earlier.prior_fills)
+        if defer_fill and stop_filled == 0 and not (cancelled_stop and _partial_aware()):
+            # SLIP-ZERO 2b: the order is at the broker; the next leg goes out now. Its fill is booked on the next pass (the
+            # re-exit guard blends any earlier exit's fills recorded by `ledger.sent`). A stop that part-filled, or one
+            # cancelled under the partial-fill switch, keeps the polling below (its settled fill decides the booking).
+            outcome.exit_sent = True
+            outcome.warnings.append(f"Exit order {response.order_id} sent ({order_type}"
+                                    f"{f' at {limit_price}' if limit_price is not None else ''}) - booked when it fills")
+            return None
         price, final = await _exit_fill(broker, response.order_id, float(exit_quantity), fallback=reference_price)
         if final is not None and not _fully_filled(final, float(exit_quantity)) and not _stop_is_dead(final.status):
             # Round 4: still working (part-filled or not yet filled) when polling stopped - never booked as closed on a
@@ -994,7 +1027,7 @@ async def close_position(
     session: AsyncSession, trade: TradeRecord, exit_price: float, reason: str, *,
     broker: Optional[BrokerInterface] = None, user_id: Optional[int] = None, now: Optional[datetime] = None,
     stop_dead: bool = False, underlying_price: Optional[float] = None, resume_only: bool = False,
-    closed_at_broker: bool = False,
+    closed_at_broker: bool = False, limit_band_pct: Optional[float] = None, defer_fill: bool = False,
 ) -> CloseOutcome:
     """Closes one open position. PAPER: books the exit at `exit_price`. LIVE: squares off at the
     broker first (see module docstring) and books the realised fill; if the broker leg fails the
@@ -1005,7 +1038,10 @@ async def close_position(
     of one that part-filled - never a whole new exit.
 
     `closed_at_broker` (owner 1 Dec, reconciliation only): the broker already holds no position and its order book shows
-    the closing fill made outside AiAlgoDesk (his broker app) - nothing is sent; the record is booked at that fill's price."""
+    the closing fill made outside AiAlgoDesk (his broker app) - nothing is sent; the record is booked at that fill's price.
+
+    `limit_band_pct` / `defer_fill` (LIVE only, SLIP-ZERO 2b - a combined exit's legs): see `_square_off_live`. PAPER
+    ignores both (it books at `exit_price`)."""
     outcome = CloseOutcome(trade_id=trade.id, closed=False)
     if trade.exit_time is not None:
         outcome.warnings.append("Position is already closed")
@@ -1027,6 +1063,7 @@ async def close_position(
             trade, broker, reason, exit_price, outcome,
             algo_id=order_algo_id(tenant.algo_id if tenant is not None else None, broker.name), stop_dead=stop_dead,
             exchange=await venue_for(session, trade), ledger=ledger, resume_only=resume_only,
+            limit_band_pct=limit_band_pct, defer_fill=defer_fill,
         )
         if outcome.broker_exit_order_id and outcome.broker_exit_order_id != trade.exit_order_id:
             # No new order went out (the broker-side stop had filled): its id is the exit's - audited and committed now.
@@ -1232,7 +1269,8 @@ async def _monitor_group(
 async def close_group(
     session: AsyncSession, legs: List[TradeRecord], prices: Dict[int, float], reason: str, *,
     broker: Optional[BrokerInterface], user_id: Optional[int], underlying_price: Optional[float] = None,
-    reasons: dict[int, str] | None = None,
+    reasons: dict[int, str] | None = None, send_all: bool = False, limit_band_pct: Optional[float] = None,
+    on_send: Optional[Callable[[TradeRecord], None]] = None,
 ) -> List[CloseOutcome]:
     """Shorts first (risk off), then the wings. `reasons` (M68 PR-3, TS1-097): a leg's own reason where it differs (the price
     source of a user-pressed exit, per leg); `reason` otherwise. Each leg books its own P&L. `underlying_price`: the quote the exit was
@@ -1243,7 +1281,15 @@ async def close_group(
     notification - at most once per ALERT_COOLDOWN_SECONDS per structure); the next pass tries the short first again, then
     the wings. Every path that closes a structure (the monitor, the intraday square-off, the emergency exit, a combined
     exit) goes through here. A leg without a structure role (a hand-picked position of a combined exit) is a short when
-    it was sold."""
+    it was sold.
+
+    SLIP-ZERO 2b (`send_all`, the combined exit): every leg goes out in this one pass without waiting for another leg's
+    fill - sold legs first in SUBMISSION order only. A LIVE leg returns once the broker took its order (booked on the
+    next pass); the guard above then holds the wings only while a short's exit was NOT sent (refused, failed, no
+    session, no price, an earlier exit in an unknown state) - a short whose order is at the broker (sent now, or found
+    still working) no longer holds them. `limit_band_pct`: the user's own
+    price protection for LIVE legs (a marketable limit; None = market orders as before). `on_send(leg)`: called right
+    before each leg is sent (the exit's record of the send time). Other callers: unchanged."""
     from app.execution.group_exits import is_short
     outcomes: List[CloseOutcome] = []
     stuck_short: Optional[TradeRecord] = None
@@ -1259,10 +1305,14 @@ async def close_group(
             leg_broker = broker if leg.mode == ExecutionMode.LIVE.value else None
             if leg.mode == ExecutionMode.LIVE.value and leg_broker is None:
                 leg_broker = await broker_for_trade(session, leg)
+            if on_send is not None:
+                on_send(leg)
+            extra = {"limit_band_pct": limit_band_pct, "defer_fill": True} if send_all else {}
             outcome = await close_position(session, leg, prices[leg.id], (reasons or {}).get(leg.id, reason), broker=leg_broker, user_id=user_id,
-                                           underlying_price=underlying_price)
+                                           underlying_price=underlying_price, **extra)
         outcomes.append(outcome)
-        if is_short(leg) and not outcome.closed and leg.exit_time is None and stuck_short is None:
+        sent = send_all and (outcome.exit_sent or outcome.exit_working)     # its order is at the broker now
+        if is_short(leg) and not outcome.closed and leg.exit_time is None and stuck_short is None and not sent:
             stuck_short = leg
     group_id = legs[0].leg_group_id if legs else None
     if stuck_short is None:

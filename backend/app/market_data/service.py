@@ -465,3 +465,41 @@ class MarketDataService:
             MARKET_DATA_STALE.labels(kind="quote").inc()
             raise StaleMarketDataError(f"{exchange}:{symbol} {reason}")
         return float(quote.ltp)
+
+    async def exit_reading(self, symbol: str, exchange: str = "NSE", *, max_age: float,
+                           now: Optional[datetime] = None, depth: bool = False) -> dict:
+        """SLIP-ZERO 2a: the price an armed stop is judged on - `get_ltp`'s own sources, but a streaming tick counts only
+        while it is at most `max_age` seconds old (TRIGGER_TICK_MAX_AGE_SECONDS); an older or missing tick is never used:
+        a fresh REST quote is read at once instead (the same broker session and staleness gate as `get_ltp`). `depth` (a
+        PAPER exit's fill, 2c): the REST quote straight away, for its best bid / ask (the stream carries no depth - the
+        Upstox feed runs in LTPC mode). Returns
+        {"price", "source" ("tick" | "quote"), "age" (seconds since the reading was taken), "bid", "ask" (the quote's best
+        bid / ask when the broker gives depth, else None), "trade_age" (the quote's last trade, seconds; None unknown)}."""
+        from app.market_data.stream import tick_cache
+        now = now or datetime.now(timezone.utc)
+        namespace = self.tick_namespace or self.cache_namespace
+        if namespace:
+            from app.market_data.hub import tick_cache_for
+            ticks = tick_cache_for(namespace)
+        else:
+            ticks = tick_cache
+        tick = None if depth else await ticks.get(self.broker.name, exchange, symbol)
+        if tick is not None:
+            age = tick.age_seconds(now)
+            if age <= float(max_age):
+                return {"price": float(tick.ltp), "source": "tick", "age": max(0.0, age), "bid": None, "ask": None,
+                        "trade_age": None}
+        quote = await self.broker.get_quote_for_symbol(symbol, exchange)
+        if quote is None:
+            return {"price": float(await self.broker.get_ltp_for_symbol(symbol, exchange)), "source": "quote", "age": 0.0,
+                    "bid": None, "ask": None, "trade_age": None}
+        reason = quote_is_stale(quote.timestamp, now)
+        if reason is not None:
+            MARKET_DATA_STALE.labels(kind="quote").inc()
+            raise StaleMarketDataError(f"{exchange}:{symbol} {reason}")
+        traded = quote.timestamp
+        if traded is not None and traded.tzinfo is None:
+            traded = traded.replace(tzinfo=timezone.utc)
+        return {"price": float(quote.ltp), "source": "quote", "age": 0.0,
+                "bid": float(quote.bid) if quote.bid else None, "ask": float(quote.ask) if quote.ask else None,
+                "trade_age": round(max(0.0, (now - traded).total_seconds()), 3) if traded is not None else None}

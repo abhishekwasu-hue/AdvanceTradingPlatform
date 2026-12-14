@@ -194,6 +194,11 @@ def test_two_passes_on_one_reading_fire_the_combined_exit_once(closes):
     assert _get(GroupExitRecord, row.id).status == gx.DONE and _get(GroupExitRecord, row.id).fired_kind == gx.TARGET
 
 
+def _utc(at):
+    """A stored time as the database keeps it (UTC; SQLite drops the offset)."""
+    return at.astimezone(timezone.utc).replace(tzinfo=None)
+
+
 def _mark(trade_id, price, at):
     async def go():
         async with _session_factory() as session:
@@ -211,44 +216,58 @@ def _notices(t, title):
     return _run(go())
 
 
-def test_a_hedge_with_no_quote_does_not_delay_a_stop_the_other_legs_already_breach(closes):
-    """CX-F1 (owner, 25 Oct): the hedge has no quote this pass; it counts at its last traded price, marked stale."""
+def test_a_hedge_with_no_fresh_price_is_never_judged_on_its_old_last_traded_price(closes):
+    """SLIP-ZERO 2a (owner order; supersedes CX-F1's judging): the hedge has no quote this pass and its last traded price
+    is 2 minutes old - the exit is NOT judged on it (no fire), the leg is shown stale and the user is told at once. A
+    last traded price at most TRIGGER_TICK_MAX_AGE_SECONDS old still counts (it is a fresh reading)."""
     t = _org()
     short, hedge = _spread(t, "CXC")
-    _mark(hedge, 45.0, NOW - timedelta(minutes=2))
+    _mark(hedge, 45.0, _utc(NOW - timedelta(minutes=2)))
     row = _arm(t, [short, hedge], measure=gx.MTM_INR, sl_value=1000.0)
-    _pass(t, {"CXCSHORT": 130.0})                       # short -1500 + hedge (last traded 45) +250 = -1250
+    _pass(t, {"CXCSHORT": 130.0})                       # would be -1250 with the old hedge price: not judged
+    armed = _get(GroupExitRecord, row.id)
+    assert armed.status == gx.ARMED and armed.fired_kind is None and closes == []
+    assert [leg["trade_id"] for leg in gx.view(armed)["stale"]] == [hedge]
+    told = _notices(t, "Combined exit: a leg has no fresh price")
+    assert len(told) == 1 and "CXCHEDGE (last traded 45.00)" in told[0].message and "never judged on an old price" in told[0].message
+    _mark(hedge, 45.0, _utc(NOW - timedelta(seconds=2)))       # the monitor's own price, 2 s old: a fresh reading
+    _pass(t, {"CXCSHORT": 130.0})
     fired = _get(GroupExitRecord, row.id)
     assert fired.fired_kind == gx.SL and fired.fired_value == -1250.0
     assert closes == [short, hedge] and _get(TradeRecord, hedge).exit_price == 45.0      # closed at its real last price
-    assert [leg["trade_id"] for leg in gx.view(fired)["stale"]] == [hedge]
 
 
-def test_a_leg_without_any_traded_price_counts_at_its_entry_and_the_stop_still_fires(closes):
+def test_a_leg_without_any_traded_price_is_not_judged_at_its_entry(closes):
     t = _org()
     short, hedge = _spread(t, "CXC2")
     row = _arm(t, [short, hedge], measure=gx.MTM_INR, sl_value=1000.0)
-    _pass(t, {"CXC2SHORT": 125.0})                      # short -1250, hedge at its entry 40 -> 0
-    assert _get(GroupExitRecord, row.id).fired_kind == gx.SL and closes[0] == short
-    assert _get(TradeRecord, hedge).exit_time is None    # never closed at a made-up price; tried again with a real one
+    _pass(t, {"CXC2SHORT": 125.0})                      # the hedge has no price at all: never its entry price
+    assert _get(GroupExitRecord, row.id).status == gx.ARMED and closes == []
+    assert gx.view(_get(GroupExitRecord, row.id))["stale"] == [{"trade_id": hedge, "symbol": "CXC2HEDGE", "price": None,
+                                                                "seen_at": None}]
+    _pass(t, {"CXC2SHORT": 125.0, "CXC2HEDGE": 40.0})   # both fresh: -1250 + 0
+    assert _get(GroupExitRecord, row.id).fired_kind == gx.SL and closes == [short, hedge]
 
 
-def test_a_stale_leg_is_told_once_after_the_stale_price_setting_and_cleared_when_fresh(closes, monkeypatch):
+def test_a_stale_leg_is_told_at_once_then_once_per_cooldown_and_cleared_when_fresh(closes, monkeypatch):
     from app.core import config
-    monkeypatch.setattr(config, "QUOTE_MAX_STALE_SECONDS", 120)
+    monkeypatch.setattr(config, "EXIT_ALERT_COOLDOWN_SECONDS", 1800)
     t = _org()
     short, hedge = _spread(t, "CXS")
-    _mark(hedge, 41.0, NOW)
+    _mark(hedge, 41.0, _utc(NOW - timedelta(minutes=1)))
     row = _arm(t, [short, hedge], measure=gx.MTM_INR, sl_value=5000.0)
     title = "Combined exit: a leg has no fresh price"
     _pass(t, {"CXSSHORT": 101.0}, now=NOW)
-    assert _notices(t, title) == [] and gx.view(_get(GroupExitRecord, row.id))["stale"][0]["symbol"] == "CXSHEDGE"
-    _pass(t, {"CXSSHORT": 101.0}, now=NOW + timedelta(seconds=121))
-    _pass(t, {"CXSSHORT": 101.0}, now=NOW + timedelta(seconds=200))
-    told = _notices(t, title)
+    told = _notices(t, title)                           # no silent wait: told on the first pass
     assert len(told) == 1 and told[0].severity == "WARNING" and "CXSHEDGE (last traded 41.00)" in told[0].message
-    _pass(t, {"CXSSHORT": 101.0, "CXSHEDGE": 41.5}, now=NOW + timedelta(seconds=210))
+    assert gx.view(_get(GroupExitRecord, row.id))["stale"][0]["symbol"] == "CXSHEDGE"
+    _pass(t, {"CXSSHORT": 101.0}, now=NOW + timedelta(seconds=121))
+    _pass(t, {"CXSSHORT": 101.0, "CXSHEDGE": 41.5}, now=NOW + timedelta(seconds=150))
     assert gx.view(_get(GroupExitRecord, row.id))["stale"] == [] and closes == []
+    _pass(t, {"CXSSHORT": 101.0}, now=NOW + timedelta(seconds=160))      # stale again inside the cooldown: not again
+    assert len(_notices(t, title)) == 1
+    _pass(t, {"CXSSHORT": 101.0}, now=NOW + timedelta(seconds=1801))
+    assert len(_notices(t, title)) == 2 and closes == []
 
 
 def test_a_spot_level_needs_no_leg_price(closes):

@@ -1600,6 +1600,7 @@ class TradingWorker:
             from app.market_data.hub import org_namespace
             await self.hub.drop(org_namespace(tenant_id))        # the flag went off (or byob on): back to the old path
         linked = sorted({a.broker_name for a in accounts if a.status == "ACTIVE"})
+        data_only_streams = False
         if data_broker is None and hub_org and linked:
             # M85 U2/U3: the daily login ended but the row still serves market data (an Upstox analytics token whose
             # probe marked a class `works`): the organisation's stream goes on through it - its feed authorises with the
@@ -1608,6 +1609,7 @@ class TradingWorker:
             data_only = None if exits_only else await self._data_only_adapter(session, tenant_id, now)   # one replica streams
             if data_only is not None:
                 await self._hub_quotes(session, tenant_id, data_only, deployments, now)
+                data_only_streams = True
             else:
                 # A linked broker whose login ended: the stream stops and the app shows ONE renew notice (never for "no
                 # broker linked"); the token check above already sent the one "session expired" notification.
@@ -1634,6 +1636,10 @@ class TradingWorker:
             else:
                 logger.warning("Tenant %s: %s", tenant_id, message)
             market_data = StoredTickPrices(tenant_id, [a.broker_name for a in accounts], shared=not byob)
+            # SLIP-ZERO 2a: no stream can run without a session - the owner of an armed combined exit / stop is told
+            # (not while the organisation's market-data-only login still streams through the hub; not another replica's turn).
+            if not data_only_streams and not exits_only:
+                await self._alert_unwatched(session, tenant_id, f"{message}: no live prices.")
         else:
             market_data = self.market_data_factory(data_broker)
             if byob and hasattr(market_data, "cache_namespace"):
@@ -1645,6 +1651,10 @@ class TradingWorker:
                 from app.market_data.hub import org_namespace
                 market_data.tick_namespace = org_namespace(tenant_id)
         self._cycle_chains = {}
+        # SLIP-ZERO 2a: the tick pass reads a fresh quote through this cycle's own source for an armed exit's symbol whose
+        # tick is missing or old (never another replica's turn: that replica reads for this organisation).
+        from app.execution import fresh_prices
+        fresh_prices.register(tenant_id, None if exits_only else fresh_prices.quote_source(market_data))
         # Phase T: balances first, so a capital policy decides on this cycle's numbers.
         if prepare:
             await self._refresh_accounts(session, accounts, adapters, now)
@@ -1744,7 +1754,11 @@ class TradingWorker:
             # every entry gate below and never blocked (ADR-0004); a LIVE position's exit goes out through its own session.
             try:
                 from app.execution import trigger_engine
-                engine_exits = await trigger_engine.run_exits(session, tenant_id, market_data.get_ltp, broker=exit_broker,
+                # SLIP-ZERO 2a: armed exits are judged on a fresh reading only (a tick at most TRIGGER_TICK_MAX_AGE_SECONDS
+                # old, else the cycle's fresh quote) - never on an older tick.
+                cycle_prices = fresh_prices.FreshPrices(now=datetime.now(timezone.utc), quote=fresh_prices.quote_source(market_data),
+                                                        pass_name=fresh_prices.PASS_CYCLE)
+                engine_exits = await trigger_engine.run_exits(session, tenant_id, cycle_prices, broker=exit_broker,
                                                               candles=lambda s, e: market_data.get_today_minutes(s, e, now), now=now)
                 report.positions_closed += engine_exits.filled
             except Exception as exc:  # noqa: BLE001 - retried next cycle (and on the next tick)
@@ -3207,7 +3221,26 @@ class TradingWorker:
             if trade.underlying_symbol:
                 from app.trading.position_monitor import underlying_exchange
                 wanted.add((trade.underlying_symbol, underlying_exchange(trade.underlying_symbol)))
-        return wanted
+        return wanted | await self._armed_symbols(session, tenant_id)
+
+    async def _armed_symbols(self, session: AsyncSession, tenant_id: int) -> set:
+        """SLIP-ZERO 2a: every contract an armed combined exit / stop is judged or closed on stays in the organisation's
+        stream (position priority) while it is armed or exiting - also its spot level and a stop's trigger symbol."""
+        from app.execution import trigger_engine
+        try:
+            return set(await trigger_engine.armed_symbols(session, tenant_id))
+        except Exception as exc:  # noqa: BLE001 - the subscription is an optimisation; the tick pass reads quotes anyway
+            logger.warning("Tenant %s: armed exit symbols not read: %s", tenant_id, exc)
+            return set()
+
+    async def _alert_unwatched(self, session: AsyncSession, tenant_id: int, why: str) -> None:
+        """SLIP-ZERO 2a: the organisation's stream cannot start while an exit is armed - its owner is told (cooldown)."""
+        from app.execution import trigger_engine
+        try:
+            await trigger_engine.alert_unwatched(session, tenant_id, why)
+        except Exception:  # noqa: BLE001 - an alert never stops the exits of this cycle
+            logger.exception("Tenant %s: unwatched-exit alert failed", tenant_id)
+            await session.rollback()
 
     async def _data_only_adapter(self, session: AsyncSession, tenant_id: int, now: datetime) -> Optional[BrokerInterface]:
         """M85: the organisation's data row when only its market data works (no daily login): an adapter for the hub
@@ -3247,7 +3280,7 @@ class TradingWorker:
         underlying). A broker without a stream, or a stream that cannot resolve a symbol, leaves
         that symbol on REST polling; nothing else changes."""
         key = next((k for k, a in adapters.items() if a is data_broker), data_broker.name)
-        wanted: set = {(d.symbol, d.exchange or "NSE") for d in deployments}
+        wanted: set = {(d.symbol, d.exchange or "NSE") for d in deployments} | await self._armed_symbols(session, tenant_id)
         open_trades = list(await session.scalars(select(TradeRecord).where(TradeRecord.tenant_id == tenant_id, TradeRecord.exit_time.is_(None))))
         venues = await trade_venues(session, open_trades)
         for trade in open_trades:

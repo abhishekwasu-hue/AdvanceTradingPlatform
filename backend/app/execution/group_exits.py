@@ -437,34 +437,139 @@ def stale_state(row: GroupExitRecord) -> Dict[str, Any]:
 
 
 def mark_stale(row: GroupExitRecord, legs: List[Dict[str, Any]], now: datetime) -> None:
-    """Record which legs were read at their last traded price this pass (cleared when every leg is fresh again)."""
-    if not legs:
-        row.stale_json = None
-        return
+    """Record which legs had no fresh price this pass - SLIP-ZERO 2a: the exit was NOT judged on that reading; each
+    leg's last traded price is kept as labelled display data only (cleared when every leg is fresh again; the time of
+    the last notice is kept so a leg that flaps is not told about every second)."""
     state = stale_state(row)
-    since = state.get("since") or _now(now).isoformat()
-    row.stale_json = json.dumps({"since": since, "legs": legs, "notified": bool(state.get("notified"))})
+    if not legs:
+        told = state.get("notified_at")
+        row.stale_json = json.dumps({"notified_at": told}) if told else None
+        return
+    since = state.get("since") if state.get("legs") else None
+    row.stale_json = json.dumps({"since": since or _now(now).isoformat(), "legs": legs, "notified": bool(state.get("notified")),
+                                 "notified_at": state.get("notified_at"), "judged": False})
 
 
 def stale_notice_due(row: GroupExitRecord, now: datetime) -> bool:
-    """True once per stale spell: a leg has stayed on its last traded price for QUOTE_MAX_STALE_SECONDS (marks it told)."""
-    from app.core.config import QUOTE_MAX_STALE_SECONDS
+    """SLIP-ZERO 2a: True at once when a leg has no fresh price (the exit is not judged then - never a silent wait), and
+    again only after EXIT_ALERT_COOLDOWN_SECONDS while it lasts (marks it told)."""
+    from app.core.config import EXIT_ALERT_COOLDOWN_SECONDS
     state = stale_state(row)
-    if not state.get("legs") or state.get("notified"):
+    if not state.get("legs"):
         return False
-    since = datetime.fromisoformat(str(state["since"]))
-    since = since if since.tzinfo else since.replace(tzinfo=timezone.utc)
-    if (_now(now) - since).total_seconds() < QUOTE_MAX_STALE_SECONDS:
-        return False
-    state["notified"] = True
+    told = state.get("notified_at")
+    if told:
+        at = datetime.fromisoformat(str(told))
+        at = at if at.tzinfo else at.replace(tzinfo=timezone.utc)
+        if (_now(now) - at).total_seconds() < EXIT_ALERT_COOLDOWN_SECONDS:
+            return False
+    state["notified"], state["notified_at"] = True, _now(now).isoformat()
     row.stale_json = json.dumps(state)
     return True
 
 
 def stale_words(row: GroupExitRecord) -> str:
     legs = stale_state(row).get("legs") or []
-    parts = [f"{leg['symbol']} (last traded {float(leg['price']):,.2f})" for leg in legs]
+    parts = [f"{leg['symbol']} (last traded {float(leg['price']):,.2f})" if leg.get("price") is not None
+             else f"{leg['symbol']} (no price)" for leg in legs]
     return ("No fresh price for " + ", ".join(parts) + ".") if parts else ""
+
+
+# --- SLIP-ZERO item 1 / 4: what the exit fired on, how each leg filled, and the slippage split ---------------------------
+
+def slip_state(row: GroupExitRecord) -> Dict[str, Any]:
+    """The exit's record (`slip_json`): {"stop", "before", "first_cross", "fired", "legs": {trade id: ...}}."""
+    try:
+        state = json.loads(getattr(row, "slip_json", None) or "{}")
+    except ValueError:
+        return {}
+    return state if isinstance(state, dict) else {}
+
+
+def _r(value: Any, digits: int = 2) -> Optional[float]:
+    number = _float(value)
+    return round(number, digits) if number is not None else None
+
+
+def _ts(value: Any) -> Optional[datetime]:
+    if not value:
+        return None
+    try:
+        at = datetime.fromisoformat(str(value))
+    except ValueError:
+        return None
+    return at if at.tzinfo else at.replace(tzinfo=timezone.utc)
+
+
+def slip_split(row: GroupExitRecord) -> Optional[Dict[str, Any]]:
+    """The realised result against the stop the user set, split (owner order SLIP-ZERO item 1 / 4), once every leg is
+    booked. Sign: realised minus set - a negative part cost the user. For a ₹ MTM measure (`unit` INR):
+
+        net = stop + market + software + fill - charges
+        market   = value at first crossing - stop        (the move before the engine's first reading beyond it)
+        software = value at fire - value at first crossing   (AiAlgoDesk's own reading delay)
+        fill     = booked gross - value at fire            (PAPER: the fill model - bid / ask and his own slippage;
+                                                            LIVE: "broker / market" - spread, queue, partial fills)
+        charges  = booked gross - net (the legs' charges as booked: statutory + his own brokerage)
+
+    For a net-premium or spot measure the stop is not in rupees: `software` is in the measure's own unit, `fill` is in
+    rupees against the ₹ MTM of the legs' fire readings, and `market` / `slippage` are None (not computable)."""
+    slip = slip_state(row)
+    legs = slip.get("legs") or {}
+    if not legs or any(leg.get("booked_at") is None for leg in legs.values()):
+        return None
+    gross = round(sum(float(leg.get("gross") or 0.0) for leg in legs.values()), 2)
+    net = round(sum(float(leg.get("pnl") or 0.0) for leg in legs.values()), 2)
+    charges = round(gross - net, 2)          # what the booking charged (each leg's P&L is its gross less its charges)
+    stop = _float((slip.get("stop") or {}).get("value"))
+    cross = _float((slip.get("first_cross") or {}).get("value"))
+    fired = slip.get("fired") or {}
+    fired_value = _float(fired.get("value"))
+    fired_mtm = _float(fired.get("mtm"))
+    live = row.mode == "LIVE"
+    out: Dict[str, Any] = {"unit": "INR" if row.measure == MTM_INR else row.measure, "stop": _r(stop),
+                           "first_cross": _r(cross), "fired": _r(fired_value), "booked_gross": _r(gross),
+                           "charges": _r(charges), "net": _r(net), "fill_label": "broker / market" if live else "fill model",
+                           "market": None, "software": None, "fill": None, "slippage": None}
+    if cross is not None and fired_value is not None:
+        out["software"] = _r(fired_value - cross)
+    if row.measure == MTM_INR:
+        if fired_value is not None:
+            out["fill"] = _r(gross - fired_value)
+        if stop is not None and cross is not None:
+            out["market"] = _r(cross - stop)
+        if stop is not None:
+            out["slippage"] = _r(net - stop)
+    elif fired_mtm is not None:
+        out["fill"] = _r(gross - fired_mtm)
+    return out
+
+
+def closed_card(row: GroupExitRecord) -> Optional[Dict[str, Any]]:
+    """What a later "Closed today" card shows for a finished combined exit (one card per structure): each leg entry ->
+    exit with its fill source, the exit reason, the stop the user set (measure + value), the value it fired at, the
+    realised NET P&L, the slippage split and the times crossed / fired / sent / filled. None until it fired."""
+    slip = slip_state(row)
+    if not slip.get("fired"):
+        return None
+    legs = slip.get("legs") or {}
+    stop = slip.get("stop") or {}
+    sent = [t for t in (_ts(leg.get("sent_at")) for leg in legs.values()) if t is not None]
+    booked = [t for t in (_ts(leg.get("booked_at")) for leg in legs.values()) if t is not None]
+    split = slip_split(row)
+    return {
+        "id": row.id, "mode": row.mode, "status": row.status, "measure": row.measure,
+        "exit_reason": "Combined stop-loss" if row.fired_kind == SL else "Combined target" if row.fired_kind == TARGET else None,
+        "stop_set": {"kind": stop.get("kind"), "measure": row.measure, "value": _float(stop.get("set_value")),
+                     "in_force": _float(stop.get("value")), "check_mode": row.check_mode, "trailed": bool(stop.get("trailed"))},
+        "fired_value": _float((slip.get("fired") or {}).get("value")),
+        "net_pnl": split["net"] if split else None,
+        "slippage": split,
+        "times": {"before": slip.get("before"), "first_cross": slip.get("first_cross"), "fired": slip.get("fired"),
+                  "first_sent": min(sent).isoformat() if sent else None, "last_sent": max(sent).isoformat() if sent else None,
+                  "last_filled": max(booked).isoformat() if booked else None},
+        "legs": [legs[k] | {"trade_id": int(k)} for k in sorted(legs, key=lambda k: (legs[k].get("order_index") or 0, int(k)))],
+    }
 
 
 def exit_short_action(trade: TradeRecord) -> Dict[str, Any]:
@@ -536,7 +641,8 @@ def view(row: GroupExitRecord) -> Dict[str, Any]:
             "trail_kind": row.trail_kind or TRAIL_NONE,
             "trailing": {k: v for k, v in trail_spec(row).items() if k != "seen"} if trailing_on(row) else None,
             "stop_now": stop_now(row), "stop_moved": row.current_sl is not None, "best_value": _float(row.best_value),
-            "locked": row.locked_at is not None}
+            "locked": row.locked_at is not None,
+            "closed": closed_card(row)}
 
 
 def ask_errors(ask: GroupExitAsk, trades: Sequence[TradeRecord]) -> List[str]:

@@ -1,15 +1,15 @@
 {
   "schema": "atp.template/1",
   "id": "B7",
-  "version": 1,
+  "version": 2,
   "name": "Squeeze breakout",
   "family": "B",
-  "idea": "A signal when a volatility squeeze ends with a close beyond the bands (or the TTM squeeze fires with momentum on that side); the idea has ended when the closes stay back inside the bands for a set number of bars.",
+  "idea": "The book's Bollinger rule: after the bands contracted (a volatility squeeze), a signal on a close outside a band while the band width is expanding at that close; the idea has ended when the closes stay back inside the bands for a set number of bars.",
   "difficulty": "Intermediate",
   "style": "Both",
   "allowed_timeframes": ["5m", "15m", "30m", "1h", "1d"],
   "params": [
-    {"key": "mode", "label": "The squeeze", "help": "Which squeeze the break comes out of: the narrowest Bollinger band width of the lookback, or the Bollinger bands inside the Keltner channel (TTM).", "type": "enum", "default": "bollinger", "choices": ["bollinger", "ttm"], "choice_labels": ["The narrowest Bollinger bands", "The bands inside the Keltner channel (TTM)"]},
+    {"key": "mode", "label": "The squeeze", "help": "How the contraction before the close outside is measured: the narrowest Bollinger band width of the lookback, or the Bollinger bands inside the Keltner channel (TTM, not from the book).", "type": "enum", "default": "bollinger", "choices": ["bollinger", "ttm"], "choice_labels": ["The narrowest Bollinger bands", "The bands inside the Keltner channel (TTM)"]},
     {"key": "n", "label": "Band bars", "help": "Bars in the Bollinger bands.", "type": "int", "default": 20, "min": 2, "max": 500, "step": 1},
     {"key": "lookback", "label": "Squeeze lookback (bars)", "help": "For the Bollinger squeeze: the band width must be the narrowest of this many bars.", "type": "int", "default": 125, "min": 10, "max": 500, "step": 1},
     {"key": "vol_mult", "label": "Volume expansion", "help": "The breakout bar's volume must be at least this many times the average (0 means no volume condition; indices have no volume).", "type": "float", "default": 0.0, "min": 0.0, "max": 20.0, "step": 0.1},
@@ -19,8 +19,8 @@
   "sides_default": "both",
   "setup": {
     "kind": "event",
-    "long": "SqueezeBreakout(\"up\", $mode, $n, $lookback, $vol_mult)",
-    "short": "SqueezeBreakout(\"down\", $mode, $n, $lookback, $vol_mult)",
+    "long": "SqueezeBreakout(\"up\", $mode, $n, $lookback, $vol_mult) AND close > BBUpper($n) AND BBUpper($n) - BBLower($n) > BBUpper($n)[1] - BBLower($n)[1]",
+    "short": "SqueezeBreakout(\"down\", $mode, $n, $lookback, $vol_mult) AND close < BBLower($n) AND BBUpper($n) - BBLower($n) > BBUpper($n)[1] - BBLower($n)[1]",
     "same_bar": true
   },
   "trigger": null,
@@ -34,7 +34,7 @@
   },
   "evidence": [],
   "signal_text": {
-    "long": [{"token": "squeeze_broken_upward"}],
-    "short": [{"token": "squeeze_broken_downward"}]
+    "long": [{"token": "bands_widening_close_above"}],
+    "short": [{"token": "bands_widening_close_below"}]
   }
 }

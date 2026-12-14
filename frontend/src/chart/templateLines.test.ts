@@ -33,6 +33,14 @@ describe("each template draws what it reads, never a default EMA pair", () => {
     expect(titles("D1", { period: 10, multiplier: 3 })).toEqual(["Supertrend 10 / 3"]);
     expect(templateLines("D7", {}, bars).named).toEqual(["Parabolic SAR 0.02 / 0.02 / 0.2"]);
   });
+  it("a target set to a merged template's settings draws that template's lines (TPL-CLEAN Step 1b)", () => {
+    expect(titles("B1", { level_kind: "donchian", range_n: 20 })).toEqual(titles("B5", { n: 20 }));
+    expect(templateLines("B1", { level_kind: "range", range_n: 20 }, bars)).toEqual({ studies: [], named: [] });
+    const d3 = { trend_on: "higher", trend_by: "average", ma_type: "EMA", slow: 30, fast: 20, context_timeframe: "1w" };
+    expect(templateLines("D3", d3, bars)).toEqual(templateLines("D9", { ...d3, trend_period: 30, pullback_period: 20 }, bars));
+    expect(titles("D3", { ma_type: "EMA", fast: 20, slow: 50 })).toEqual(["EMA 20", "EMA 50"]);
+    expect(titles("H7", { held_check: "off" })).toEqual(["Session VWAP"]);
+  });
   it("lines carry only finite values on the bars' own times (no look-ahead: a value needs its window)", () => {
     const [ema] = templateLines("D2", { fast: 9, slow: 21 }, bars).studies;
     expect(ema.line.data.every((d) => Number.isFinite(d.value))).toBe(true);

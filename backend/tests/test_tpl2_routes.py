@@ -70,7 +70,7 @@ def test_off_means_404_and_a_template_id_resolves_to_nothing():
 def test_the_cards_show_words_and_availability_by_the_functions_flags():
     org = _org("cards", FLAG)
     cards = {c["id"]: c for c in client.get("/api/strategy-templates", headers=org["headers"]).json()["templates"]}
-    assert {"D1", "D2", "B1", "B3"} <= set(cards)
+    assert {"D1", "D2", "B1"} <= set(cards) and "B3" not in cards        # TPL-CLEAN Step 1b: B3 is B1's "channel" kind
     d2 = cards["D2"]
     assert d2["name"] == "Moving-average crossover" and d2["family_name"] == "Trend following" and d2["difficulty"] == "Beginner"
     assert {"value": "15m", "label": "15-minute"} in d2["timeframes"] and all(t["value"] != "1w" for t in d2["timeframes"])
@@ -78,11 +78,11 @@ def test_the_cards_show_words_and_availability_by_the_functions_flags():
     assert ma["choices"][0] == {"value": "EMA", "label": "Exponential"}
     assert "The fast average must have fewer bars than the slow one." in d2["rules"]
     assert cards["D2"]["available"] and cards["D1"]["available"]
-    assert not cards["B1"]["available"] and not cards["B3"]["available"]          # the breakout screens are off here
+    assert not cards["B1"]["available"]                                          # the breakout screens are off here
     for flag in ("screener_breakouts", "screener_breakouts_bk4"):
         _set_flag(flag, org["tenant_id"])
     cards = {c["id"]: c for c in client.get("/api/strategy-templates", headers=org["headers"]).json()["templates"]}
-    assert cards["B1"]["available"] and cards["B3"]["available"]
+    assert cards["B1"]["available"]
     text = str(cards)
     assert "screener_breakouts" not in text and "strategy_templates" not in text   # flag names are never sent
 

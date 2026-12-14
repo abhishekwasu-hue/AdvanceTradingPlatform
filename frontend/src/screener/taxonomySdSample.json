@@ -254,7 +254,7 @@
      "positional",
      "intraday"
     ],
-    "direction": "long",
+    "direction": "both",
     "data_tier": [
      "eod",
      "live_per_user"
@@ -263,31 +263,28 @@
     "universe_default": "your_list"
    },
    "evidence_ready": false,
-   "fitness_available": false
-  },
-  {
-   "id": "supply_demand.supply_enter",
-   "source": "supply_demand",
-   "name": "Price entering a fresh supply zone",
-   "definition": "The bar's high first touches the near line of a supply zone no candle has visited since it formed.",
-   "method": "price_action",
-   "setup": "pullback",
-   "tags": {
-    "timeframe_family": [
-     "swing",
-     "positional",
-     "intraday"
-    ],
-    "direction": "short",
-    "data_tier": [
-     "eod",
-     "live_per_user"
-    ],
-    "difficulty": "beginner",
-    "universe_default": "your_list"
-   },
-   "evidence_ready": false,
-   "fitness_available": false
+   "fitness_available": false,
+   "settings": [
+    {
+     "key": "side",
+     "label": "Side",
+     "options": [
+      {
+       "value": "long",
+       "label": "Long"
+      },
+      {
+       "value": "short",
+       "label": "Short"
+      },
+      {
+       "value": "both",
+       "label": "Both"
+      }
+     ],
+     "default": "both"
+    }
+   ]
   },
   {
    "id": "supply_demand.zone_formed",
@@ -485,7 +482,7 @@
  "matrix": {
   "price_action": {
    "breakout": 2,
-   "pullback": 7,
+   "pullback": 6,
    "reversal": 1,
    "mean_reversion": 0,
    "momentum": 0,
@@ -544,7 +541,7 @@
    "internals": 0
   }
  },
- "total": 13,
+ "total": 12,
  "note": "Screens are filed by how they reason and what they look for. Filing is not a ranking and not advice.",
  "source_notes": {
   "supply_demand": "Information and education only, not investment advice."

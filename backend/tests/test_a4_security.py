@@ -383,7 +383,9 @@ def test_aud_g23_one_csp_everywhere_with_no_third_party_font_origin():
         assert policy(path, r'Content-Security-Policy "([^"]+)"') == nginx, path
     directives = dict((d.split()[0], d.split()[1:]) for d in nginx.split("; "))
     assert "fonts.googleapis.com" not in nginx and "fonts.gstatic.com" not in nginx
-    assert directives["script-src"] == ["'self'"]
+    # CAPTCHA (owner 14 Dec): Cloudflare Turnstile's documented origin, for its script and its frame - nothing else
+    assert directives["script-src"] == ["'self'", "https://challenges.cloudflare.com"]
+    assert directives["frame-src"] == ["'self'", "https://challenges.cloudflare.com"]
     assert directives["font-src"] == ["'self'", "data:"]
     assert directives["style-src"] == ["'self'", "'unsafe-inline'"]
     assert directives["default-src"] == ["'self'"] and directives["object-src"] == ["'none'"]

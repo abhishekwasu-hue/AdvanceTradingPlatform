@@ -166,7 +166,8 @@ def test_the_matrix_has_every_cell_and_counts_the_filed_screens():
     assert sum(sum(r.values()) for r in m.values()) == len(tax.screens)
     assert m["indicator"]["momentum"] == 1 and m["indicator"]["reversal"] == 2 and m["indicator"]["pullback"] == 1     # M94: RSI Extreme
     assert m["fundamental"]["breakout"] == 0                                               # an empty cell stays, as 0
-    assert m["price_action"]["breakout"] == 26 and m["indicator"]["breakout"] == 7 and m["volume_flow"]["breakout"] == 7   # U6 BK1-BK4, M94, M97 +2; M99 P4 +3; P6 +2
+    # U6 BK1-BK4, M94, M97 +2; M99 P4 +3; P6 +2; SCR-CLEAN Step 1: -8 / -2 / -2 (twins and exact merges are one screen each)
+    assert m["price_action"]["breakout"] == 18 and m["indicator"]["breakout"] == 5 and m["volume_flow"]["breakout"] == 5
 
 
 def test_the_frontend_sample_is_the_server_payload():

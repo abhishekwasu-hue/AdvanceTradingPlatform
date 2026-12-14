@@ -1,6 +1,8 @@
 {
   "schema": "atp.template/1",
   "id": "B3",
+  "merged_into": "B1",
+  "merged_settings": {"level_kind": "channel"},
   "version": 1,
   "name": "Channel breakout",
   "family": "B",

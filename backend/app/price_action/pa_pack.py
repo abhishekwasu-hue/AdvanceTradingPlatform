@@ -20,7 +20,7 @@ instruction); every reading is also built as its mirror:
 | climax | the leg after a swing extreme gives back at least `climax_r` of the leg that made it, within `climax_speed` times that leg's bars | as above |
 | missing_link | a trend of at least `impulses` rising highs and higher lows; its last extreme a fault / double / trap / climax; the first leg away from it goes beyond the last pullback; a line from the anchor (fault / climax: that extreme; double / trap: the high before it) resting on the later swings with at least `touches` touches; the first close through the line | the trend's way |
 | baston | a close beyond the last swing level (A) in an acceleration of at least `acc_k` average true ranges; a pullback of at most `hook_max` of it that stays on its side of A; a close beyond the acceleration's extreme; then price returns into the area between A and the pullback's extreme and closes back out of it (`entry` "turn"), or touches it ("touch") | the acceleration's way |
-| trigger_candle | at a recent swing level validated by a fault / double / trap: an inside bar within a strong arrival bar, a strong outside bar closing away over a bar toward the level, or a strong long-tail bar (`tail_part`, `body_part`); strong = at least `arrive_k` average true ranges | away from the level |
+| trigger_candle | at a recent swing level validated by a fault / double / trap: an inside bar within a strong arrival bar (`book_triggers`: on its break within `break_bars`), a strong outside bar closing away over a bar toward the level, a strong long-tail bar (`tail_part`, `body_part`), or a strong arrival given back by `climax_r` within `climax_bars` bars (climax); strong = at least `arrive_k` average true ranges | away from the level |
 | inside_bar / outside_bar | the existing candle rules (context only) | inside: none; outside: its close against its open |
 | hammer | the existing hammer rule (`lower_mult`, `upper_mult`), after a fall (`after_move`, `fall_bars`); the mirror is the existing shooting-star rule after a rise | up / down |
 | two_bar_reversal | bar 1 opens at one extreme and closes at the other; bar 2 opens at bar 1's close and closes at its own opposite extreme, at bar 1's open or beyond (`reclaim`); tolerance `two_tol` of the range; both bars at least `tall_k` average ranges (0: any) | bar 2's way |
@@ -71,7 +71,7 @@ SIDES: tuple[str, ...] = (UP, DOWN)
 SIDE_CHOICES: tuple[str, ...] = (ANY, UP, DOWN)
 LEVELS: tuple[str, ...] = ("missing_link_line", "missing_link_void", "baston_zone_low", "baston_zone_high", "baston_void",
                            "trigger_level", "trigger_void", "neckline", "hs_void", "hs_projection", "cup_rim", "cup_void")
-TRIGGER_FORMS: tuple[str, ...] = ("any", "inside", "outside", "tail")
+TRIGGER_FORMS: tuple[str, ...] = ("any", "inside", "outside", "tail", "climax")
 ENTRY_FORMS: tuple[str, ...] = ("turn", "touch")
 
 TITLES: dict[str, str] = {
@@ -108,6 +108,10 @@ SETTINGS_TABLE: tuple[tuple[str, str, Any, Any, str], ...] = (
     ("trigger", "choice", "any", TRIGGER_FORMS, "Trigger candle form"),
     ("tail_part", "num", 0.6, (0.3, 0.95), "Long-tail trigger: the tail at least this share of the range"),
     ("body_part", "num", 0.3, (0.01, 0.7), "Long-tail trigger: the body at most this share of the range"),
+    # TPL-CLEAN Step 2 (owner order 13 Dec, APPROVED 14 Dec; the decks' trigger candles): OFF keeps the earlier reading
+    ("book_triggers", "flag", False, None, "Trigger: the book rules (an inside bar counts on its break; any includes the climax)"),
+    ("break_bars", "bars", 3, (1, 100), "Inside trigger (book rules): bars after the inside bar for its break"),
+    ("climax_bars", "bars", 2, (1, 20), "Climax trigger: the arrival given back within this many bars"),
     ("lower_mult", "num", 2.0, (0.5, 20.0), "Hammer: the long shadow at least this many bodies"),
     ("upper_mult", "num", 0.3, (0.0, 5.0), "Hammer: the short shadow at most this many bodies"),
     ("after_move", "flag", True, None, "Hammer: only after a fall (the mirror: after a rise)"),
@@ -200,6 +204,9 @@ class PaSettings:
     trigger: str = "any"
     tail_part: float = 0.6
     body_part: float = 0.3
+    book_triggers: bool = False
+    break_bars: int = 3
+    climax_bars: int = 2
     lower_mult: float = 2.0
     upper_mult: float = 0.3
     after_move: bool = True
@@ -631,7 +638,13 @@ def _baston(b: _Bars, s: PaSettings, levels: dict[str, np.ndarray]) -> list[Even
 def _trigger(b: _Bars, s: PaSettings, masks: dict[str, np.ndarray], levels: dict[str, np.ndarray]) -> list[Event]:
     """At a recent swing level (support in this orientation): the arrival validated as a fault / double / trap, then an
     inside bar (inside a strong down arrival bar), an outside bar closing up (covering a down bar; itself a strong bar),
-    or a strong bar with a long lower tail - on closed bars. Strong: at least arrive_k average true ranges."""
+    or a strong bar with a long lower tail - on closed bars. Strong: at least arrive_k average true ranges.
+
+    TPL-CLEAN Step 2 (`book_triggers`, the decks' trigger candles): the inside bar counts on its BREAK - the first bar
+    within break_bars after it that goes above its high (a bar that goes below its low first, or both ways, ends the
+    watch) - and `any` also reads the climax trigger. The climax form (any setting): a strong down arrival bar given back
+    by climax_r of its move (its open to the lowest low since) by a close within climax_bars bars of it, the first such
+    close. Off, every earlier reading is exactly as it was."""
     o, h, lo, c, a = b.o, b.h, b.lo, b.c, b.atr
     m = _known_counts(b.piv, b.n)
     rng = h - lo
@@ -640,22 +653,18 @@ def _trigger(b: _Bars, s: PaSettings, masks: dict[str, np.ndarray], levels: dict
     with np.errstate(divide="ignore", invalid="ignore"):
         tail = (rng > 0) & (lower >= s.tail_part * rng) & (body <= s.body_part * rng) & (lower > upper)
     inside, outside_up = masks["inside_bar"], masks["outside_up"]
-    out: list[Event] = []
-    for t in range(1, b.n):
-        at = a[t]
-        if not np.isfinite(at) or m[t] == 0:
-            continue
-        forms: list[tuple[str, int, float, float]] = []          # (form, arrival bar, arrival extreme, void)
-        down_arrival = c[t - 1] < o[t - 1] and np.isfinite(a[t - 1]) and rng[t - 1] >= s.arrive_k * a[t - 1]
-        if s.trigger in ("any", "inside") and inside[t] and down_arrival:
-            forms.append(("inside", t - 1, float(lo[t - 1]), float(min(lo[t - 1], lo[t]))))
-        if s.trigger in ("any", "outside") and outside_up[t] and c[t - 1] < o[t - 1] and rng[t] >= s.arrive_k * at:
-            x = float(min(lo[t - 1], lo[t]))
-            forms.append(("outside", t - 1, x, x))
-        if s.trigger in ("any", "tail") and tail[t] and rng[t] >= s.arrive_k * at:
-            forms.append(("tail", t, float(lo[t]), float(lo[t])))
-        if not forms:
-            continue
+
+    def wanted(form: str) -> bool:
+        return s.trigger == form or (s.trigger == "any" and (form != "climax" or s.book_triggers))
+
+    def strong_down(i: int) -> bool:
+        return bool(c[i] < o[i] and np.isfinite(a[i]) and rng[i] >= s.arrive_k * a[i])
+
+    def given_back(ab: int, u: int) -> bool:
+        x = float(np.min(lo[ab:u + 1]))
+        return bool(c[u] >= x + s.climax_r * (o[ab] - x))
+
+    def validate(forms: list[tuple[str, int, float, float]], t: int, at: float) -> tuple | None:
         lv = b.piv[:m[t]][-s.levels_n:]
         tol, near = s.eq_tol * at, s.at_tol * at
         best: tuple[float, str, str, int, float, float, str] | None = None
@@ -676,6 +685,47 @@ def _trigger(b: _Bars, s: PaSettings, masks: dict[str, np.ndarray], levels: dict
                     best = (abs(d), form, val, ab, px, void, kind)
             if best is not None:
                 break
+        return best
+
+    out: list[Event] = []
+    pending: list[tuple[int, tuple]] = []                     # book rules: validated inside bars watched for their break
+    for t in range(1, b.n):
+        at = a[t]
+        best = None
+        if pending:
+            keep: list[tuple[int, tuple]] = []
+            for i, pick in pending:
+                if t - i > s.break_bars or lo[t] < lo[i]:
+                    continue                                   # not broken in time, or broken the other way first
+                if h[t] > h[i]:
+                    if best is None:
+                        best = pick
+                    continue
+                keep.append((i, pick))
+            pending = keep
+        if np.isfinite(at) and m[t] > 0:
+            down_arrival = strong_down(t - 1)
+            if s.book_triggers and wanted("inside") and inside[t] and down_arrival:
+                pick = validate([("inside", t - 1, float(lo[t - 1]), float(min(lo[t - 1], lo[t])))], t, at)
+                if pick is not None:
+                    pending.append((t, pick))
+            if best is None:
+                forms: list[tuple[str, int, float, float]] = []          # (form, arrival bar, arrival extreme, void)
+                if not s.book_triggers and wanted("inside") and inside[t] and down_arrival:
+                    forms.append(("inside", t - 1, float(lo[t - 1]), float(min(lo[t - 1], lo[t]))))
+                if wanted("outside") and outside_up[t] and c[t - 1] < o[t - 1] and rng[t] >= s.arrive_k * at:
+                    x = float(min(lo[t - 1], lo[t]))
+                    forms.append(("outside", t - 1, x, x))
+                if wanted("tail") and tail[t] and rng[t] >= s.arrive_k * at:
+                    forms.append(("tail", t, float(lo[t]), float(lo[t])))
+                if wanted("climax"):
+                    for ab in range(t - 1, max(-1, t - 1 - s.climax_bars), -1):
+                        if strong_down(ab) and given_back(ab, t) and not any(given_back(ab, u) for u in range(ab + 1, t)):
+                            x = float(np.min(lo[ab:t + 1]))
+                            forms.append(("climax", ab, x, x))
+                            break
+                if forms:
+                    best = validate(forms, t, at)
         if best is None:
             continue
         _, form, val, ab, px, void, kind = best
@@ -685,8 +735,11 @@ def _trigger(b: _Bars, s: PaSettings, masks: dict[str, np.ndarray], levels: dict
         role = ("a former swing high (a flip level)" if kind == "H" else "a swing low") if b.sign > 0 else \
                ("a former swing low (a flip level)" if kind == "H" else "a swing high")
         val_text = {DOUBLE: "reached it", FAULT: "ended just short of it", TRAP: "went just beyond it and closed back"}[val]
-        form_text = {"inside": "an inside bar after the arrival bar", "outside": "an outside bar closing away from the level",
-                     "tail": "a bar with a long tail toward the level, closing away from it"}[form]
+        form_text = {"inside": ("an inside bar after the arrival bar, then a bar beyond the inside bar (its break)"
+                                if s.book_triggers else "an inside bar after the arrival bar"),
+                     "outside": "an outside bar closing away from the level",
+                     "tail": "a bar with a long tail toward the level, closing away from it",
+                     "climax": f"the arrival given back within {_bars(t - ab)} (a climax)"}[form]
         text = (f"Trigger candle at a level: price came to {role} and {val_text} ({val}); then {form_text} (a strong bar: at"
                 f" least {_x(s.arrive_k)} average true ranges). A description of the bars, not advice.")
         out.append(Event(t, TRIGGER, b.side(UP), ab, f"{form} / {val}", text, (("trigger_level", b.price(px)), ("trigger_void", b.price(void)))))

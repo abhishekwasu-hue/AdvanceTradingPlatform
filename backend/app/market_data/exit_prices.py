@@ -55,6 +55,27 @@ class StoredTickPrices:
         self.used += 1
         return float(newest.ltp)
 
+    async def exit_reading(self, symbol: str, exchange: str = "NSE", *, max_age: float, now: datetime | None = None,
+                           depth: bool = False) -> dict:
+        """SLIP-ZERO 2a: the newest stored tick for an armed stop, only while it is at most `max_age` seconds old
+        (TRIGGER_TICK_MAX_AGE_SECONDS) - an older one is never used to judge (StaleMarketDataError). No depth without a
+        broker session (`depth` is accepted and gives the tick, labelled with no bid / ask)."""
+        del depth
+        now = now or datetime.now(UTC)
+        newest = None
+        for cache in self._caches():
+            for broker in self.brokers:
+                tick = await cache.get(broker, exchange, symbol)
+                if tick is not None and (newest is None or tick.best_ts > newest.best_ts):
+                    newest = tick
+        if newest is None:
+            raise StaleMarketDataError(f"{exchange}:{symbol} no stored price (no broker session)")
+        age = newest.age_seconds(now)
+        if age > float(max_age):
+            raise StaleMarketDataError(f"{exchange}:{symbol} stored price is {age:.0f}s old (no broker session)")
+        self.used += 1
+        return {"price": float(newest.ltp), "source": "tick", "age": max(0.0, age), "bid": None, "ask": None, "trade_age": None}
+
     async def get_today_minutes(self, symbol: str, exchange: str, now: datetime | None = None) -> list[OHLCVBar]:
         """No candles without a broker session: a candle-close trigger makes no decision this pass (it waits); a price
         trigger still fires on the stored price."""

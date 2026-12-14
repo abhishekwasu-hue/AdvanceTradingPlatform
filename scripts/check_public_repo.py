@@ -112,6 +112,9 @@ PRIVATE_FIXTURES_RESOLVER = "backend/tests/private_fixtures.py"
 # no real data: `python3 scripts/check_public_repo.py --hash <path>` prints the line to put here
 # (docs/PUBLIC_REPO_POLICY.md 5).
 ALLOWED_TEST_DATA: Dict[str, str] = {
+    # AI-KEY (owner 14 Dec): the strategist answer on the synthetic DEMO sample (made-up candles, "sample data - not
+    # performance") with the no-key notice, for e2e/ai-key-byok-v2.e2e.ts
+    "frontend/e2e/fixtures/strategist_no_key.json": "89a78d87bb97452f718e1fbea7f0d424d6c19a9abf13c4527be26583553ec77b",
     # owner 18 Nov (M86-BR): a synthetic DEMO chart (random-walk candles, invented bands) for the book-levels e2e
     "frontend/e2e/fixtures/book-chart-demo.png": "a5b727fd10916194e0798c16f1ebd459775b30b9a7c054efdcb5a974f0bcfa23",
     # M55 Q1: the moved and scanner routes (paths, dependencies, schema hashes) - generated from the code, no data;

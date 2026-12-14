@@ -317,9 +317,21 @@ def rules(reason: str) -> PlatformRules:
     return PlatformRules(reason=MESSAGES.get(reason, MESSAGES[REASON_BUDGET_NOT_SET]), platform_reason=reason)
 
 
+async def is_owner_org(session: AsyncSession, tenant_id: int) -> bool:
+    """Owner decision AI-KEY: the platform key is for the owner's organisation only - the organisation of the platform owner
+    account (`phase0_lock.owner_tenant_id`: the configured owner, an active SUPER_ADMIN). Unresolved = False."""
+    from app.platform import phase0_lock
+    owner = await phase0_lock.owner_tenant_id(session)
+    return owner is not None and int(tenant_id) == owner
+
+
 async def platform_on(session: AsyncSession, tenant_id: int) -> bool:
+    """The flag (needs `ui_v2`) on for the organisation AND (owner decision AI-KEY) the organisation is the owner's: every
+    other organisation - a new one included, even with the flag ON for everyone or allow-listed - never gets the platform
+    key; its users use their own key."""
     from app.platform.controls import flag_enabled
-    return await flag_enabled(session, PAGE_FLAG, tenant_id) and await flag_enabled(session, FLAG, tenant_id)
+    return (await flag_enabled(session, PAGE_FLAG, tenant_id) and await flag_enabled(session, FLAG, tenant_id)
+            and await is_owner_org(session, tenant_id))
 
 
 async def provider_for(session: AsyncSession, user_id: int, tenant: Tenant, task: str, *, need_vision: bool = False,
@@ -358,4 +370,4 @@ def is_platform(provider: Any) -> bool:
 
 __all__ = ["FLAG", "CONTROL_KEY", "PREFS_NAMESPACE", "PLATFORM_METRICS", "MESSAGES", "LIMIT_REASONS", "PlatformKeyProvider",
            "PlatformKeyLimit", "configured_provider", "limits", "set_limits", "own_cap_inr", "effective_cap", "month_spend_inr",
-           "day_spend_inr", "state", "block_reason", "provider_for", "platform_on", "rules", "is_platform", "PlatformRules"]
+           "day_spend_inr", "state", "block_reason", "provider_for", "platform_on", "is_owner_org", "rules", "is_platform", "PlatformRules"]

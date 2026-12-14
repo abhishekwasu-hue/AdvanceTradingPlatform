@@ -29,10 +29,11 @@ import logging
 import socket
 import time
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from datetime import time as dtime
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any
 
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -136,7 +137,7 @@ class DataReadFailed(RuntimeError):
     """M55 S7: a deployment's market-data read raised (the cause is chained). Counted in data_failures, never PAUSED."""
 
 
-def _waiting(dep: "StrategyDeploymentRecord", now: datetime, reason: Optional[str]) -> None:
+def _waiting(dep: "StrategyDeploymentRecord", now: datetime, reason: str | None) -> None:
     """M55 S7: this pass looked at the deployment (also an early skip) and why it waits (None: evaluated normally)."""
     dep.last_evaluated_at = now.astimezone(UTC)
     dep.wait_reason = reason
@@ -168,7 +169,7 @@ class CycleReport:
     deployments_evaluated: int = 0
     signals_executed: int = 0
     positions_closed: int = 0
-    errors: List[str] = field(default_factory=list)
+    errors: list[str] = field(default_factory=list)
     skipped_lock: bool = False
     # P0.1 / S2: Redis was unreachable, so this cycle ran without the replica lock (LIVE entries paused
     # where a second replica is possible).
@@ -179,19 +180,19 @@ class CycleReport:
     lock_aborted: bool = False
     # M55 S2 (A9): organisations the cycle reached only for their exits after the lock was lost to another holder.
     exits_only_tenants: int = 0
-    redis_memory_ratio: Optional[float] = None
-    retention: Optional[RetentionReport] = None
+    redis_memory_ratio: float | None = None
+    retention: RetentionReport | None = None
     chain_rows_recorded: int = 0   # Phase W
-    billing: Optional[Dict[str, int]] = None
+    billing: dict[str, int] | None = None
     ai_proposals: int = 0
     ai_snoozes_woken: int = 0     # PW5: snoozed proposals announced again this cycle
-    master_synced: Optional[Dict[str, int]] = None
-    universe_synced: Optional[Dict[str, int]] = None      # U1-a
-    system_lists: Optional[Dict[str, int]] = None         # WL1: the system watchlists refresh
+    master_synced: dict[str, int] | None = None
+    universe_synced: dict[str, int] | None = None      # U1-a
+    system_lists: dict[str, int] | None = None         # WL1: the system watchlists refresh
     history_eod_started: bool = False                     # HB1: the nightly EOD bhavcopy job was started this cycle
     stale_skips: int = 0
     reconciled: int = 0
-    open_exchanges: List[str] = field(default_factory=list)
+    open_exchanges: list[str] = field(default_factory=list)
     stops_rearmed: int = 0
     streams_connected: int = 0   # Phase S: websocket quote streams currently connected
     byob_sessions: int = 0       # BT1: per-user broker data sessions open (flag byob_data_tier)
@@ -233,7 +234,7 @@ def _adapter_key(broker_name: str, account_label: str) -> str:
     return broker_name if (account_label or "primary") == "primary" else f"{broker_name}@{account_label}"
 
 
-def _chain_provider(broker: BrokerInterface, cache: Optional[Dict[str, object]] = None):
+def _chain_provider(broker: BrokerInterface, cache: dict[str, object] | None = None):
     """Phase H1: the option chain the strike filters are judged against - the tenant's own
     broker session, fetched only when a deployment actually carries filters. Phase W: the chain
     is kept in `cache` (per cycle) so the recorder reuses it instead of fetching again."""
@@ -273,7 +274,7 @@ async def live_reconcile_due(session: AsyncSession, tenant: Tenant, now: datetim
     is uncertain - a position he closed in his broker app is then booked closed (reconciliation.book_closed_at_broker)."""
     last = tenant.last_reconciled_at
     if last is not None:
-        last = last if last.tzinfo else last.replace(tzinfo=timezone.utc)
+        last = last if last.tzinfo else last.replace(tzinfo=UTC)
         if (now - last).total_seconds() < app_config.RECONCILE_LIVE_EVERY_SECONDS:
             return False
     found = await session.scalar(select(TradeRecord.id).where(
@@ -285,7 +286,7 @@ class TradingWorker:
     def __init__(
         self, session_factory: async_sessionmaker, *, cycle_seconds: int = WORKER_CYCLE_SECONDS,
         market_data_factory: Callable[[BrokerInterface], MarketDataService] = MarketDataService,
-        worker_name: str = WORKER_NAME, max_seconds_per_tenant: Optional[float] = None, require_lock_for_live: Optional[bool] = None,
+        worker_name: str = WORKER_NAME, max_seconds_per_tenant: float | None = None, require_lock_for_live: bool | None = None,
     ) -> None:
         self.session_factory = session_factory
         self.cycle_seconds = cycle_seconds
@@ -301,52 +302,52 @@ class TradingWorker:
         self.worker_name = worker_name
         self.holder_id = f"{socket.gethostname()}:{uuid.uuid4().hex[:8]}"
         self._stop = asyncio.Event()
-        self._last_token_check: Dict[int, float] = {}
+        self._last_token_check: dict[int, float] = {}
         # M55 S2: when each exit alert was last raised ((tenant, what) -> monotonic seconds or IST date), one per cooldown.
         self._exit_alerts: dict[tuple, Any] = {}
         # IST calendar date of the last retention run (Phase D3) - once a day is plenty.
         self._last_retention_day = None
         # Phase W: last option-chain capture per underlying (UTC), so a chain is fetched once per interval.
-        self._last_chain_capture: Dict[Tuple[int, str], datetime] = {}   # TM94-3: (tenant, underlying) -> last attempt
-        self._cycle_chains: Dict[str, object] = {}   # chains fetched this tenant cycle, by underlying symbol
+        self._last_chain_capture: dict[tuple[int, str], datetime] = {}   # TM94-3: (tenant, underlying) -> last attempt
+        self._cycle_chains: dict[str, object] = {}   # chains fetched this tenant cycle, by underlying symbol
         # IST calendar date of the last billing lifecycle sweep (Phase K1): trials, dues, grace.
         self._last_billing_day = None
-        self._last_view_sweep: Optional[datetime] = None
-        self._last_expiry_sweep: Optional[datetime] = None   # PAPER expiry settlement (app/paper/expiry_settlement.py)
+        self._last_view_sweep: datetime | None = None
+        self._last_expiry_sweep: datetime | None = None   # PAPER expiry settlement (app/paper/expiry_settlement.py)
         # Phase AX: IST date of the last end-of-day summary (one per organisation per day).
         self._last_eod_summary_day = None
-        self._last_watch_check: Optional[datetime] = None      # M72 PR-7: the Copilot watch
-        self._last_rhythm_check: Optional[datetime] = None     # MO4: the daily rhythm's Telegram sends
+        self._last_watch_check: datetime | None = None      # M72 PR-7: the Copilot watch
+        self._last_rhythm_check: datetime | None = None     # MO4: the daily rhythm's Telegram sends
         self._journal_sync_task: asyncio.Task[None] | None = None   # P2-8 J1-1: the daily broker -> journal sync
-        self._last_settlement_check: Optional[datetime] = None  # TM Part 7: the physical-settlement warnings
-        self._last_runner_check: Optional[datetime] = None      # Runner S3: the "runner offline" alert
-        self._last_onboarding_check: Optional[datetime] = None  # C13: the first-week onboarding e-mails
+        self._last_settlement_check: datetime | None = None  # TM Part 7: the physical-settlement warnings
+        self._last_runner_check: datetime | None = None      # Runner S3: the "runner offline" alert
+        self._last_onboarding_check: datetime | None = None  # C13: the first-week onboarding e-mails
         self._last_thesis_report_day = None
         self._last_login_reminder_day = None   # D5: the pre-open daily-login reminder, once per IST day
-        self._last_auto_login_check: Optional[datetime] = None   # BRK-1 B: the automatic TOTP login + per-connection reminders
+        self._last_auto_login_check: datetime | None = None   # BRK-1 B: the automatic TOTP login + per-connection reminders
         self._last_analytics_expiry_day = None  # Upstox analytics token: the 7-day / last-day expiry warning, once per IST day
-        self._last_analytics_expiry_try: Optional[datetime] = None
-        self._last_analytics_heal: Optional[datetime] = None  # the saved token's own re-check (rows throttle themselves)
+        self._last_analytics_expiry_try: datetime | None = None
+        self._last_analytics_heal: datetime | None = None  # the saved token's own re-check (rows throttle themselves)
         # Phase BB: when the news feed was last fetched (cadence 15 min, 5 min around a macro event).
-        self._last_news_fetch: Optional[datetime] = None
+        self._last_news_fetch: datetime | None = None
         # Phase L: last regime per deployment (for the monitoring agent) and which deployments the
         # agent wants classified even without a filter (those with open positions).
-        self._regimes: Dict[int, str] = {}
+        self._regimes: dict[int, str] = {}
         # AUD-T3: the reason each deployment's last evaluation ended with (code, bar, detail) - stored after it, never read back
-        self._why_notes: Dict[int, tuple] = {}
+        self._why_notes: dict[int, tuple] = {}
         # M68 PR-1: the holding this evaluation uses per bot (the bot's own, else his Trade settings) - never stored on the bot.
         self._holdings: dict[int, str | None] = {}
         self._window_why: dict[int, str | None] = {}   # M68 PR-3: why a bot takes no new entry now (its creator's own window)
         self._regime_wanted: set = set()
         # BYOK-V2: the Vision audit drain runs as its own background task (its own session), never inside a cycle.
-        self._vision_task: Optional["asyncio.Task[None]"] = None
+        self._vision_task: "asyncio.Task[None]" | None = None
         # BYOK-V3: when the daily-review queue was last checked (every 15 minutes; the queue itself is once per user per day).
-        self._last_vision_daily_check: Optional[datetime] = None
-        self._then_warm_task: Optional["asyncio.Task[None]"] = None
+        self._last_vision_daily_check: datetime | None = None
+        self._then_warm_task: "asyncio.Task[None]" | None = None
         # M66 EN-3a: the signal engine runner (signals only) as one background task per worker, its own session.
-        self._engine_task: Optional[asyncio.Task[None]] = None
+        self._engine_task: asyncio.Task[None] | None = None
         self._amw_bot_task: asyncio.Task[None] | None = None
-        self._preopen_task: Optional[asyncio.Task[None]] = None
+        self._preopen_task: asyncio.Task[None] | None = None
         # SRV2 (owner 18 Nov, flag srv2_bot, owner only): the owner's 15M SRv2 bot - its own loop (2 s steps), PAPER, own store.
         self._srv2_task: asyncio.Task[None] | None = None
         self._amw_vision_task: asyncio.Task[None] | None = None
@@ -357,7 +358,7 @@ class TradingWorker:
         self._system_lists_started = False    # WL1: the one run when the worker starts with NSE closed (a deploy)
         # HB1: the nightly EOD bhavcopy job (IST date of the last start) and its background task.
         self._last_history_eod_day = None
-        self._history_eod_task: Optional["asyncio.Task[None]"] = None
+        self._history_eod_task: "asyncio.Task[None]" | None = None
         self._history_eod_try_at: datetime | None = None    # owner 3 Nov: the last early try for the evening files
         # Owner 3 Nov: today's provisional Daily bar of the indices (app/market_lake/provisional_daily.py) - the IST date
         # whose pass finished, its task and the time of the last try.
@@ -365,17 +366,17 @@ class TradingWorker:
         self._provisional_task: asyncio.Task[None] | None = None
         self._provisional_try_at: datetime | None = None
         self._last_market_zones_day = None    # Z7a-2: the IST date the nightly market-zones job last COMPLETED
-        self._market_zones_task: Optional["asyncio.Task[None]"] = None
-        self._last_breakout_fitness_day: Optional[date] = None  # U6 BK5: the IST date the nightly breakout-fitness pass last COMPLETED
-        self._breakout_fitness_task: Optional["asyncio.Task[None]"] = None
+        self._market_zones_task: "asyncio.Task[None]" | None = None
+        self._last_breakout_fitness_day: date | None = None  # U6 BK5: the IST date the nightly breakout-fitness pass last COMPLETED
+        self._breakout_fitness_task: "asyncio.Task[None]" | None = None
         self._daily_report_task: asyncio.Task[None] | None = None   # M88-R: the shared daily report run
         # HB2: the IST date the owner's intraday-history pass last COMPLETED, its task, and when an unfinished pass may
         # be started again (monotonic seconds).
-        self._last_intraday_day: Optional[date] = None
-        self._intraday_task: Optional["asyncio.Task[None]"] = None
+        self._last_intraday_day: date | None = None
+        self._intraday_task: "asyncio.Task[None]" | None = None
         self._intraday_retry_at = 0.0
-        self._last_lake_backfill_day: Optional[date] = None
-        self._lake_backfill_task: Optional["asyncio.Task[None]"] = None
+        self._last_lake_backfill_day: date | None = None
+        self._lake_backfill_task: "asyncio.Task[None]" | None = None
         self._lake_backfill_retry_at = 0.0
         # M71 PL-1c: the paced universe backfill + gap drain - its task, the IST date the backfill last COMPLETED and when
         # the next gap drain / unfinished backfill may start (monotonic seconds).
@@ -386,18 +387,18 @@ class TradingWorker:
         if app_config.MARKET_BACKFILL_ENABLED:
             from app.market_lake import backfill as market_backfill
             market_backfill.register_with_feed()   # PL-1b's gap hook -> this paced queue (a no-op without that module)
-        self._intraday_adapters: Dict[Any, Any] = {}   # one owner adapter per IST day, reused by that evening's passes
+        self._intraday_adapters: dict[Any, Any] = {}   # one owner adapter per IST day, reused by that evening's passes
         # TM 9.4: the owner's chain history - the last slot started, its task, the adapter of the day, the last report.
-        self._last_chain_slot: Optional[datetime] = None
-        self._chain_task: Optional["asyncio.Task[None]"] = None
-        self._chain_adapters: Dict[Any, Any] = {}
-        self.last_chain_report: Optional[Dict[str, Any]] = None
+        self._last_chain_slot: datetime | None = None
+        self._chain_task: "asyncio.Task[None]" | None = None
+        self._chain_adapters: dict[Any, Any] = {}
+        self.last_chain_report: dict[str, Any] | None = None
         # One API rate budget per (tenant, broker): tenants use their own API keys, so their
         # broker limits are their own too (app/brokers/rate_budget.py).
-        self._budgets: Dict[Tuple[int, str], RateBudget] = {}
-        self._ops: Dict[Tuple[int, str], OpsThrottle] = {}
-        self._live_paths_locked: Optional[bool] = None   # Phase 0 defaults: last logged state of the global PAPER-only lock
-        self._tenant_cursor: Dict[int, int] = {}
+        self._budgets: dict[tuple[int, str], RateBudget] = {}
+        self._ops: dict[tuple[int, str], OpsThrottle] = {}
+        self._live_paths_locked: bool | None = None   # Phase 0 defaults: last logged state of the global PAPER-only lock
+        self._tenant_cursor: dict[int, int] = {}
         self._stale_skips = 0
         # Phase S: one websocket quote stream per broker session, subscribed each cycle to the
         # symbols the tenant's deployments and open positions need (STREAMING_QUOTES_ENABLED).
@@ -406,7 +407,7 @@ class TradingWorker:
         self.hub = DataHub()
         # BT1: per-user broker sessions for the bring-your-own-broker data tier (flag byob_data_tier, off by default).
         self.byob = UserSessionFanIn(hub=self.hub)
-        self._last_vix: Dict[int, datetime] = {}    # Z5: when each organisation's India VIX reading was last taken
+        self._last_vix: dict[int, datetime] = {}    # Z5: when each organisation's India VIX reading was last taken
         # Part B2: ticks from those streams also become lake bars (LAKE_TICK_WRITER_ENABLED, off by default).
         self.lake = None
         if app_config.LAKE_TICK_WRITER_ENABLED:
@@ -420,10 +421,10 @@ class TradingWorker:
             from app.market_data.universe_feed import UniverseFeed
             self.market_feed = UniverseFeed()
         # Phase T: last balance refresh attempt per broker account (failures throttled too).
-        self._last_account_refresh: Dict[int, datetime] = {}
+        self._last_account_refresh: dict[int, datetime] = {}
         # Phase AR: last market-memory capture per tenant (UTC).
-        self._last_memory: Dict[int, datetime] = {}
-        self._last_oi_slot: Dict[Tuple[int, str], datetime] = {}   # OI Banner O2 / TM-7: (tenant, underlying) -> last slot attempted
+        self._last_memory: dict[int, datetime] = {}
+        self._last_oi_slot: dict[tuple[int, str], datetime] = {}   # OI Banner O2 / TM-7: (tenant, underlying) -> last slot attempted
         self.max_seconds_per_tenant = (
             max_seconds_per_tenant if max_seconds_per_tenant is not None else cycle_seconds * MAX_TENANT_SHARE_OF_CYCLE
         )
@@ -529,7 +530,7 @@ class TradingWorker:
             await self.market_feed.stop()
         logger.info("Trading worker %s stopped", self.holder_id)
 
-    async def startup_check(self) -> Dict[str, object]:
+    async def startup_check(self) -> dict[str, object]:
         """Phase 0 deployment defaults (app/platform/deployment_phase.py): seed the two Phase 0 flags where unset
         (ATP_DEPLOYMENT_PHASE=phase0 only) and log why LIVE entry paths are not started while `phase0_paper_only` is on.
         The worker always comes up: exits, stops, square-off and reconciliation of LIVE positions run regardless."""
@@ -562,8 +563,8 @@ class TradingWorker:
 
     # --- one cycle ---------------------------------------------------------------------------
 
-    async def run_cycle(self, now: Optional[datetime] = None) -> CycleReport:
-        now = now or datetime.now(timezone.utc)
+    async def run_cycle(self, now: datetime | None = None) -> CycleReport:
+        now = now or datetime.now(UTC)
         cycle_started = time.monotonic()
         lock_ttl = self._lock_ttl = max(self.cycle_seconds * 2, app_config.WORKER_LOCK_TTL_MIN_SECONDS)
         acquired, reachable = await cache_try_lock(LOCK_KEY, self.holder_id, lock_ttl)
@@ -1211,7 +1212,7 @@ class TradingWorker:
         from app.platform.controls import flag_enabled
         return await flag_enabled(session, "byob_data_tier", tenant_id)
 
-    async def _first_usable_broker(self, session: AsyncSession, tenant_id: int, now: datetime) -> Optional[BrokerInterface]:
+    async def _first_usable_broker(self, session: AsyncSession, tenant_id: int, now: datetime) -> BrokerInterface | None:
         """The tenant's first ACTIVE account with a usable session (read-only use), or None."""
         await ensure_tenant_key(session, tenant_id)
         user = await self._acting_user(session, tenant_id, [])
@@ -1225,7 +1226,7 @@ class TradingWorker:
         return None
 
     @staticmethod
-    async def _oi_future_quote(session: AsyncSession, broker: Any, underlying: str, now: datetime) -> Tuple[Optional[float], Optional[float]]:
+    async def _oi_future_quote(session: AsyncSession, broker: Any, underlying: str, now: datetime) -> tuple[float | None, float | None]:
         """OC5: the near-month future's (last price, OI) through the same broker session, for the Option chain charts.
         (None, None) when the master has no future, the adapter has no single-symbol quote or the read fails - the
         chain's slot is stored either way."""
@@ -1252,13 +1253,13 @@ class TradingWorker:
         another replica or cycle) is skipped. Never places an order."""
         from app.option_chain import oi_regime
         from app.option_chain import snapshots as oi_snapshots
-        wanted: Dict[str, List[Tuple[int, str]]] = {}
+        wanted: dict[str, list[tuple[int, str]]] = {}
         for tenant_id, underlying, exchange in await oi_snapshots.enabled_underlyings(session):
             wanted.setdefault(underlying, []).append((tenant_id, exchange))
         if not wanted:
             return 0
         slot = oi_regime.slot_start(now.astimezone(IST), app_config.OI_BANNER_SLOT_MINUTES)
-        open_by_family: Dict[str, bool] = {}
+        open_by_family: dict[str, bool] = {}
         stored = 0
         for underlying, tenants in sorted(wanted.items()):
             family = session_family(tenants[0][1])
@@ -1518,13 +1519,13 @@ class TradingWorker:
                     logger.exception("Tenant %s: the daily allowance alert failed", tenant_id)
                     await session.rollback()
 
-    async def _process_tenants(self, session: AsyncSession, now: datetime, report: CycleReport, open_tenants: Optional[set] = None) -> None:
+    async def _process_tenants(self, session: AsyncSession, now: datetime, report: CycleReport, open_tenants: set | None = None) -> None:
         deployments = list(await session.scalars(
             select(StrategyDeploymentRecord)
             .where(StrategyDeploymentRecord.status.in_([DeploymentStatus.ACTIVE.value, DeploymentStatus.PAUSED.value]))
             .order_by(StrategyDeploymentRecord.tenant_id, StrategyDeploymentRecord.id)
         ))
-        by_tenant: Dict[int, List[StrategyDeploymentRecord]] = {}
+        by_tenant: dict[int, list[StrategyDeploymentRecord]] = {}
         for dep in deployments:
             by_tenant.setdefault(dep.tenant_id, []).append(dep)
         # ADR-0004: an open position is watched whether or not a deployment still runs for it - a PAPER ticket, a manual
@@ -1566,7 +1567,7 @@ class TradingWorker:
             await self._alert_daily_caps(session, tenant_id)
 
     async def _process_tenant(
-        self, session: AsyncSession, tenant_id: int, deployments: List[StrategyDeploymentRecord],
+        self, session: AsyncSession, tenant_id: int, deployments: list[StrategyDeploymentRecord],
         now: datetime, report: CycleReport, *, exits_only: bool = False,
     ) -> None:
         user = await self._acting_user(session, tenant_id, deployments)
@@ -1581,7 +1582,7 @@ class TradingWorker:
         # sit in any of them, and each one's balance is refreshed through its own session. Keys are
         # "<broker>" for the primary account and "<broker>@<label>" otherwise (Phase I2);
         # `_adapter_key` maps a deployment to its key.
-        adapters: Dict[str, BrokerInterface] = {}
+        adapters: dict[str, BrokerInterface] = {}
         accounts = await list_accounts(session, tenant_id)   # creates rows for pre-I2 credentials
         for account in accounts:
             if account.status != "ACTIVE":
@@ -1609,6 +1610,7 @@ class TradingWorker:
             from app.market_data.hub import org_namespace
             await self.hub.drop(org_namespace(tenant_id))        # the flag went off (or byob on): back to the old path
         linked = sorted({a.broker_name for a in accounts if a.status == "ACTIVE"})
+        data_only_streams = False
         if data_broker is None and hub_org and linked:
             # M85 U2/U3: the daily login ended but the row still serves market data (an Upstox analytics token whose
             # probe marked a class `works`): the organisation's stream goes on through it - its feed authorises with the
@@ -1617,6 +1619,7 @@ class TradingWorker:
             data_only = None if exits_only else await self._data_only_adapter(session, tenant_id, now)   # one replica streams
             if data_only is not None:
                 await self._hub_quotes(session, tenant_id, data_only, deployments, now)
+                data_only_streams = True
             else:
                 # A linked broker whose login ended: the stream stops and the app shows ONE renew notice (never for "no
                 # broker linked"); the token check above already sent the one "session expired" notification.
@@ -1643,6 +1646,10 @@ class TradingWorker:
             else:
                 logger.warning("Tenant %s: %s", tenant_id, message)
             market_data = StoredTickPrices(tenant_id, [a.broker_name for a in accounts], shared=not byob)
+            # SLIP-ZERO 2a: no stream can run without a session - the owner of an armed combined exit / stop is told
+            # (not while the organisation's market-data-only login still streams through the hub; not another replica's turn).
+            if not data_only_streams and not exits_only:
+                await self._alert_unwatched(session, tenant_id, f"{message}: no live prices.")
         else:
             market_data = self.market_data_factory(data_broker)
             if byob and hasattr(market_data, "cache_namespace"):
@@ -1654,11 +1661,15 @@ class TradingWorker:
                 from app.market_data.hub import org_namespace
                 market_data.tick_namespace = org_namespace(tenant_id)
         self._cycle_chains = {}
+        # SLIP-ZERO 2a: the tick pass reads a fresh quote through this cycle's own source for an armed exit's symbol whose
+        # tick is missing or old (never another replica's turn: that replica reads for this organisation).
+        from app.execution import fresh_prices
+        fresh_prices.register(tenant_id, None if exits_only else fresh_prices.quote_source(market_data))
         # Phase T: balances first, so a capital policy decides on this cycle's numbers.
         if prepare:
             await self._refresh_accounts(session, accounts, adapters, now)
 
-        routes: Dict[int, tuple] = {}   # deployment id -> (account, label)
+        routes: dict[int, tuple] = {}   # deployment id -> (account, label)
         tenant_for_routing = await session.get(Tenant, tenant_id)
         for dep in deployments if prepare else ():
             if not dep.broker_name:
@@ -1753,7 +1764,11 @@ class TradingWorker:
             # every entry gate below and never blocked (ADR-0004); a LIVE position's exit goes out through its own session.
             try:
                 from app.execution import trigger_engine
-                engine_exits = await trigger_engine.run_exits(session, tenant_id, market_data.get_ltp, broker=exit_broker,
+                # SLIP-ZERO 2a: armed exits are judged on a fresh reading only (a tick at most TRIGGER_TICK_MAX_AGE_SECONDS
+                # old, else the cycle's fresh quote) - never on an older tick.
+                cycle_prices = fresh_prices.FreshPrices(now=datetime.now(UTC), quote=fresh_prices.quote_source(market_data),
+                                                        pass_name=fresh_prices.PASS_CYCLE)
+                engine_exits = await trigger_engine.run_exits(session, tenant_id, cycle_prices, broker=exit_broker,
                                                               candles=lambda s, e: market_data.get_today_minutes(s, e, now), now=now)
                 report.positions_closed += engine_exits.filled
             except Exception as exc:  # noqa: BLE001 - retried next cycle (and on the next tick)
@@ -1820,7 +1835,7 @@ class TradingWorker:
         start = self._tenant_cursor.get(tenant_id, 0) % max(1, len(active))
         ordered = active[start:] + active[:start]
         evaluated = 0
-        members: Dict[int, Optional[User]] = {user.id: user}      # per-cycle cache of the deployments' creators
+        members: dict[int, User | None] = {user.id: user}      # per-cycle cache of the deployments' creators
         for dep in ordered:
             if evaluated > 0 and (time.monotonic() - tenant_started) > self.max_seconds_per_tenant:
                 logger.warning(
@@ -2248,7 +2263,7 @@ class TradingWorker:
         if trade_engine.load() is None or (self._engine_task is not None and not self._engine_task.done()):
             return
 
-        async def broker_for(session: AsyncSession, tenant_id: int, user: User, at: datetime) -> Optional[BrokerInterface]:
+        async def broker_for(session: AsyncSession, tenant_id: int, user: User, at: datetime) -> BrokerInterface | None:
             return await self._first_usable_broker(session, tenant_id, at)
 
         async def run() -> None:
@@ -2352,7 +2367,7 @@ class TradingWorker:
 
     async def _evaluate_deployment(
         self, session: AsyncSession, dep: StrategyDeploymentRecord, user: User, market_data: MarketDataService,
-        adapters: Dict[str, BrokerInterface], now: datetime, entries_allowed: bool,
+        adapters: dict[str, BrokerInterface], now: datetime, entries_allowed: bool,
     ) -> bool:
         strategy = await resolve_strategy(dep.strategy_id, user, session)
         # Strategy templates section 5: the deployment's own exit choice (none stored: the template exactly as before)
@@ -2432,7 +2447,7 @@ class TradingWorker:
                            and await self._template_exit(session, dep, strategy, frames, market_data, user.id)):
             # R5: an open trade closed on the template's exit signal of this bar; as in the backtests, no entry on the bar
             # the exit was read on (its trade was still open then): that bar's signal, if any, is handled
-            utc = lambda v: (v if v.tzinfo else v.replace(tzinfo=timezone.utc)).astimezone(timezone.utc)  # noqa: E731
+            utc = lambda v: (v if v.tzinfo else v.replace(tzinfo=UTC)).astimezone(UTC)  # noqa: E731
             bar_ts = utc(frames[getattr(strategy, "label")].index[-1].to_pydatetime())
             if dep.last_signal_at is None or utc(dep.last_signal_at) < bar_ts:
                 dep.last_signal_at = bar_ts
@@ -2450,10 +2465,10 @@ class TradingWorker:
             await session.commit()
             return False
 
-        signal_ts = signal.timestamp if signal.timestamp.tzinfo else signal.timestamp.replace(tzinfo=timezone.utc)
-        signal_ts = signal_ts.astimezone(timezone.utc)
+        signal_ts = signal.timestamp if signal.timestamp.tzinfo else signal.timestamp.replace(tzinfo=UTC)
+        signal_ts = signal_ts.astimezone(UTC)
         if dep.last_signal_at is not None:
-            last = dep.last_signal_at if dep.last_signal_at.tzinfo else dep.last_signal_at.replace(tzinfo=timezone.utc)
+            last = dep.last_signal_at if dep.last_signal_at.tzinfo else dep.last_signal_at.replace(tzinfo=UTC)
             if last >= signal_ts:
                 # Same (or older) bar already acted on - the strategy is still "in signal", not signalling anew.
                 self._why(dep, "same_signal", closed_bar, None)
@@ -2595,11 +2610,11 @@ class TradingWorker:
             self._holdings[dep.id] = holding
         return holding, problem
 
-    def _why(self, dep: StrategyDeploymentRecord, code: str, bar: Optional[datetime], detail: Optional[str]) -> None:
+    def _why(self, dep: StrategyDeploymentRecord, code: str, bar: datetime | None, detail: str | None) -> None:
         """AUD-T3: note why this evaluation ended (stored by `_store_why` once it is done; never read by the worker)."""
         self._why_notes[dep.id] = (code, bar, detail)
 
-    async def _store_why(self, session: AsyncSession, dep: StrategyDeploymentRecord, now: datetime, note: Optional[tuple]) -> None:
+    async def _store_why(self, session: AsyncSession, dep: StrategyDeploymentRecord, now: datetime, note: tuple | None) -> None:
         """AUD-T3: the "Why no trade" timeline row, in its own commit after the decision; a failure here never stops the cycle."""
         if note is None:
             return
@@ -2687,7 +2702,7 @@ class TradingWorker:
 
     async def _evaluate_structure(
         self, session: AsyncSession, dep: StrategyDeploymentRecord, user: User, market_data: MarketDataService,
-        adapters: Dict[str, BrokerInterface], now: datetime, signal, signal_ts, rules: ContractRules,
+        adapters: dict[str, BrokerInterface], now: datetime, signal, signal_ts, rules: ContractRules,
         structure_kind: OptionStrategy, frames,
     ) -> bool:
         base = frames.get(dep.timeframe)
@@ -2727,7 +2742,7 @@ class TradingWorker:
         return result.executed
 
     async def _complete_rests(self, session: AsyncSession, tenant_id: int, market_data: MarketDataService,
-                              adapters: Dict[str, BrokerInterface], now: datetime, *, paused: bool = False) -> None:
+                              adapters: dict[str, BrokerInterface], now: datetime, *, paused: bool = False) -> None:
         """SE-7: each incomplete order whose holder tapped "Complete the rest": his own user, the broker of the order's
         deployment (LIVE; the same checks as a new entry), the engine again (app/execution/incomplete_structures.py).
 
@@ -2760,7 +2775,7 @@ class TradingWorker:
             await incomplete_structures.complete_rest(session, holder, legs, broker=broker, price_lookup=market_data.get_ltp, now=now,
                                                       refusal=refusal)
 
-    async def _live_broker_for(self, session: AsyncSession, dep: StrategyDeploymentRecord, adapters: Dict[str, BrokerInterface]):
+    async def _live_broker_for(self, session: AsyncSession, dep: StrategyDeploymentRecord, adapters: dict[str, BrokerInterface]):
         """(broker adapter, account id, skip reason) for a deployment's entry. PAPER: no broker.
         LIVE: the adapter of the routed account, refused when the account is DISABLED, the
         session is not usable, or the tenant is broker-uncertain (safety rule 8)."""
@@ -2791,7 +2806,7 @@ class TradingWorker:
         in that account's order book. A mismatch flags the tenant (LIVE entries blocked) and raises
         a CRITICAL notification; a clean run clears any stale flag. Returns accounts checked."""
         checked = 0
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         async with self.session_factory() as session:
             tenant_ids = sorted({row for row in await session.scalars(
                 select(TradeRecord.tenant_id).where(TradeRecord.exit_time.is_(None), TradeRecord.mode == ExecutionMode.LIVE.value).distinct()
@@ -2833,8 +2848,8 @@ class TradingWorker:
     # --- helpers -----------------------------------------------------------------------------
 
     async def _acting_user(
-        self, session: AsyncSession, tenant_id: int, deployments: List[StrategyDeploymentRecord],
-    ) -> Optional[User]:
+        self, session: AsyncSession, tenant_id: int, deployments: list[StrategyDeploymentRecord],
+    ) -> User | None:
         creator_ids = [d.created_by for d in deployments if d.created_by is not None]
         if creator_ids:
             user = await session.get(User, creator_ids[0])
@@ -2852,8 +2867,8 @@ class TradingWorker:
 
     async def _deployment_user(
         self, session: AsyncSession, tenant_id: int, dep: StrategyDeploymentRecord, fallback: User,
-        cache: Dict[int, Optional[User]],
-    ) -> Tuple[Optional[User], Optional[str]]:
+        cache: dict[int, User | None],
+    ) -> tuple[User | None, str | None]:
         """TX-3: (the user a deployment's entries act as, None) or (None, why it opens no new entry).
 
         * no creator recorded (older rows): the organisation's acting user, as before;
@@ -2873,8 +2888,8 @@ class TradingWorker:
         return creator, None
 
     async def _usable_adapter(
-        self, session: AsyncSession, tenant_id: int, broker_name: str, user_id: Optional[int], now: datetime, account_label: str = "primary",
-    ) -> Optional[BrokerInterface]:
+        self, session: AsyncSession, tenant_id: int, broker_name: str, user_id: int | None, now: datetime, account_label: str = "primary",
+    ) -> BrokerInterface | None:
         record = await get_credential_record(session, tenant_id, broker_name, account_label)
         if record is None:
             return None
@@ -2929,13 +2944,13 @@ class TradingWorker:
         if base is None or not len(base):
             return 0
         start = base.index[-1].to_pydatetime()
-        bar_close = (start if start.tzinfo else start.replace(tzinfo=timezone.utc)) + bar_length(strategy.label)
+        bar_close = (start if start.tzinfo else start.replace(tzinfo=UTC)) + bar_length(strategy.label)
         trades = list(await session.scalars(select(TradeRecord).where(
             TradeRecord.tenant_id == dep.tenant_id, TradeRecord.deployment_id == dep.id, TradeRecord.exit_time.is_(None))))
-        singles: List[TradeRecord] = []
-        groups: Dict[str, List[TradeRecord]] = {}
+        singles: list[TradeRecord] = []
+        groups: dict[str, list[TradeRecord]] = {}
         for trade in trades:
-            entered = trade.entry_time if trade.entry_time is None or trade.entry_time.tzinfo else trade.entry_time.replace(tzinfo=timezone.utc)
+            entered = trade.entry_time if trade.entry_time is None or trade.entry_time.tzinfo else trade.entry_time.replace(tzinfo=UTC)
             if entered is None or entered >= bar_close:
                 continue
             side = trade.underlying_direction or trade.direction
@@ -2989,7 +3004,7 @@ class TradingWorker:
         if base is None or not len(base):
             return 0
         length = bar_length(strategy.label)
-        utc = lambda v: (v if v.tzinfo else v.replace(tzinfo=timezone.utc)).astimezone(timezone.utc)  # noqa: E731
+        utc = lambda v: (v if v.tzinfo else v.replace(tzinfo=UTC)).astimezone(UTC)  # noqa: E731
         closes_at = [utc(ts.to_pydatetime()) + length for ts in base.index]
         trades = list(await session.scalars(select(TradeRecord).where(
             TradeRecord.tenant_id == dep.tenant_id, TradeRecord.deployment_id == dep.id, TradeRecord.exit_time.is_(None))))
@@ -3037,7 +3052,7 @@ class TradingWorker:
         )
         return open_trade is not None
 
-    async def _opposite_position(self, session: AsyncSession, dep: StrategyDeploymentRecord, direction: Any) -> Optional[str]:
+    async def _opposite_position(self, session: AsyncSession, dep: StrategyDeploymentRecord, direction: Any) -> str | None:
         """M55 S6 (A11): the organisation's "one direction per symbol" setting - moved unchanged to
         `execution/order_defaults.opposite_position` (Runner S8: the runner loop reads the same rule)."""
         from app.execution.order_defaults import opposite_position
@@ -3045,8 +3060,8 @@ class TradingWorker:
 
     async def _square_off_all(
         self, session: AsyncSession, tenant_id: int, market_data: MarketDataService,
-        live_broker: Optional[BrokerInterface], user_id: Optional[int], families: Optional[set] = None,
-        today: date | None = None, settle_families: Optional[set] = None, now_ist: Optional[datetime] = None,
+        live_broker: BrokerInterface | None, user_id: int | None, families: set | None = None,
+        today: date | None = None, settle_families: set | None = None, now_ist: datetime | None = None,
     ) -> int:
         """M68 PR-3 (TS1-026, D1) / M55 T1: the shared square-off (`trading/square_off.py`, also run by the user's runner)."""
         return await square_off.square_off_due(session, tenant_id, market_data.get_ltp, live_broker, user_id, families=families,
@@ -3059,7 +3074,7 @@ class TradingWorker:
         logger.exception("Deployment %s evaluation failed", dep.id)
         dep.consecutive_failures = (dep.consecutive_failures or 0) + 1
         dep.last_error = f"{type(exc).__name__}: {exc}"[:500]
-        dep.last_evaluated_at = datetime.now(timezone.utc)
+        dep.last_evaluated_at = datetime.now(UTC)
         if dep.consecutive_failures >= MAX_CONSECUTIVE_FAILURES and dep.status == DeploymentStatus.ACTIVE.value:
             dep.status = DeploymentStatus.PAUSED.value
             dep.pause_reason = f"Auto-paused after {dep.consecutive_failures} consecutive failures: {dep.last_error}"
@@ -3123,8 +3138,8 @@ class TradingWorker:
         except Exception:  # noqa: BLE001 - a display field only
             logger.warning("Could not record the market-closed wait on the deployments", exc_info=True)
 
-    async def _guard_stops(self, session: AsyncSession, tenant: Tenant, accounts: List, adapters: Dict[str, BrokerInterface],
-                           user_id: Optional[int], families: Optional[set] = None) -> int:
+    async def _guard_stops(self, session: AsyncSession, tenant: Tenant, accounts: list, adapters: dict[str, BrokerInterface],
+                           user_id: int | None, families: set | None = None) -> int:
         """Phase P1 per account (Phase T): one session holds one order book, so each account's open
         LIVE trades are checked against its own; trades recorded before accounts were tracked go
         with the default account of their broker. An account without a usable session this cycle
@@ -3139,7 +3154,7 @@ class TradingWorker:
             rearmed += guard["rearmed"]
         return rearmed
 
-    async def _route_by_policy(self, session: AsyncSession, dep: StrategyDeploymentRecord, policy: RoutingPolicy, accounts: List,
+    async def _route_by_policy(self, session: AsyncSession, dep: StrategyDeploymentRecord, policy: RoutingPolicy, accounts: list,
                                now: datetime):
         """Phase T: pick the account for one LIVE deployment by its policy. Candidates are the
         tenant's accounts at the deployment's broker, or at every broker when the deployment
@@ -3147,7 +3162,7 @@ class TradingWorker:
         candidates = [a for a in accounts if dep.route_across_brokers or a.broker_name == dep.broker_name]
         explicit = await get_account(session, dep.tenant_id, dep.broker_account_id) if dep.broker_account_id else None
         default = await default_account(session, dep.tenant_id, dep.broker_name) if dep.broker_name else None
-        open_counts: Dict[int, int] = {}
+        open_counts: dict[int, int] = {}
         if policy == RoutingPolicy.FEWEST_POSITIONS:
             rows = await session.execute(
                 select(TradeRecord.broker_account_id, func.count()).where(
@@ -3160,7 +3175,7 @@ class TradingWorker:
             logger.info("Deployment %s: %s", dep.id, choice.note)
         return choice.account, choice.label
 
-    async def _refresh_accounts(self, session: AsyncSession, accounts: List, adapters: Dict[str, BrokerInterface], now: datetime) -> None:
+    async def _refresh_accounts(self, session: AsyncSession, accounts: list, adapters: dict[str, BrokerInterface], now: datetime) -> None:
         """Phase T: keep each account's balance/margin fresh enough for the capital policies -
         one `get_balance` per account per ACCOUNT_REFRESH_SECONDS through the session the worker
         already holds. A failed pull is recorded on the row by `sync_account`, never raised."""
@@ -3172,19 +3187,19 @@ class TradingWorker:
             if attempted is not None and (now - attempted).total_seconds() < ACCOUNT_REFRESH_SECONDS:
                 continue
             last = account.last_sync_at
-            if last is not None and (now - (last if last.tzinfo else last.replace(tzinfo=timezone.utc))).total_seconds() < ACCOUNT_REFRESH_SECONDS:
+            if last is not None and (now - (last if last.tzinfo else last.replace(tzinfo=UTC))).total_seconds() < ACCOUNT_REFRESH_SECONDS:
                 continue
             self._last_account_refresh[account.id] = now
             await sync_account(session, account, adapter)
 
-    async def _record_chains(self, session: AsyncSession, deployments: List[StrategyDeploymentRecord], market_data: MarketDataService,
+    async def _record_chains(self, session: AsyncSession, deployments: list[StrategyDeploymentRecord], market_data: MarketDataService,
                              now: datetime, open_families, *, tenant_id: int) -> int:
         """Phase W: record the chains of the underlyings this tenant trades as options. TM94-3: `market_data` is this
         organisation's own data session; only its own deployments are looked at and the rows are stored as its own."""
         if not chain_recorder.recording_enabled():
             return 0
         interval = timedelta(minutes=chain_recorder.CHAIN_SNAPSHOT_INTERVAL_MINUTES)
-        wanted: Dict[str, str] = {}
+        wanted: dict[str, str] = {}
         for dep in deployments:
             if dep.tenant_id != tenant_id:
                 continue       # never record one organisation's underlyings through another's session
@@ -3205,7 +3220,7 @@ class TradingWorker:
             written += await chain_recorder.record_chain(session, underlying, chain, now, tenant_id=tenant_id)
         return written
 
-    async def _decision_symbols(self, session: AsyncSession, tenant_id: int, deployments: List[StrategyDeploymentRecord]) -> set:
+    async def _decision_symbols(self, session: AsyncSession, tenant_id: int, deployments: list[StrategyDeploymentRecord]) -> set:
         """Every symbol a decision this cycle could need: each deployment's symbol and every open position (contract and
         its underlying)."""
         wanted: set = {(d.symbol, d.exchange or "NSE") for d in deployments}
@@ -3216,9 +3231,28 @@ class TradingWorker:
             if trade.underlying_symbol:
                 from app.trading.position_monitor import underlying_exchange
                 wanted.add((trade.underlying_symbol, underlying_exchange(trade.underlying_symbol)))
-        return wanted
+        return wanted | await self._armed_symbols(session, tenant_id)
 
-    async def _data_only_adapter(self, session: AsyncSession, tenant_id: int, now: datetime) -> Optional[BrokerInterface]:
+    async def _armed_symbols(self, session: AsyncSession, tenant_id: int) -> set:
+        """SLIP-ZERO 2a: every contract an armed combined exit / stop is judged or closed on stays in the organisation's
+        stream (position priority) while it is armed or exiting - also its spot level and a stop's trigger symbol."""
+        from app.execution import trigger_engine
+        try:
+            return set(await trigger_engine.armed_symbols(session, tenant_id))
+        except Exception as exc:  # noqa: BLE001 - the subscription is an optimisation; the tick pass reads quotes anyway
+            logger.warning("Tenant %s: armed exit symbols not read: %s", tenant_id, exc)
+            return set()
+
+    async def _alert_unwatched(self, session: AsyncSession, tenant_id: int, why: str) -> None:
+        """SLIP-ZERO 2a: the organisation's stream cannot start while an exit is armed - its owner is told (cooldown)."""
+        from app.execution import trigger_engine
+        try:
+            await trigger_engine.alert_unwatched(session, tenant_id, why)
+        except Exception:  # noqa: BLE001 - an alert never stops the exits of this cycle
+            logger.exception("Tenant %s: unwatched-exit alert failed", tenant_id)
+            await session.rollback()
+
+    async def _data_only_adapter(self, session: AsyncSession, tenant_id: int, now: datetime) -> BrokerInterface | None:
         """M85: the organisation's data row when only its market data works (no daily login): an adapter for the hub
         stream and REST data only - never handed to entries or orders. None when no such row (or it cannot be built)."""
         from app.brokers.token_lifecycle import data_is_usable
@@ -3241,7 +3275,7 @@ class TradingWorker:
             return False
 
     async def _hub_quotes(self, session: AsyncSession, tenant_id: int, data_broker: BrokerInterface,
-                          deployments: List[StrategyDeploymentRecord], now: datetime) -> None:
+                          deployments: list[StrategyDeploymentRecord], now: datetime) -> None:
         """TM Part 1: the organisation's one hub stream - decisions' symbols first, then what its pages registered. A
         broker without a stream stays on REST (the hub says "polling"); streaming never blocks a decision or an exit."""
         try:
@@ -3249,14 +3283,14 @@ class TradingWorker:
         except Exception as exc:  # noqa: BLE001 - streaming is an optimisation over REST, never a blocker
             logger.warning("Tenant %s: data hub error: %s", tenant_id, exc)
 
-    async def _stream_quotes(self, session: AsyncSession, tenant_id: int, adapters: Dict[str, BrokerInterface], data_broker: BrokerInterface,
-                             deployments: List[StrategyDeploymentRecord], report: CycleReport) -> None:
+    async def _stream_quotes(self, session: AsyncSession, tenant_id: int, adapters: dict[str, BrokerInterface], data_broker: BrokerInterface,
+                             deployments: list[StrategyDeploymentRecord], report: CycleReport) -> None:
         """Phase S: keep the tenant's quote stream subscribed to every symbol a decision this
         cycle could need - each deployment's symbol and every open position (contract and its
         underlying). A broker without a stream, or a stream that cannot resolve a symbol, leaves
         that symbol on REST polling; nothing else changes."""
         key = next((k for k, a in adapters.items() if a is data_broker), data_broker.name)
-        wanted: set = {(d.symbol, d.exchange or "NSE") for d in deployments}
+        wanted: set = {(d.symbol, d.exchange or "NSE") for d in deployments} | await self._armed_symbols(session, tenant_id)
         open_trades = list(await session.scalars(select(TradeRecord).where(TradeRecord.tenant_id == tenant_id, TradeRecord.exit_time.is_(None))))
         venues = await trade_venues(session, open_trades)
         for trade in open_trades:
@@ -3275,7 +3309,7 @@ class TradingWorker:
         if record is None:
             record = WorkerHeartbeatRecord(worker_name=self.worker_name)
             session.add(record)
-        record.last_seen_at = datetime.now(timezone.utc)
+        record.last_seen_at = datetime.now(UTC)
         record.cycle_count = (record.cycle_count or 0) + 1
         record.last_cycle_ms = cycle_ms
         record.last_error = "; ".join(report.errors)[:2000] if report.errors else None

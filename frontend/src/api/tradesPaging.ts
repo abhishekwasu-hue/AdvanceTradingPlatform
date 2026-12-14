@@ -10,11 +10,16 @@ export const TRADES_PAGE_MAX = 500;
 /** A guard: a history longer than this many pages is cut here (500 x 40 = 20,000 trades). */
 export const TRADES_MAX_PAGES = 40;
 
-/** The query of one page, bounded to what the server accepts. */
-export function tradesPageQuery(limit: number, offset = 0): string {
+/** ORD-RANGE: an inclusive range of IST calendar days (YYYY-MM-DD). */
+export interface DayRange { from: string; to: string }
+
+/** The query of one page, bounded to what the server accepts. ORD-RANGE: with `range`, only the trades with a fill
+ * (entry or exit) on those IST days, placed by their newest fill in the range. */
+export function tradesPageQuery(limit: number, offset = 0, range?: DayRange): string {
   const l = Math.min(TRADES_PAGE_MAX, Math.max(1, Math.floor(limit)));
   const o = Math.max(0, Math.floor(offset));
-  return o > 0 ? `/trades?limit=${l}&offset=${o}` : `/trades?limit=${l}`;
+  const base = o > 0 ? `/trades?limit=${l}&offset=${o}` : `/trades?limit=${l}`;
+  return range ? `${base}&from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}` : base;
 }
 
 /** Every page in order until a short page answers (no page is read twice). */

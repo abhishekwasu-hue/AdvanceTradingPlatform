@@ -46,6 +46,7 @@ import { useChartScreenshot } from "./ScreenshotDialog";
 import { DAILY_OR_LONGER, DEFAULT_TIMEFRAME, timeframeLabel, type TimeframeId } from "./timeframes";
 import { useNoBroker } from "../ui/noBroker";
 import { useChartCandles } from "./useChartCandles";
+import { LIVE_POLL_MS } from "./liveChip";
 import { useChartPrefs } from "./useChartPrefs";
 import { useFullscreen } from "./useFullscreen";
 import { useMarketStatus } from "./useMarketStatus";
@@ -197,7 +198,9 @@ export default function ChartsPageV2({ embed }: Partial<PageProps> & { embed?: C
   // The live price moves the newest bar: intraday while the market is open (or its state is not known), day / week /
   // month only while the server marks that bar as forming.
   const liveOn = DAILY_OR_LONGER.has(timeframe) ? !!last?.forming : chip?.open !== false;
-  const live = useLiveLtp(liveOn && data.candles.length > 0 && tab === "chart" && !hubView, symbol, exchange, undefined, undefined, pushOn);
+  // Owner order LIVE-CHART (2): each pushed tick moves the forming candle at once; without the stream the price is read
+  // every LIVE_POLL_MS (the chip then says "Delayed").
+  const live = useLiveLtp(liveOn && data.candles.length > 0 && tab === "chart" && !hubView, symbol, exchange, undefined, LIVE_POLL_MS, pushOn);
   const shownChip = toolbarMarketChip(chip, live.ltp !== null);
 
   const [engine, setEngine] = useState<LightweightEngine | null>(null);
@@ -467,7 +470,7 @@ export default function ChartsPageV2({ embed }: Partial<PageProps> & { embed?: C
                 ? <CollapsibleDrawingRail tools={tools} symbol={symbol} hidden={view.drawings_hidden} onHidden={(h) => setView({ drawings_hidden: h })} />
                 : <DrawingRail tools={tools} symbol={symbol} hidden={view.drawings_hidden} onHidden={(h) => setView({ drawings_hidden: h })} />}
               <ChartV2 candles={data.candles} timeframe={timeframe} symbol={symbol} exchange={exchange} chartType={view.type}
-                prefs={prefs.prefs} overlays={view.overlays} live={live.ltp} marketOpen={chip ? chip.open : null} livePush={pushOn} onLoadOlder={data.loadOlder} drawingTools={!view.drawings_hidden} drawingMessage={false}
+                prefs={prefs.prefs} overlays={view.overlays} live={live.ltp} marketOpen={chip ? chip.open : null} livePush={pushOn} brokerLive onLoadOlder={data.loadOlder} drawingTools={!view.drawings_hidden} drawingMessage={false}
                 levels={embed?.levels?.length ? [...embed.levels, ...screen.levels, ...tpl.levels] : tpl.levels.length ? [...screen.levels, ...tpl.levels] : screen.levels}
                 markers={chartMarkers}
                 volumeLabel={volumeLabelFor(data.volumeSource)} emptyText={emptyText} onEngine={setEngine} onTools={setTools} onBandTip={setTipBand} captureTouch={fs.on} rememberViewFor={userId}
@@ -503,13 +506,14 @@ export default function ChartsPageV2({ embed }: Partial<PageProps> & { embed?: C
             {fibEwOn && !fs.on && <FibEwBar state={fibEw} show={fibEwShow} onShow={setFibEwShow} />}
             {paOn && !fs.on && <PaBar state={paLayer} options={paOptions} onChange={setPaOptions} />}
             {readOn && readTf && reading && !fs.on && <ReadChartPanel state={read} onHide={shellAsk ? () => setReading(false) : undefined} />}
-            {(data.error || tradesNote || emNote || profileNote || data.loadingOlder || drawingText) && (
+            {(data.error || data.note || tradesNote || emNote || profileNote || data.loadingOlder || drawingText) && (
               // In the Terminal the panel's height is fixed: the notes lie over the chart's foot, so the chart never shrinks
               // under a drawing being placed (its points would move).
               <div role="status" className={cx("flex flex-wrap items-center gap-x-space-3 gap-y-space-1 border-t border-subtle px-space-3 py-space-2 text-t13 text-fg-muted",
                 embed && "absolute inset-x-0 bottom-0 z-20 rounded-b-panel bg-surface-1/95")}>
                 {data.error && <span className="text-fg">{data.error}</span>}
                 {data.error && <button type="button" onClick={data.retry} className={cx("min-h-11 font-semibold text-brand hover:underline md:min-h-9", focus)}>Try again</button>}
+                {!data.error && data.note && <span data-newest-note className="text-fg">{data.note}</span>}
                 {data.loadingOlder && <span>Loading older history…</span>}
                 {tradesNote && <span>{tradesNote}</span>}
                 {emNote && <span data-em-note>{emNote}</span>}

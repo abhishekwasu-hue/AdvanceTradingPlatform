@@ -16,9 +16,9 @@ const CONNECTED = [{ broker_name: "upstox", account_label: "primary", token_stat
   needs_login: false, oauth_supported: true, oauth_callback_url: null, login_url_supported: false, code_param: null }];
 const SHOTS = process.env.VP_SHOTS ?? "";
 
-/** A made-up stored plan (made 16 Oct 2026, 15:42 IST). */
+/** A made-up stored plan (read today, 19 Oct 2026, 08:20 IST: LIVE-CHART (4) shows an older one as "No plan today"). */
 export const PLAN = {
-  on: true, reason: null, status: "NOT_REVIEWED", approved: false, created_at: "2026-10-16T10:12:00+00:00", mode: "FULL",
+  on: true, reason: null, status: "NOT_REVIEWED", approved: false, created_at: "2026-10-19T02:50:00+00:00", mode: "FULL",
   areas: [{ plan: 0, side: "buyer", low: 24_300, high: 24_360 }, { plan: 1, side: "seller", low: 24_760, high: 24_820 }],
   invalidation: 24_180, deciding: 24_600,
   next: [{ plan: 0, price: 24_900 }, { plan: 1, price: 24_050 }],
@@ -98,7 +98,7 @@ for (const [width, theme] of [[1440, "dark"], [390, "light"]] as const) {
     await expect(strip).toBeVisible();
     await expect(strip).toContainText("Vision plan");
     await expect(strip).toContainText("Not reviewed");
-    await expect(strip).toContainText("16 Oct, 15:42 IST");
+    await expect(strip).toContainText("19 Oct, 08:20 IST");
     expect(o.asks.at(-1)).toBe("NIFTY");
     // the strip sits above the chart
     const s = await strip.boundingBox(), c = await page.locator(".tv-lightweight-charts").first().boundingBox();
@@ -125,12 +125,21 @@ for (const [width, theme] of [[1440, "dark"], [390, "light"]] as const) {
 }
 
 test("Vision plan: Approved and Broken in plain words; no plan yet says when the next one comes", async ({ page }) => {
+  // read today (19 Oct, 08:20 IST): its status as it is
   await open(page, { width: 1440, theme: "dark", reply: { ...PLAN, status: "BROKEN", approved: true } });
   await expect(page.locator("[data-vision-status]")).toHaveText("Broken");
   await page.unroute(api("/charts/layers/vision-plan"));
   await page.route(api("/charts/layers/vision-plan"), (r) => r.fulfill({ json: { on: true, plan: null, reason: "No vision plan yet - the next FULL read runs after the close." } }));
   await page.reload();
   await expect(page.getByTestId("vision-plan-strip")).toContainText("No vision plan yet");
+});
+
+test("LIVE-CHART (4): a plan not read today says No plan today with the last read's date, never its old status", async ({ page }) => {
+  await open(page, { width: 1440, theme: "dark", reply: { ...PLAN, status: "BROKEN", created_at: "2026-10-16T10:12:00+00:00" } });   // today is 19 Oct
+  const strip = page.getByTestId("vision-plan-strip");
+  await expect(strip).toContainText("No plan today");
+  await expect(strip).toContainText("last 16 Oct, 15:42 IST");
+  await expect(strip).not.toContainText("Broken");
 });
 
 test("Vision plan: the flag off reads nothing", async ({ page }) => {

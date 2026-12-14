@@ -1019,7 +1019,8 @@ async def tick_pass(session: AsyncSession, now: Optional[datetime] = None) -> En
     total = EngineReport()
     paused: bool | None = None             # M55 A18: Redis read once per pass, not once per organisation
     for tenant_id in sorted(await tenants_with_resting(session)):
-        ticks = hub.live_ticks(hub.org_namespace(tenant_id))
+        # LIVE-STREAM: every live stream of the organisation (its own, or its users' own sessions with byob on)
+        ticks = hub.tenant_live_ticks(tenant_id)
         if not ticks:
             continue
         prices = _tick_prices(ticks, now)

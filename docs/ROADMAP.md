@@ -96,7 +96,7 @@ LIVE stays OFF (the owner's switch). Marketplace, public API, self-signup and pa
 | VP-OI | in progress: audit done (Trade tradingview_chart.py profile -> ATP layers; OI through the broker candle path) | build + tests + screenshots | - |
 | CP-AMW | merged #1311 (engine reading card); waits for deploy + owner check | AMW A1 card in the reader + tests + screenshots | - |
 | CP-AMW-AI | in progress: the AI read option (owner 13 Dec "keep both"): the vision analyst's stored plan + a Read button in the AMW A1 card | build + tests + screenshots | - |
-| TPL-CLEAN | in progress: Step 0 report (audit vs code, usages) | owner APPROVED on the Step 0 report | - |
+| TPL-CLEAN | in progress: Step 0 APPROVED 14 Dec; Steps 1-5 building (one PR per step) | Steps 1-5 merged | - |
 | CH-EW | Elliott wave drawing tools (impulse, correction, triangle, combinations) with settings (degree, colour, line, labels, magnet) + a chart screenshot (download / copy / share) on every v2 chart (owner 8 Dec) | INBOX 8 Dec; DECISIONS 8 Dec (CH-EW) | merged; deployed; drawn and screenshotted on production (phone + desktop); owner ✅ |
 | INV-A | Investing repo ideas into ATP, in order (owner 12 Dec "finish all"): (1) delivery % + number of trades kept from the full bhavcopy; (2) correction-vs-fall screen template, every number a user setting; (3) theme watchlists (11 baskets); (4) sector breadth change vs the previous report; (5) per-stock PDF report | INBOX / DECISIONS 12 Dec; docs/research/INVESTING_AUDIT.md | merged; deployed; checked on production (phone + desktop); owner ✅ |
 | VP-OI | Volume profile + OI profile on the Charts page, ported from the Trade chart (owner 13 Dec) | INBOX / DECISIONS 13 Dec | merged; deployed; checked on production (phone + desktop); owner ✅ |

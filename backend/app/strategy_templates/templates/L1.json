@@ -1,6 +1,8 @@
 {
   "schema": "atp.template/1",
   "id": "L1",
+  "merged_into": "G8",
+  "merged_settings": {"reading": "fib_ew", "wave_tf": "1d"},
   "version": 1,
   "name": "Zigzag wave C complete",
   "family": "L",

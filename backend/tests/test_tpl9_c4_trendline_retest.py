@@ -138,6 +138,9 @@ def template_pins():
     out.pop("C4.v1", None)                                                   # the new template is not part of the pin
     out.pop("A1.v1", None)                                                   # M55 T5: neither is A1 (added after the pin)
     out.pop("A1.id", None)
+    if "A5.v2" in out:                                                       # TPL-CLEAN Step 1b: A5 version 2 came later; the pin
+        out.pop("A5.v2")                                                     # keeps version 1's hash (archived) and id
+        out["A5.id"] = ids.adopt(library.get_version("A5", 1), library.get("A5").allowed_timeframes[0])[0]
     return out
 
 
@@ -542,10 +545,13 @@ def test_the_api_lists_c4_only_with_the_flag_and_adopts_it_as_paper():
     assert client.get("/api/strategy-templates", headers=off["headers"]).status_code == 404
     assert client.post("/api/strategy-templates/C4/adopt", headers=off["headers"], json={}).status_code == 404
     bare = _org("c4-bare", FLAG)
-    card = {c["id"]: c for c in client.get("/api/strategy-templates", headers=bare["headers"]).json()["templates"]}["C4"]
-    assert card["available"] is False                                             # the breakout flags are off
+    cards = {c["id"]: c for c in client.get("/api/strategy-templates", headers=bare["headers"]).json()["templates"]}
+    assert "C4" not in cards                                                      # TPL-CLEAN Step 1b: C4 is folded into A5
     org = _org("c4", FLAG, "screener_breakouts", "screener_breakouts_bk4")
-    card = {c["id"]: c for c in client.get("/api/strategy-templates", headers=org["headers"]).json()["templates"]}["C4"]
-    assert card["available"] and card["family"] == "C" and card["name"] == "Trendline breakout and retest"
-    body = client.post("/api/strategy-templates/C4/adopt", headers=org["headers"], json={"timeframe": "15m"}).json()
-    assert body["strategy_id"].startswith("template:C4:1:15m:") and body["deployment"]["mode"] == "PAPER"
+    cards = {c["id"]: c for c in client.get("/api/strategy-templates", headers=org["headers"]).json()["templates"]}
+    assert "C4" not in cards and {"name": "Trendline breakout and retest", "settings": library.get("C4").merged_settings,
+                                  "sides": "both"} in cards["A5"]["covers"]
+    assert client.post("/api/strategy-templates/C4/adopt", headers=org["headers"], json={"timeframe": "15m"}).status_code == 404
+    body = client.post("/api/strategy-templates/A5/adopt", headers=org["headers"],
+                       json={"timeframe": "15m", "params": library.get("C4").merged_settings}).json()
+    assert body["strategy_id"].startswith("template:A5:2:15m:") and body["deployment"]["mode"] == "PAPER"

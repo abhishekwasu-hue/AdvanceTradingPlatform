@@ -28,6 +28,8 @@ describe("each template draws what it reads, never a default EMA pair", () => {
     expect(titles("D6", { fast: 12, slow: 26, signal: 9 })).toEqual(["MACD 12 / 26", "Signal 9"]);
     expect(titles("E4", { k_period: 14, smooth: 3, d_period: 3 })).toEqual(["Stochastic %K 14", "%D 3"]);
     expect(titles("B5", { n: 20 })).toEqual(["Donchian 20 high", "Donchian 20 low"]);
+    expect(titles("A5", { retest_of: "donchian", range_n: 30 })).toEqual(titles("C5", { n: 30 }));
+    expect(titles("A5", { retest_of: "swing", range_n: 30 })).toEqual([]);
     expect(titles("D1", { period: 10, multiplier: 3 })).toEqual(["Supertrend 10 / 3"]);
     expect(templateLines("D7", {}, bars).named).toEqual(["Parabolic SAR 0.02 / 0.02 / 0.2"]);
   });

@@ -77,11 +77,26 @@ export const visionPlanApi = {
 
 export const STATUS_WORDS: Record<VisionStatus, string> = { NOT_REVIEWED: "Not reviewed", APPROVED: "Approved", BROKEN: "Broken" };
 
-/** "Vision plan · Approved · 8 Dec, 15:42 IST" (null: nothing to say). */
-export function stripText(r: VisionPlanReply | null): string | null {
+/** Owner order LIVE-CHART (4): the stored plan was not read today (IST) - the daily read did not run. */
+export const NO_PLAN_TODAY = "No plan today";
+
+/** The IST calendar day of an instant (days since 1970-01-01 in IST); null when not a time. Pure. */
+const istDay = (ms: number) => Math.floor((ms + 19_800_000) / 86_400_000);
+
+/** True when the stored plan was made (its last read) on an earlier IST day than `nowMs`. A plan with no time is old. Pure. */
+export function planNotToday(r: VisionPlanReply, nowMs: number): boolean {
+  const made = r.created_at ? Date.parse(r.created_at) : NaN;
+  return !Number.isFinite(made) || istDay(made) < istDay(nowMs);
+}
+
+/** "Vision plan · Approved · 8 Dec, 15:42 IST"; a plan not read today: "Vision plan · No plan today · last 10 Dec,
+ * 08:20 IST" (its old status is not shown as if current); null: nothing to say. */
+export function stripText(r: VisionPlanReply | null, nowMs: number = Date.now()): string | null {
   if (!r) return null;
   if (!hasPlan(r)) return r.on && r.reason ? `${VISION_PLAN_LABEL} · ${r.reason}` : null;
-  return [VISION_PLAN_LABEL, STATUS_WORDS[r.status] ?? STATUS_WORDS.NOT_REVIEWED, madeAt(r.created_at)].filter(Boolean).join(" · ");
+  const when = madeAt(r.created_at);
+  if (planNotToday(r, nowMs)) return [VISION_PLAN_LABEL, NO_PLAN_TODAY, when ? `last ${when}` : null].filter(Boolean).join(" · ");
+  return [VISION_PLAN_LABEL, STATUS_WORDS[r.status] ?? STATUS_WORDS.NOT_REVIEWED, when].filter(Boolean).join(" · ");
 }
 
 /** When the plan was made, in IST ("8 Dec, 15:42 IST"); null when not known. */
@@ -394,11 +409,20 @@ export function useVisionPlanLayer(args: { engine: LightweightEngine | null; sym
 const STATUS_CLASS: Record<VisionStatus, string> = { NOT_REVIEWED: "text-fg-muted", APPROVED: "text-up", BROKEN: "text-down" };
 
 /** The small strip above the chart; nothing while the layer has nothing to say (flag off on the server, another symbol). */
-export function VisionPlanStrip({ state }: { state: VisionPlanState }) {
+export function VisionPlanStrip({ state, now }: { state: VisionPlanState; /** test only: the clock (ms) */ now?: number }) {
   const r = state.reply;
   if (!r || !r.on) return state.failed ? <Strip><span className="text-fg-muted">Not available now</span></Strip> : null;
   if (!hasPlan(r)) return r.reason ? <Strip><span className="text-fg-muted">{r.reason}</span></Strip> : null;
   const when = madeAt(r.created_at);
+  if (planNotToday(r, now ?? Date.now())) {
+    // LIVE-CHART (4): the daily read did not run today - never an old status shown as if it were today's
+    return (
+      <Strip>
+        <span data-vision-status="NONE_TODAY" className="font-semibold text-fg-muted">{NO_PLAN_TODAY}</span>
+        {when ? <><span aria-hidden className="text-fg-muted">·</span><span className="text-fg-muted tabular-nums">last {when}</span></> : null}
+      </Strip>
+    );
+  }
   return (
     <Strip>
       <span data-vision-status={r.status} className={cx("font-semibold", STATUS_CLASS[r.status] ?? "text-fg-muted")}>{STATUS_WORDS[r.status] ?? STATUS_WORDS.NOT_REVIEWED}</span>

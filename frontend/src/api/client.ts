@@ -849,8 +849,10 @@ export const api = {
   /** UI2-4a2 `v2` (the v2 chart only): `forming` adds today's day / week / month bar, `volume_from_future` an index's
    * volume from its near-month future. Left out, the request is exactly as before. */
   marketDataCandles: (symbols: string[], timeframe: string, lookbackDays: number, exchange = "NSE", broker?: string, before?: string,
-                      v2?: { forming: boolean; volume_from_future: boolean }) =>
-    request<CandlesResponse>("/market-data/candles", { method: "POST", body: JSON.stringify({ symbols, timeframe, lookback_days: lookbackDays, exchange, broker: broker ?? null, before: before ?? null, ...v2 }) }),
+                      v2?: { forming: boolean; volume_from_future: boolean }, signal?: AbortSignal) =>
+    // LIVE-CHART: `signal` (optional) lets a chart that stops (another symbol, Try again, leaving the page) end its read.
+    request<CandlesResponse>("/market-data/candles", { method: "POST", body: JSON.stringify({ symbols, timeframe, lookback_days: lookbackDays, exchange, broker: broker ?? null, before: before ?? null, ...v2 }),
+      ...(signal ? { signal } : {}) }),
   // Phase Z: factor and risk models.
   quantFactors: (symbols: QuantSymbolInput[], weights?: Record<string, number>, useFundamentals = true) =>
     request<FactorTable>("/quant/factors", { method: "POST", body: JSON.stringify({ symbols, weights: weights ?? null, use_fundamentals: useFundamentals }) }),

@@ -54,8 +54,17 @@ export class FakeSeries {
   rows: unknown[] = [];
   priceLines: FakePriceLine[] = [];
   constructor(private readonly chart: FakeChart, readonly type: string, public options: Options) {}
-  setData(rows: unknown[]) { this.rows = rows; }
-  update(row: unknown) { this.rows = [...this.rows, row]; }
+  /** How many times the whole data was set, and how many single-point updates came (LIVE-CHART: a tick is an update). */
+  sets = 0;
+  updates = 0;
+  setData(rows: unknown[]) { this.rows = rows; this.sets += 1; }
+  /** As the library: a point at the newest time replaces it, a later one is added. */
+  update(row: unknown) {
+    this.updates += 1;
+    const time = (row as { time?: unknown }).time;
+    const last = this.rows[this.rows.length - 1] as { time?: unknown } | undefined;
+    this.rows = last && time !== undefined && last.time === time ? [...this.rows.slice(0, -1), row] : [...this.rows, row];
+  }
   data() { return this.rows as { time: unknown }[]; }
   applyOptions(o: Options) { this.options = { ...this.options, ...o }; this.chart.calls.push(`series.applyOptions:${this.type}`); }
   createPriceLine(o: Options) { const l = new FakePriceLine(o); this.priceLines.push(l); return l; }

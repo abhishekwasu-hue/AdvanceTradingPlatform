@@ -22,9 +22,10 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -56,21 +57,21 @@ class GroupExitError(ValueError):
 class GroupExitAsk:
     """What the user asked for (the routes / the ticket build it; nothing here suggests a number)."""
     client_ref: str
-    trade_ids: List[int]
+    trade_ids: list[int]
     measure: str
-    sl_value: Optional[float] = None
-    target_value: Optional[float] = None
-    spot_symbol: Optional[str] = None
-    spot_exchange: Optional[str] = None
+    sl_value: float | None = None
+    target_value: float | None = None
+    spot_symbol: str | None = None
+    spot_exchange: str | None = None
     check_mode: str | None = None                # M68 PR-3 (TS1-031): the ask's own, else his setting (resolve_check_mode)
-    timeframe_minutes: Optional[int] = None
+    timeframe_minutes: int | None = None
     scope: str = "SELECTED"
     origin: str = "CX"
-    basket_ref: Optional[str] = None
+    basket_ref: str | None = None
     trail_kind: str = TRAIL_NONE
-    trail: Optional[Dict[str, float]] = None     # LOCK {after, lock}; TRAIL {step, by}; LOCK_TRAIL {after, lock, step, by};
+    trail: dict[str, float] | None = None     # LOCK {after, lock}; TRAIL {step, by}; LOCK_TRAIL {after, lock, step, by};
     #                                               BREAK_EVEN {after} - the user's numbers
-    errors: List[str] = field(default_factory=list)
+    errors: list[str] = field(default_factory=list)
 
 
 CHECK_NEEDED = ("Needs your setting: Combined exit checked - choose when the spot level counts as reached (every price, or a "
@@ -86,10 +87,10 @@ def resolve_check_mode(ask: GroupExitAsk, saved: str | None) -> GroupExitAsk:
     return ask
 
 
-def _now(now: Optional[datetime]) -> datetime:
+def _now(now: datetime | None) -> datetime:
     """Stored times are UTC (a naive read-back never shifts an IST time by 5:30)."""
-    at = now or datetime.now(timezone.utc)
-    return (at if at.tzinfo else at.replace(tzinfo=timezone.utc)).astimezone(timezone.utc)
+    at = now or datetime.now(UTC)
+    return (at if at.tzinfo else at.replace(tzinfo=UTC)).astimezone(UTC)
 
 
 def is_short(leg: Any) -> bool:
@@ -100,7 +101,7 @@ def is_short(leg: Any) -> bool:
     return str(getattr(leg, "direction", None) or getattr(leg, "side", "")).upper() == "SHORT"
 
 
-def leg_view(trade: TradeRecord, venue: Optional[str] = None) -> Dict[str, Any]:
+def leg_view(trade: TradeRecord, venue: str | None = None) -> dict[str, Any]:
     """One frozen leg: what the measure needs, read once when the exit is set (`venue`: the exit paths' own
     `position_monitor.venue_for`, so a legacy row without an exchange is priced where it trades)."""
     return {"trade_id": trade.id, "symbol": trade.symbol, "exchange": venue or trade.exchange or "",
@@ -109,7 +110,7 @@ def leg_view(trade: TradeRecord, venue: Optional[str] = None) -> Dict[str, Any]:
             "entry_price": float(trade.entry_price), "mode": trade.mode}
 
 
-def legs_of(row: GroupExitRecord) -> List[Dict[str, Any]]:
+def legs_of(row: GroupExitRecord) -> list[dict[str, Any]]:
     try:
         legs = json.loads(row.legs_json or "[]")
     except ValueError:
@@ -117,11 +118,11 @@ def legs_of(row: GroupExitRecord) -> List[Dict[str, Any]]:
     return [leg for leg in legs if isinstance(leg, dict) and "trade_id" in leg]
 
 
-def trade_ids(row: GroupExitRecord) -> List[int]:
+def trade_ids(row: GroupExitRecord) -> list[int]:
     return [int(leg["trade_id"]) for leg in legs_of(row)]
 
 
-def mtm(legs: Sequence[Dict[str, Any]], prices: Dict[int, float]) -> Optional[float]:
+def mtm(legs: Sequence[dict[str, Any]], prices: dict[int, float]) -> float | None:
     """The group's ₹ MTM before charges: Σ (price - entry) × quantity, negative for a sold leg. Any leg without a price:
     None (no decision on part of a group, never a made-up value)."""
     total = 0.0
@@ -134,7 +135,7 @@ def mtm(legs: Sequence[Dict[str, Any]], prices: Dict[int, float]) -> Optional[fl
     return round(total, 2)
 
 
-def net_premium(legs: Sequence[Dict[str, Any]], prices: Dict[int, float]) -> Optional[float]:
+def net_premium(legs: Sequence[dict[str, Any]], prices: dict[int, float]) -> float | None:
     """Sold premium minus bought premium, per unit of the smallest leg (a 1:1 spread: short price - long price). Any leg
     without a price: None."""
     if not legs:
@@ -155,13 +156,13 @@ def side_for(level: float, now_value: float) -> str:
     return ABOVE if level > now_value else BELOW
 
 
-def reached(level: Optional[float], side: Optional[str], value: float) -> bool:
+def reached(level: float | None, side: str | None, value: float) -> bool:
     if level is None or side is None:
         return False
     return value >= level if side == ABOVE else value <= level
 
 
-def decide(row: GroupExitRecord, value: float) -> Optional[str]:
+def decide(row: GroupExitRecord, value: float) -> str | None:
     """SL / TARGET / None for one reading of the group's measure. The stop is judged before the target (TT-7)."""
     stop = stop_now(row)
     if row.measure == MTM_INR:
@@ -177,13 +178,13 @@ def decide(row: GroupExitRecord, value: float) -> Optional[str]:
     return None
 
 
-def _float(value: Any) -> Optional[float]:
+def _float(value: Any) -> float | None:
     return None if value is None else float(value)
 
 
 # --- trailing (CX2 / SX2): the stop only ever moves in the trade's favour ---------------------------------------------
 
-def trail_spec(row: GroupExitRecord) -> Dict[str, Any]:
+def trail_spec(row: GroupExitRecord) -> dict[str, Any]:
     """The user's trailing numbers (LOCK {after, lock}; TRAIL {step, by}) plus the candle-close bookmark `seen`."""
     try:
         spec = json.loads(row.trail_json or "{}")
@@ -206,7 +207,7 @@ def favour(row: GroupExitRecord) -> float:
     return 1.0 if row.target_side == ABOVE else -1.0
 
 
-def stop_side(row: GroupExitRecord) -> Optional[str]:
+def stop_side(row: GroupExitRecord) -> str | None:
     """Which way a level measure must go to reach the stop (the side read when it was set; a lock-only exit: against
     the trade)."""
     if row.measure == MTM_INR:
@@ -214,31 +215,31 @@ def stop_side(row: GroupExitRecord) -> Optional[str]:
     return row.sl_side or (BELOW if favour(row) > 0 else ABOVE)
 
 
-def first_stop(row: GroupExitRecord) -> Optional[float]:
+def first_stop(row: GroupExitRecord) -> float | None:
     """The stop as the user set it: ₹ MTM as a signed MTM (a loss of ₹X -> -X), a level as typed."""
     if row.sl_value is None:
         return None
     return -abs(float(row.sl_value)) if row.measure == MTM_INR else float(row.sl_value)
 
 
-def stop_now(row: GroupExitRecord) -> Optional[float]:
+def stop_now(row: GroupExitRecord) -> float | None:
     """The stop in force: the trailed one once it moved, else the user's own (₹ MTM signed)."""
     return _float(row.current_sl) if row.current_sl is not None else first_stop(row)
 
 
-def reference(row: GroupExitRecord) -> Optional[float]:
+def reference(row: GroupExitRecord) -> float | None:
     """Where the gain is counted from: ₹ MTM - zero (the combined profit itself); a level - its reading when set."""
     return 0.0 if row.measure == MTM_INR else _float(row.basis_value)
 
 
-def better(a: Optional[float], b: Optional[float], fav: float) -> Optional[float]:
+def better(a: float | None, b: float | None, fav: float) -> float | None:
     """The more favourable of two stops (None = no stop)."""
     if a is None or b is None:
         return b if a is None else a
     return max(a, b) if fav > 0 else min(a, b)
 
 
-def trailed_stop(row: GroupExitRecord, best: float) -> Optional[float]:
+def trailed_stop(row: GroupExitRecord, best: float) -> float | None:
     """The stop the trailing asks for after the best reading `best` (None: not yet). Pure: LOCK - once the gain from the
     reference reaches A, the stop keeps B; TRAIL - every full X of gain moves the user's own stop by Y."""
     ref = reference(row)
@@ -265,7 +266,7 @@ def trailed_stop(row: GroupExitRecord, best: float) -> Optional[float]:
     return round(start + fav * int(gain // step) * by, 4)
 
 
-def apply_trail(row: GroupExitRecord, value: float, now: Optional[datetime] = None) -> bool:
+def apply_trail(row: GroupExitRecord, value: float, now: datetime | None = None) -> bool:
     """One reading of the measure: keeps the best reading and moves the stop when the trailing asks - only ever in the
     trade's favour (never back). A LOCK is logged once (`locked_at`). True when the stop moved."""
     if not trailing_on(row):
@@ -315,7 +316,7 @@ def trail_words(row: GroupExitRecord) -> str:
             f"{float(spec.get('by', 0)):,.2f} points with it.")
 
 
-def _sx_trail_words(row: GroupExitRecord, spec: Dict[str, Any]) -> str:
+def _sx_trail_words(row: GroupExitRecord, spec: dict[str, Any]) -> str:
     """SX2 lock-and-trail / break-even in plain words (the user's own numbers)."""
     def g(key: str) -> float:
         return float(spec.get(key, 0))
@@ -332,14 +333,14 @@ def _sx_trail_words(row: GroupExitRecord, spec: Dict[str, Any]) -> str:
             f"points; then for every further {g('step'):,.2f} points, it moves {g('by'):,.2f} points with it.")
 
 
-def trail_errors(kind: str, spec: Optional[Dict[str, Any]], sl_value: Optional[float]) -> List[str]:
+def trail_errors(kind: str, spec: dict[str, Any] | None, sl_value: float | None) -> list[str]:
     """Plain-word reasons the trailing cannot be set. Only the user's numbers; nothing is filled in for him."""
     if kind == TRAIL_NONE:
         return []
     if kind not in TRAIL_KINDS:
         return ["Choose how the stop trails: lock a gain, trail step by step, lock and trail, or move to break-even"]
     spec = spec or {}
-    errors: List[str] = []
+    errors: list[str] = []
     if kind == BREAK_EVEN:
         after = _float(spec.get("after"))
         if after is None or after <= 0:
@@ -376,7 +377,7 @@ def trail_errors(kind: str, spec: Optional[Dict[str, Any]], sl_value: Optional[f
     return errors
 
 
-def trail_json_of(kind: str, spec: Optional[Dict[str, Any]]) -> Optional[str]:
+def trail_json_of(kind: str, spec: dict[str, Any] | None) -> str | None:
     """The stored trailing numbers (only the keys of its kind)."""
     spec = spec or {}
     if kind == LOCK:
@@ -390,13 +391,13 @@ def trail_json_of(kind: str, spec: Optional[Dict[str, Any]]) -> Optional[str]:
     return None
 
 
-def trail_seen(row: GroupExitRecord) -> Optional[datetime]:
+def trail_seen(row: GroupExitRecord) -> datetime | None:
     """CLOSE check: the end of the last closed candle the trailing has read (a restart never reads one twice)."""
     raw = trail_spec(row).get("seen")
     if not raw:
         return None
     at = datetime.fromisoformat(str(raw))
-    return at if at.tzinfo else at.replace(tzinfo=timezone.utc)
+    return at if at.tzinfo else at.replace(tzinfo=UTC)
 
 
 def mark_seen(row: GroupExitRecord, end: datetime) -> None:
@@ -405,14 +406,14 @@ def mark_seen(row: GroupExitRecord, end: datetime) -> None:
     row.trail_json = json.dumps(spec)
 
 
-def add_log(row: GroupExitRecord, status: str, note: str, now: Optional[datetime] = None) -> None:
+def add_log(row: GroupExitRecord, status: str, note: str, now: datetime | None = None) -> None:
     log = trail(row)
     log.append({"at": _now(now).isoformat(), "status": status, "note": note[:300]})
     row.trail_log = json.dumps(log[-50:])
     row.status_note = note[:500]
 
 
-def trail(row: GroupExitRecord) -> List[Dict[str, Any]]:
+def trail(row: GroupExitRecord) -> list[dict[str, Any]]:
     try:
         log = json.loads(row.trail_log or "[]")
     except ValueError:
@@ -420,7 +421,7 @@ def trail(row: GroupExitRecord) -> List[Dict[str, Any]]:
     return log if isinstance(log, list) else []
 
 
-def last_traded(trade: TradeRecord) -> Tuple[float, Optional[datetime]]:
+def last_traded(trade: TradeRecord) -> tuple[float, datetime | None]:
     """CX-F1: a leg's last traded price when no fresh quote came this pass - the monitor's last price (`mark_price`),
     else its entry price - with when it was seen (None for the entry)."""
     if trade.mark_price is not None:
@@ -428,7 +429,7 @@ def last_traded(trade: TradeRecord) -> Tuple[float, Optional[datetime]]:
     return float(trade.entry_price), None
 
 
-def stale_state(row: GroupExitRecord) -> Dict[str, Any]:
+def stale_state(row: GroupExitRecord) -> dict[str, Any]:
     try:
         state = json.loads(row.stale_json or "{}")
     except ValueError:
@@ -436,38 +437,143 @@ def stale_state(row: GroupExitRecord) -> Dict[str, Any]:
     return state if isinstance(state, dict) else {}
 
 
-def mark_stale(row: GroupExitRecord, legs: List[Dict[str, Any]], now: datetime) -> None:
-    """Record which legs were read at their last traded price this pass (cleared when every leg is fresh again)."""
-    if not legs:
-        row.stale_json = None
-        return
+def mark_stale(row: GroupExitRecord, legs: list[dict[str, Any]], now: datetime) -> None:
+    """Record which legs had no fresh price this pass - SLIP-ZERO 2a: the exit was NOT judged on that reading; each
+    leg's last traded price is kept as labelled display data only (cleared when every leg is fresh again; the time of
+    the last notice is kept so a leg that flaps is not told about every second)."""
     state = stale_state(row)
-    since = state.get("since") or _now(now).isoformat()
-    row.stale_json = json.dumps({"since": since, "legs": legs, "notified": bool(state.get("notified"))})
+    if not legs:
+        told = state.get("notified_at")
+        row.stale_json = json.dumps({"notified_at": told}) if told else None
+        return
+    since = state.get("since") if state.get("legs") else None
+    row.stale_json = json.dumps({"since": since or _now(now).isoformat(), "legs": legs, "notified": bool(state.get("notified")),
+                                 "notified_at": state.get("notified_at"), "judged": False})
 
 
 def stale_notice_due(row: GroupExitRecord, now: datetime) -> bool:
-    """True once per stale spell: a leg has stayed on its last traded price for QUOTE_MAX_STALE_SECONDS (marks it told)."""
-    from app.core.config import QUOTE_MAX_STALE_SECONDS
+    """SLIP-ZERO 2a: True at once when a leg has no fresh price (the exit is not judged then - never a silent wait), and
+    again only after EXIT_ALERT_COOLDOWN_SECONDS while it lasts (marks it told)."""
+    from app.core.config import EXIT_ALERT_COOLDOWN_SECONDS
     state = stale_state(row)
-    if not state.get("legs") or state.get("notified"):
+    if not state.get("legs"):
         return False
-    since = datetime.fromisoformat(str(state["since"]))
-    since = since if since.tzinfo else since.replace(tzinfo=timezone.utc)
-    if (_now(now) - since).total_seconds() < QUOTE_MAX_STALE_SECONDS:
-        return False
-    state["notified"] = True
+    told = state.get("notified_at")
+    if told:
+        at = datetime.fromisoformat(str(told))
+        at = at if at.tzinfo else at.replace(tzinfo=UTC)
+        if (_now(now) - at).total_seconds() < EXIT_ALERT_COOLDOWN_SECONDS:
+            return False
+    state["notified"], state["notified_at"] = True, _now(now).isoformat()
     row.stale_json = json.dumps(state)
     return True
 
 
 def stale_words(row: GroupExitRecord) -> str:
     legs = stale_state(row).get("legs") or []
-    parts = [f"{leg['symbol']} (last traded {float(leg['price']):,.2f})" for leg in legs]
+    parts = [f"{leg['symbol']} (last traded {float(leg['price']):,.2f})" if leg.get("price") is not None
+             else f"{leg['symbol']} (no price)" for leg in legs]
     return ("No fresh price for " + ", ".join(parts) + ".") if parts else ""
 
 
-def exit_short_action(trade: TradeRecord) -> Dict[str, Any]:
+# --- SLIP-ZERO item 1 / 4: what the exit fired on, how each leg filled, and the slippage split ---------------------------
+
+def slip_state(row: GroupExitRecord) -> dict[str, Any]:
+    """The exit's record (`slip_json`): {"stop", "before", "first_cross", "fired", "legs": {trade id: ...}}."""
+    try:
+        state = json.loads(getattr(row, "slip_json", None) or "{}")
+    except ValueError:
+        return {}
+    return state if isinstance(state, dict) else {}
+
+
+def _r(value: Any, digits: int = 2) -> float | None:
+    number = _float(value)
+    return round(number, digits) if number is not None else None
+
+
+def _ts(value: Any) -> datetime | None:
+    if not value:
+        return None
+    try:
+        at = datetime.fromisoformat(str(value))
+    except ValueError:
+        return None
+    return at if at.tzinfo else at.replace(tzinfo=UTC)
+
+
+def slip_split(row: GroupExitRecord) -> dict[str, Any] | None:
+    """The realised result against the stop the user set, split (owner order SLIP-ZERO item 1 / 4), once every leg is
+    booked. Sign: realised minus set - a negative part cost the user. For a ₹ MTM measure (`unit` INR):
+
+        net = stop + market + software + fill - charges
+        market   = value at first crossing - stop        (the move before the engine's first reading beyond it)
+        software = value at fire - value at first crossing   (AiAlgoDesk's own reading delay)
+        fill     = booked gross - value at fire            (PAPER: the fill model - bid / ask and his own slippage;
+                                                            LIVE: "broker / market" - spread, queue, partial fills)
+        charges  = booked gross - net (the legs' charges as booked: statutory + his own brokerage)
+
+    For a net-premium or spot measure the stop is not in rupees: `software` is in the measure's own unit, `fill` is in
+    rupees against the ₹ MTM of the legs' fire readings, and `market` / `slippage` are None (not computable)."""
+    slip = slip_state(row)
+    legs = slip.get("legs") or {}
+    if not legs or any(leg.get("booked_at") is None for leg in legs.values()):
+        return None
+    gross = round(sum(float(leg.get("gross") or 0.0) for leg in legs.values()), 2)
+    net = round(sum(float(leg.get("pnl") or 0.0) for leg in legs.values()), 2)
+    charges = round(gross - net, 2)          # what the booking charged (each leg's P&L is its gross less its charges)
+    stop = _float((slip.get("stop") or {}).get("value"))
+    cross = _float((slip.get("first_cross") or {}).get("value"))
+    fired = slip.get("fired") or {}
+    fired_value = _float(fired.get("value"))
+    fired_mtm = _float(fired.get("mtm"))
+    live = row.mode == "LIVE"
+    out: dict[str, Any] = {"unit": "INR" if row.measure == MTM_INR else row.measure, "stop": _r(stop),
+                           "first_cross": _r(cross), "fired": _r(fired_value), "booked_gross": _r(gross),
+                           "charges": _r(charges), "net": _r(net), "fill_label": "broker / market" if live else "fill model",
+                           "market": None, "software": None, "fill": None, "slippage": None}
+    if cross is not None and fired_value is not None:
+        out["software"] = _r(fired_value - cross)
+    if row.measure == MTM_INR:
+        if fired_value is not None:
+            out["fill"] = _r(gross - fired_value)
+        if stop is not None and cross is not None:
+            out["market"] = _r(cross - stop)
+        if stop is not None:
+            out["slippage"] = _r(net - stop)
+    elif fired_mtm is not None:
+        out["fill"] = _r(gross - fired_mtm)
+    return out
+
+
+def closed_card(row: GroupExitRecord) -> dict[str, Any] | None:
+    """What a later "Closed today" card shows for a finished combined exit (one card per structure): each leg entry ->
+    exit with its fill source, the exit reason, the stop the user set (measure + value), the value it fired at, the
+    realised NET P&L, the slippage split and the times crossed / fired / sent / filled. None until it fired."""
+    slip = slip_state(row)
+    if not slip.get("fired"):
+        return None
+    legs = slip.get("legs") or {}
+    stop = slip.get("stop") or {}
+    sent = [t for t in (_ts(leg.get("sent_at")) for leg in legs.values()) if t is not None]
+    booked = [t for t in (_ts(leg.get("booked_at")) for leg in legs.values()) if t is not None]
+    split = slip_split(row)
+    return {
+        "id": row.id, "mode": row.mode, "status": row.status, "measure": row.measure,
+        "exit_reason": "Combined stop-loss" if row.fired_kind == SL else "Combined target" if row.fired_kind == TARGET else None,
+        "stop_set": {"kind": stop.get("kind"), "measure": row.measure, "value": _float(stop.get("set_value")),
+                     "in_force": _float(stop.get("value")), "check_mode": row.check_mode, "trailed": bool(stop.get("trailed"))},
+        "fired_value": _float((slip.get("fired") or {}).get("value")),
+        "net_pnl": split["net"] if split else None,
+        "slippage": split,
+        "times": {"before": slip.get("before"), "first_cross": slip.get("first_cross"), "fired": slip.get("fired"),
+                  "first_sent": min(sent).isoformat() if sent else None, "last_sent": max(sent).isoformat() if sent else None,
+                  "last_filled": max(booked).isoformat() if booked else None},
+        "legs": [legs[k] | {"trade_id": int(k)} for k in sorted(legs, key=lambda k: (legs[k].get("order_index") or 0, int(k)))],
+    }
+
+
+def exit_short_action(trade: TradeRecord) -> dict[str, Any]:
     """CX-F2: the one-tap "Exit short now" the CRITICAL notice carries - it opens the position's own exit with its
     confirm step in the app (`POST /api/paper/fno/positions/{id}/exit-leg`, never blocked); the link is for Telegram."""
     from app.core.config import FRONTEND_URL
@@ -481,7 +587,7 @@ def describe(row: GroupExitRecord) -> str:
     n = len(legs_of(row))
     legs = f"{n} leg{'s' if n != 1 else ''}"
     order = " - sold legs first" if any(leg.get("role") == "SHORT" for leg in legs_of(row)) else ""
-    parts: List[str] = []
+    parts: list[str] = []
     if row.measure == MTM_INR:
         if row.sl_value is not None:
             parts.append(f"combined loss reaches ₹{abs(float(row.sl_value)):,.0f}")
@@ -502,11 +608,11 @@ def describe(row: GroupExitRecord) -> str:
     return f"If {' or '.join(parts)}{when}, these {legs} exit{order}.{tail}"
 
 
-def distance(row: GroupExitRecord, value: Optional[float] = None) -> Dict[str, Optional[float]]:
+def distance(row: GroupExitRecord, value: float | None = None) -> dict[str, float | None]:
     """How far the group's measure still has to move to reach each level, from `value` (default: the last reading);
     never negative (0 = reached). For ₹ MTM in rupees; for a level in its own unit (points of premium or spot)."""
     now_v = _float(value if value is not None else row.last_value)
-    out: Dict[str, Optional[float]] = {"sl": None, "target": None}
+    out: dict[str, float | None] = {"sl": None, "target": None}
     if now_v is None:
         return out
     if row.measure == MTM_INR:
@@ -525,7 +631,7 @@ def distance(row: GroupExitRecord, value: Optional[float] = None) -> Dict[str, O
     return out
 
 
-def view(row: GroupExitRecord) -> Dict[str, Any]:
+def view(row: GroupExitRecord) -> dict[str, Any]:
     return {"id": row.id, "client_ref": row.client_ref, "mode": row.mode, "origin": row.origin, "scope": row.scope,
             "measure": row.measure, "sl_value": _float(row.sl_value), "target_value": _float(row.target_value),
             "sl_side": row.sl_side, "target_side": row.target_side, "spot_symbol": row.spot_symbol,
@@ -536,12 +642,13 @@ def view(row: GroupExitRecord) -> Dict[str, Any]:
             "trail_kind": row.trail_kind or TRAIL_NONE,
             "trailing": {k: v for k, v in trail_spec(row).items() if k != "seen"} if trailing_on(row) else None,
             "stop_now": stop_now(row), "stop_moved": row.current_sl is not None, "best_value": _float(row.best_value),
-            "locked": row.locked_at is not None}
+            "locked": row.locked_at is not None,
+            "closed": closed_card(row)}
 
 
-def ask_errors(ask: GroupExitAsk, trades: Sequence[TradeRecord]) -> List[str]:
+def ask_errors(ask: GroupExitAsk, trades: Sequence[TradeRecord]) -> list[str]:
     """Plain-word reasons the exit cannot be set (nothing is stored when there is one)."""
-    errors: List[str] = []
+    errors: list[str] = []
     if ask.measure not in MEASURES:
         errors.append("Choose what the exit watches: combined ₹ profit / loss, net premium, or the spot level")
     if ask.sl_value is None and ask.target_value is None and ask.trail_kind not in LOCKING:
@@ -579,13 +686,13 @@ def ask_errors(ask: GroupExitAsk, trades: Sequence[TradeRecord]) -> List[str]:
     return errors
 
 
-async def by_ref(session: AsyncSession, tenant_id: int, user_id: int, client_ref: str) -> Optional[GroupExitRecord]:
+async def by_ref(session: AsyncSession, tenant_id: int, user_id: int, client_ref: str) -> GroupExitRecord | None:
     return (await session.scalars(select(GroupExitRecord).where(
         GroupExitRecord.tenant_id == tenant_id, GroupExitRecord.user_id == user_id,
         GroupExitRecord.client_ref == client_ref))).first()
 
 
-async def own_open_trades(session: AsyncSession, user: User, ids: Iterable[int]) -> List[TradeRecord]:
+async def own_open_trades(session: AsyncSession, user: User, ids: Iterable[int]) -> list[TradeRecord]:
     wanted = sorted({int(i) for i in ids})
     if not wanted:
         return []
@@ -594,8 +701,8 @@ async def own_open_trades(session: AsyncSession, user: User, ids: Iterable[int])
     return sorted(rows, key=lambda t: t.id)
 
 
-async def create(session: AsyncSession, user: User, ask: GroupExitAsk, *, now_value: Optional[float] = None,
-                 now: Optional[datetime] = None) -> GroupExitRecord:
+async def create(session: AsyncSession, user: User, ask: GroupExitAsk, *, now_value: float | None = None,
+                 now: datetime | None = None) -> GroupExitRecord:
     """Store one combined exit (idempotent on `client_ref`: the same tap never sets two). `now_value` is the group's
     measure when it is set (a level's side is read from it); without it a level exit cannot be set."""
     existing = await by_ref(session, user.tenant_id, user.id, ask.client_ref)
@@ -634,7 +741,7 @@ async def create(session: AsyncSession, user: User, ask: GroupExitAsk, *, now_va
     return row
 
 
-async def all_open_ids(session: AsyncSession, user: User, mode: str | None = None) -> List[int]:
+async def all_open_ids(session: AsyncSession, user: User, mode: str | None = None) -> list[int]:
     """CX1 "all open positions": the user's own open positions now, PAPER and LIVE alike (M55 S3, A17) - `mode` narrows it
     to one mode; the browser never sends one, the positions decide. One combined exit never mixes the two: a mix is
     refused in plain words (`ask_errors`). Frozen into the exit when it is set; a position opened later is not covered
@@ -650,7 +757,7 @@ async def all_open_ids(session: AsyncSession, user: User, mode: str | None = Non
 
 
 async def current_value(session: AsyncSession, measure: str, trades: Sequence[TradeRecord], lookup: Any, *,
-                        spot_symbol: Optional[str] = None, spot_exchange: Optional[str] = None) -> Optional[float]:
+                        spot_symbol: str | None = None, spot_exchange: str | None = None) -> float | None:
     """The group's measure now, read the way "Exit now" prices a leg (`lookup`: the person's own live price, from the
     route's `price_lookup_for_user`; else the recent last price; never a typed one) - for the preview, the level's side
     and the distance. None when any leg has no price."""
@@ -662,7 +769,7 @@ async def current_value(session: AsyncSession, measure: str, trades: Sequence[Tr
             return float(await lookup(spot_symbol, spot_exchange))
         except Exception:  # noqa: BLE001 - no spot price now: no preview value
             return None
-    prices: Dict[int, float] = {}
+    prices: dict[int, float] = {}
     for trade in trades:
         try:
             prices[trade.id], _ = await exit_price(session, trade, lookup)
@@ -672,10 +779,10 @@ async def current_value(session: AsyncSession, measure: str, trades: Sequence[Tr
     return mtm(legs, prices) if measure == MTM_INR else net_premium(legs, prices)
 
 
-async def edit(session: AsyncSession, user: User, row_id: int, *, version: int, sl_value: Optional[float],
-               target_value: Optional[float], check_mode: Optional[str] = None, timeframe_minutes: Optional[int] = None,
-               now_value: Optional[float] = None, now: Optional[datetime] = None,
-               trailing: Optional[Tuple[str, Optional[Dict[str, Any]]]] = None) -> GroupExitRecord:
+async def edit(session: AsyncSession, user: User, row_id: int, *, version: int, sl_value: float | None,
+               target_value: float | None, check_mode: str | None = None, timeframe_minutes: int | None = None,
+               now_value: float | None = None, now: datetime | None = None,
+               trailing: tuple[str, dict[str, Any] | None] | None = None) -> GroupExitRecord:
     """The user changes his own armed exit's levels (CX5 / SX6): only while ARMED and only on the version he saw (an edit
     from another device in between is refused with plain words). The legs stay as set; to change them, remove the exit
     and set a new one. A level's side is read again from the value now. `trailing` (kind, numbers) replaces the trailing;
@@ -707,7 +814,7 @@ async def edit(session: AsyncSession, user: User, row_id: int, *, version: int, 
     if errors:
         raise GroupExitError("; ".join(errors))
     at = _now(now)
-    values: Dict[str, Any] = {"sl_value": sl_value, "target_value": target_value, "check_mode": mode,
+    values: dict[str, Any] = {"sl_value": sl_value, "target_value": target_value, "check_mode": mode,
                               "timeframe_minutes": tf if mode == CLOSE else None, "current_sl": None,
                               "best_value": None, "locked_at": None, "trail_kind": kind,
                               "trail_json": trail_json_of(kind, spec), "version": int(row.version) + 1, "updated_at": at}
@@ -728,14 +835,14 @@ async def edit(session: AsyncSession, user: User, row_id: int, *, version: int, 
     return row
 
 
-async def list_for_user(session: AsyncSession, user: User, *, include_final: bool = False) -> List[GroupExitRecord]:
+async def list_for_user(session: AsyncSession, user: User, *, include_final: bool = False) -> list[GroupExitRecord]:
     query = select(GroupExitRecord).where(GroupExitRecord.tenant_id == user.tenant_id, GroupExitRecord.user_id == user.id)
     if not include_final:
         query = query.where(GroupExitRecord.status.in_(LIVE_STATUSES))
     return list(await session.scalars(query.order_by(GroupExitRecord.id.desc()).limit(100)))
 
 
-async def cancel(session: AsyncSession, user: User, row_id: int, now: Optional[datetime] = None) -> GroupExitRecord:
+async def cancel(session: AsyncSession, user: User, row_id: int, now: datetime | None = None) -> GroupExitRecord:
     """The user removes his own armed exit at any time; one already exiting cannot be cancelled (it is closing the legs)."""
     row = await session.get(GroupExitRecord, row_id)
     if row is None or row.tenant_id != user.tenant_id or row.user_id != user.id:

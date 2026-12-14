@@ -123,10 +123,14 @@ function IntroVideo({ t, url }: { t: FrontStrings; url: string | null }) {
 }
 
 /** Everything under the sign-in card: the video link, the benefits, the steps, the trust lines and the FAQ. */
-export function FrontDoorDetails({ t, googleOn, brokers, videoUrl }: {
+export function FrontDoorDetails({ t, googleOn, brokers, videoUrl, signUp = null }: {
   t: FrontStrings; googleOn: boolean; brokers: readonly string[] | null; videoUrl: string | null;
+  /** Sign-up access order (ui_v2): step 1 follows the access setting; null = the earlier Google / e-mail text. */
+  signUp?: "closed" | "code" | "open" | null;
 }) {
-  const steps = [googleOn ? t.step1Google : t.step1Email, t.step2, t.step3];
+  const step1 = signUp === "closed" ? t.step1Request : signUp === "code" ? t.step1Code : signUp === "open" ? t.step1Create
+    : googleOn ? t.step1Google : t.step1Email;
+  const steps = [step1, t.step2, t.step3];
   return (
     <div className="space-y-space-6" data-front-door-details>
       <IntroVideo t={t} url={videoUrl} />

@@ -29,7 +29,16 @@ export function useLiveLtp(enabled: boolean, symbol: string | undefined, exchang
     const tick = async () => {
       if (document.visibilityState !== "visible") return;
       if (store && polled && store.tickFresh(symbol, exchange)) return;
-      try { const r = await api.marketDataLtp(symbol, exchange, broker); if (!cancelled) { polled = true; setLtp(r); setError(null); } }
+      try {
+        const r = await api.marketDataLtp(symbol, exchange, broker);
+        if (cancelled) return;
+        polled = true;
+        // LIVE-CHART: a tick that came before this answer (it was dropped: no price to move yet) and is newer wins
+        const t = store?.last(symbol, exchange);
+        const newer = t && Date.parse(t.ts) > Date.parse(r.timestamp ?? r.fetched_at ?? "");
+        setLtp(newer && t ? withTick(r, t, new Date().toISOString()) : r);
+        setError(null);
+      }
       catch (e) { if (!cancelled) setError(errorSentence(e)); }
     };
     const pushed = store ? [

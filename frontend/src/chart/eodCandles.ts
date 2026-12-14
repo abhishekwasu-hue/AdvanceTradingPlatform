@@ -15,7 +15,7 @@ const MAX_DAYS = 3650;
 export async function candlesWithEod(symbols: string[], timeframe: string, lookbackDays: number, exchange = "NSE", broker?: string,
   before?: string, v2?: { forming: boolean; volume_from_future: boolean }, signal?: AbortSignal): Promise<CandlesResponse> {
   try {
-    return await api.marketDataCandles(symbols, timeframe, lookbackDays, exchange, broker, before, v2);
+    return await api.marketDataCandles(symbols, timeframe, lookbackDays, exchange, broker, before, v2, signal);
   } catch (e) {
     const kind = EOD_TIMEFRAMES[timeframe];
     if (!(e instanceof ApiError) || e.status !== 409 || !kind || exchange.toUpperCase() !== "NSE") throw e;

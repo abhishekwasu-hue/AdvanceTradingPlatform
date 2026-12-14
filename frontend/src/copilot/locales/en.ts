@@ -125,7 +125,7 @@ export const COPILOT_EN = {
     aboutClear: "Ask without this context",
     aiOff: "AI off",
     // CP-UX CU5: the no-key state, said once (the server's own line comes first).
-    aiOffLine: "AI is off — answers are from rules",
+    aiOffLine: "Connect your own AI key",   // owner decision AI-KEY-Q3
     connect: "Connect",
     // CU6: a kept turn whose answer could not be read back.
     unreadable: "This earlier answer could not be shown again. Ask the question again to see it.",

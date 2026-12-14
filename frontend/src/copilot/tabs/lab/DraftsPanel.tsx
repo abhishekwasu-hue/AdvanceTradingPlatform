@@ -2,6 +2,7 @@ import { CheckCircle2, FileText, FlaskConical, Pencil, Sparkles, XCircle } from 
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useInPlace } from "../../../inplace/context";
+import ConnectOwnKeyNote from "../../../aiKeys/ConnectOwnKeyNote";
 import { api } from "../../../api/client";
 import { Badge, Button, EmptyState, type Tone } from "../../../components/primitives";
 import type { CandleSourceState } from "../../../components/DataSource";
@@ -39,7 +40,9 @@ export function DraftExplanation({ text }: { text: string }) {
 export default function DraftsPanel({ source, symbol }: { source: CandleSourceState; symbol: string }) {
   const t = useCopilotT();
   // Owner order 23 Oct: no usable broker - the server tests the draft on AiAlgoDesk's stored Daily history (intraday: a plain refusal).
-  const stored = useFeatures().on("backtest_stored_history") && !!source.sampleHidden && !source.usable;
+  const features = useFeatures();
+  const stored = features.on("backtest_stored_history") && !!source.sampleHidden && !source.usable;
+  const uiV2 = features.on("ui_v2");
   const navigate = useNavigate();
   const inPlace = useInPlace();
   const location = useLocation();
@@ -145,6 +148,8 @@ export default function DraftsPanel({ source, symbol }: { source: CandleSourceSt
                 <Badge tone={STATUS_TONE[selected.status] ?? "neutral"}>{t(`lab.drafts.status.${selected.status}`)}</Badge>
                 <span className="text-xs text-fg-muted">{selected.lineage.provider} / {selected.lineage.model}</span>
               </div>
+              {/* Owner decision AI-KEY-Q2: a draft made without an AI key says so plainly, with the way to fix it. */}
+              {uiV2 && selected.ai_key && <ConnectOwnKeyNote text={selected.ai_key.message} />}
               {selected.explanation && <DraftExplanation text={selected.explanation} />}
               {selected.warnings.length > 0 && <ul className="list-disc pl-4 text-xs text-warn">{selected.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>}
               {selected.config && (

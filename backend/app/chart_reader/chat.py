@@ -170,7 +170,7 @@ async def ask(session: AsyncSession, user: User, settings: dict[str, Any], item_
         raise service.refused(409, "thread_full", f"This chart already has {TURNS_MAX} questions. Start a new analysis to ask more.")
     key = await service.own_key(session, user)
     if key is None:
-        raise service.refused(503, "not_connected", service.NOT_CONNECTED)
+        raise service.refused(503, "not_connected", service.NOT_CONNECTED, settings=service.SETTINGS_AI_PATH)
     estimate = service.estimate_usd(settings, 1)
     await service.check_cap(session, user, estimate, now)
     try:

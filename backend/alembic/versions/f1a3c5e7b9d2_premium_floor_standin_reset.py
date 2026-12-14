@@ -7,7 +7,7 @@ LONG, with a stop above 0 that the user cannot have typed: a basket leg (the bas
 stop equal to its instrument's stored tick size. LIVE positions are never touched.
 
 Revision ID: f1a3c5e7b9d2
-Revises: e3a5c7e9f1b2
+Revises: 9d1f3b5a7c2e, c8e2f4a6b9d1 (merge point: SLIP-ZERO and signup invitations both revised e3a5c7e9f1b2)
 """
 import json
 
@@ -16,7 +16,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = 'f1a3c5e7b9d2'
-down_revision = 'e3a5c7e9f1b2'
+down_revision = ('9d1f3b5a7c2e', 'c8e2f4a6b9d1')
 branch_labels = None
 depends_on = None
 ROLLBACK_SAFE = True     # data only (stop 0 = "no stop", a value the previous release already handles) + a new backup table

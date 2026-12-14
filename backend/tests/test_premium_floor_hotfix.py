@@ -52,7 +52,7 @@ def _migration():
 
 def test_the_migration_resets_only_paper_stand_in_legs_and_rolls_back():
     module = _migration()
-    assert module.ROLLBACK_SAFE is True and module.down_revision == "e3a5c7e9f1b2"
+    assert module.ROLLBACK_SAFE is True and module.down_revision == ("9d1f3b5a7c2e", "c8e2f4a6b9d1")
     engine = sa.create_engine("sqlite://")
     basket = json.dumps({"basket_group": "b1"})
     rows = [  # id, mode, strategy, kind, direction, stop, initial, meta, key, open

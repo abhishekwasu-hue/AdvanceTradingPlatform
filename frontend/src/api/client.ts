@@ -324,7 +324,13 @@ function asksForCode(response: Response, message: string): boolean {
 
 /** Sign-up access order: what "Create account" opens (GET /auth/sign-up-open). */
 export type SignUpMode = "closed" | "code" | "open";
-export interface SignUpAccess { open: boolean; mode?: SignUpMode; captcha?: { provider: string; site_key: string } | null }
+/** The support desk's own contact answer (only sent while the platform mail is not set up). */
+export interface SupportHelp { configured: boolean; market_open: boolean; next_open: string | null; whatsapp_url: string | null; email: string | null }
+export interface SignUpAccess {
+  open: boolean; mode?: SignUpMode; captcha?: { provider: string; site_key: string } | null;
+  /** false = the platform mail is not set up (no reset / invite e-mail can arrive); absent on an older server. */
+  mail?: boolean; help?: SupportHelp | null;
+}
 
 /** The access mode of an answer (a server from before the order answers only `open`). */
 export function signUpModeOf(answer: SignUpAccess | null | undefined): SignUpMode {

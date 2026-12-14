@@ -190,6 +190,12 @@ class SignUpOpenResponse(BaseModel):
     # code required) or "open" (the form). `captcha`: the widget's provider and public site key when one is required.
     mode: str = "open"
     captcha: SignUpCaptcha | None = None
+    # Whether the platform mailer is set up (a boolean only - never a host or an address). False: the sign-in card does
+    # not promise an e-mail (password reset, invite link) and shows how to get help instead.
+    mail: bool = True
+    # Only while mail is NOT set up: the support desk's own contact answer (app/support/desk.contact - the WhatsApp /
+    # e-mail link the owner set, shown only while the market is open; `next_open` otherwise). None when none is set.
+    help: dict[str, Any] | None = None
 
 
 async def require_signup_captcha(token: str | None, http_request: Request) -> None:
@@ -208,7 +214,15 @@ async def sign_up_open(session: AsyncSession = Depends(get_session)) -> SignUpOp
     from app.auth.signup_access import signup_mode
     mode = await signup_mode(session, flag_enabled)
     widget = captcha.public_config()
-    return SignUpOpenResponse(open=mode != "closed", mode=mode, captcha=SignUpCaptcha(**widget) if widget else None)
+    from app.notifications import mailer
+    mail = mailer.configured()
+    help_contact = None
+    if not mail:
+        from app.support import desk
+        answer = await desk.contact(session)
+        help_contact = answer if answer.get("configured") else None
+    return SignUpOpenResponse(open=mode != "closed", mode=mode, captcha=SignUpCaptcha(**widget) if widget else None,
+                              mail=mail, help=help_contact)
 
 
 @router.post(

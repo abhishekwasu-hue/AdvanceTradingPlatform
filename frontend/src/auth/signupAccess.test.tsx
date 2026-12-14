@@ -36,14 +36,13 @@ afterEach(() => { state.v2 = true; });
 
 describe("the two tabs on top of the card (ui_v2)", () => {
   it.each([[OPEN, "Create account"], [CODE, "Create account"], [CLOSED, "Request access"]] as const)(
-    "mode %o: Sign in and %s, same size, before the e-mail form", (access, label) => {
+    "mode %o: Sign in and %s, the shared SubTabs row (equal widths), before the e-mail form", (access, label) => {
       const out = card(access);
       expect(out).toContain(`data-access-tabs="${access.mode}"`);
-      const tabs = out.match(/<button[^>]*role="tab"[^>]*>[^<]*<\/button>/g) ?? [];
-      expect(tabs.map((t) => t.replace(/<[^>]+>/g, ""))).toEqual(["Sign in", label]);
-      const classes = tabs.map((t) => (t.match(/class="([^"]*)"/)?.[1] ?? "").replace(/bg-surface-1 text-fg shadow-card|text-fg-muted hover:text-fg/, ""));
-      expect(classes[0]).toBe(classes[1]);                                     // the same weight: only the selected look differs
-      expect(out.indexOf('role="tablist"')).toBeLessThan(out.indexOf("<form"));
+      const tabs = out.match(/<(button|a)[^>]*data-subtab="[^"]+"[^>]*>[\s\S]*?<\/\1>/g) ?? [];
+      expect(tabs.map((t) => t.replace(/<[^>]+>/g, "").trim())).toEqual(["Sign in", label]);
+      expect(tabs[0]).toContain('aria-selected="true"');
+      expect(out.indexOf('data-access-tabs=')).toBeLessThan(out.indexOf("<form"));
     });
 
   it("Open: the second tab opens the form without a required code", () => {
@@ -74,7 +73,7 @@ describe("the two tabs on top of the card (ui_v2)", () => {
   });
 
   it("before the server answers, the second tab is still there (never hidden)", () => {
-    expect(card(undefined)).toContain('role="tab"');
+    expect(card(undefined)).toContain('data-subtab="create"');
   });
 });
 
@@ -130,5 +129,44 @@ describe("the front door's step 1 follows the setting", () => {
 
   it("every language has the three lines", () => {
     for (const b of [FRONT_MR, FRONT_HI]) for (const k of ["step1Request", "step1Code", "step1Create"] as const) expect(b[k]).toBeTruthy();
+  });
+});
+
+describe("live mail not set up: no e-mail is promised", () => {
+  const OFF: SignUpAccess = { ...OPEN, mail: false, help: null };
+  it("Forgot password?: no reset form, the plain sentence instead", () => {
+    const out = card(OFF, "forgot");
+    expect(out).toContain('data-mail-off-step="forgot"');
+    expect(text(out)).toContain("Password reset by e-mail is not available yet.");
+    expect(out).not.toContain("Send reset link");
+    expect(text(out)).not.toContain("We send you a link");
+    expect(out).toContain('data-mail-off="none"');
+  });
+
+  it("with the support desk's contact (market open): its WhatsApp and e-mail links", () => {
+    const out = card({ ...OFF, help: { configured: true, market_open: true, next_open: null, whatsapp_url: "https://wa.me/911234567890", email: "help@example.com" } }, "forgot");
+    expect(out).toContain('data-mail-off="contact"');
+    expect(out).toContain('href="https://wa.me/911234567890"');
+    expect(out).toContain('href="mailto:help@example.com"');
+  });
+
+  it("outside the session: when support answers", () => {
+    const out = card({ ...OFF, help: { configured: true, market_open: false, next_open: "2026-12-15T03:45:00Z", whatsapp_url: null, email: null } }, "forgot");
+    expect(out).toContain('data-mail-off="closed-hours"');
+    expect(text(out)).toContain("answers while the market is open");
+  });
+
+  it("Request access says the team sends the link, not an e-mail", () => {
+    const out = card({ ...CLOSED, mail: false, help: null }, "request");
+    expect(text(out)).toContain("The team will send you an invite link.");
+    expect(text(out)).not.toContain("We will e-mail you");
+  });
+
+  it("mail set up (or an older server): the reset form as before", () => {
+    for (const access of [{ ...OPEN, mail: true }, OPEN]) {
+      const out = card(access, "forgot");
+      expect(out).toContain("Send reset link");
+      expect(out).not.toContain("data-mail-off");
+    }
   });
 });

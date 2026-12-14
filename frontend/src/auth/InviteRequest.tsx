@@ -97,7 +97,11 @@ export function InviteRequestSlot({ signUpOpen, v2 = true }: { signUpOpen: boole
  * an optional note, the CAPTCHA when the server asks for one - and the line "We will e-mail you an invite link." The
  * answer is the same sentence for every address (no enumeration).
  */
-export function RequestAccessForm({ initialEmail = "", captcha = null }: { initialEmail?: string; captcha?: CaptchaConfig | null }) {
+export function RequestAccessForm({ initialEmail = "", captcha = null, mailOff = false }: {
+  initialEmail?: string; captcha?: CaptchaConfig | null;
+  /** Live mail not set up: no "we will e-mail you" promise (the admin copies the link and sends it). */
+  mailOff?: boolean;
+}) {
   const controlH = "h-12";
   const ids = { email: useId(), name: useId(), note: useId(), noteCount: useId() };
   const [email, setEmail] = useState(initialEmail);
@@ -148,7 +152,7 @@ export function RequestAccessForm({ initialEmail = "", captcha = null }: { initi
       <Button type="submit" variant="primary" loading={busy} className="!h-12 w-full text-t14">
         {busy ? "Sending…" : "Request access"}
       </Button>
-      <p className="text-center text-t14 text-fg-muted">We will e-mail you an invite link.</p>
+      <p className="text-center text-t14 text-fg-muted">{mailOff ? "The team will send you an invite link." : "We will e-mail you an invite link."}</p>
     </form>
   );
 }

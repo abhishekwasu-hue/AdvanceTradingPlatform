@@ -137,7 +137,7 @@ describe("M95 F6: self_signup on / off", () => {
     state.v2 = true;
     const v2 = html();
     expect(v2).not.toContain("Create an account");
-    expect(v2).toMatch(/role="tab"[^>]*>Request access<\/button>/);           // replaces the small "Ask for an invite" link
+    expect(v2).toMatch(/data-subtab="create"[^>]*>[\s\S]*?Request access/);   // replaces the small "Ask for an invite" link
     state.v2 = false;
     const old = html();
     expect(old).toContain("New here? Ask your team owner for an invite link.");

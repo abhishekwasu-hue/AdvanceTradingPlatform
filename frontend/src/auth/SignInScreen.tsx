@@ -11,7 +11,9 @@ import { acceptanceFor, type LegalSummary } from "../legal/legal";
 import { ROLE_LABELS, type InviteInfo } from "../types";
 import { useAuth } from "./AuthContext";
 import { FRONT_BUNDLES, FrontDoorDetails, FrontHeadline, LanguageSwitch, useFrontDoorData, useFrontLang } from "./FrontDoor";
+import { SubTabs } from "../ui/SubTabs";
 import CaptchaWidget from "./CaptchaWidget";
+import MailOffHelp from "./MailOffHelp";
 import { InviteRequestSlot, RequestAccessForm } from "./InviteRequest";
 import { OrUseEmail, SignInOptionsList, brokerOptions, useSignInProviders } from "./SocialButtons";
 import { takeSocialReturn } from "./social";
@@ -113,6 +115,7 @@ export default function SignInScreen({ initial }: { initial?: { access?: SignUpA
   const [access, setAccess] = useState<SignUpAccess | null>(initial?.access ?? null);
   const signUpOpen = access?.open === true;
   const signUpMode = signUpModeOf(access);
+  // Live mail not set up (the server says so): no screen promises an e-mail that cannot arrive (ui_v2).
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   // Sign-up access order: an admin-approved invite link (`?signup_invite=`).
   const [signupToken, setSignupToken] = useState<string | null>(null);
@@ -289,7 +292,7 @@ export default function SignInScreen({ initial }: { initial?: { access?: SignUpA
     : mode === "forgot" ? "Enter the email you sign in with. We send you a link to choose a new password."
     : mode === "reset" ? (resetHint ? (resetHint.valid ? `For ${resetHint.email_hint}. You will be signed out on every other device.${resetHint.linked?.length ? ` This account also signs in with ${resetHint.linked.join(" and ")}.` : ""}` : resetHint.reason ?? "This link is no longer valid.") : "Checking your link…")
     : mode === "signupInvite" ? (signupInfo ? (signupInfo.valid ? `Your invite for ${signupInfo.email ?? ""}. Choose a password to create your account.` : signupInfo.reason ?? "This invite link is no longer valid.") : "Checking your invite link…")
-    : mode === "request" ? "Tell us who you are. We will e-mail you an invite link."
+    : mode === "request" ? (v2 && access?.mail === false ? "Tell us who you are. The team will send you an invite link." : "Tell us who you are. We will e-mail you an invite link.")
     : mode === "invite" ? (invite ? (invite.valid ? `You were invited to ${invite.tenant_name} as ${ROLE_LABELS[invite.role] ?? invite.role}. Choose a password to join.` : invite.reason ?? "This invitation is no longer valid.") : "Checking your invitation…")
     : mode === "link" ? (pendingInfo ? (pendingInfo.has_password === false
       ? `${pendingInfo.email ?? "This email"} has an account without a password. Use "Forgot password?" to set one, then sign in with ${pendingInfo.label} again.`
@@ -300,6 +303,7 @@ export default function SignInScreen({ initial }: { initial?: { access?: SignUpA
   const blocked = (needsLegal && legalDocs !== null && !legalAccepted)
     || (mode === "invite" && !(invite && invite.valid)) || (mode === "reset" && !(resetHint && resetHint.valid))
     || (mode === "signupInvite" && !(signupInfo && signupInfo.valid))
+    || (v2 && access?.mail === false && mode === "complete" && pendingInfo?.needs_email === true)
     || (mode === "register" && v2 && !!access?.captcha && !captchaToken)
     || ((mode === "link" || mode === "complete" || mode === "confirm") && !pendingInfo) || (mode === "link" && pendingInfo?.has_password === false)
     || (mode === "complete" && mailedTo !== null);
@@ -308,6 +312,8 @@ export default function SignInScreen({ initial }: { initial?: { access?: SignUpA
   const showIntro = !(v2 && (mode === "signin" || mode === "register"));
   // Sign-up access order: the two-tab top of the card (ui_v2) on Sign in, Create account and Request access.
   const accessTabs = v2 && (mode === "signin" || mode === "register" || mode === "request");
+  const mailOff = v2 && access?.mail === false;
+  const mailOffStep = mailOff && (mode === "forgot" || (mode === "complete" && pendingInfo?.needs_email === true));
   const createMode: SignInMode = signUpMode === "closed" ? "request" : "register";
   // The invite code: required up front in Code mode, and on the form a Closed-mode visitor opens with "Have an invite code?".
   const codeRequired = v2 && mode === "register" && (signUpMode === "code" || signUpMode === "closed");
@@ -321,22 +327,14 @@ export default function SignInScreen({ initial }: { initial?: { access?: SignUpA
   const card = (
           <section aria-labelledby="sign-in-heading" className="rounded-panel border border-subtle bg-surface-1 p-space-5 shadow-card sm:p-space-6">
             {accessTabs && (
-              <div role="tablist" aria-label="Sign in or create an account" data-access-tabs={signUpMode}
-                className="mb-space-4 grid grid-cols-2 gap-space-1 rounded-control bg-surface-2 p-space-1">
-                {([["signin", "Sign in"], [createMode, signUpMode === "closed" ? "Request access" : "Create account"]] as const).map(([target, label]) => {
-                  const selected = target === "signin" ? mode === "signin" : mode !== "signin";
-                  return (
-                    <button key={target} type="button" role="tab" aria-selected={selected} data-access-tab={target}
-                      onClick={() => { if (!selected) switchTo(target); }}
-                      className={`h-11 rounded-control text-t14 font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${selected ? "bg-surface-1 text-fg shadow-card" : "text-fg-muted hover:text-fg"}`}>
-                      {label}
-                    </button>
-                  );
-                })}
-              </div>
+              <SubTabs label="Sign in or create an account" className="mb-space-4" data={{ "access-tabs": signUpMode }}
+                value={mode === "signin" ? "signin" : "create"}
+                onChange={(key) => { const next = key === "signin" ? "signin" : createMode; if (next !== mode) switchTo(next); }}
+                items={[{ key: "signin", label: "Sign in" },
+                  { key: "create", label: signUpMode === "closed" ? "Request access" : "Create account" }]} />
             )}
             <h1 id="sign-in-heading" className="text-t20 font-semibold text-fg">{HEADINGS[mode]}</h1>
-            {showIntro && <p className="mt-space-1 text-t14 text-fg-muted">{intro}</p>}
+            {showIntro && !mailOffStep && <p className="mt-space-1 text-t14 text-fg-muted">{intro}</p>}
             {showProviderList && (
               <div className="mt-space-5">
                 <SignInOptionsList providers={providers} intent={providerIntent} invite={inviteToken}
@@ -347,12 +345,16 @@ export default function SignInScreen({ initial }: { initial?: { access?: SignUpA
             {mode === "request" ? (
               <div className={showProviderList ? "" : "mt-space-5"}>
                 {notice && <p role="status" className="mb-space-3 text-t14 text-fg">{notice}</p>}
-                <RequestAccessForm key={requestEmail} initialEmail={requestEmail} captcha={access?.captcha ?? null} />
+                <RequestAccessForm key={requestEmail} initialEmail={requestEmail} captcha={access?.captcha ?? null} mailOff={mailOff} />
                 <div className="mt-space-3 text-center">
                   <button type="button" onClick={() => { setBetaField(true); switchTo("register"); }} className={linkClass} data-have-code>
                     Have an invite code?
                   </button>
                 </div>
+              </div>
+            ) : mailOffStep ? (
+              <div className="mt-space-5" data-mail-off-step={mode}>
+                <MailOffHelp what={mode === "forgot" ? "Password reset" : "Confirming your e-mail"} help={access?.help} />
               </div>
             ) : (
             <form onSubmit={submit} className={`${showProviderList ? "" : "mt-space-5 "}space-y-space-4`} aria-describedby={error ? ids.error : undefined}>

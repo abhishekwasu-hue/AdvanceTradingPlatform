@@ -66,7 +66,7 @@ const MESSAGES: Record<string, (p: string) => string> = {
   failed: (p) => `${p} sign-in did not work this time. Please try again, or use your email.`,
   unverified: (p) => `${p} has not verified this email address, so it cannot be used to sign in.`,
   no_account: (p) => `No account uses this ${p} email. Ask your organisation owner for an invite.`,
-  request_access: (p) => `No account uses this ${p} email yet. Request access below - we will e-mail you an invite link.`,
+  request_access: (p) => `No account uses this ${p} email yet. Request access below - the team will send you an invite link.`,
   inactive: () => "This account is switched off. Ask your organisation owner.",
   locked: () => "Too many sign-in attempts from this network. Please wait a few minutes and try again.",
   wait: () => "Too many sign-in attempts for this account. Please wait a minute and try again.",

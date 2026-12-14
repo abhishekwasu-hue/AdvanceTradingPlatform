@@ -117,7 +117,7 @@ def test_the_three_modes_are_stored_only_in_the_two_flags(admin):
     assert _mode(admin, "code")["mode"] == "code" and on("self_signup") and on("beta_cohort_gate")
     assert client.get("/api/auth/sign-up-open").json()["mode"] == "code"
     assert _mode(admin, "closed")["mode"] == "closed" and not on("self_signup") and on("beta_cohort_gate")   # gate kept
-    assert client.get("/api/auth/sign-up-open").json() == {"open": False, "mode": "closed", "captcha": None}
+    assert client.get("/api/auth/sign-up-open").json() == {"open": False, "mode": "closed", "captcha": None, "mail": False, "help": None}
     view = _mode(admin, "open", days=3)
     assert view["mode"] == "open" and view["invite_days"] == 3 and on("self_signup") and not on("beta_cohort_gate")
     assert any("mode closed -> open; invite days 7 -> 3" in d for d in _audit("signup_access_set"))
@@ -393,3 +393,28 @@ def test_the_migration_runs_up_and_down_on_sqlite(tmp_path):
             assert "name" in {c["name"] for c in sa.inspect(conn).get_columns("invite_requests")}
             module.downgrade()
             assert "signup_invitations" not in set(sa.inspect(conn).get_table_names())
+
+
+# --- mail not set up: a public boolean, and the support desk's own contact instead of a promised e-mail -------------
+
+def test_sign_up_open_says_whether_mail_is_set_up_and_never_a_secret(admin, monkeypatch):
+    from app.support import desk
+    monkeypatch.setattr(config, "PLATFORM_SMTP_HOST", "smtp.internal.example")
+    monkeypatch.setattr(config, "PLATFORM_SMTP_FROM", "noreply@example.com")
+    on = client.get("/api/auth/sign-up-open")
+    assert on.json()["mail"] is True and on.json()["help"] is None
+    assert "smtp.internal.example" not in on.text and "noreply@example.com" not in on.text
+    monkeypatch.setattr(config, "PLATFORM_SMTP_HOST", "")
+    assert client.get("/api/auth/sign-up-open").json()["mail"] is False
+
+    async def contact(session, now=None):
+        return {"configured": True, "market_open": True, "next_open": None, "whatsapp_url": "https://wa.me/911234567890",
+                "email": "help@example.com"}
+    monkeypatch.setattr(desk, "contact", contact)
+    body = client.get("/api/auth/sign-up-open").json()
+    assert body["mail"] is False and body["help"]["whatsapp_url"] == "https://wa.me/911234567890"
+
+    async def none_set(session, now=None):
+        return {"configured": False, "market_open": True, "next_open": None, "whatsapp_url": None, "email": None}
+    monkeypatch.setattr(desk, "contact", none_set)
+    assert client.get("/api/auth/sign-up-open").json()["help"] is None

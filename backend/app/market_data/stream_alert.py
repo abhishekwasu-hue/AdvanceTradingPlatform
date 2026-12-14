@@ -48,6 +48,10 @@ STALLED = "stalled"
 RECONNECTING = "reconnecting"
 ENDED = "ended"
 RETRIED = (STALLED, ENDED)
+# Owner review of #1335 (Q1): ONE alert for an ended login - this exact text, opening the Broker page (in the app, on a
+# phone and in Telegram). It replaces the worker's old "<broker> session expired" notice for a credential that streams.
+LOGIN_TEXT = "Live prices stopped - broker login expired - Log in again"
+BROKER_PATH = "/broker"
 
 STATE_TTL_SECONDS = 12 * 3600
 REOPEN_BACKOFF_SECONDS = (0, 60, 120, 300, 600)   # the wait before the 1st, 2nd, ... reopen of a connection still down
@@ -141,7 +145,7 @@ def down_text(reason: str, broker: str, threshold: int | None = None) -> tuple[s
     name = display_broker(broker)
     seconds = stall_seconds() if threshold is None else int(threshold)
     if reason == LOGIN:
-        return ("Live prices stopped", f"Live prices stopped: your {name} login has ended - log in again on the Broker page.")
+        return (LOGIN_TEXT, "")
     if reason == STALLED:
         return ("Live prices stopped", f"Live prices stopped: no prices from {name} for {seconds} seconds - reconnecting. "
                                        "Prices refresh every few seconds until then.")
@@ -163,16 +167,18 @@ def unresolved_text(keys: list[str], broker: str) -> tuple[str, str]:
 
 # --- the alert state (one per connection) -----------------------------------------------------------------------------
 
-_local_state: dict[str, dict[str, Any]] = {}
+# Owner review of #1335 (Q2): every key carries the organisation, so one organisation's drop can never read or clear
+# another's state.
+_local_state: dict[tuple[int, str], dict[str, Any]] = {}
 _reopens: dict[str, tuple[int, datetime]] = {}
 
 
-def _state_key(namespace: str) -> str:
-    return f"md:hub:{namespace}:alert"
+def _state_key(tenant_id: int, namespace: str) -> str:
+    return f"md:hub:t{int(tenant_id)}:{namespace}:alert"
 
 
-async def _read_state(namespace: str) -> dict[str, Any]:
-    raw = await cache_get(_state_key(namespace))
+async def _read_state(tenant_id: int, namespace: str) -> dict[str, Any]:
+    raw = await cache_get(_state_key(tenant_id, namespace))
     if raw:
         try:
             data = json.loads(raw)
@@ -180,12 +186,12 @@ async def _read_state(namespace: str) -> dict[str, Any]:
                 return {"down": data.get("down") or None, "symbols": list(data.get("symbols") or [])}
         except ValueError:
             pass
-    return dict(_local_state.get(namespace) or {"down": None, "symbols": []})
+    return dict(_local_state.get((int(tenant_id), namespace)) or {"down": None, "symbols": []})
 
 
-async def _write_state(namespace: str, state: dict[str, Any]) -> None:
-    _local_state[namespace] = state
-    await cache_set(_state_key(namespace), json.dumps(state), STATE_TTL_SECONDS)
+async def _write_state(tenant_id: int, namespace: str, state: dict[str, Any]) -> None:
+    _local_state[(int(tenant_id), namespace)] = state
+    await cache_set(_state_key(tenant_id, namespace), json.dumps(state), STATE_TTL_SECONDS)
 
 
 def reset() -> None:
@@ -196,10 +202,13 @@ def reset() -> None:
 
 # --- delivery -----------------------------------------------------------------------------------------------------------
 
-async def _telegram_to_user(session: Any, tenant_id: int, user_id: int, title: str, message: str, client: Any) -> None:
-    """His own Telegram chat (the same destination the runner-offline alert uses); best effort - the alert stays in the app."""
+async def _telegram_to_user(session: Any, tenant_id: int, user_id: int, title: str, message: str, client: Any,
+                            path: str | None = None) -> None:
+    """His own Telegram chat in HIS organisation's channel (the destination the runner-offline alert uses), with an "Open
+    in app" button when the app's address is known; best effort - the alert stays in the app."""
     try:
         from app.alerts.channels import decrypt_config
+        from app.alerts.deeplink import app_base_url
         from app.alerts.dispatcher import send_telegram
         from app.db.models import User
         from app.rhythm.deliver import destination
@@ -207,21 +216,90 @@ async def _telegram_to_user(session: Any, tenant_id: int, user_id: int, title: s
         target = await destination(session, user) if user is not None and user.tenant_id == tenant_id else None
         if target is None:
             return
-        await send_telegram(decrypt_config(target[0]), f"<b>{html.escape(title)}</b>\n{html.escape(message)}", client,  # type: ignore[arg-type]
-                            chat_id=target[1])
+        text = f"<b>{html.escape(title)}</b>" + (f"\n{html.escape(message)}" if message else "")
+        base = app_base_url()
+        markup = {"inline_keyboard": [[{"text": "Open in app", "url": f"{base}{path}"}]]} if base and path else None
+        await send_telegram(decrypt_config(target[0]), text, client, chat_id=target[1], reply_markup=markup)  # type: ignore[arg-type]
     except Exception as exc:  # noqa: BLE001 - Telegram is best effort
         logger.info("Live price alert Telegram for user %s not sent: %s", user_id, type(exc).__name__)
 
 
-async def send(session: Any, watched: Watched, title: str, message: str, severity: Any, client: Any = None) -> None:
+async def recipients(session: Any, watched: Watched) -> list[int]:
+    """Who hears about this connection - always inside its own organisation (Q2): a user's own session -> that user
+    alone (only while he is an active member of the same organisation); the organisation's own stream -> its own
+    admins (OWNER) only. Never a member of another organisation."""
+    from sqlalchemy import select
+
+    from app.core.enums import UserRole
+    from app.db.models import User
+    if watched.user_id is not None:
+        user = await session.get(User, int(watched.user_id))
+        return [user.id] if user is not None and user.tenant_id == watched.tenant_id and user.is_active else []
+    rows = await session.scalars(select(User.id).where(User.tenant_id == watched.tenant_id, User.role == UserRole.OWNER.value,
+                                                       User.is_active.is_(True)).order_by(User.id))
+    return list(rows)
+
+
+async def send(session: Any, watched: Watched, title: str, message: str, severity: Any, client: Any = None,
+               path: str | None = None) -> int:
+    """The alert to each recipient: in the app (his alone) and on his own Telegram. Returns how many were told."""
     from app.core.enums import NotificationType
     from app.notifications.service import notify
-    own = watched.user_id is not None
-    # A user's own session: his alone (bell + his own Telegram); the organisation's stream: its channels as configured.
-    await notify(session, watched.tenant_id, NotificationType.LIVE_STREAM, title=title, message=message, severity=severity,
-                 user_id=watched.user_id, channels=not own)
-    if own:
-        await _telegram_to_user(session, watched.tenant_id, int(watched.user_id), title, message, client)  # type: ignore[arg-type]
+    meta = json.dumps({"open": path}) if path else None
+    told = 0
+    for user_id in await recipients(session, watched):
+        await notify(session, watched.tenant_id, NotificationType.LIVE_STREAM, title=title, message=message, severity=severity,
+                     user_id=user_id, channels=False, metadata_json=meta)
+        await _telegram_to_user(session, watched.tenant_id, user_id, title, message, client, path)
+        told += 1
+    return told
+
+
+def open_path(metadata_json: str | None) -> str | None:
+    """The page a LIVE_STREAM alert opens ("/broker" for an ended login), from its metadata; only known paths."""
+    if not metadata_json:
+        return None
+    try:
+        path = json.loads(metadata_json).get("open")
+    except (ValueError, AttributeError):
+        return None
+    return path if path == BROKER_PATH else None
+
+
+async def stream_of_credential(session: Any, record: Any, now: datetime | None = None) -> tuple[str, int | None] | None:
+    """(the hub connection a credential streams through, its user or None for the organisation's own stream), or None
+    when it streams nowhere (hub off, or not the organisation's stream credential). Read BEFORE the row is marked
+    expired, so the organisation's choice is the one it streamed through."""
+    from app.market_data import hub as data_hub
+    from app.market_data.data_terms import confirmed_brokers
+    from app.market_data.fanin import FLAG as BYOB_FLAG
+    from app.market_data.fanin import SessionRef
+    from app.platform.controls import flag_enabled
+    tenant_id = int(record.tenant_id)
+    if not await data_hub.hub_on(session, tenant_id):
+        return None
+    if await flag_enabled(session, BYOB_FLAG, tenant_id):
+        if record.user_id is None or record.broker_name not in confirmed_brokers():
+            return None
+        return SessionRef.of(record).namespace, int(record.user_id)
+    chosen, _usable = await data_hub._org_choice(session, tenant_id, now or datetime.now(UTC))
+    if chosen is None or chosen.id != record.id:
+        return None
+    return data_hub.org_namespace(tenant_id), None
+
+
+async def login_ended(session: Any, *, tenant_id: int, namespace: str, user_id: int | None, broker: str, client: Any = None) -> bool:
+    """THE one alert for an ended login of a streaming connection (the worker's token check and the stream check both
+    come here): sent once while the connection is down for its login, never a second time. True when sent now."""
+    state = await _read_state(tenant_id, namespace)
+    if state["down"] == LOGIN:
+        return False
+    from app.core.enums import NotificationSeverity
+    watched = Watched(namespace=namespace, tenant_id=int(tenant_id), user_id=user_id, broker=broker, reason=LOGIN, healthy=False)
+    await send(session, watched, LOGIN_TEXT, "", NotificationSeverity.WARNING, client, BROKER_PATH)
+    state["down"] = LOGIN
+    await _write_state(tenant_id, namespace, state)
+    return True
 
 
 # --- the check ------------------------------------------------------------------------------------------------------------
@@ -293,10 +371,15 @@ async def check(session: Any, watched: Watched, now: datetime, *, threshold: flo
     stream. Returns what happened ("down:<reason>", "back", "unresolved", "reopened")."""
     from app.core.enums import NotificationSeverity
     events: list[str] = []
-    state = await _read_state(watched.namespace)
+    if watched.reason == LOGIN:
+        sent = await login_ended(session, tenant_id=watched.tenant_id, namespace=watched.namespace, user_id=watched.user_id,
+                                 broker=watched.broker, client=client)
+        if sent:
+            events.append("down:login")
+    state = await _read_state(watched.tenant_id, watched.namespace)
     changed = False
-    if watched.reason is not None:
-        if state["down"] is None or (watched.reason == LOGIN and state["down"] != LOGIN):
+    if watched.reason is not None and watched.reason != LOGIN:
+        if state["down"] is None:
             title, message = down_text(watched.reason, watched.broker, int(threshold) if threshold is not None else None)
             await send(session, watched, title, message, NotificationSeverity.WARNING, client)
             state["down"] = watched.reason
@@ -322,25 +405,30 @@ async def check(session: Any, watched: Watched, now: datetime, *, threshold: flo
             state["symbols"] = sorted(watched.unresolved)
             changed = True
     if changed:
-        await _write_state(watched.namespace, state)
+        await _write_state(watched.tenant_id, watched.namespace, state)
     return events
 
 
-async def forget(namespaces: list[str]) -> None:
+async def forget() -> None:
     """The market closed: every connection starts the next session with a clean state (no "back" message for a drop
-    that the close ended)."""
-    for ns in namespaces:
-        held = _local_state.pop(ns, None)
-        _reopens.pop(ns, None)
-        if held and (held.get("down") or held.get("symbols")):
-            await cache_set(_state_key(ns), json.dumps({"down": None, "symbols": []}), STATE_TTL_SECONDS)
+    that the close ended) - except an ended login: it stays told until he logs in again (never told twice)."""
+    for key, held in list(_local_state.items()):
+        tenant_id, ns = key
+        if held.get("down") == LOGIN:
+            if held.get("symbols"):
+                await _write_state(tenant_id, ns, {"down": LOGIN, "symbols": []})
+            continue
+        _local_state.pop(key, None)
+        if held.get("down") or held.get("symbols"):
+            await cache_set(_state_key(tenant_id, ns), json.dumps({"down": None, "symbols": []}), STATE_TTL_SECONDS)
+    _reopens.clear()
 
 
 async def run(session: Any, now: datetime, *, market_open: bool, hub: Any, fanin: Any, threshold: float | None = None,
               client: Any = None) -> dict[str, list[str]]:
     """The worker's once-per-cycle check. Returns {namespace: events} for the cycle's log / tests."""
     if not market_open:
-        await forget(list(set(_local_state) | set(_reopens)))
+        await forget()
         return {}
     out: dict[str, list[str]] = {}
     for watched in await collect(hub, fanin, now, threshold):
@@ -358,5 +446,5 @@ async def run(session: Any, now: datetime, *, market_open: bool, hub: Any, fanin
     return out
 
 
-__all__ = ["ENDED", "LOGIN", "RECONNECTING", "STALLED", "Watched", "back_text", "check", "collect", "down_text", "is_healthy",
-           "is_stalled", "run", "status_reason", "stream_reason", "unresolved_text"]
+__all__ = ["ENDED", "LOGIN", "LOGIN_TEXT", "RECONNECTING", "STALLED", "Watched", "back_text", "check", "collect", "down_text", "is_healthy",
+           "is_stalled", "login_ended", "open_path", "recipients", "run", "stream_of_credential", "status_reason", "stream_reason", "unresolved_text"]

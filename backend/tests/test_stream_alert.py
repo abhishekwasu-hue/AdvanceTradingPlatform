@@ -53,7 +53,7 @@ def _clean(monkeypatch):
 def telegram(monkeypatch):
     sent: list[tuple[int, str, str]] = []
 
-    async def fake(session, tenant_id, user_id, title, message, client):
+    async def fake(session, tenant_id, user_id, title, message, client, path=None):
         sent.append((user_id, title, message))
     monkeypatch.setattr(sa, "_telegram_to_user", fake)
     return sent
@@ -194,7 +194,9 @@ def test_a_refused_login_alerts_once_and_says_log_in_again_c(telegram):
     w = sa.Watched(namespace=f"u{user}.c2", tenant_id=tenant, user_id=user, broker="upstox", reason=sa.LOGIN, healthy=False, reopen=reopen)
     assert _check(w, now, times=4) == [["down:login"], [], [], []]
     assert reopened == []                                                  # a refused login is never retried in a loop
-    assert _rows(tenant)[0].message == "Live prices stopped: your Upstox login has ended - log in again on the Broker page."
+    rows = _rows(tenant)
+    assert len(rows) == 1 and rows[0].title == "Live prices stopped - broker login expired - Log in again"
+    assert sa.open_path(rows[0].metadata_json) == "/broker"
 
 
 def test_a_long_reconnect_alerts_once_and_a_login_that_ends_mid_drop_is_told_d(telegram):
@@ -218,12 +220,128 @@ def test_an_unresolved_symbol_is_told_once_in_plain_words_b(telegram):
     assert sa.unresolved_text(["NSE:A", "NSE:B"], "upstox")[1] == "A and B could not be found at Upstox - those symbols use the slower price check."
 
 
-def test_the_organisations_own_stream_alerts_the_organisation_not_one_member(telegram):
-    tenant, _ = _member()
+def _add_member(tenant: int, role: str = "USER") -> int:
+    from app.db.models import User
+
+    async def go():
+        async with _session_factory() as session:
+            user = User(tenant_id=tenant, email=f"sa-m-{uuid.uuid4().hex[:8]}@example.com", hashed_password="x", role=role, is_active=True)
+            session.add(user)
+            await session.commit()
+            return user.id
+    return run(go())
+
+
+def test_two_organisations_a_drop_of_org_a_reaches_only_org_as_admins(telegram):
+    """Q2: org A's own stream drops -> org A's admins (OWNER) only, in the app and on their own Telegram; org A's other
+    members and every member of org B hear nothing; the alert state is org A's own."""
+    tenant_a, owner_a = _member()
+    member_a = _add_member(tenant_a)
+    tenant_b, owner_b = _member()
     now = datetime.now(UTC)
-    w = sa.Watched(namespace=data_hub.org_namespace(tenant), tenant_id=tenant, user_id=None, broker="upstox", reason=sa.STALLED, healthy=False)
-    assert _check(w, now) == [["down:stalled"]]
-    assert _rows(tenant)[0].user_id is None and telegram == []             # its channels (the dispatcher), not a member's chat
+    w = sa.Watched(namespace=data_hub.org_namespace(tenant_a), tenant_id=tenant_a, user_id=None, broker="upstox", reason=sa.STALLED, healthy=False)
+    assert _check(w, now, times=2) == [["down:stalled"], []]
+    rows = _rows(tenant_a)
+    assert [r.user_id for r in rows] == [owner_a] and member_a not in [t[0] for t in telegram]
+    assert [t[0] for t in telegram] == [owner_a]
+    assert _rows(tenant_b) == []
+    assert all(key[0] == tenant_a for key in sa._local_state)              # the state key carries the organisation
+    # org B's stream with the same namespace shape never reads org A's state: its own drop is told to org B
+    wb = sa.Watched(namespace=data_hub.org_namespace(tenant_b), tenant_id=tenant_b, user_id=None, broker="upstox", reason=sa.STALLED, healthy=False)
+    assert _check(wb, now) == [["down:stalled"]]
+    assert [r.user_id for r in _rows(tenant_b)] == [owner_b] and len(_rows(tenant_a)) == 1
+
+
+def test_a_users_own_session_alert_is_his_alone_and_never_crosses_organisations(telegram):
+    tenant_a, owner_a = _member()
+    member_a = _add_member(tenant_a)
+    tenant_b, _ = _member()
+    now = datetime.now(UTC)
+    w = sa.Watched(namespace=f"u{member_a}.c77", tenant_id=tenant_a, user_id=member_a, broker="upstox", reason=sa.STALLED, healthy=False)
+    _check(w, now)
+    assert [r.user_id for r in _rows(tenant_a)] == [member_a] and [t[0] for t in telegram] == [member_a]
+    # a session that claims another organisation's member is told to nobody
+    forged = sa.Watched(namespace=f"u{member_a}.c78", tenant_id=tenant_b, user_id=member_a, broker="upstox", reason=sa.STALLED, healthy=False)
+    _check(forged, now)
+    assert _rows(tenant_b) == [] and len(telegram) == 1
+
+
+def test_another_member_does_not_see_his_live_prices_alert_in_the_list(telegram):
+    from tests.test_auth_api import client
+    headers_a, me_a = _owner(f"sa-v-{uuid.uuid4().hex[:8]}@example.com")
+    headers_b, me_b = _owner(f"sa-v-{uuid.uuid4().hex[:8]}@example.com")
+    now = datetime.now(UTC)
+    _check(sa.Watched(namespace=data_hub.org_namespace(me_a["tenant_id"]), tenant_id=me_a["tenant_id"], user_id=None, broker="upstox",
+                      reason=sa.LOGIN, healthy=False), now)
+    seen_a = [n for n in client.get("/api/notifications", headers=headers_a).json() if n["event_type"] == "LIVE_STREAM"]
+    seen_b = [n for n in client.get("/api/notifications", headers=headers_b).json() if n["event_type"] == "LIVE_STREAM"]
+    assert len(seen_a) == 1 and seen_a[0]["open_path"] == "/broker" and seen_b == []
+
+
+# --- Q1: one alert for an ended login -----------------------------------------------------------------------------------
+
+def _ended_login(monkeypatch, *, hub: bool, times: int = 2):
+    """The worker's token check finds the stored login refused (`times` checks), then the stream check runs."""
+    from app.brokers import token_lifecycle as tl
+    from app.brokers.exceptions import BrokerAuthenticationError
+    from tests.test_phase_aa_market_data_api import _store_credentials
+    from tests.test_tm1_data_hub import _flags
+
+    class _Dead:
+        async def get_profile(self):
+            raise BrokerAuthenticationError("Invalid token used to access API")
+    monkeypatch.setattr(tl, "build_adapter", lambda record, client=None: _Dead())
+    headers, me = _owner(f"sa-l-{uuid.uuid4().hex[:8]}@example.com")
+    _store_credentials(me)
+    if hub:
+        _flags([me["tenant_id"]], ui_v2=True, data_hub=True)
+    tenant = me["tenant_id"]
+    hub_obj = data_hub.DataHub()
+
+    async def go():
+        from app.db.models import BrokerCredentialRecord
+        async with _session_factory() as session:
+            record = await session.scalar(select(BrokerCredentialRecord).where(BrokerCredentialRecord.tenant_id == tenant))
+            for _ in range(times):
+                await tl.verify_token(session, record, user_id=me["id"])
+                await session.commit()
+            if hub:                                                         # the worker's hub: renew status + prompt
+                await hub_obj.org_without_session(tenant, ["upstox"])
+                for _ in range(2):
+                    await sa.run(session, datetime.now(UTC), market_open=True, hub=hub_obj, fanin=None)
+            return list(await session.scalars(select(NotificationRecord).where(NotificationRecord.tenant_id == tenant)))
+    return me, run(go())
+
+
+def test_an_ended_login_of_a_streaming_credential_gives_exactly_one_notification(monkeypatch, telegram):
+    me, rows = _ended_login(monkeypatch, hub=True)
+    assert len(rows) == 1
+    assert rows[0].event_type == NotificationType.LIVE_STREAM.value and rows[0].title == sa.LOGIN_TEXT
+    assert rows[0].user_id == me["id"] and sa.open_path(rows[0].metadata_json) == "/broker"
+    assert len(telegram) == 1
+    from app.alerts.deeplink import app_path
+    assert app_path(rows[0]) == "/broker"
+
+
+def test_without_the_hub_the_session_expired_notice_is_unchanged(monkeypatch, telegram):
+    _, rows = _ended_login(monkeypatch, hub=False)
+    assert [r.event_type for r in rows] == [NotificationType.TOKEN_EXPIRED.value] and "session expired" in rows[0].title
+
+
+def test_the_login_alert_is_not_repeated_after_the_market_closed_and_reopened(telegram):
+    tenant, user = _member()
+    now = datetime.now(UTC)
+    w = sa.Watched(namespace=f"u{user}.c9", tenant_id=tenant, user_id=user, broker="upstox", reason=sa.LOGIN, healthy=False)
+    _check(w, now)
+
+    async def closed():
+        async with _session_factory() as session:
+            await sa.run(session, now, market_open=False, hub=None, fanin=None)
+    run(closed())
+    assert _check(w, now) == [[]]                                          # still the same ended login: not told again
+    up = sa.Watched(namespace=w.namespace, tenant_id=tenant, user_id=user, broker="upstox", reason=None, healthy=True)
+    assert _check(up, now) == [["back"]]
+    assert [r.title for r in _rows(tenant)] == [sa.LOGIN_TEXT, "Live prices are back"]
 
 
 def test_nothing_is_told_while_the_market_is_closed_and_the_drop_is_forgotten(telegram):

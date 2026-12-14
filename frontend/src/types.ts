@@ -618,6 +618,8 @@ export interface NotificationEntry {
   ask?: { symbol?: string; object?: { kind: "position" | "signal"; id: number } } | null;
   /** M76 MP-11: a workspace watch card's "Open here" - the Copilot's chart workspace in place (its symbol, or none). */
   open_here?: { symbol?: string } | null;
+  /** STREAM-ALERT: the page a live-prices alert opens ("/broker" for "Log in again"). */
+  open_path?: string | null;
 }
 
 export interface SignalHistoryEntry {

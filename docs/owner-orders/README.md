@@ -116,3 +116,6 @@ Other closed rows (Upstox OAuth redirect, broker field map, `users.ai_language`)
 | - | AMW A1 in the Copilot chart reader (13 Dec) | INBOX 13 Dec | CP-AMW | merged #1311; waits for deploy |
 | - | AMW A1 in the Copilot reader: the AI read as a second option, "keep both" (13 Dec) | INBOX 13 Dec | CP-AMW-AI | in progress |
 | ATP_ORDER_TPL_CLEAN.md | Strategy templates production grade and book-based (13 Dec) | INBOX 13 Dec | TPL-CLEAN | Step 0 APPROVED 14 Dec; Steps 1-5 building |
+| ATP_ORDER_SCR_CLEAN.md | Find setups (screener) production grade and book-sourced (14 Dec) | INBOX 14 Dec | SCR-CLEAN | Step 0 report |
+| ATP_ORDER_PLAIN_NAMES.md | Plain names for every scan and template; grouped by what it does (14 Dec; replaces "group by book") | INBOX 14 Dec | NAMES | waits on TPL-CLEAN Step 3 / SCR-CLEAN Step 2 |
+| ATP_ORDER_SIGNUP.md | Sign-up / access: Closed / Code / Open, request -> approve -> invitation link (14 Dec) | INBOX 14 Dec | SIGNUP | Step 0 report |

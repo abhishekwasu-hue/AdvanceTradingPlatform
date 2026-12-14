@@ -360,7 +360,8 @@
     "near_pct"
    ],
    "mirror_of": null,
-   "footer": "Information and education only, not investment advice."
+   "footer": "Information and education only, not investment advice.",
+   "fo_only_note": "Stocks with futures and options have no daily price band, so on an F&O-only list no price band applies and this screen finds nothing."
   },
   {
    "id": "intraday.rsi_extreme",
@@ -378,15 +379,15 @@
     },
     {
      "name": "hi",
-     "value": 90,
-     "doc": "RSI at or above this level.",
+     "value": 70,
+     "doc": "RSI at or above this level (Wilder: above 70 = overbought).",
      "ref": true,
      "note": "Reference value - edit before use"
     },
     {
      "name": "lo",
-     "value": 10,
-     "doc": "RSI at or below this level.",
+     "value": 30,
+     "doc": "RSI at or below this level (Wilder: below 30 = oversold).",
      "ref": true,
      "note": "Reference value - edit before use"
     },

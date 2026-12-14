@@ -27,6 +27,8 @@ export interface IntradayScanner {
   unset: string[];
   mirror_of: string | null;
   footer: string;
+  /** SCR-CLEAN: what the card says when the picked list is F&O stocks only (Circuit Watch: no price band applies). */
+  fo_only_note?: string;
 }
 
 export interface IntradayLibrary { scanners: IntradayScanner[]; footer: string; ref_label: string; not_set: string }

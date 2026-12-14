@@ -34,6 +34,9 @@ MEMBERS: Dict[str, Dict[str, str]] = {
     "F1": {"supertrend_flip": "D1", "ma_pullback": "D3"},
     "F2": {"range_edges": "A2", "band_reversion": "E3"},
 }
+# TPL-CLEAN Step 1b: the member version a pack was built from, where the member moved on (D3 version 2 took D9's
+# settings); the pack keeps reading that version, so its settings and its signals stay what they were.
+MEMBER_VERSIONS: dict[str, int] = {"D3": 1}
 STRUCTURE_NOTE = ("Option seller pack: the signal only gives the side. The option structure, its strikes, the width, "
                   "the expiry and the lots come from your own bot settings.")
 
@@ -67,14 +70,20 @@ def contract_problem(strategy_id: str, instrument_kind: str, option_strategy: st
     return None
 
 
+def member_template(member_id: str) -> Template:
+    """A pack member's template at the version the pack was built from (MEMBER_VERSIONS), else the library's own."""
+    version = MEMBER_VERSIONS.get(member_id)
+    return library.get(member_id) if version is None else library.get_version(member_id, version)
+
+
 def member(pack: Template, settings: Settings) -> Tuple[Template, Settings]:
     """The member template the pack's `source` names, with the pack's settings that are the member's own (checked again
     as the member's own settings; version 2: the other members' settings are left out)."""
-    member_id = MEMBERS[pack.id][str(settings.params[SOURCE])]
-    template = library.get(member_id)
+    template = member_template(MEMBERS[pack.id][str(settings.params[SOURCE])])
     keys = {p.key for p in template.params}
     params = {k: v for k, v in settings.params.items() if k in keys}
     return template, resolve_settings(template, settings.timeframe, settings.sides, params)
 
 
-__all__ = ["SOURCE", "MEMBERS", "STRUCTURE_NOTE", "PICK_STRUCTURE", "is_pack", "is_pack_id", "contract_problem", "member"]
+__all__ = ["SOURCE", "MEMBERS", "STRUCTURE_NOTE", "PICK_STRUCTURE", "is_pack", "is_pack_id", "contract_problem", "member", "member_template",
+           "MEMBER_VERSIONS"]

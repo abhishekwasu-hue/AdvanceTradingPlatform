@@ -31,14 +31,14 @@ def _load() -> Dict[str, Template]:
         out[template.id] = template
     for template in out.values():                     # TPL-CLEAN: a merge names a listed template, one step only
         target = out.get(template.merged_into) if template.merged_into else None
-        if template.merged_into and (target is None or target.merged_into is not None):
+        if template.merged_into and (target is None or not listed(target)):
             raise ValueError(f"{template.id}: merged_into must name a template that is itself listed")
     return out
 
 
 def listed(template: Template) -> bool:
-    """TPL-CLEAN Step 1: the template has its own card (it was not folded into another one)."""
-    return template.merged_into is None
+    """TPL-CLEAN: the template has its own card - it was not folded into another one (Step 1) nor retired (Step 2)."""
+    return template.merged_into is None and not template.retired
 
 
 def merged_from(template_id: str) -> list[Template]:

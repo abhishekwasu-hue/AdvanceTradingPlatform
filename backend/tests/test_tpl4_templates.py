@@ -275,8 +275,10 @@ def test_b6_volume_asked_for_and_the_exit():
 def test_b7_fires_exactly_on_the_squeeze_breakouts_with_the_band_middle(mode, seed):
     df = bars(seed)
     s = run(T["B7"], df, mode=mode)
-    both_sides(expect(s, df, f'SqueezeBreakout("up", "{mode}", 20, 125, 0)', f'SqueezeBreakout("down", "{mode}", 20, 125, 0)',
-                      "BBMid(20)", "BBMid(20)"))
+    # TPL-CLEAN Step 2 (B7 version 2, the book): the close outside the band with the band width expanding at that close
+    wider = "BBUpper(20) - BBLower(20) > BBUpper(20)[1] - BBLower(20)[1]"
+    both_sides(expect(s, df, f'SqueezeBreakout("up", "{mode}", 20, 125, 0) AND close > BBUpper(20) AND {wider}',
+                      f'SqueezeBreakout("down", "{mode}", 20, 125, 0) AND close < BBLower(20) AND {wider}', "BBMid(20)", "BBMid(20)"))
 
 
 def test_b7_exit_after_closes_back_inside_the_squeezes_own_bands():
@@ -498,7 +500,7 @@ def test_d5_must_not_fire_when_adx_is_weak_or_falling():
 # ============================================================================================================== D6
 def test_d6_fires_exactly_on_the_macd_crosses():
     df = bars(1)
-    s = run(T["D6"], df, swing_degree=0)
+    s = run(T["D6"], df, swing_degree=0, zero_filter=False)          # TPL-CLEAN Step 2: the zero line is on by default
     both_sides(expect(s, df, "CrossAbove(MACD(12, 26, 9), MACDSignal(12, 26, 9))", "CrossBelow(MACD(12, 26, 9), MACDSignal(12, 26, 9))",
                       "SwingLow(0)", "SwingHigh(0)"))
     live = np.arange(len(df)) >= s.warmup_bars
@@ -508,8 +510,9 @@ def test_d6_fires_exactly_on_the_macd_crosses():
 def test_d6_zero_line_filter_and_the_settings():
     df = bars(2)
     s = run(T["D6"], df, swing_degree=0, zero_filter=True, fast=8, slow=21, signal=5)
-    both_sides(expect(s, df, "CrossAbove(MACD(8, 21, 5), MACDSignal(8, 21, 5)) AND MACD(8, 21, 5) > 0",
-                      "CrossBelow(MACD(8, 21, 5), MACDSignal(8, 21, 5)) AND MACD(8, 21, 5) < 0", "SwingLow(0)", "SwingHigh(0)"))
+    both_sides(expect(s, df, "CrossAbove(MACD(8, 21, 5), MACDSignal(8, 21, 5)) AND MACD(8, 21, 5) > 0 AND MACDSignal(8, 21, 5) > 0",
+                      "CrossBelow(MACD(8, 21, 5), MACDSignal(8, 21, 5)) AND MACD(8, 21, 5) < 0 AND MACDSignal(8, 21, 5) < 0",
+                      "SwingLow(0)", "SwingHigh(0)"))
     with pytest.raises(C.TemplateError, match="fewer bars"):
         C.resolve_settings(T["D6"], "15m", params={"fast": 30, "slow": 26})
 

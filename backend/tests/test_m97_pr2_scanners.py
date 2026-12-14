@@ -21,6 +21,7 @@ from app.platform import controls
 from app.price_action import sd_zones as sd
 from app.screener import compile_screen, nodes
 from app.screener import library as lib
+from app.screener import merged as mg
 from app.screener import sd_scanners as sds
 from app.screener import taxonomy as tx
 from app.screener.parser import parse
@@ -176,12 +177,14 @@ def test_every_scanner_is_filed_on_both_axes():
     src = tx.sources()["supply_demand"]
     assert src.flag == "sd_pack" and src.also == () and src.note == sds.FOOTER
     filed = {s.id: s for s in tx.load().screens if s.source == "supply_demand"}
-    assert list(filed) == ALL_IDS
+    assert list(filed) == [i for i in ALL_IDS if i not in mg.FOLDED]       # SCR-CLEAN: supply_enter = demand_enter's Side short
     for sc in sds.SCANNERS:
+        if sc.id in mg.FOLDED:
+            continue
         s = filed[sc.id]
         assert (s.name, s.definition, s.method) == (sc.name, sc.definition, "price_action")
     assert {i: s.tags["direction"] for i, s in filed.items()} == {
-        IDS[0]: "long", IDS[1]: "short", IDS[2]: "both", IDS[3]: "both", IDS[4]: "both", **{i: "both" for i in P1_IDS}}
+        IDS[0]: "both", IDS[2]: "both", IDS[3]: "both", IDS[4]: "both", **{i: "both" for i in P1_IDS}}
     assert "supply_demand" in tx.default_hidden()
 
 
@@ -200,7 +203,7 @@ def test_the_resolved_texts_validate_and_are_canonical():
     for screen in tx.load().screens:
         if screen.source != "supply_demand":
             continue
-        resolved, why = lib.resolve(screen)
+        resolved, why = lib.resolve(screen, {"side": "long"} if screen.id in mg.SHORT_OF else None)   # SCR-CLEAN: one side
         assert resolved is not None, why
         sc = sds.BY_ID[screen.id]
         assert resolved.text == sc.text and resolved.params == sc.defaults() and resolved.base_tf == sc.base_tf
@@ -219,7 +222,7 @@ def test_the_gallery_leaves_them_out_while_the_flag_is_off(gallery_on):
     assert client.get("/api/screener/supply-demand", headers=headers).status_code == 503
     _set_flags(sd_pack=True)
     on = client.get("/api/screener/taxonomy", headers=headers).json()
-    assert [s["id"] for s in on["screens"] if s["source"] == "supply_demand"] == ALL_IDS
+    assert [s["id"] for s in on["screens"] if s["source"] == "supply_demand"] == [i for i in ALL_IDS if i not in mg.FOLDED]
     assert on["source_notes"]["supply_demand"] == sds.FOOTER
     body = client.get("/api/screener/supply-demand", headers=headers).json()
     assert [s["id"] for s in body["scanners"]] == ALL_IDS and body["footer"] == sds.FOOTER

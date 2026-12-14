@@ -139,3 +139,32 @@ def test_the_library_lists_the_targets_and_names_what_they_cover():
     assert cards["D3"]["covers"][0]["settings"]["trend_on"] == "higher"
     assert cards["H7"]["covers"] == [{"name": library.get("E5").name, "settings": {"held_check": "off", "use_trend": True}, "sides": "both"}]
     assert client.post("/api/strategy-templates/B5/adopt", headers=org["headers"], json={"timeframe": "15m"}).status_code == 404
+
+
+# The settings each B1 level kind reads (the other kinds' settings stay at their defaults - an empty field in the id).
+B1_KIND_KEYS = {
+    "range": ("range_mode", "range_n", "k", "vol_mult", "invalidation", "stop_mult"),
+    "channel": ("range_n", "k", "vol_mult", "invalidation", "stop_mult", "touches", "swing_degree"),
+    "trendline": ("range_n", "k", "vol_mult", "stop_mult", "touches", "line_invalidation", "swing_degree"),
+    "donchian": ("range_n", "k", "vol_mult", "stop_mult", "donchian_invalidation", "exit_n"),
+}
+
+
+@pytest.mark.parametrize("kind", list(B1_KIND_KEYS))
+def test_b1_ids_fit_for_each_level_kind_at_the_settings_own_steps(kind):
+    """B1 v2 has 12 settings: its longest id for one level kind (the kind's own settings at their longest, floats on the
+    template's 0.05 / 0.1 steps) stays within the shortest strategy_id column; a 6-decimal float is refused as before."""
+    t = library.get("B1")
+    worst = {"level_kind": kind}
+    for p in t.params:
+        if p.key not in B1_KIND_KEYS[kind]:
+            continue
+        if p.type == "float":
+            worst[p.key] = round(p.max - 1 / 3, 2)
+        elif p.type == "int":
+            worst[p.key] = int(p.max) if p.max != p.default else int(p.min)
+        else:
+            worst[p.key] = max((c for c in p.choices if c != p.default), key=len, default=p.default)
+    for tf in t.allowed_timeframes:
+        sid, settings = ids.adopt(t, tf, "short", worst)
+        assert len(sid) <= ids.MAX_LENGTH and ids.decode(sid) == (t, settings)

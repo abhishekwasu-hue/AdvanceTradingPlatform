@@ -104,6 +104,12 @@
         "30m",
         "1h",
         "1d"
+      ],
+      "choice_labels": [
+        "15-minute",
+        "30-minute",
+        "1-hour",
+        "Daily"
       ]
     },
     {
@@ -117,6 +123,12 @@
         "SMA",
         "WMA",
         "HMA"
+      ],
+      "choice_labels": [
+        "Exponential",
+        "Simple",
+        "Weighted",
+        "Hull"
       ]
     },
     {

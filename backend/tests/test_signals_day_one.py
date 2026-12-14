@@ -163,7 +163,9 @@ def test_first_visit_offers_the_switched_on_ready_strategies_white_box_and_nifty
     assert d3["name"] == "Moving-average pullback in trend" and d3["idea"] and d3["timeframe"] == "Daily"
     shown = {s["key"]: s["value"] for s in d3["settings"]}
     assert shown["ma_type"] == "Exponential" and shown["fast"] == "20" and shown["slow"] == "50"   # the template's own defaults, in words
-    assert len(d3["settings"]) == len(library.get("D3").params) and d3["rules"] == ["The pullback average must be shorter than the trend average."]
+    assert len(d3["settings"]) == len(library.get("D3").params) and d3["rules"] == [
+        "The pullback average must be shorter than the trend average.",
+        "When the trend is read on a higher timeframe, that timeframe must be higher than your chart."]    # TPL-CLEAN Step 1b
     assert body["lists"][0]["key"] == default and body["lists"][0]["default"] is True
     assert body["default_list"] == {"kind": "system", "key": default}
     assert any(c["key"] == other for c in body["lists"])

@@ -169,7 +169,7 @@
       "left": "context_timeframe",
       "op": ">",
       "right": "signal_timeframe",
-      "message": "The higher timeframe must be higher than your chart."
+      "message": "When the trend is read on a higher timeframe, that timeframe must be higher than your chart."
     }
   ],
   "sides_default": "both",

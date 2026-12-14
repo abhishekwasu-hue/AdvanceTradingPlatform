@@ -125,15 +125,21 @@ def _sha(out):
 STRATX_NEW = ("C6", "B12", "D9")
 
 
+# TPL-CLEAN Step 1b: B1 / D3 version 2 came later (not in the pin); version 1 (archived) keeps its hash and its id.
+STEP1B_NEW = {("B1", 2), ("D3", 2)}
+
+
 def template_pins():
     out = {}
     for t in library.templates() + library.archived():
         if t.family in ("G", "H", "I", "J", "K", "L", "M") or t.id in STRATX_NEW:   # STRAT-X / M94 H / M97 I / M99 J-M came later: not in the pin
             continue
+        if (t.id, t.version) in STEP1B_NEW:
+            continue
         tf = t.allowed_timeframes[0]
         s = C.resolve_settings(t, tf)
         out[f"{t.id}.v{t.version}"] = C.params_hash(t, s)
-        if t.version == library.get(t.id).version and t.id != "C4":
+        if (t.version == library.get(t.id).version or (t.id, t.version + 1) in STEP1B_NEW) and t.id != "C4":
             out[f"{t.id}.id"] = ids.adopt(t, tf)[0]
     out.pop("C4.v1", None)                                                   # the new template is not part of the pin
     out.pop("A1.v1", None)                                                   # M55 T5: neither is A1 (added after the pin)

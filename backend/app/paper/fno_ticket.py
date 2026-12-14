@@ -335,12 +335,14 @@ def target_ref(ask: OrderAsk, trade_id: int) -> str:
 
 
 def position_stop(side: str, stop: Optional[float], tick: float) -> float:
-    """The stop stored on the position: the user's own, or - a bought one without one - one tick (the whole premium
-    is at risk, which is what the risk engine sizes against); a sold one without one - 0, "no stop" (DEF-0 D7,
-    app/trading/exit_logic.py)."""
+    """The stop stored on the position: the user's own, else 0 = "no stop" on either side (DEF-0 D7,
+    app/trading/exit_logic.py). PREMIUM-FLOOR hotfix (owner 14 Dec): a bought option without a stop of his no longer
+    stores a one-tick stand-in - with the broker file's tick in paise it became Rs 5 and fired a "Premium floor" exit
+    (and a whole-basket close) he never set. The risk engine still sizes a bought option on the whole premium
+    (entry - 0). `side` / `tick` stay in the signature for the callers."""
     if stop is not None:
         return float(stop)
-    return float(tick) if side == "BUY" else 0.0
+    return 0.0
 
 
 def max_loss(side: str, fill: float, stop: Optional[float], units: float, future: bool = False) -> Dict[str, Any]:

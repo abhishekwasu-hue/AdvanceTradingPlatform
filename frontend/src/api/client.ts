@@ -1,5 +1,5 @@
 import type { PaperReportCard } from "../paperbot/reportCard";
-import { readAllPages, readNewest, tradesPageQuery } from "./tradesPaging";
+import { readAllPages, readNewest, tradesPageQuery, type DayRange } from "./tradesPaging";
 import type { OiAlertLogResponse, OiBannerResponse, OiHistoryResponse, OiSettingsResponse, OiStrikesResponse } from "../oi/types";
 import type {
   DataRequest,
@@ -106,6 +106,7 @@ import type {
   TenantInfo,
   TokenResponse,
   TradeRecord,
+  TradeFillCounts,
   UserResponse,
   WorkerStatus,
   BacktestRunSummary,
@@ -652,6 +653,12 @@ export const api = {
   listTrades: () => readAllPages((limit, offset) => request<TradeRecord[]>(tradesPageQuery(limit, offset))),
   /** REV-1 M3: the newest `count` trades and whether older ones exist (a list that pages through). */
   listNewestTrades: (count: number) => readNewest((limit, offset) => request<TradeRecord[]>(tradesPageQuery(limit, offset)), count),
+  /** ORD-RANGE: the newest `count` trades with a fill on the IST days of `range` (placed by their newest fill there). */
+  listNewestTradesInRange: (count: number, range: DayRange) =>
+    readNewest((limit, offset) => request<TradeRecord[]>(tradesPageQuery(limit, offset, range)), count),
+  /** ORD-RANGE: exact fill counts for the IST days of `range`, and the positions open now (not range-bound). */
+  tradeFillCounts: (range: DayRange) =>
+    request<TradeFillCounts>(`/trades/counts?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`),
 
   listPositions: () => request<TradeRecord[]>("/positions"),
 

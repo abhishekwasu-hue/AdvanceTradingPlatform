@@ -1,25 +1,156 @@
 {
   "schema": "atp.template/1",
   "id": "H7",
-  "version": 1,
+  "version": 2,
   "name": "VWAP false breakout",
   "family": "H",
   "idea": "Within one session, the market crosses to one side of the session VWAP and holds there for a while, then the close comes back through VWAP: the move failed. The idea is wrong beyond the session extreme since the cross, or VWAP with a buffer.",
   "difficulty": "Intermediate",
   "style": "Intraday (session-based)",
-  "allowed_timeframes": ["5m", "1m", "3m", "15m"],
+  "allowed_timeframes": [
+    "5m",
+    "1m",
+    "3m",
+    "15m",
+    "30m"
+  ],
   "reference_values": true,
   "params": [
-    {"key": "bars_n", "label": "Bars looked back", "help": "The bars before the cross-back in which the time on the other side of VWAP is counted. Reference: 9 on the 5-minute chart (about 45 minutes).", "type": "int", "default": 9, "min": 1, "max": 200, "step": 1},
-    {"key": "bars_min", "label": "Bars held on the other side", "help": "Of those bars, at least this many closed on the other side of VWAP. Reference: 6 on the 5-minute chart (about 30 minutes).", "type": "int", "default": 6, "min": 1, "max": 200, "step": 1},
-    {"key": "invalidation", "label": "The idea is wrong beyond", "help": "The session extreme since the market crossed to the other side of VWAP, or VWAP with a buffer.", "type": "enum", "default": "session_extreme", "choices": ["session_extreme", "vwap_buffer"], "choice_labels": ["The session extreme since the cross", "VWAP with a buffer"]},
-    {"key": "atr_n", "label": "ATR period", "help": "The bars of the average true range the distances and buffers are measured in.", "type": "int", "default": 14, "min": 1, "max": 100, "step": 1},
-    {"key": "stop_mult", "label": "VWAP buffer", "help": "For 'VWAP with a buffer': how many average true ranges beyond VWAP.", "type": "float", "default": 1.0, "min": 0.0, "max": 10.0, "step": 0.1}
+    {
+      "key": "bars_n",
+      "label": "Bars looked back",
+      "help": "The bars before the cross-back in which the time on the other side of VWAP is counted. Reference: 9 on the 5-minute chart (about 45 minutes).",
+      "type": "int",
+      "default": 9,
+      "min": 1,
+      "max": 200,
+      "step": 1
+    },
+    {
+      "key": "bars_min",
+      "label": "Bars held on the other side",
+      "help": "Of those bars, at least this many closed on the other side of VWAP. Reference: 6 on the 5-minute chart (about 30 minutes).",
+      "type": "int",
+      "default": 6,
+      "min": 1,
+      "max": 200,
+      "step": 1
+    },
+    {
+      "key": "invalidation",
+      "label": "The idea is wrong beyond",
+      "help": "The session extreme since the market crossed to the other side of VWAP, or VWAP with a buffer.",
+      "type": "enum",
+      "default": "session_extreme",
+      "choices": [
+        "session_extreme",
+        "vwap_buffer"
+      ],
+      "choice_labels": [
+        "The session extreme since the cross",
+        "VWAP with a buffer"
+      ]
+    },
+    {
+      "key": "atr_n",
+      "label": "ATR period",
+      "help": "The bars of the average true range the distances and buffers are measured in.",
+      "type": "int",
+      "default": 14,
+      "min": 1,
+      "max": 100,
+      "step": 1
+    },
+    {
+      "key": "stop_mult",
+      "label": "VWAP buffer",
+      "help": "For 'VWAP with a buffer': how many average true ranges beyond VWAP.",
+      "type": "float",
+      "default": 1.0,
+      "min": 0.0,
+      "max": 10.0,
+      "step": 0.1
+    },
+    {
+      "key": "held_check",
+      "label": "Held on the other side",
+      "help": "On: the cross back counts only after enough of the last closes held on the other side of the average price. Off: any cross back after the cross through counts.",
+      "type": "enum",
+      "default": "on",
+      "choices": [
+        "on",
+        "off"
+      ],
+      "choice_labels": [
+        "On",
+        "Off"
+      ]
+    },
+    {
+      "key": "use_trend",
+      "label": "Trend filter",
+      "help": "Only signals with the trend: the close on the trend timeframe is above (long) or below (short) its moving average.",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "key": "context_timeframe",
+      "label": "Trend timeframe",
+      "help": "The timeframe the trend filter reads; higher than your signal timeframe.",
+      "type": "timeframe",
+      "default": "1h",
+      "choices": [
+        "15m",
+        "30m",
+        "1h",
+        "1d"
+      ]
+    },
+    {
+      "key": "ma_type",
+      "label": "Trend average type",
+      "help": "The kind of moving average the trend filter reads.",
+      "type": "ma_type",
+      "default": "EMA",
+      "choices": [
+        "EMA",
+        "SMA",
+        "WMA",
+        "HMA"
+      ]
+    },
+    {
+      "key": "trend_period",
+      "label": "Trend average bars",
+      "help": "The bars of the trend filter's moving average.",
+      "type": "int",
+      "default": 50,
+      "min": 2,
+      "max": 500
+    }
   ],
   "constraints": [
-    {"left": "bars_min", "op": "<=", "right": "bars_n", "message": "The bars held on the other side cannot be more than the bars looked back."}
+    {
+      "left": "bars_min",
+      "op": "<=",
+      "right": "bars_n",
+      "message": "The bars held on the other side cannot be more than the bars looked back."
+    },
+    {
+      "left": "context_timeframe",
+      "op": ">",
+      "right": "signal_timeframe",
+      "when": "use_trend",
+      "message": "The trend timeframe must be higher than the signal timeframe."
+    }
   ],
   "sides_default": "both",
+  "context": {
+    "long": "close > MA(close, $trend_period, $ma_type)",
+    "short": "close < MA(close, $trend_period, $ma_type)",
+    "timeframe_param": "context_timeframe",
+    "enabled_by": "use_trend"
+  },
   "setup": {
     "kind": "event",
     "long": "CrossBelow(close, SessionVWAP())",
@@ -28,8 +159,17 @@
     "session_bound": true
   },
   "trigger": {
-    "long": "CrossAbove(close, SessionVWAP()) AND Count($bars_n, close < SessionVWAP())[1] >= $bars_min",
-    "short": "CrossBelow(close, SessionVWAP()) AND Count($bars_n, close > SessionVWAP())[1] >= $bars_min"
+    "by": "held_check",
+    "variants": {
+      "on": {
+        "long": "CrossAbove(close, SessionVWAP()) AND Count($bars_n, close < SessionVWAP())[1] >= $bars_min",
+        "short": "CrossBelow(close, SessionVWAP()) AND Count($bars_n, close > SessionVWAP())[1] >= $bars_min"
+      },
+      "off": {
+        "long": "CrossAbove(close, SessionVWAP())",
+        "short": "CrossBelow(close, SessionVWAP())"
+      }
+    }
   },
   "invalidation": {
     "by": "invalidation",
@@ -49,15 +189,48 @@
   },
   "evidence": [],
   "signal_text": {
-    "long": [
-      {
-        "token": "vwap_false_break_up"
+    "by": "held_check",
+    "variants": {
+      "on": {
+        "long": [
+          {
+            "token": "vwap_false_break_up"
+          },
+          {
+            "token": "ctx_close_above_trend_average",
+            "when": "use_trend"
+          }
+        ],
+        "short": [
+          {
+            "token": "vwap_false_break_down"
+          },
+          {
+            "token": "ctx_close_below_trend_average",
+            "when": "use_trend"
+          }
+        ]
+      },
+      "off": {
+        "long": [
+          {
+            "token": "vwap_reclaimed_in_session"
+          },
+          {
+            "token": "ctx_close_above_trend_average",
+            "when": "use_trend"
+          }
+        ],
+        "short": [
+          {
+            "token": "vwap_lost_in_session"
+          },
+          {
+            "token": "ctx_close_below_trend_average",
+            "when": "use_trend"
+          }
+        ]
       }
-    ],
-    "short": [
-      {
-        "token": "vwap_false_break_down"
-      }
-    ]
+    }
   }
 }

@@ -47,8 +47,17 @@ function donchian(c: OHLCVBar[], period: number): { upper: Series; lower: Series
   return { upper, lower };
 }
 
+/** TPL-CLEAN Step 1b: a target set to a merged template's settings draws that template's own lines (the old ids still work). */
+function mergedShape(id: string, params: Record<string, unknown>): [string, Record<string, unknown>] {
+  if (id === "B1" && s(params.level_kind, "range") === "donchian") return ["B5", { ...params, n: params.range_n }];
+  if (id === "D3" && s(params.trend_on, "this") === "higher") return ["D9", { ...params, trend_period: params.slow, pullback_period: params.fast }];
+  if (id === "H7" && s(params.held_check, "on") === "off") return ["E5", params];
+  return [id, params];
+}
+
 /** Lines for one template id and its settings (the template's defaults merged with the settings the test ran with). */
 export function templateLines(id: string, params: Record<string, unknown>, candles: OHLCVBar[]): StrategyLines {
+  [id, params] = mergedShape(id, params);
   const times = candles.map((b) => Math.floor(Date.parse(b.timestamp) / 1000));
   const close: Series = candles.map((b) => b.close);
   const studies: StrategyLines["studies"] = [];

@@ -261,6 +261,8 @@ export default function ScreenerPage({ conditionsOpen: openAtStart = false }: Pa
   const builtinDefault = universesDone && !serverHasDefault(universes);
   const chosenKey = choice.startsWith("sys:") ? choice.slice(4) : null;
   const needsList = !!chosenKey && !(chosenKey === DEFAULT_KEY && builtinDefault);
+  // SCR-CLEAN: the picked list is one of the F&O lists (stocks with derivatives - no daily price band on them)
+  const foOnlyList = !!chosenKey && !!universes?.groups.some((g) => g.group === "FNO" && g.lists.some((l) => l.key === chosenKey));
   useEffect(() => {
     if (!universeV2 || !universesDone || !needsList || !chosenKey || lists[chosenKey]) return undefined;
     let alive = true;
@@ -294,7 +296,8 @@ export default function ScreenerPage({ conditionsOpen: openAtStart = false }: Pa
   // A gallery card opens in the builder when this page knows how to build its source (the U5 starters today; the
   // breakout family joins with U6 BK1).
   const canOpen = useCallback((s: TaxScreen) => !!registry && ((s.source === "starter" && STARTERS.some((t) => t.id === s.id))
-    || (builderU2 && (s.source === "legends" || s.source === "breakouts" || s.source === INTRADAY_SOURCE || s.source === "vsa"
+    || (builderU2 && (s.source === "legends" || s.source === "breakouts" || s.source === "breakouts_bk3" || s.source === "breakouts_bk4"
+      || s.source === INTRADAY_SOURCE || s.source === "vsa"
       || s.source === "wyckoff" || s.source === "pa" || s.source === "fib_ew" || s.source === SD_SOURCE))), [registry, builderU2]);
   // Day-one fix 4: the page opens on something to do - three ready scans from the library, one tap each.
   const readyScans = useMemo(() => (taxonomy?.screens ?? []).filter((s) => s.source === "starter" && canOpen(s)).slice(0, 3), [taxonomy, canOpen]);
@@ -304,7 +307,7 @@ export default function ScreenerPage({ conditionsOpen: openAtStart = false }: Pa
     const others = (taxonomy?.screens ?? []).filter((s) => s.source !== "starter" && canOpen(s));
     return [...others, ...readyScans].slice(0, 3);
   }, [taxonomy, canOpen, readyScans]);
-  const openScreen = (s: TaxScreen, runNow = false) => {
+  const openScreen = (s: TaxScreen, runNow = false, settings?: Record<string, string>) => {
     const starter = STARTERS.find((t) => t.id === s.id);
     if (!registry || !canOpen(s)) return;
     if (stages.length > 0 && !window.confirm(`Replace the current conditions with "${s.name}"?`)) return;
@@ -316,7 +319,8 @@ export default function ScreenerPage({ conditionsOpen: openAtStart = false }: Pa
       return;
     }
     // U2: a Legends or breakout screen - its conjuncts as blocks (a formula block where no other form writes the same text)
-    screenerApi.stages({ library_id: s.id }).then((res) => {
+    // SCR-CLEAN: a merged screen opens with its picked settings (Side, timeframe, range, mode); none - its defaults
+    screenerApi.stages({ library_id: s.id, ...(settings ? { settings } : {}) }).then((res) => {
       setStages(stagesFromServer(registry, res.stages));
       setScanTf(res.base_tf);
       setName(s.name);
@@ -671,8 +675,8 @@ export default function ScreenerPage({ conditionsOpen: openAtStart = false }: Pa
     <>
       {taxonomy && (
         <Dialog wide open={galleryOpen} onOpenChange={setGalleryOpen} title="Screen library">
-          <ScreenGallery taxonomy={taxonomy} canOpen={canOpen} onOpen={(s) => openScreen(s)} legends={legends} mirrors={mirrorMap} intraday={intradayMap}
-                         onTry={universeV2 ? (s) => openScreen(s, true) : undefined} />
+          <ScreenGallery taxonomy={taxonomy} canOpen={canOpen} onOpen={(s, set) => openScreen(s, false, set)} legends={legends} mirrors={mirrorMap}
+                         intraday={intradayMap} onTry={universeV2 ? (s, set) => openScreen(s, true, set) : undefined} foOnly={foOnlyList} />
         </Dialog>
       )}
       {taxonomy && mirrors && (

@@ -285,9 +285,17 @@ def coverage_problems(taxonomy: Optional[Taxonomy] = None, registered: Optional[
     filed: Dict[str, Set[str]] = {}
     for s in tax.screens:
         filed.setdefault(s.source, set()).add(s.id)
+    from app.screener import merged as mg
+    every = {s.id for s in tax.screens}
+    for ident in sorted(every & mg.FOLDED):
+        problems.append(f"taxonomy entry {ident!r} is folded into {mg.ALIASES[ident][0]!r} (SCR-CLEAN) - file only the merged screen")
     for name, src in regs.items():
         have = list(src.ids())
         for ident in have:
+            if ident in mg.FOLDED:        # SCR-CLEAN: an old id resolves to its merged screen of the same source
+                if mg.ALIASES[ident][0] not in filed.get(name, set()):
+                    problems.append(f"template {ident!r} is folded into {mg.ALIASES[ident][0]!r}, which is not filed in the taxonomy")
+                continue
             if ident not in filed.get(name, set()):
                 problems.append(f"template {ident!r} from source {name!r} is not filed in the taxonomy (add it to app/screener/data/taxonomy.json)")
         for ident in sorted(filed.get(name, set()) - set(have)):
@@ -329,6 +337,16 @@ def matrix(taxonomy: Taxonomy, screens: Sequence[Screen]) -> Dict[str, Dict[str,
     return out
 
 
+def _with_settings(screen: Screen) -> dict[str, Any]:
+    """A screen's API entry; SCR-CLEAN: a merged screen also carries its settings (Side, timeframe, range, mode)."""
+    from app.screener import merged as mg
+    out = screen.as_dict()
+    settings = mg.settings_for(screen.id)
+    if settings:
+        out["settings"] = [st.as_dict() for st in settings]
+    return out
+
+
 def payload(taxonomy: Taxonomy, *, hidden_sources: Iterable[str] = (), method: Optional[str] = None,
             setup: Optional[str] = None, hidden_ids: Iterable[str] = ()) -> Dict[str, Any]:
     """The API shape: both axes, the tag vocabulary, the screens (optionally one method and / or setup) and the full
@@ -338,7 +356,7 @@ def payload(taxonomy: Taxonomy, *, hidden_sources: Iterable[str] = (), method: O
     out: dict[str, Any] = {"version": taxonomy.version, "methods": [m.as_dict() for m in taxonomy.methods],
                            "setups": [s.as_dict() for s in taxonomy.setups],
                            "tags": {k: [dict(v) for v in values] for k, values in taxonomy.tags.items()},
-                           "screens": [s.as_dict() for s in picked], "matrix": matrix(taxonomy, shown), "total": len(shown), "note": NOTE}
+                           "screens": [_with_settings(s) for s in picked], "matrix": matrix(taxonomy, shown), "total": len(shown), "note": NOTE}
     # M94: a source's own card line (the intraday footer), only for a source with a visible screen - so a payload without
     # one (every source's flag off) is byte-identical to before
     notes = {name: src.note for name, src in _SOURCES.items() if src.note and any(s.source == name for s in shown)}

@@ -11,6 +11,14 @@ export interface TaxAxis { id: string; code: string; label: string; definition: 
 export interface TagValue { id: string; label: string }
 export type TagFamily = "timeframe_family" | "direction" | "data_tier" | "difficulty" | "universe_default";
 
+/** SCR-CLEAN: a merged screen's setting (Side long / short / both, timeframe, range, mode) - which of its definitions runs. */
+export interface ScreenSetting {
+  key: string;
+  label: string;
+  options: { value: string; label: string }[];
+  default: string;
+}
+
 export interface TaxScreen {
   id: string;
   source: string;
@@ -25,6 +33,18 @@ export interface TaxScreen {
   has_evidence_chart?: boolean;
   /** SCR-CLEAN F3: screen fitness exists (a daily screen with `screener_history`, or a fitness breakout); absent = false. */
   has_fitness?: boolean;
+  /** SCR-CLEAN: present on a merged screen only. */
+  settings?: ScreenSetting[];
+}
+
+/** The settings a merged screen opens with: each setting's default, overridden by what the trader picked. */
+export function chosenSettings(screen: TaxScreen, picked: Record<string, string> = {}): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const s of screen.settings ?? []) {
+    const value = picked[s.key];
+    out[s.key] = value && s.options.some((o) => o.value === value) ? value : s.default;
+  }
+  return out;
 }
 
 export interface Taxonomy {

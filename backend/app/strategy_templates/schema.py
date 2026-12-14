@@ -312,6 +312,10 @@ class Template(_Strict):
     merged_into: str | None = Field(default=None, pattern=r"^[A-M][0-9]{1,2}$")
     merged_settings: dict[str, Value] = Field(default_factory=dict)
     merged_sides: Literal["long", "short", "both"] | None = None      # the sides of `merged_into` that give them
+    # TPL-CLEAN Step 2: a template retired WITHOUT a merge (B8: the inside bar is context per the book, a trigger kind of M3):
+    # like a merged one it keeps its file and keeps resolving, so every strategy adopted from it runs exactly as before,
+    # but it has no card and cannot be adopted any more
+    retired: StrictBool = False
 
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True, populate_by_name=True)
 
@@ -322,6 +326,8 @@ class Template(_Strict):
             raise ValueError("merged_settings belong to a template merged into another one")
         if self.merged_into == self.id:
             raise ValueError("a template cannot be merged into itself")
+        if self.retired and self.merged_into is not None:
+            raise ValueError("a template is either retired or merged into another one, not both")
         if len(set(keys)) != len(keys):
             raise ValueError("parameter keys must be unique")
         if SIGNAL_TIMEFRAME in keys:

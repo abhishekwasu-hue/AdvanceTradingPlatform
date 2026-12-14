@@ -1,6 +1,8 @@
 {
   "schema": "atp.template/1",
   "id": "B5",
+  "merged_into": "B1",
+  "merged_settings": {"level_kind": "donchian"},
   "version": 1,
   "name": "Donchian breakout",
   "family": "B",

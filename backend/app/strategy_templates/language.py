@@ -70,6 +70,11 @@ TOKENS: Dict[str, str] = {
     "donchian_broken_downward": "the close broke down below the bottom of the Donchian channel on the {timeframe} chart",
     "squeeze_broken_upward": "a volatility squeeze ended with a close beyond the upper side on the {timeframe} chart",
     "squeeze_broken_downward": "a volatility squeeze ended with a close beyond the lower side on the {timeframe} chart",
+    # TPL-CLEAN Step 2: B7 version 2 (the book: contracting bands, then a close outside with the band width expanding)
+    "bands_widening_close_above": ("after the Bollinger bands contracted, a close above the upper band with the bands"
+                                              " widening on the {timeframe} chart"),
+    "bands_widening_close_below": ("after the Bollinger bands contracted, a close below the lower band with the bands"
+                                              " widening on the {timeframe} chart"),
     "pattern_broken_upward": "the close broke out above a flag, pennant or triangle on the {timeframe} chart",
     "pattern_broken_downward": "the close broke down below a flag, pennant or triangle on the {timeframe} chart",
     "quiet_bar_broken_upward": "the close broke above the high of a quiet bar (an inside or narrow-range bar) on the {timeframe} chart",
@@ -92,6 +97,8 @@ TOKENS: Dict[str, str] = {
     "macd_crossed_below_signal": "the MACD line crossed below its signal line on the {timeframe} chart",
     "macd_above_zero": "the MACD line is above zero",
     "macd_below_zero": "the MACD line is below zero",
+    "macd_lines_above_zero": "the MACD line and its signal line are both above zero",      # TPL-CLEAN Step 2: D6 version 2
+    "macd_lines_below_zero": "the MACD line and its signal line are both below zero",
     "sar_flipped_below_bars": "the parabolic SAR flipped below the bars on the {timeframe} chart",
     "sar_flipped_above_bars": "the parabolic SAR flipped above the bars on the {timeframe} chart",
     "stochastic_up_from_oversold": "the stochastic turned up out of the oversold zone on the {timeframe} chart",
@@ -151,6 +158,12 @@ TOKENS: Dict[str, str] = {
                                   " on the {timeframe} chart"),
     "trigger_candle_at_resistance": ("at a recent swing level above, an inside, outside or tailed bar formed after the arrival"
                                      " on the {timeframe} chart"),
+    # TPL-CLEAN Step 2: M3 version 2 (the decks' trigger candles: the inside bar on its break, and the climax)
+    "book_trigger_at_support": ("at a recent swing level below, after the arrival an inside bar was broken upward, an outside"
+                                       " or tailed bar formed, or the arrival was given back fast (a climax) on the {timeframe} chart"),
+    "book_trigger_at_resistance": ("at a recent swing level above, after the arrival an inside bar was broken downward, an"
+                                          " outside or tailed bar formed, or the arrival was given back fast (a climax) on the"
+                                          " {timeframe} chart"),
     "inverse_hs_neckline_broken": ("after a fall, three swing lows with the middle one lowest; the close went over"
                                                " the line of the two highs between them on the {timeframe} chart"),
     "hs_neckline_broken": ("after a rise, three swing highs with the middle one highest; the close went under the"

@@ -42,6 +42,7 @@ from app.screener import fib_ew_scanners as fes  # registers the `fib_ew` templa
 from app.screener import fundamentals as fundamentals_gate
 from app.screener import intraday as itd  # registers the `intraday` template source (M94 PR-2)
 from app.screener import legends as lg
+from app.screener import merged as mg
 from app.screener import ownership as ownership_gate
 from app.screener import pa_scanners as pas  # registers the `pa` template source (M99 P6)
 from app.screener import primitives as primitives_gate
@@ -295,6 +296,8 @@ class StagesBody(BaseModel):
     library_id: Optional[str] = Field(default=None, max_length=120, description="a pre-built Legends or breakout screen")
     base_tf: str = Field(default="1d", pattern=r"^(1m|3m|5m|15m|30m|1h|1d|1w|1M)$")
     params: Dict[str, Union[float, int, str, bool]] = Field(default_factory=dict)
+    # SCR-CLEAN: a merged library screen's settings (Side long / short / both, timeframe, range, mode) - with library_id only
+    settings: dict[str, str] = Field(default_factory=dict, max_length=4)
 
 
 @router.post("/stages")
@@ -306,6 +309,8 @@ async def screen_stages(body: StagesBody, user: User = Depends(get_current_user)
     await require_flag(session, st.FLAG, user.tenant_id)
     name: Optional[str] = None
     source: Union[str, Dict[str, Any]]
+    merged_id: str = ""
+    chosen: dict[str, str] = {}
     if body.library_id is not None:
         src = tx.sources().get(body.library_id.split(".", 1)[0])
         if src is not None and any([not await flag_enabled(session, f, user.tenant_id) for f in (src.flag, *src.also) if f]):
@@ -315,10 +320,14 @@ async def screen_stages(body: StagesBody, user: User = Depends(get_current_user)
             card = lg.load().card(body.library_id)
             if card is not None and card.slice not in await _legend_slices(session, user):
                 raise HTTPException(status_code=404, detail="no such Legends card")
-        own_flag = tx.screen_flags().get(body.library_id)                 # any single screen behind a flag of its own
+        try:                                                              # SCR-CLEAN: an old id opens its merged screen
+            merged_id, chosen = mg.canonical(body.library_id, body.settings)
+        except mg.SettingsError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        own_flag = tx.screen_flags().get(merged_id)                       # any single screen behind a flag of its own
         if own_flag is not None and not await flag_enabled(session, own_flag, user.tenant_id):
             raise HTTPException(status_code=404, detail="no such screen")
-        found, why = st.library_source(body.library_id)
+        found, why = st.library_source(merged_id, chosen)
         if found is None:
             raise HTTPException(status_code=404, detail=why)
         source, base_tf, params, name = found
@@ -331,8 +340,7 @@ async def screen_stages(body: StagesBody, user: User = Depends(get_current_user)
     # M94-Q2: an intraday scanner opens with its Not set parameters still as $parameters - the builder shows them and the
     # run asks for their values (validation refuses "parameter $name has no value" until he sets them)
     # (M97 PR-2: a Supply & Demand scanner the same way)
-    scanner = (itd.scanner(body.library_id) or sds.scanner(body.library_id)) if body.library_id else None
-    unset = scanner.unset() if scanner is not None else []
+    unset = st.library_unset(merged_id, chosen) if merged_id else []
     blocking = [p for p in validated.problems if not (p.kind == "parameter" and any(f"${u} " in p.message for u in unset))]
     if ast is None or blocking:
         raise HTTPException(status_code=422, detail={"message": "the screen did not pass validation", "problems": [p.as_dict() for p in validated.problems]})

@@ -17,6 +17,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.price_action import pa_pack as pa
+from app.screener import merged as mg
 from app.screener import taxonomy as tx
 from app.screener.intraday import FOOTER, NOT_SET, REF_LABEL, Param, Scanner
 from app.screener.registry import PA_FLAG
@@ -171,12 +172,13 @@ def scanner(ident: str) -> Scanner | None:
 
 
 def taxonomy_rows() -> list[dict[str, Any]]:
-    """The scanners' taxonomy entries (the shape of data/taxonomy.json; tests check the filed copy equals these)."""
-    return [{"id": f"{SOURCE}.{ident}", "source": SOURCE, "name": name, "definition": definition, "method": "price_action",
-             "setup": setup, "timeframe_family": ["swing", "positional"], "direction": direction,
-             "data_tier": ["eod", "live_per_user"], "difficulty": difficulty, "universe_default": "fo_stocks",
-             "evidence_ready": False, "fitness_available": False}
-            for ident, _, _, name, definition, setup, difficulty, direction in _ROWS]
+    """The scanners' taxonomy entries (the shape of data/taxonomy.json; tests check the filed copy equals these). SCR-CLEAN:
+    folded by `merged.fold` - a short twin is the Side setting of its long screen."""
+    return mg.fold([{"id": f"{SOURCE}.{ident}", "source": SOURCE, "name": name, "definition": definition, "method": "price_action",
+                     "setup": setup, "timeframe_family": ["swing", "positional"], "direction": direction,
+                     "data_tier": ["eod", "live_per_user"], "difficulty": difficulty, "universe_default": "fo_stocks",
+                     "evidence_ready": False, "fitness_available": False}
+                    for ident, _, _, name, definition, setup, difficulty, direction in _ROWS])
 
 
 def payload() -> dict[str, Any]:

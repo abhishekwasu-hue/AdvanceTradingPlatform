@@ -60,4 +60,33 @@ describe("ScreenGallery (U9 TX1)", () => {
     for (const w of [" buy ", " sell ", "recommend", " target", " best ", "guarantee"]) expect(words).not.toContain(w);
     expect(/[\u0900-\u097f]/.test(words)).toBe(false);
   });
+
+  it("SCR-CLEAN: a merged screen is one card with its settings as chips; the default option is picked", () => {
+    const merged: Taxonomy = {
+      ...tax,
+      screens: [{ ...tax.screens[0], id: "pa.fault_low", source: "pa", settings: [
+        { key: "side", label: "Side", default: "both", options: [{ value: "long", label: "Long" }, { value: "short", label: "Short" }, { value: "both", label: "Both" }] },
+      ] }],
+    };
+    const html = renderToStaticMarkup(<ScreenGallery taxonomy={merged} canOpen={() => true} onOpen={() => undefined} />);
+    expect(html.match(/data-screen-id=/g)).toHaveLength(1);
+    expect(html).toContain('data-setting="side"');
+    expect(html).toMatch(/aria-pressed="true"[^>]*data-value="both"/);
+    expect(html).toMatch(/aria-pressed="false"[^>]*data-value="long"/);
+    expect(text(html)).toContain("Side Long Short Both");
+    expect(render()).not.toContain('data-testid="screen-setting"');          // a screen with one definition has none
+  });
+
+  it("SCR-CLEAN: Circuit Watch says no price band applies only when the picked list is F&O stocks only", () => {
+    const one: Taxonomy = { ...tax, screens: [{ ...tax.screens[0], id: "intraday.circuit_watch", source: "intraday" }] };
+    const scanner = { id: "intraday.circuit_watch", name: "Circuit Watch", definition: "", text: "", base_tf: "5m", params: [], unset: [],
+      mirror_of: null, footer: "", fo_only_note: "Stocks with futures and options have no daily price band." };
+    const on = renderToStaticMarkup(<ScreenGallery taxonomy={one} canOpen={() => true} onOpen={() => undefined}
+                                                  intraday={{ "intraday.circuit_watch": scanner }} foOnly />);
+    expect(on).toContain('data-testid="screen-fo-note"');
+    expect(text(on)).toContain("no daily price band");
+    const off = renderToStaticMarkup(<ScreenGallery taxonomy={one} canOpen={() => true} onOpen={() => undefined}
+                                                   intraday={{ "intraday.circuit_watch": scanner }} />);
+    expect(off).not.toContain('data-testid="screen-fo-note"');
+  });
 });

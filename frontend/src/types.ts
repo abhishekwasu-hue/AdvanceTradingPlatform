@@ -2045,6 +2045,8 @@ export type AiDraftStatus = "DRAFT" | "FAILED" | "BACKTESTED" | "APPROVED" | "RE
 export interface AiStrategyDraft {
   id: number;
   prompt: string;
+  /** Owner decision AI-KEY-Q2: set when the draft was made by rules without an AI key ("Made by rules, without AI - ..."). */
+  ai_key?: { code: string; message: string; settings: string } | null;
   provider: string;
   model: string;
   status: AiDraftStatus;
@@ -2707,6 +2709,8 @@ export interface StrategistResult {
   study: MarketStudy; style: string; base_timeframe: string; higher_timeframe: string; sides: string[];
   candidates: StrategyCandidate[]; best: string | null; notes: string[]; tested: number; data_source: string;
   ai_candidates: number; provider: string;
+  /** Owner decision AI-KEY: set when no AI key answered (the AI part did not run): the "Connect your own AI key" note. */
+  ai_key?: { code: string; message: string; settings: string } | null;
   request_parsed?: StrategistRequestParsed | null; language?: "en";
 }
 /** Phase BF: what the strategist understood from a plain-words request. */

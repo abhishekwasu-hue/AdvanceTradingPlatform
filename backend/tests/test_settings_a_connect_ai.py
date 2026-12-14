@@ -237,7 +237,7 @@ def test_with_the_flag_off_the_connect_routes_answer_404_and_every_call_gets_tod
 
 
 def test_with_ui_v2_on_and_ai_one_key_off_the_copilot_state_is_unchanged():
-    _flags(ui_v2=True)
+    _flags(ui_v2=True, ai_one_key=False)            # AI-KEY-Q1: ai_one_key is ON by default now - this is the OFF path
     try:
         headers, _ = _user("seta-off-v2@example.com")
         ai = client.get("/api/ai/chat/home", headers=headers).json()["ai"]
@@ -381,7 +381,7 @@ def test_resolution_order_user_key_then_the_organisations_key_then_the_rules(one
     assert isinstance(_run(resolved()), RuleBasedProvider)                     # 3. nothing: the rules
     with pytest.raises(HTTPException) as info:
         _run(_refuse(me, _run(resolved())))
-    assert info.value.detail == {"code": "ai_not_connected", "message": resolve.NOT_CONNECTED_MESSAGE}
+    assert info.value.detail == {"code": "ai_not_connected", "message": resolve.NOT_CONNECTED_MESSAGE, "settings": "/settings/ai"}
     _run(_tenant_key(me))
     assert isinstance(_run(resolved()), MeteredProvider)                       # 2. the organisation's key
     _connect(headers, A_KEY, consent=True)

@@ -1211,7 +1211,10 @@ async def strategist_build(body: StrategistBody, user: User = Depends(require_ai
         plan["candidate_id"] = row.id
     await session.commit()
     return {"study": study, **result, "data_source": source, **({"data_gaps": df.attrs["data_gaps"]} if df.attrs.get("data_gaps") else {}),
-            "ai_candidates": len(extra), "provider": provider.name, "request_parsed": parsed, "language": body.language}
+            "ai_candidates": len(extra), "provider": provider.name, "request_parsed": parsed, "language": body.language,
+            # Owner decision AI-KEY: no AI key -> the rule sets still run, and the page says plainly the AI part needs the
+            # user's own key (never a silent rules-only answer).
+            "ai_key": ai_resolve.no_key_note(provider)}
 
 
 class AdoptBody(BaseModel):

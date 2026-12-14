@@ -13,7 +13,7 @@ import importlib.util
 import inspect
 import json
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -196,7 +196,7 @@ def test_two_passes_on_one_reading_fire_the_combined_exit_once(closes):
 
 def _utc(at):
     """A stored time as the database keeps it (UTC; SQLite drops the offset)."""
-    return at.astimezone(timezone.utc).replace(tzinfo=None)
+    return at.astimezone(UTC).replace(tzinfo=None)
 
 
 def _mark(trade_id, price, at):
@@ -548,7 +548,7 @@ def test_the_tick_pass_watches_paper_combined_exits(closes, monkeypatch):
     t = _org()
     short, hedge = _spread(t, "CXO")
     _arm(t, [short, hedge], measure=gx.MTM_INR, sl_value=1000.0)
-    at = datetime.now(timezone.utc)
+    at = datetime.now(UTC)
     ticks = {"NFO:CXOSHORT": [130.0, at.isoformat()], "NFO:CXOHEDGE": [45.0, at.isoformat()]}
     monkeypatch.setattr(hub, "live_ticks", lambda ns: ticks if ns == hub.org_namespace(t["tenant_id"]) else {})
 

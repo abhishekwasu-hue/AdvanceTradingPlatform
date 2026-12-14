@@ -6,7 +6,8 @@ Create Date: 2026-12-14 09:00:00
 
 One nullable column on group_exits; nothing else changes; no backfill (an exit that fired before has no record).
 """
-from typing import Sequence, Union
+from collections.abc import Sequence
+from typing import Union
 
 import sqlalchemy as sa
 

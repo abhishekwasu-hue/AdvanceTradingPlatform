@@ -22,9 +22,8 @@ import json
 import logging
 import time
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from datetime import time as dtime
-from typing import Dict, List, Optional, Set, Tuple
 
 import pandas as pd
 
@@ -48,7 +47,7 @@ INTRADAY_DAYS_PER_REQUEST = 30   # SCR-FIX A1: an intraday history window goes o
                                  # (Upstox v2 serves 1minute / 30minute history about six months back, a month or so per request)
 
 
-def _cache_key(broker_name: str, exchange: str, symbol: str, interval: str, namespace: Optional[str] = None) -> str:
+def _cache_key(broker_name: str, exchange: str, symbol: str, interval: str, namespace: str | None = None) -> str:
     """BT1 / M86 D4: candles fetched through one user's broker session are cached for that session only - `namespace`
     is the session's scope (never None: the platform-wide `md:candles:*` keys another user would read are gone)."""
     if not namespace:
@@ -57,10 +56,10 @@ def _cache_key(broker_name: str, exchange: str, symbol: str, interval: str, name
     return f"md:byob:{namespace}:candles:{broker_name}:{exchange}:{symbol}:{interval}"
 
 
-def merge_bars(*series: List[OHLCVBar]) -> List[OHLCVBar]:
+def merge_bars(*series: list[OHLCVBar]) -> list[OHLCVBar]:
     """Union of several bar lists, deduplicated on timestamp (later lists win, so today's
     intraday bar for a minute overrides a stale historical copy), ascending."""
-    by_ts: Dict[datetime, OHLCVBar] = {}
+    by_ts: dict[datetime, OHLCVBar] = {}
     for bars in series:
         for bar in bars:
             by_ts[bar.timestamp] = bar
@@ -81,11 +80,11 @@ def _in_zone_of(bars: list[OHLCVBar], extra: list[OHLCVBar]) -> list[OHLCVBar]:
     return out
 
 
-def build_frames(bars: List[OHLCVBar], base_timeframe: str, timeframes: List[str]) -> Dict[str, pd.DataFrame]:
+def build_frames(bars: list[OHLCVBar], base_timeframe: str, timeframes: list[str]) -> dict[str, pd.DataFrame]:
     """The `data` dict a strategy's analyze() takes: base bars as-is, every other timeframe
     resampled up from them with bins anchored to the exchange open."""
     base_df = bars_to_dataframe(bars)
-    frames: Dict[str, pd.DataFrame] = {}
+    frames: dict[str, pd.DataFrame] = {}
     for tf in timeframes:
         if tf == base_timeframe:
             frames[tf] = base_df
@@ -112,8 +111,8 @@ def forming_capped_ttl(last_bar_start: datetime, interval: str, exchange: str, n
     copy taken at 09:29:30 is served at 09:30:10 and its 09:25 bar - cut off 30 seconds early - reads as the closed
     bar (a bar-close alert or a strategy then decides on part of a bar). The entry expires when that bar closes: its
     start plus the interval, or the 15:30 IST close for the NSE family's last bucket and daily bar."""
-    start = last_bar_start if last_bar_start.tzinfo else last_bar_start.replace(tzinfo=timezone.utc)
-    now = now if now.tzinfo else now.replace(tzinfo=timezone.utc)
+    start = last_bar_start if last_bar_start.tzinfo else last_bar_start.replace(tzinfo=UTC)
+    now = now if now.tzinfo else now.replace(tzinfo=UTC)
     session_close = None
     if exchange.upper() in _NSE_SESSION_FAMILY:
         session_close = datetime.combine(start.astimezone(IST).date(), MARKET_CLOSE, IST)
@@ -136,7 +135,7 @@ class _SharedBars(list):
     """Bars built from shared copies, with the seconds the shortest-lived copy has left (None: not known/not shared) -
     the per-request cache above them is capped at it."""
 
-    def __init__(self, bars: List[OHLCVBar], copy_seconds_left: Optional[float]) -> None:
+    def __init__(self, bars: list[OHLCVBar], copy_seconds_left: float | None) -> None:
         super().__init__(bars)
         self.copy_seconds_left = copy_seconds_left
 
@@ -155,16 +154,16 @@ class DailyRange:
     """UI2-4a2: completed daily bars of a date range fetched in chunks. `covered_from` is the oldest date the fetch
     reached (later than the range's start when it stopped early); `stopped` says why it stopped early (None: it did not,
     or the broker simply has nothing older)."""
-    bars: List[OHLCVBar]
+    bars: list[OHLCVBar]
     covered_from: date
-    stopped: Optional[str] = None
+    stopped: str | None = None
     fetched: int = 0             # broker fetches made (shared copies already there are not counted)
 
 
 class MarketDataService:
     def __init__(
         self, broker: BrokerInterface, *, cache_ttl_seconds: int = DEFAULT_CANDLE_CACHE_TTL_SECONDS,
-        lookback_days: int = DEFAULT_LOOKBACK_DAYS, cache_namespace: Optional[str] = None,
+        lookback_days: int = DEFAULT_LOOKBACK_DAYS, cache_namespace: str | None = None,
     ) -> None:
         self.broker = broker
         self.cache_ttl_seconds = cache_ttl_seconds
@@ -172,13 +171,13 @@ class MarketDataService:
         # BT1: set for a user's own broker session (bring your own broker); None keeps the shared worker cache.
         self.cache_namespace = cache_namespace or None
         # TM Part 1 (data hub): the connection whose hub stream prices `get_ltp` (None: the cache namespace's ticks).
-        self.tick_namespace: Optional[str] = None
+        self.tick_namespace: str | None = None
         # C1: the exchange holidays the history window skips (set by callers holding a database session - the chart
         # route); empty = weekends only, as the market calendar does without its table.
-        self.holidays: Set[date] = set()
+        self.holidays: set[date] = set()
         # DH2 / DH6: the reader's own last-session 1-minute bars when the broker's history lags (lake_fill.for_reader);
         # None = the broker's bars only (the worker, a reader without his own lake).
-        self.lake_fill: Optional[LakeFill] = None
+        self.lake_fill: LakeFill | None = None
 
     @property
     def feed_scope(self) -> str:
@@ -188,8 +187,8 @@ class MarketDataService:
         return fetch_scope(self.broker, self.cache_namespace)
 
     async def get_candles(
-        self, symbol: str, exchange: str = "NSE", interval: str = "1min", now: Optional[datetime] = None, fresh: bool = False,
-    ) -> List[OHLCVBar]:
+        self, symbol: str, exchange: str = "NSE", interval: str = "1min", now: datetime | None = None, fresh: bool = False,
+    ) -> list[OHLCVBar]:
         """Recent history plus today's bars so far, ascending, from cache when fresh. `fresh` skips the cache read (the
         result is still cached for others): S4b-2 intrabar alerts need the bar forming now, not a copy up to a TTL old."""
         key = _cache_key(self.broker.name, exchange, symbol, interval, self.cache_namespace or self.feed_scope)
@@ -207,7 +206,7 @@ class MarketDataService:
 
         bars = await (self._fetch(symbol, exchange, interval, now, fresh=True) if fresh else self._fetch(symbol, exchange, interval, now))
         if bars:
-            ttl = forming_capped_ttl(bars[-1].timestamp, interval, exchange, now or datetime.now(timezone.utc), self.cache_ttl_seconds)
+            ttl = forming_capped_ttl(bars[-1].timestamp, interval, exchange, now or datetime.now(UTC), self.cache_ttl_seconds)
             # LD-10 review: built from shared copies, this entry never outlives them (today's bars stay <= 60 s old).
             left = getattr(bars, "copy_seconds_left", None)
             if left is not None:
@@ -221,8 +220,8 @@ class MarketDataService:
                 await cache_set(key, json.dumps([b.model_dump(mode="json") for b in bars]), ttl)
         return await self._fill_last_session(symbol, exchange, interval, list(bars), now)
 
-    async def _fill_last_session(self, symbol: str, exchange: str, interval: str, bars: List[OHLCVBar],
-                                 now: Optional[datetime]) -> List[OHLCVBar]:
+    async def _fill_last_session(self, symbol: str, exchange: str, interval: str, bars: list[OHLCVBar],
+                                 now: datetime | None) -> list[OHLCVBar]:
         """DH2 / DH6: when the broker's 1-minute history stops before the last closed session (Upstox serves that session
         late, and its intraday endpoint is empty before the next open), the reader's own lake bars fill the gap. Applied
         after the cache (the cached copy stays the broker's, shareable); a filled list is never cached."""
@@ -234,26 +233,26 @@ class MarketDataService:
             return bars
         before = [b.timestamp for b in bars if b.timestamp <= history_to]
         start = max(before) if before else history_from
-        extra = await self.lake_fill(symbol, exchange, start.astimezone(timezone.utc), history_to.astimezone(timezone.utc))
+        extra = await self.lake_fill(symbol, exchange, start.astimezone(UTC), history_to.astimezone(UTC))
         return merge_bars(bars, _in_zone_of(bars, extra)) if extra else bars
 
-    async def get_history(self, symbol: str, exchange: str, interval: str, before: date) -> List[OHLCVBar]:
+    async def get_history(self, symbol: str, exchange: str, interval: str, before: date) -> list[OHLCVBar]:
         """Completed bars for the `lookback_days` calendar days ending the day before `before` (IST) -
         what a chart loads when it is scrolled back past its oldest bar. Past bars never change, so
         they are cached for HISTORY_CACHE_TTL_SECONDS under their own date range."""
-        before = min(before, datetime.now(timezone.utc).astimezone(IST).date())   # never today's forming bars
+        before = min(before, datetime.now(UTC).astimezone(IST).date())   # never today's forming bars
         start = datetime.combine(before - timedelta(days=self.lookback_days), dtime(0, 0), tzinfo=IST)
         end = datetime.combine(before - timedelta(days=1), dtime(23, 59), tzinfo=IST)
         # LD-10: whole IST days, so the same request for every user and broker - one shared copy (shared_candles).
         key = shared_candles.key(self.broker.name, exchange, symbol, interval, "page", window_anchor_dates(start, end), scope=self.feed_scope)
 
-        async def fetch() -> List[OHLCVBar]:
+        async def fetch() -> list[OHLCVBar]:
             return merge_bars(await self.broker.get_historical_data(symbol, exchange, interval, start, end))
         return await shared_candles.get_or_fetch(key, fetch, lambda bars: HISTORY_CACHE_TTL_SECONDS)
 
-    async def get_daily_range(self, symbol: str, exchange: str, start: date, end: date, now: Optional[datetime] = None, *,
-                              max_new_chunks: Optional[int] = None, max_chunks: Optional[int] = None,
-                              deadline: Optional[float] = None, newest_raises: bool = True) -> DailyRange:
+    async def get_daily_range(self, symbol: str, exchange: str, start: date, end: date, now: datetime | None = None, *,
+                              max_new_chunks: int | None = None, max_chunks: int | None = None,
+                              deadline: float | None = None, newest_raises: bool = True) -> DailyRange:
         """UI2-4a2: completed daily bars for the IST dates start..end (never today), for weekly and monthly charts.
         Fetched newest first in whole-date chunks of at most the broker's `daily_days_per_request` days, each one the
         shared copy of its two dates (LD-10 `page` part, the same key as an older-history page of the same dates), so
@@ -266,14 +265,14 @@ class MarketDataService:
         continues), or when an older chunk
         would start past `deadline` (time.monotonic(); "time")."""
         from app.market_data import api_budget
-        today = (now or datetime.now(timezone.utc)).astimezone(IST).date()
+        today = (now or datetime.now(UTC)).astimezone(IST).date()
         end = min(end, today - timedelta(days=1))
         if end < start:
             return DailyRange([], start)
         cap = int(getattr(self.broker, "daily_days_per_request", 365) or 365)
-        parts: List[List[OHLCVBar]] = []
+        parts: list[list[OHLCVBar]] = []
         covered_from = end + timedelta(days=1)
-        stopped: Optional[str] = None
+        stopped: str | None = None
         fetched = 0
         for i, (lo, hi) in enumerate(periods.chunks(start, end, cap)):
             if max_chunks is not None and i >= max_chunks:
@@ -285,7 +284,7 @@ class MarketDataService:
             # A chunk holding the last few days lives as long as LD-10's history copies (a broker's late correction of
             # yesterday's bar shows within minutes); older chunks are final.
             ttl = shared_candles.HISTORY_TTL_SECONDS if hi >= today - timedelta(days=RECENT_CHUNK_DAYS) else HISTORY_CACHE_TTL_SECONDS
-            got: Optional[List[OHLCVBar]] = await shared_candles.load(key)
+            got: list[OHLCVBar] | None = await shared_candles.load(key)
             if not got:
                 if max_new_chunks is not None and fetched >= max_new_chunks:
                     stopped = CHUNK_LIMIT
@@ -294,10 +293,10 @@ class MarketDataService:
                     stopped = "time"
                     break
 
-                async def fetch(lo_dt: datetime = lo_dt, hi_dt: datetime = hi_dt) -> List[OHLCVBar]:
+                async def fetch(lo_dt: datetime = lo_dt, hi_dt: datetime = hi_dt) -> list[OHLCVBar]:
                     return merge_bars(await self.broker.get_historical_data(symbol, exchange, "day", lo_dt, hi_dt))
 
-                def ttl_for(bars: List[OHLCVBar], ttl: int = ttl) -> int:
+                def ttl_for(bars: list[OHLCVBar], ttl: int = ttl) -> int:
                     return ttl
                 fetched += 1
                 try:
@@ -320,43 +319,43 @@ class MarketDataService:
                 break
         return DailyRange(merge_bars(*reversed(parts)), covered_from, stopped, fetched)
 
-    async def get_today_minutes(self, symbol: str, exchange: str, now: Optional[datetime] = None) -> List[OHLCVBar]:
+    async def get_today_minutes(self, symbol: str, exchange: str, now: datetime | None = None) -> list[OHLCVBar]:
         """UI2-4a2: today's one-minute bars so far - the same shared copy (LD-10 `today` part) an intraday chart of the
         symbol reads, fetched through this service's adapter when none is fresh."""
-        now_utc = now or datetime.now(timezone.utc)
+        now_utc = now or datetime.now(UTC)
         key = shared_candles.key(self.broker.name, exchange, symbol, "1min", "today", shared_candles.today_anchor(now_utc), scope=self.feed_scope)
 
-        async def call() -> List[OHLCVBar]:
+        async def call() -> list[OHLCVBar]:
             return await self.broker.get_intraday_candles(symbol, exchange, "1min")
 
-        def ttl(bars: List[OHLCVBar]) -> int:
-            return forming_capped_ttl(bars[-1].timestamp, "1min", exchange, now or datetime.now(timezone.utc), shared_candles.TODAY_TTL_SECONDS)
+        def ttl(bars: list[OHLCVBar]) -> int:
+            return forming_capped_ttl(bars[-1].timestamp, "1min", exchange, now or datetime.now(UTC), shared_candles.TODAY_TTL_SECONDS)
         return await shared_candles.get_or_fetch(key, call, ttl)
 
-    async def get_today_bar(self, symbol: str, exchange: str, now: Optional[datetime] = None) -> Optional[OHLCVBar]:
+    async def get_today_bar(self, symbol: str, exchange: str, now: datetime | None = None) -> OHLCVBar | None:
         """UI2-4a2: today's daily bar (00:00 IST) built from today's one-minute bars; None before the first one. Only the
         chart route asks for it - `get_candles(..., "day")` keeps returning completed bars to strategies and workers."""
-        now_utc = now or datetime.now(timezone.utc)
+        now_utc = now or datetime.now(UTC)
         return periods.today_daily_bar(await self.get_today_minutes(symbol, exchange, now_utc), now_utc.astimezone(IST).date())
 
     def _lookback(self, interval: str) -> int:
         """Phase AS: daily strategies need a year of bars (EMA 200, 52-week levels), not days."""
         return max(self.lookback_days, DAILY_MIN_LOOKBACK_DAYS) if interval == "day" else self.lookback_days
 
-    def history_window(self, exchange: str, interval: str, now: Optional[datetime] = None) -> Tuple[datetime, datetime]:
+    def history_window(self, exchange: str, interval: str, now: datetime | None = None) -> tuple[datetime, datetime]:
         """C1: (from, to) of the completed-history call, IST. It ends at the close of the newest trading day before today
         (the market calendar), not "now - 1 day": on a Saturday, a Sunday or a holiday the chart still ends at the last
         session's close, and a minute-precision broker no longer loses that session's bars after the clock time of
         "now". It starts `lookback` calendar days before now, and never after the start of that last session's day (a
         short lookback across a weekend still holds the last session). A 24x7 venue keeps "now - 1 day"."""
-        now_ist = (now or datetime.now(timezone.utc)).astimezone(IST)
+        now_ist = (now or datetime.now(UTC)).astimezone(IST)
         close = previous_session_close(now_ist, self.holidays, exchange)
         history_to = close if close is not None else now_ist - timedelta(days=1)
         history_from = now_ist - timedelta(days=self._lookback(interval))
         last_day_start = datetime.combine(history_to.date(), dtime(0, 0), tzinfo=IST)
         return min(history_from, last_day_start), history_to
 
-    async def _history_chunks(self, symbol: str, exchange: str, interval: str, start: datetime, end: datetime) -> List[OHLCVBar]:
+    async def _history_chunks(self, symbol: str, exchange: str, interval: str, start: datetime, end: datetime) -> list[OHLCVBar]:
         """SCR-FIX A1 / A3: one completed-history window as requests of at most INTRADAY_DAYS_PER_REQUEST days (intraday) or
         the broker's `daily_days_per_request` (daily), newest first, merged. A short window is one request, as before. An
         older chunk that comes back empty means the broker has nothing older (no further calls). A chunk that fails fails
@@ -373,7 +372,7 @@ class MarketDataService:
         span = timedelta(days=max(0, per_request - 1)) if by_date else timedelta(days=per_request)
         if end - start <= span:
             return await self.broker.get_historical_data(symbol, exchange, interval, start, end)
-        parts: List[List[OHLCVBar]] = []
+        parts: list[list[OHLCVBar]] = []
         hi = end
         while hi > start:
             lo = max(start, hi - span)
@@ -385,8 +384,8 @@ class MarketDataService:
             hi = lo - (timedelta(days=1) if by_date else timedelta(minutes=1))
         return merge_bars(*reversed(parts))
 
-    async def _fetch(self, symbol: str, exchange: str, interval: str, now: Optional[datetime], *, fresh: bool = False) -> List[OHLCVBar]:
-        now_utc = now or datetime.now(timezone.utc)
+    async def _fetch(self, symbol: str, exchange: str, interval: str, now: datetime | None, *, fresh: bool = False) -> list[OHLCVBar]:
+        now_utc = now or datetime.now(UTC)
         history_from, history_to = self.history_window(exchange, interval, now_utc)
         # LD-10: each broker call through the shared copy (shared_candles) - the same request window, the same bars,
         # whoever asks; the fetch, when one is needed, goes through this service's own adapter (the user's budget).
@@ -395,7 +394,7 @@ class MarketDataService:
                                          shared_candles.window_anchor(by_date, history_from, history_to), scope=self.feed_scope)
         history_ttl = shared_candles.HISTORY_TTL_SECONDS if by_date else shared_candles.HISTORY_MINUTE_TTL_SECONDS
 
-        async def history_call() -> List[OHLCVBar]:
+        async def history_call() -> list[OHLCVBar]:
             return await self._history_chunks(symbol, exchange, interval, history_from, history_to)
         history_part = shared_candles.get_or_fetch_ttl(history_key, history_call, lambda bars: history_ttl)
         if interval == "day":
@@ -406,12 +405,12 @@ class MarketDataService:
             return _SharedBars(merge_bars(history), left)
         today_key = shared_candles.key(self.broker.name, exchange, symbol, interval, "today", shared_candles.today_anchor(now_utc), scope=self.feed_scope)
 
-        async def today_call() -> List[OHLCVBar]:
+        async def today_call() -> list[OHLCVBar]:
             return await self.broker.get_intraday_candles(symbol, exchange, interval)
 
-        def today_ttl(bars: List[OHLCVBar]) -> int:
+        def today_ttl(bars: list[OHLCVBar]) -> int:
             # Never past the close of the bar still forming when it was fetched (Z10-b): a copy is not a closed bar.
-            return forming_capped_ttl(bars[-1].timestamp, interval, exchange, now or datetime.now(timezone.utc),
+            return forming_capped_ttl(bars[-1].timestamp, interval, exchange, now or datetime.now(UTC),
                                       shared_candles.TODAY_TTL_SECONDS)
         # S4b-2: `fresh` needs today's bars as of now - no shared copy of them (history is final and still shared).
         today_part = shared_candles.get_or_fetch_ttl(today_key, today_call, today_ttl, read=not fresh)
@@ -429,14 +428,14 @@ class MarketDataService:
         return _SharedBars(merged, min(lefts) if lefts else None)
 
     async def get_frames(
-        self, symbol: str, exchange: str, base_timeframe: str, timeframes: List[str],
-    ) -> Dict[str, pd.DataFrame]:
+        self, symbol: str, exchange: str, base_timeframe: str, timeframes: list[str],
+    ) -> dict[str, pd.DataFrame]:
         bars = await self.get_candles(symbol, exchange, base_timeframe)
         if not bars:
             return {}
         return build_frames(bars, base_timeframe, timeframes)
 
-    async def get_ltp(self, symbol: str, exchange: str = "NSE", now: Optional[datetime] = None) -> float:
+    async def get_ltp(self, symbol: str, exchange: str = "NSE", now: datetime | None = None) -> float:
         """Current price for an exit decision. Deliberately uncached: an exit decision on a 60s-old
         price is a real stop-loss slip. When the broker can attach the exchange's own timestamp
         (get_quote_for_symbol) the quote must also be younger than QUOTE_MAX_STALE_SECONDS, or
@@ -460,14 +459,14 @@ class MarketDataService:
         quote = await self.broker.get_quote_for_symbol(symbol, exchange)
         if quote is None:
             return await self.broker.get_ltp_for_symbol(symbol, exchange)
-        reason = quote_is_stale(quote.timestamp, now or datetime.now(timezone.utc))
+        reason = quote_is_stale(quote.timestamp, now or datetime.now(UTC))
         if reason is not None:
             MARKET_DATA_STALE.labels(kind="quote").inc()
             raise StaleMarketDataError(f"{exchange}:{symbol} {reason}")
         return float(quote.ltp)
 
     async def exit_reading(self, symbol: str, exchange: str = "NSE", *, max_age: float,
-                           now: Optional[datetime] = None, depth: bool = False) -> dict:
+                           now: datetime | None = None, depth: bool = False) -> dict:
         """SLIP-ZERO 2a: the price an armed stop is judged on - `get_ltp`'s own sources, but a streaming tick counts only
         while it is at most `max_age` seconds old (TRIGGER_TICK_MAX_AGE_SECONDS); an older or missing tick is never used:
         a fresh REST quote is read at once instead (the same broker session and staleness gate as `get_ltp`). `depth` (a
@@ -476,7 +475,7 @@ class MarketDataService:
         {"price", "source" ("tick" | "quote"), "age" (seconds since the reading was taken), "bid", "ask" (the quote's best
         bid / ask when the broker gives depth, else None), "trade_age" (the quote's last trade, seconds; None unknown)}."""
         from app.market_data.stream import tick_cache
-        now = now or datetime.now(timezone.utc)
+        now = now or datetime.now(UTC)
         namespace = self.tick_namespace or self.cache_namespace
         if namespace:
             from app.market_data.hub import tick_cache_for
@@ -499,7 +498,7 @@ class MarketDataService:
             raise StaleMarketDataError(f"{exchange}:{symbol} {reason}")
         traded = quote.timestamp
         if traded is not None and traded.tzinfo is None:
-            traded = traded.replace(tzinfo=timezone.utc)
+            traded = traded.replace(tzinfo=UTC)
         return {"price": float(quote.ltp), "source": "quote", "age": 0.0,
                 "bid": float(quote.bid) if quote.bid else None, "ask": float(quote.ask) if quote.ask else None,
                 "trade_age": round(max(0.0, (now - traded).total_seconds()), 3) if traded is not None else None}

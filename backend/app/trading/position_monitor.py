@@ -21,9 +21,9 @@ import asyncio
 import json
 import logging
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
-from typing import Awaitable, Callable, Dict, List, Optional, Tuple
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -80,19 +80,19 @@ RESUMED_EXIT_REASON = "Earlier exit order completed"
 class CloseOutcome:
     trade_id: int
     closed: bool
-    exit_reason: Optional[str] = None
-    exit_price: Optional[float] = None
-    pnl: Optional[float] = None
-    broker_exit_order_id: Optional[str] = None
-    exit_tag: Optional[str] = None       # D1: the algo tag the exit order carried (audited)
-    warnings: List[str] = field(default_factory=list)
+    exit_reason: str | None = None
+    exit_price: float | None = None
+    pnl: float | None = None
+    broker_exit_order_id: str | None = None
+    exit_tag: str | None = None       # D1: the algo tag the exit order carried (audited)
+    warnings: list[str] = field(default_factory=list)
     # G-LIVE: what the broker holds is unknown (an exit order errored without a clear answer, or a stop's fill could
     # not be read before netting) - close_position flags the tenant broker-uncertain so reconciliation decides.
-    broker_uncertain: Optional[str] = None
+    broker_uncertain: str | None = None
     # Re-exit guard: an earlier exit order of this position that died (rejected / cancelled, nothing filled) and was replaced
     # by a new one now - both ids are kept (the audit trail records the replacement).
-    previous_exit_order_id: Optional[str] = None
-    previous_exit_status: Optional[str] = None
+    previous_exit_order_id: str | None = None
+    previous_exit_status: str | None = None
     # Re-exit guard: an earlier exit is still working (or could not be checked) - nothing new was sent; waiting for it.
     exit_waiting: bool = False
     # M55 S2 (A7): the broker answered the exit order REJECTED / CANCELLED (after any retries) - close_position logs it
@@ -124,7 +124,7 @@ def exchange_for_trade(trade: TradeRecord) -> str:
     return trade.exchange or exchange_for_symbol(trade.symbol)
 
 
-def trade_venue(trade, deployment_exchange: Optional[str] = None) -> str:
+def trade_venue(trade, deployment_exchange: str | None = None) -> str:
     """BK2-8: the exchange whose session clock a position follows (monitoring, square-off, its quote). The trade's own
     exchange - stamped at entry since BK2-8; for an older row without one, the symbol registry's (MCX / crypto
     contracts), else its deployment's exchange when that is another family than NSE (a currency deployment's trade is
@@ -137,7 +137,7 @@ def trade_venue(trade, deployment_exchange: Optional[str] = None) -> str:
     return venue_beyond_nse(deployment_exchange) or "NSE"
 
 
-def venue_beyond_nse(exchange: Optional[str]) -> Optional[str]:
+def venue_beyond_nse(exchange: str | None) -> str | None:
     """`exchange` (upper case) when its session family is not NSE's, else None: an NSE / BSE / NFO name keeps meaning the
     NSE venue the platform has always used for an equity row; a CDS / MCX / crypto one is a different clock."""
     from app.market_data.calendar import session_family
@@ -156,7 +156,7 @@ async def venue_for(session: AsyncSession, trade) -> str:
     return trade_venue(trade, dep_exchange)
 
 
-async def deployment_exchanges(session: AsyncSession, trades) -> Dict[int, str]:
+async def deployment_exchanges(session: AsyncSession, trades) -> dict[int, str]:
     """{deployment id: exchange} for the trades whose venue falls back to their deployment (one query)."""
     ids = {t.deployment_id for t in trades if not t.exchange and t.deployment_id is not None and get_contract_spec(t.symbol) is None}
     if not ids:
@@ -166,13 +166,13 @@ async def deployment_exchanges(session: AsyncSession, trades) -> Dict[int, str]:
     return {dep_id: exchange for dep_id, exchange in rows.all() if exchange}
 
 
-async def trade_venues(session: AsyncSession, trades) -> Dict[int, str]:
+async def trade_venues(session: AsyncSession, trades) -> dict[int, str]:
     """{trade id: venue} (`trade_venue`) for a batch of trades."""
     deps = await deployment_exchanges(session, trades)
     return {t.id: trade_venue(t, deps.get(t.deployment_id)) for t in trades}
 
 
-async def open_trade_families_by_tenant(session: AsyncSession, tenant_ids: Optional[set] = None) -> Dict[int, set]:
+async def open_trade_families_by_tenant(session: AsyncSession, tenant_ids: set | None = None) -> dict[int, set]:
     """{tenant id: the session families of its open positions} for `tenant_ids` (None: every tenant), from one select of
     the open trades. The worker reads it once per cycle with no tenant filter: the families decide which clocks it keeps
     and the tenants which organisations get the exits part of the cycle - with or without an ACTIVE / PAUSED deployment
@@ -189,13 +189,13 @@ async def open_trade_families_by_tenant(session: AsyncSession, tenant_ids: Optio
     rows = (await session.execute(query)).all()
     trades = [SimpleNamespace(id=i, tenant_id=tenant, symbol=sym, exchange=ex, deployment_id=dep) for i, tenant, sym, ex, dep in rows]
     venues = await trade_venues(session, trades)
-    out: Dict[int, set] = {}
+    out: dict[int, set] = {}
     for trade in trades:
         out.setdefault(trade.tenant_id, set()).add(session_family(venues[trade.id]))
     return out
 
 
-async def open_trade_families(session: AsyncSession, tenant_ids: Optional[set] = None) -> set:
+async def open_trade_families(session: AsyncSession, tenant_ids: set | None = None) -> set:
     """BK2-8: the session families of the open positions of `tenant_ids` (None: every tenant) - the worker always keeps
     these clocks, so a position is monitored and squared off on its own venue's session even when no ACTIVE / PAUSED
     deployment trades there any more (ADR-0004: an exit is never skipped because a clock was not looked at)."""
@@ -203,7 +203,7 @@ async def open_trade_families(session: AsyncSession, tenant_ids: Optional[set] =
     return set().union(*by_tenant.values()) if by_tenant else set()
 
 
-async def broker_for_trade(session: AsyncSession, trade: TradeRecord) -> Optional[BrokerInterface]:
+async def broker_for_trade(session: AsyncSession, trade: TradeRecord) -> BrokerInterface | None:
     """The authenticated adapter that can square off this LIVE trade: the broker account the
     position sits in (Phase T), else the broker its deployment trades through, else - for a trade
     entered by hand - the tenant's single stored broker. None
@@ -211,7 +211,7 @@ async def broker_for_trade(session: AsyncSession, trade: TradeRecord) -> Optiona
     broker would reject anyway."""
     if trade.mode != ExecutionMode.LIVE.value:
         return None
-    record: Optional[BrokerCredentialRecord] = None
+    record: BrokerCredentialRecord | None = None
     if getattr(trade, "broker_account_id", None) is not None:
         # Phase T: the position sits in a specific broker account; its exit goes there, never to
         # whichever session the tenant happens to hold first.
@@ -233,14 +233,14 @@ async def broker_for_trade(session: AsyncSession, trade: TradeRecord) -> Optiona
     # One adapter per credential per session (the worker's cycle): the monitor, the square-off
     # and the group exits all resolve through here, so a tenant with many positions in one
     # account does not build a client per position.
-    cache: Dict[int, BrokerInterface] = session.info.setdefault("trade_brokers", {})
+    cache: dict[int, BrokerInterface] = session.info.setdefault("trade_brokers", {})
     adapter = cache.get(record.id)
     if adapter is None:
         adapter = cache[record.id] = build_adapter(record)
     return adapter
 
 
-async def _read_book(broker: BrokerInterface) -> Optional[List[BrokerOrderStatus]]:
+async def _read_book(broker: BrokerInterface) -> list[BrokerOrderStatus] | None:
     """The broker's order book, or None when it cannot be read. MED-3: "the book is unreadable" is not "the order is gone"."""
     try:
         return list(await broker.get_order_book())
@@ -249,7 +249,7 @@ async def _read_book(broker: BrokerInterface) -> Optional[List[BrokerOrderStatus
         return None
 
 
-async def _read_order(broker: BrokerInterface, order_id: str) -> Tuple[bool, Optional[BrokerOrderStatus]]:
+async def _read_order(broker: BrokerInterface, order_id: str) -> tuple[bool, BrokerOrderStatus | None]:
     """(the book could be read, the order in it or None)."""
     book = await _read_book(broker)
     if book is None:
@@ -269,7 +269,7 @@ async def _placed_by_client_id(broker: BrokerInterface, tag: str | None, client_
         return None
 
 
-async def _find_order(broker: BrokerInterface, order_id: str) -> Optional[BrokerOrderStatus]:
+async def _find_order(broker: BrokerInterface, order_id: str) -> BrokerOrderStatus | None:
     """The order, or None when it is not in the book or the book cannot be read (callers that must tell those apart use
     `_read_order`)."""
     return (await _read_order(broker, order_id))[1]
@@ -281,10 +281,10 @@ def _fully_filled(order: BrokerOrderStatus, quantity: float) -> bool:
 
 
 async def _exit_fill(broker: BrokerInterface, order_id: str, quantity: float,
-                     fallback: float) -> Tuple[float, Optional[BrokerOrderStatus]]:
+                     fallback: float) -> tuple[float, BrokerOrderStatus | None]:
     """The exit's fill price (else `fallback`) and the order as last read - polled until it has filled in full or ended.
     Round 4: a part fill while the order still works is not an end - the caller sees it working and books nothing."""
-    order: Optional[BrokerOrderStatus] = None
+    order: BrokerOrderStatus | None = None
     for attempt in range(FILL_POLL_ATTEMPTS):
         order = await _find_order(broker, order_id)
         if order is not None and _fully_filled(order, quantity):
@@ -315,7 +315,7 @@ def _stop_is_dead(status: str) -> bool:
     return (status or "").upper() in _DEAD_STOP_STATUSES
 
 
-async def _settled_stop(broker: BrokerInterface, order_id: str) -> Optional[BrokerOrderStatus]:
+async def _settled_stop(broker: BrokerInterface, order_id: str) -> BrokerOrderStatus | None:
     """The stop once it is terminal (dead or filled), polled like a fill; None when the book cannot say."""
     for attempt in range(FILL_POLL_ATTEMPTS):
         order = await _find_order(broker, order_id)
@@ -331,25 +331,25 @@ def _partial_aware() -> bool:
     return bool(config.LIVE_UPSTOX_OPTION_STOP_LIMIT or config.LIVE_EXIT_IF_NO_STOP)
 
 
-def is_pending_exit(order_id: Optional[str]) -> bool:
+def is_pending_exit(order_id: str | None) -> bool:
     """True when `order_id` is the claim marker of an exit being placed (no broker id recorded yet)."""
     return order_id == EXIT_PENDING
 
 
-def _utc(value: Optional[datetime]) -> Optional[datetime]:
+def _utc(value: datetime | None) -> datetime | None:
     if value is None:
         return None
-    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+    return value if value.tzinfo else value.replace(tzinfo=UTC)
 
 
-def claim_in_flight(trade, now: Optional[datetime] = None) -> bool:
+def claim_in_flight(trade, now: datetime | None = None) -> bool:
     """MED-2: True while `trade`'s exit claim is young enough to be another exit being placed right now."""
     sent = _utc(getattr(trade, "exit_sent_at", None))
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     return is_pending_exit(trade.exit_order_id) and sent is not None and (now - sent).total_seconds() < CLAIM_INFLIGHT_SECONDS
 
 
-def absent_exit_dead_reason(trade) -> Optional[str]:
+def absent_exit_dead_reason(trade) -> str | None:
     """Why an exit of `trade` that the broker's book does not list (or a claim that never recorded a broker order) is
     over, so a fresh exit may go out - or None: wait (the organisation is flagged so reconciliation runs every cycle).
 
@@ -376,7 +376,7 @@ def exit_client_id(trade) -> str | None:
     return client_order_id("X", trade.id, int(sent.timestamp()))
 
 
-def expected_exit_tag(trade, broker: BrokerInterface, algo_id: Optional[str]) -> str:
+def expected_exit_tag(trade, broker: BrokerInterface, algo_id: str | None) -> str:
     """The tag every exit of `trade` carries at this broker (built exactly as `_square_off_live` builds it): with the
     current exit attempt's client order id (`exit_client_id`) when the broker's tag has room for it."""
     return build_order_tag(strategy_id=trade.strategy_id, leg=LEG_EXIT, algo_id=algo_id,
@@ -384,7 +384,7 @@ def expected_exit_tag(trade, broker: BrokerInterface, algo_id: Optional[str]) ->
                            client_id=exit_client_id(trade))
 
 
-def legacy_exit_tag(trade, broker: BrokerInterface, algo_id: Optional[str]) -> str:
+def legacy_exit_tag(trade, broker: BrokerInterface, algo_id: str | None) -> str:
     """The exit tag without a client order id (orders placed before M55 S4, or a broker tag too short for the id): matched
     by tag plus the claim time window only."""
     return build_order_tag(strategy_id=trade.strategy_id, leg=LEG_EXIT, algo_id=algo_id,
@@ -403,8 +403,8 @@ async def exit_ids_elsewhere(session: AsyncSession, trade) -> frozenset:
 _ADOPT, _FOREIGN, _UNVERIFIED = "adopt", "foreign", "unverified"
 
 
-def _exit_lookalike(trade, order: BrokerOrderStatus, exclude: frozenset, tag: Optional[str],
-                    exchange: Optional[str], legacy_tag: str | None = None) -> Tuple[Optional[str], str]:
+def _exit_lookalike(trade, order: BrokerOrderStatus, exclude: frozenset, tag: str | None,
+                    exchange: str | None, legacy_tag: str | None = None) -> tuple[str | None, str]:
     """(verdict, why) for one book order against `trade`'s exit. None: not even shaped like the exit (another symbol or
     side, not MARKET, larger than the position, dead with nothing filled, or an id a position records). Else:
 
@@ -455,8 +455,8 @@ def _exit_lookalike(trade, order: BrokerOrderStatus, exclude: frozenset, tag: Op
     return _ADOPT, ""
 
 
-def adoptable_exit(trade, orders: List[BrokerOrderStatus], exclude: frozenset = frozenset(), *, tag: Optional[str] = None,
-                   exchange: Optional[str] = None, legacy_tag: str | None = None) -> Optional[BrokerOrderStatus]:
+def adoptable_exit(trade, orders: list[BrokerOrderStatus], exclude: frozenset = frozenset(), *, tag: str | None = None,
+                   exchange: str | None = None, legacy_tag: str | None = None) -> BrokerOrderStatus | None:
     """P2: an order in the book that is this position's exit although its id was never recorded (a send that errored
     without a clear answer, but reached the broker). Adopting it instead of sending again is what keeps a second exit off a
     position that is already being closed - and only an order this platform placed for it inside the claim window is
@@ -468,9 +468,9 @@ def adoptable_exit(trade, orders: List[BrokerOrderStatus], exclude: frozenset = 
     return None
 
 
-def unverified_working_exits(trade, orders: List[BrokerOrderStatus], exclude: frozenset = frozenset(), *,
-                             tag: Optional[str] = None, exchange: Optional[str] = None,
-                             legacy_tag: str | None = None) -> List[Tuple[BrokerOrderStatus, str]]:
+def unverified_working_exits(trade, orders: list[BrokerOrderStatus], exclude: frozenset = frozenset(), *,
+                             tag: str | None = None, exchange: str | None = None,
+                             legacy_tag: str | None = None) -> list[tuple[BrokerOrderStatus, str]]:
     """Orders still working that may be this position's exit but cannot be shown to be (`_UNVERIFIED`), with why."""
     out = []
     for order in orders:
@@ -486,12 +486,12 @@ class _ExitLedger:
     first: a second closer of the same position finds it taken and sends nothing), the broker's id committed the moment the
     broker takes the order (before any audit row or fill polling), and the claim's release when nothing went out."""
 
-    def __init__(self, session: AsyncSession, trade: TradeRecord, tenant: Optional[Tenant], broker_name: str,
-                 user_id: Optional[int], reason: str, now: datetime):
+    def __init__(self, session: AsyncSession, trade: TradeRecord, tenant: Tenant | None, broker_name: str,
+                 user_id: int | None, reason: str, now: datetime):
         self.session, self.trade, self.tenant = session, trade, tenant
         self.broker_name, self.user_id, self.reason, self.now = broker_name, user_id, reason, now
-        self.previous_id: Optional[str] = trade.exit_order_id
-        self.previous_sent: Optional[datetime] = getattr(trade, "exit_sent_at", None)
+        self.previous_id: str | None = trade.exit_order_id
+        self.previous_sent: datetime | None = getattr(trade, "exit_sent_at", None)
         self.claimed = False
         self.keep_claim = False
 
@@ -522,7 +522,7 @@ class _ExitLedger:
     async def claim(self) -> bool:
         trade = self.trade
         expected = trade.exit_order_id
-        sent_at = datetime.now(timezone.utc)
+        sent_at = datetime.now(UTC)
         same = TradeRecord.exit_order_id.is_(None) if expected is None else TradeRecord.exit_order_id == expected
         result = await self.session.execute(
             update(TradeRecord).where(TradeRecord.id == trade.id, TradeRecord.exit_time.is_(None), same)
@@ -535,7 +535,7 @@ class _ExitLedger:
         self.claimed = True
         return True
 
-    async def sent(self, order_id: str, outcome: CloseOutcome, prior_fills: List[Tuple[float, float]]) -> None:
+    async def sent(self, order_id: str, outcome: CloseOutcome, prior_fills: list[tuple[float, float]]) -> None:
         """The broker took the exit. P3: its id (and what earlier exits filled) is committed first, in its own commit -
         the claim can never be released from here on - then the audit rows. A failing audit write leaves the id recorded."""
         trade = self.trade
@@ -574,19 +574,19 @@ class _ExitLedger:
 class _Earlier:
     """The re-exit guard's verdict on a position's earlier exit."""
     proceed: bool                                   # a new exit goes out (for `remainder` when set)
-    price: Optional[float] = None                   # not proceeding: the booked price (it filled), None = wait / flagged
-    remainder: Optional[float] = None               # HIGH-2: only this much is left to exit
-    prior_fills: List[Tuple[float, float]] = field(default_factory=list)   # (quantity, price) already filled before it
+    price: float | None = None                   # not proceeding: the booked price (it filled), None = wait / flagged
+    remainder: float | None = None               # HIGH-2: only this much is left to exit
+    prior_fills: list[tuple[float, float]] = field(default_factory=list)   # (quantity, price) already filled before it
 
 
-def _filled_before(trade: TradeRecord, order: BrokerOrderStatus, book: List[BrokerOrderStatus]) -> List[Tuple[float, float]]:
+def _filled_before(trade: TradeRecord, order: BrokerOrderStatus, book: list[BrokerOrderStatus]) -> list[tuple[float, float]]:
     """What filled before `order` (the position's recorded exit) went out: it was sized for what was left then. Earlier
     exits' fills are recorded on the trade (`exit_filled_quantity` / `_price`); the rest of that gap is a stop-limit's
     part fill before the first exit, at the stop's own average price."""
     whole = float(trade.quantity)
     ordered = min(float(order.quantity or 0) or whole, whole)
     gap = whole - ordered
-    prior: List[Tuple[float, float]] = []
+    prior: list[tuple[float, float]] = []
     if gap <= 0:
         return prior
     known = min(float(trade.exit_filled_quantity or 0), gap)
@@ -598,7 +598,7 @@ def _filled_before(trade: TradeRecord, order: BrokerOrderStatus, book: List[Brok
     return prior
 
 
-async def _still_open_now(trade: TradeRecord, broker: BrokerInterface, ledger: Optional[_ExitLedger], outcome: CloseOutcome,
+async def _still_open_now(trade: TradeRecord, broker: BrokerInterface, ledger: _ExitLedger | None, outcome: CloseOutcome,
                           what: str) -> bool:
     """Round 5: the last check before a replacement for a missing exit goes out - the broker's positions, read now, still
     hold exactly what the platform has open on the symbol (`reconciliation.service.exit_peers`, the same comparison
@@ -633,8 +633,8 @@ async def _still_open_now(trade: TradeRecord, broker: BrokerInterface, ledger: O
 
 
 async def _judge_earlier_exit(trade: TradeRecord, earlier_id: str, broker: BrokerInterface, reference_price: float,
-                              outcome: CloseOutcome, ledger: Optional[_ExitLedger], resume_only: bool,
-                              exit_tag: Optional[str] = None, exchange: Optional[str] = None,
+                              outcome: CloseOutcome, ledger: _ExitLedger | None, resume_only: bool,
+                              exit_tag: str | None = None, exchange: str | None = None,
                               legacy_tag: str | None = None) -> _Earlier:
     """Re-exit guard: this position already claimed or sent an exit (the booking did not happen). A second exit on top of
     a live or filled one would open a position the other way - so the earlier one decides:
@@ -667,7 +667,7 @@ async def _judge_earlier_exit(trade: TradeRecord, earlier_id: str, broker: Broke
                                 "waiting this cycle (no second exit)")
         return _Earlier(False)
     earlier = None if pending else next((o for o in book if o.order_id == earlier_id), None)
-    unverified: List[Tuple[BrokerOrderStatus, str]] = []
+    unverified: list[tuple[BrokerOrderStatus, str]] = []
     if earlier is None:
         exclude = await ledger.ids_elsewhere() if ledger is not None else frozenset()
         adopted = adoptable_exit(trade, book, exclude, tag=exit_tag, exchange=exchange, legacy_tag=legacy_tag)
@@ -757,10 +757,10 @@ async def _judge_earlier_exit(trade: TradeRecord, earlier_id: str, broker: Broke
 
 async def _square_off_live(
     trade: TradeRecord, broker: BrokerInterface, reason: str, reference_price: float, outcome: CloseOutcome,
-    algo_id: Optional[str] = None, stop_dead: bool = False, exchange: Optional[str] = None,
-    ledger: Optional[_ExitLedger] = None, resume_only: bool = False, limit_band_pct: Optional[float] = None,
+    algo_id: str | None = None, stop_dead: bool = False, exchange: str | None = None,
+    ledger: _ExitLedger | None = None, resume_only: bool = False, limit_band_pct: float | None = None,
     defer_fill: bool = False,
-) -> Optional[float]:
+) -> float | None:
     """Places whatever the broker needs to flatten this position and returns the realised exit
     price, or None when the position could not be flattened (the trade must then stay open).
 
@@ -776,7 +776,7 @@ async def _square_off_live(
     next leg goes out without waiting for this one's fill; the fill is booked on the next pass by the re-exit guard."""
     exchange = exchange or exchange_for_trade(trade)       # the caller passes venue_for(): the trade's session venue
     exit_side = OrderSide.SELL if trade.direction == "LONG" else OrderSide.BUY
-    stop_after: Optional[BrokerOrderStatus] = None
+    stop_after: BrokerOrderStatus | None = None
     cancelled_stop = False
     sl_order_id = trade.sl_order_id
     earlier = _Earlier(True)
@@ -1003,7 +1003,7 @@ async def _note_exit_rejected(session: AsyncSession, trade: TradeRecord, outcome
                  severity=NotificationSeverity.CRITICAL, user_id=user_id, related_trade_id=trade.id)
 
 
-async def _note_exit_wait(session: AsyncSession, trade: TradeRecord, outcome: CloseOutcome, user_id: Optional[int]) -> None:
+async def _note_exit_wait(session: AsyncSession, trade: TradeRecord, outcome: CloseOutcome, user_id: int | None) -> None:
     """LOW: an earlier exit still working check after check is raised once EXIT_WAIT_ALERT_CHECKS checks in a row found it
     so (then at most once per ALERT_COOLDOWN_SECONDS) - nothing new is sent while it may still fill."""
     if not outcome.exit_waiting:
@@ -1025,9 +1025,9 @@ async def _note_exit_wait(session: AsyncSession, trade: TradeRecord, outcome: Cl
 
 async def close_position(
     session: AsyncSession, trade: TradeRecord, exit_price: float, reason: str, *,
-    broker: Optional[BrokerInterface] = None, user_id: Optional[int] = None, now: Optional[datetime] = None,
-    stop_dead: bool = False, underlying_price: Optional[float] = None, resume_only: bool = False,
-    closed_at_broker: bool = False, limit_band_pct: Optional[float] = None, defer_fill: bool = False,
+    broker: BrokerInterface | None = None, user_id: int | None = None, now: datetime | None = None,
+    stop_dead: bool = False, underlying_price: float | None = None, resume_only: bool = False,
+    closed_at_broker: bool = False, limit_band_pct: float | None = None, defer_fill: bool = False,
 ) -> CloseOutcome:
     """Closes one open position. PAPER: books the exit at `exit_price`. LIVE: squares off at the
     broker first (see module docstring) and books the realised fill; if the broker leg fails the
@@ -1057,8 +1057,8 @@ async def close_position(
         tenant = await session.get(Tenant, trade.tenant_id)
         if trade.exit_order_id and trade.exit_sent_at is None:
             # An exit recorded before its send time was kept: the first time it is seen stands in (later, so stricter).
-            trade.exit_sent_at = datetime.now(timezone.utc)
-        ledger = _ExitLedger(session, trade, tenant, broker.name, user_id, reason, now or datetime.now(timezone.utc))
+            trade.exit_sent_at = datetime.now(UTC)
+        ledger = _ExitLedger(session, trade, tenant, broker.name, user_id, reason, now or datetime.now(UTC))
         realised = await _square_off_live(
             trade, broker, reason, exit_price, outcome,
             algo_id=order_algo_id(tenant.algo_id if tenant is not None else None, broker.name), stop_dead=stop_dead,
@@ -1088,7 +1088,7 @@ async def close_position(
     # can reach the same open position at the same moment; only the one whose conditional UPDATE lands books it (one
     # P&L, one EXIT notification). On Postgres the UPDATE row-locks until commit, so a concurrent claim re-checks and finds
     # the position closed. The loser books nothing (a LIVE loser had already sent an exit: the books are flagged).
-    exit_time = now or datetime.now(timezone.utc)
+    exit_time = now or datetime.now(UTC)
     claimed = await session.execute(update(TradeRecord).where(TradeRecord.id == trade.id, TradeRecord.exit_time.is_(None))
                                     .values(exit_time=exit_time).execution_options(synchronize_session=False))
     if claimed.rowcount != 1:
@@ -1110,7 +1110,7 @@ async def close_position(
     own = await paper_settings.charges_of_ids(session, trade.tenant_id, trade.user_id)
     charges = own.broker().estimate_round_trip_costs(trade.entry_price, realised_price, trade.quantity, trade.instrument_kind or "UNDERLYING",
                                                       sold_first=trade.direction == "SHORT", entry_date=trade.entry_time,
-                                                      exit_date=now or datetime.now(timezone.utc),
+                                                      exit_date=now or datetime.now(UTC),
                                                       delivery=(getattr(trade, "holding", None) or "") == "SWING")
     trade.exit_price = round(realised_price, 2)
     trade.exit_time = exit_time
@@ -1153,7 +1153,7 @@ async def close_position(
     return outcome
 
 
-def group_exit(legs: List[TradeRecord], prices: Dict[int, float], underlying_price: Optional[float]) -> Optional[str]:
+def group_exit(legs: list[TradeRecord], prices: dict[int, float], underlying_price: float | None) -> str | None:
     """Why a multi-leg group should close now, or None. `prices` maps trade id -> leg price.
     The group's value is what it costs to close it: buy the shorts back, sell the wings."""
     meta = json.loads(legs[0].group_meta or "{}")
@@ -1167,7 +1167,7 @@ def group_exit(legs: List[TradeRecord], prices: Dict[int, float], underlying_pri
     return structure_exit_reason(meta, value, underlying_price)
 
 
-def structure_exit_reason(meta: dict, value: float, underlying_price: Optional[float]) -> Optional[str]:
+def structure_exit_reason(meta: dict, value: float, underlying_price: float | None) -> str | None:
     """The group exit rule on its own (Phase W shares it with the option backtest engine).
     `value` is the per-unit cost of closing the structure: short legs' prices minus long legs',
     each weighted by its ratio."""
@@ -1197,7 +1197,7 @@ def structure_exit_reason(meta: dict, value: float, underlying_price: Optional[f
     return underlying_exit_reason(meta, underlying_price)
 
 
-def underlying_exit_reason(meta: dict, underlying_price: Optional[float]) -> Optional[str]:
+def underlying_exit_reason(meta: dict, underlying_price: float | None) -> str | None:
     """The underlying-level part of the group exit: breakeven levels of ATM-short and
     payoff-priced structures, short-strike breaches of the winged ones."""
     if underlying_price is None:
@@ -1231,10 +1231,10 @@ def chart_exit_reason(meta: dict, underlying_price: float | None) -> str | None:
 
 
 async def _monitor_group(
-    session: AsyncSession, legs: List[TradeRecord], price_lookup: PriceLookup, *,
-    broker: Optional[BrokerInterface], user_id: Optional[int],
-) -> List[CloseOutcome]:
-    prices: Dict[int, float] = {}
+    session: AsyncSession, legs: list[TradeRecord], price_lookup: PriceLookup, *,
+    broker: BrokerInterface | None, user_id: int | None,
+) -> list[CloseOutcome]:
+    prices: dict[int, float] = {}
     for leg in legs:
         try:
             prices[leg.id] = await price_lookup(leg.symbol, await venue_for(session, leg))
@@ -1267,11 +1267,11 @@ async def _monitor_group(
 
 
 async def close_group(
-    session: AsyncSession, legs: List[TradeRecord], prices: Dict[int, float], reason: str, *,
-    broker: Optional[BrokerInterface], user_id: Optional[int], underlying_price: Optional[float] = None,
-    reasons: dict[int, str] | None = None, send_all: bool = False, limit_band_pct: Optional[float] = None,
-    on_send: Optional[Callable[[TradeRecord], None]] = None,
-) -> List[CloseOutcome]:
+    session: AsyncSession, legs: list[TradeRecord], prices: dict[int, float], reason: str, *,
+    broker: BrokerInterface | None, user_id: int | None, underlying_price: float | None = None,
+    reasons: dict[int, str] | None = None, send_all: bool = False, limit_band_pct: float | None = None,
+    on_send: Callable[[TradeRecord], None] | None = None,
+) -> list[CloseOutcome]:
     """Shorts first (risk off), then the wings. `reasons` (M68 PR-3, TS1-097): a leg's own reason where it differs (the price
     source of a user-pressed exit, per leg); `reason` otherwise. Each leg books its own P&L. `underlying_price`: the quote the exit was
     judged on (journal IV at exit only). A leg missing from `prices` is not closed this time (no quote).
@@ -1291,8 +1291,8 @@ async def close_group(
     price protection for LIVE legs (a marketable limit; None = market orders as before). `on_send(leg)`: called right
     before each leg is sent (the exit's record of the send time). Other callers: unchanged."""
     from app.execution.group_exits import is_short
-    outcomes: List[CloseOutcome] = []
-    stuck_short: Optional[TradeRecord] = None
+    outcomes: list[CloseOutcome] = []
+    stuck_short: TradeRecord | None = None
     for leg in sorted(legs, key=lambda l: (0 if is_short(l) else 1, l.id)):
         if stuck_short is not None and not is_short(leg):
             outcomes.append(CloseOutcome(trade_id=leg.id, closed=False, warnings=[
@@ -1344,8 +1344,8 @@ class _SameTrigger(Exception):
     """The trailed stop rounds to the trigger already standing - nothing to send."""
 
 
-async def _apply_trade_exit_rules(session: AsyncSession, trade: TradeRecord, price: float, *, broker: Optional[BrokerInterface],
-                                  now: Optional[datetime] = None) -> Optional[str]:
+async def _apply_trade_exit_rules(session: AsyncSession, trade: TradeRecord, price: float, *, broker: BrokerInterface | None,
+                                  now: datetime | None = None) -> str | None:
     """Run the trade's ExitRules against the current price. Persists a tightened stop and the
     best price; LIVE, moves the broker-side SL-M trigger too (a failed modify keeps the software
     stop and says so). Returns a time-exit reason when one fired. `now` is the sweep's clock (the worker cycle's time),
@@ -1358,7 +1358,7 @@ async def _apply_trade_exit_rules(session: AsyncSession, trade: TradeRecord, pri
         rules, direction=trade.direction, entry_price=trade.entry_price,
         initial_stop=trade.initial_stop_loss if trade.initial_stop_loss is not None else trade.stop_loss,
         current_stop=trade.stop_loss, best_price=trade.best_price, high=price, low=price,
-        entry_time=trade.entry_time, now=now or datetime.now(timezone.utc),
+        entry_time=trade.entry_time, now=now or datetime.now(UTC),
     )
     changed = update.best_price != trade.best_price or update.stop_changed
     trade.best_price = update.best_price
@@ -1496,9 +1496,9 @@ async def _close_basket(session: AsyncSession, trade: TradeRecord, basket_legs: 
 
 async def monitor_open_positions(
     session: AsyncSession, tenant_id: int, price_lookup: PriceLookup, *,
-    broker: Optional[BrokerInterface] = None, user_id: Optional[int] = None, families: Optional[set] = None,
-    exit_approval: Optional[Callable[[TradeRecord], bool]] = None, now: Optional[datetime] = None,
-) -> List[CloseOutcome]:
+    broker: BrokerInterface | None = None, user_id: int | None = None, families: set | None = None,
+    exit_approval: Callable[[TradeRecord], bool] | None = None, now: datetime | None = None,
+) -> list[CloseOutcome]:
     """The worker's per-cycle sweep for one tenant: current price for every open position, close
     the ones whose stop/target has been crossed. `price_lookup(symbol, exchange)` is normally
     MarketDataService.get_ltp. A failure on one position (quote unavailable, exit order error) is
@@ -1519,10 +1519,10 @@ async def monitor_open_positions(
         # Phase O2: only venues whose session is open right now; a closed venue's quote is stale anyway.
         from app.market_data.calendar import session_family
         open_trades = [t for t in open_trades if session_family(venues[t.id]) in families]
-    outcomes: List[CloseOutcome] = []
-    asks: List[tuple] = []          # Z3: (trade, target reason, price) - "Exit now?" questions, raised after every exit
+    outcomes: list[CloseOutcome] = []
+    asks: list[tuple] = []          # Z3: (trade, target reason, price) - "Exit now?" questions, raised after every exit
     # Phase H2: legs of one structure are judged together, never one by one.
-    groups: Dict[str, List[TradeRecord]] = {}
+    groups: dict[str, list[TradeRecord]] = {}
     for trade in open_trades:
         if trade.leg_group_id:
             groups.setdefault(trade.leg_group_id, []).append(trade)
@@ -1635,4 +1635,4 @@ async def monitor_open_positions(
 def _mark(trade: TradeRecord, price: float) -> None:
     """P0.5 / T6: remember the last price seen for an open position (the daily-loss limit reads it)."""
     trade.mark_price = float(price)
-    trade.mark_time = datetime.now(timezone.utc)
+    trade.mark_time = datetime.now(UTC)

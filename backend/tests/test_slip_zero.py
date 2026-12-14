@@ -17,8 +17,7 @@ from __future__ import annotations
 import asyncio
 import json
 import uuid
-from datetime import datetime, timedelta, timezone
-from typing import Dict, List, Optional
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import select, update
@@ -35,7 +34,7 @@ from app.trading import position_monitor as pm
 from tests.test_auth_api import _session_factory
 from tests.test_trading_worker import OPEN_NOW, STRATEGY, _tenant
 
-NOW = OPEN_NOW.astimezone(timezone.utc)
+NOW = OPEN_NOW.astimezone(UTC)
 
 
 def _run(coro):
@@ -107,14 +106,14 @@ def _notices(t, title):
     return _run(go())
 
 
-def _ticks(table: Dict[str, float], at: datetime) -> Dict[str, list]:
+def _ticks(table: dict[str, float], at: datetime) -> dict[str, list]:
     return {f"NFO:{symbol.upper()}": [price, at.isoformat()] for symbol, price in table.items()}
 
 
 class _Quotes:
     """A fresh-quote source (what the worker registers): the price, and the best bid / ask when asked for depth."""
 
-    def __init__(self, table: Dict[str, float], depth: Optional[Dict[str, tuple]] = None) -> None:
+    def __init__(self, table: dict[str, float], depth: dict[str, tuple] | None = None) -> None:
         self.table, self.depth, self.calls = table, depth or {}, []
 
     async def __call__(self, symbol, exchange, now, depth=False):
@@ -125,7 +124,7 @@ class _Quotes:
         return {"price": self.table[symbol], "source": "quote", "age": 0.0, "bid": bid, "ask": ask, "trade_age": None}
 
 
-def _tick_pass(monkeypatch, ticks: Dict[str, list], now: datetime):
+def _tick_pass(monkeypatch, ticks: dict[str, list], now: datetime):
     from app.market_data import hub
     monkeypatch.setattr(hub, "live_ticks", lambda namespace: dict(ticks))
 
@@ -272,11 +271,11 @@ def test_paper_fill_without_a_saved_slippage_adds_nothing(monkeypatch):
 class _Broker(BrokerInterface):
     name = "fakelive"
 
-    def __init__(self, *, refuse: Optional[str] = None) -> None:
-        self.placed: List = []
-        self.status: Dict[str, str] = {}
-        self.avg: Dict[str, float] = {}
-        self.modified: List = []
+    def __init__(self, *, refuse: str | None = None) -> None:
+        self.placed: list = []
+        self.status: dict[str, str] = {}
+        self.avg: dict[str, float] = {}
+        self.modified: list = []
         self.refuse = refuse
 
     async def place_order(self, order):

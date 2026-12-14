@@ -116,5 +116,5 @@ export function loadPickedRange(now: Date = new Date()): { key: RangeKey; range:
 export function savePickedRange(key: RangeKey, range: DayRange): void {
   try {
     sessionStorage.setItem(STORE, JSON.stringify({ key, from: range.from, to: range.to }));
-  } catch { /* storage unavailable: the choice lasts until the page is left */ }
+  } catch { /* intentional: storage unavailable; the choice lasts until the page is left */ }
 }

@@ -118,8 +118,10 @@ export default function OrdersV2(_props: PageProps = {}) {
 
       <CardV2 title="Fills" count={total} testId="orders">
         {trades.status === "loading" ? <LoadingRowsV2 /> : trades.status === "error" ? <LoadFailedV2 what="your orders" /> : rows.length === 0 ? (
-          <EmptyStateV2 text={`No orders ${periodWords(rangeKey, range)}.`}
-            action={sameRange(range, yesterday) ? undefined : { label: "Show yesterday", onClick: () => pick("yesterday", yesterday) }} />
+          sameRange(range, yesterday)
+            ? <EmptyStateV2 text={`No orders ${periodWords(rangeKey, range)}.`} action={{ label: "Signals", to: "/signals" }} />
+            : <EmptyStateV2 text={`No orders ${periodWords(rangeKey, range)}.`}
+                action={{ label: "Show yesterday", onClick: () => pick("yesterday", yesterday) }} />
         ) : (
           <>
             <div role="group" aria-label="Show" className="mb-space-3 inline-flex rounded-control border border-border p-px" data-orders-filter>

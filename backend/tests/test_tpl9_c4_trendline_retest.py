@@ -141,6 +141,10 @@ def template_pins():
     if "A5.v2" in out:                                                       # TPL-CLEAN Step 1b: A5 version 2 came later; the pin
         out.pop("A5.v2")                                                     # keeps version 1's hash (archived) and id
         out["A5.id"] = ids.adopt(library.get_version("A5", 1), library.get("A5").allowed_timeframes[0])[0]
+    for tid in ("B7", "D6"):                                                 # TPL-CLEAN Step 2: the book rules are version 2;
+        if f"{tid}.v2" in out:                                               # the pin keeps version 1's hash (archived) and id
+            out.pop(f"{tid}.v2")
+            out[f"{tid}.id"] = ids.adopt(library.get_version(tid, 1), library.get(tid).allowed_timeframes[0])[0]
     return out
 
 

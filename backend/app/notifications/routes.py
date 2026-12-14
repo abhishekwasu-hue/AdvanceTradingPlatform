@@ -75,6 +75,10 @@ async def _visible(session: AsyncSession, user: User, query):
     query = query.where(or_(NotificationRecord.event_type != NotificationType.COPILOT_WATCH.value, NotificationRecord.user_id == user.id))
     # Runner S3: a "runner offline" alert is about one member's own runner: his alone, whatever the flags.
     query = query.where(or_(NotificationRecord.event_type != NotificationType.RUNNER_OFFLINE.value, NotificationRecord.user_id == user.id))
+    # STREAM-ALERT: a "live prices stopped" alert about one member's own broker session is his alone (the organisation's
+    # own connection's alert has no addressee and stays organisation-wide).
+    query = query.where(or_(NotificationRecord.event_type != NotificationType.LIVE_STREAM.value, NotificationRecord.user_id.is_(None),
+                            NotificationRecord.user_id == user.id))
     if await flag_enabled(session, "byob_data_tier", user.tenant_id):
         return query.where(or_(NotificationRecord.user_id.is_(None), NotificationRecord.user_id == user.id, not_(private_to_addressee())))
     return query

@@ -592,7 +592,8 @@ export type NotificationEventType =
   | "EOD_SUMMARY"
   | "NEWS_ALERT"
   | "THESIS_REPORT"
-  | "COPILOT_WATCH";
+  | "COPILOT_WATCH"
+  | "LIVE_STREAM";
 
 export type NotificationSeverity = "INFO" | "WARNING" | "CRITICAL" | "EMERGENCY";
 

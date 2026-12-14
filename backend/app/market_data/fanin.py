@@ -271,6 +271,7 @@ class LiveSession:
     last_error: Optional[str] = None
     hub: bool = False            # TM Part 1: this session is a data-hub connection (flag `data_hub`)
     fingerprint: str = ""        # the credential's login fingerprint when it was opened (hub: a renewed login reopens)
+    record: Any = None           # STREAM-ALERT: the credential row it was opened from (a stalled stream is reopened with it)
 
     def status(self) -> dict:
         out: Dict[str, Any] = {"user_id": self.ref.user_id, "broker": self.ref.broker, "account_label": self.ref.account_label,
@@ -347,7 +348,7 @@ class UserSessionFanIn:
         """A live session for this user credential (after their daily login). Replaces one already open."""
         ref = SessionRef.of(record)
         await self.close(ref.namespace, keep_symbols=self._hub_for(ref.tenant_id))
-        live = LiveSession(ref=ref, cache=TickCache(namespace=ref.namespace), opened_day=now.astimezone(IST).date())
+        live = LiveSession(ref=ref, cache=TickCache(namespace=ref.namespace), opened_day=now.astimezone(IST).date(), record=record)
         if self._hub_for(ref.tenant_id):
             # TM Part 1: a hub connection always streams (where the broker has a stream) into its own keys, tells the hub
             # its state, and stops retrying a token the broker refused.
@@ -372,6 +373,16 @@ class UserSessionFanIn:
         self._sessions[ref.namespace] = live
         logger.info("BYOB session opened for user %s (%s/%s, streaming=%s)", ref.user_id, ref.broker, ref.account_label, live.stream is not None)
         return live
+
+    async def reopen(self, namespace: str, now: datetime) -> bool:
+        """STREAM-ALERT: drop a hub session's stream that stalled or ended and open it again at once with the same login
+        (its symbols are kept and subscribed again). Never for a login the broker refused (that waits for a renewal)."""
+        live = self._sessions.get(namespace)
+        if live is None or live.record is None or not live.hub or (live.stream is not None and live.stream.auth_failed):
+            return False
+        await self.open(live.record, now)
+        await self.refresh(namespace, now)
+        return True
 
     async def close(self, namespace: str, *, keep_symbols: bool = False) -> bool:
         """Close one session. `keep_symbols` (TM Part 1: a login to renew, a reopen) keeps the session's symbol set, so
@@ -412,17 +423,20 @@ class UserSessionFanIn:
 
     async def _hub_status(self, live: LiveSession, now: datetime) -> None:
         from app.market_data import hub as data_hub
+        from app.market_data.stream_alert import status_reason
+        reason = None
         if live.stream is None:
             state, reconnects, subscribed, retry = data_hub.HubState.POLLING.value, 0, len(live.plan.kept) if live.plan else 0, None
         else:
             stream = live.stream
             state, reconnects, subscribed, retry = stream.state, stream.reconnects, stream.subscribed, stream.next_retry_seconds
+            reason = status_reason(stream, now)
             flush = getattr(live.cache, "flush", None)
             if flush is not None:
                 await flush()
         await data_hub.publish_status(data_hub.HubStatus(namespace=live.ref.namespace, broker=live.ref.broker, state=state, since=now.isoformat(),
                                                          reconnects=reconnects, subscribed=subscribed, retry_seconds=retry,
-                                                         account_label=live.ref.account_label))
+                                                         account_label=live.ref.account_label, reason=reason))
 
     async def _hub_renewals(self, db: Any, wanted: Dict[str, Any], now: datetime) -> None:
         """TM Part 1: a hub session whose login the broker ended. Its stream stops (no retry storm), the hub queues ONE

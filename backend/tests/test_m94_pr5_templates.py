@@ -113,7 +113,7 @@ def swing_day():
 
 def _parts(t):
     data = t.model_dump(by_alias=True)
-    return {k: v for k, v in data.items() if k not in ("id", "name", "idea", "sides_default")}
+    return {k: v for k, v in data.items() if k not in ("id", "name", "idea", "sides_default", "merged_into", "merged_sides")}
 
 
 # ================================================================================= the schema and the library

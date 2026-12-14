@@ -90,7 +90,8 @@ def check_contract_exit(trade: TradeRecord, contract_price: float, underlying_pr
     bought = trade.direction == "LONG"
     # DEF-0 D3 / D7: no premium stop set = stop 0 (a written option's real ceiling sits above its premium; a bought
     # option's floor of 0 is never reached)
-    if (bought and contract_price <= trade.stop_loss) or (not bought and trade.stop_loss > 0 and contract_price >= trade.stop_loss):
+    # PREMIUM-FLOOR hotfix (owner 14 Dec): a stop of 0 is "no stop" on a bought option too - never an exit at a 0 price.
+    if trade.stop_loss > 0 and ((bought and contract_price <= trade.stop_loss) or (not bought and contract_price >= trade.stop_loss)):
         return ("Premium floor" if bought else "Premium ceiling"), contract_price
     if underlying_price is not None and trade.underlying_direction:
         hit = underlying_exit(trade.underlying_direction, trade.underlying_stop_loss, trade.underlying_target1,

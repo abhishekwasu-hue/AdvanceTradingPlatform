@@ -57,11 +57,52 @@ export function stepTimeframe(tf: TimeframeId, delta: number): TimeframeId {
 /** A bar as the v2 chart receives it: the daily route marks today's bar `forming` while the session is open. */
 export type ChartBar = OHLCVBar & { forming?: boolean };
 
-/** Folds a live last price into the bars. Intraday: as every chart does today (`applyLivePrice`: the last bar moves or
- * a new one starts). Day / week / month: only a bar the server marked `forming` moves, and no bar is ever started here,
+// --- Owner order LIVE-CHART (2): the forming candle on NSE's own bar grid ------------------------------------------------
+
+/** The NSE family's session in IST minutes: intraday bars start at 09:15 + whole bars, the last trade is before 15:30 -
+ * the server's own grid (backend app/market_data/service.py `_session_origin`, intervals.py `reshape`: origin 09:15 IST). */
+export const SESSION_OPEN_MIN = 9 * 60 + 15;
+export const SESSION_CLOSE_MIN = 15 * 60 + 30;
+export const SESSION_EXCHANGES: ReadonlySet<string> = new Set(["NSE", "BSE", "NFO", "BFO"]);
+const IST_OFFSET_MS = 19_800_000;
+const DAY_MS = 86_400_000;
+
+/** The start (epoch ms) of the intraday bar a trade at `atMs` falls in, on the 09:15 IST grid; null outside the session
+ * (pre-open, after the close) or for day / week / month. Pure. */
+export function sessionBarStart(atMs: number, tf: TimeframeId): number | null {
+  if (DAILY_OR_LONGER.has(tf) || !Number.isFinite(atMs)) return null;
+  const local = atMs + IST_OFFSET_MS;
+  const dayStart = Math.floor(local / DAY_MS) * DAY_MS;
+  const minute = (local - dayStart) / 60_000;
+  if (minute < SESSION_OPEN_MIN || minute >= SESSION_CLOSE_MIN) return null;
+  const bucket = SPEC[tf].seconds * 1000;
+  const open = dayStart + SESSION_OPEN_MIN * 60_000;
+  return open + Math.floor((local - open) / bucket) * bucket - IST_OFFSET_MS;
+}
+
+/** One tick into the intraday bars of an NSE-family chart: inside the newest bar it moves its close, high and low; on or
+ * after the next 09:15-grid boundary it opens the new bar there (open = high = low = close = the price, volume 0 until
+ * the next candle read brings the bar's volume); a tick outside the session, or older than the newest bar, changes
+ * nothing. The bars before the newest stay the same objects (the chart then updates only the tail). Pure. */
+export function foldTick(bars: ChartBar[], ltp: number | null | undefined, at: string | null | undefined, tf: TimeframeId): ChartBar[] {
+  if (bars.length === 0 || ltp == null || !Number.isFinite(ltp)) return bars;
+  const atMs = at ? Date.parse(at) : Date.now();
+  const start = sessionBarStart(atMs, tf);
+  const last = bars[bars.length - 1];
+  const lastMs = Date.parse(last.timestamp);
+  if (start === null || !Number.isFinite(lastMs)) return bars;
+  if (atMs >= lastMs && atMs < lastMs + SPEC[tf].seconds * 1000) {
+    return [...bars.slice(0, -1), { ...last, close: ltp, high: Math.max(last.high, ltp), low: Math.min(last.low, ltp) }];
+  }
+  if (start <= lastMs) return bars;
+  return [...bars, { timestamp: new Date(start).toISOString(), open: ltp, high: ltp, low: ltp, close: ltp, volume: 0 }];
+}
+
+/** Folds a live last price into the bars. Intraday: on an NSE-family `exchange` the 09:15 IST grid (`foldTick`, LIVE-CHART),
+ * elsewhere as before (`applyLivePrice`: the last bar moves or a new one starts). Day / week / month: only a bar the server marked `forming` moves, and no bar is ever started here,
  * so a completed bar (yesterday's, last week's) never takes today's price. Pure. */
-export function foldLive(bars: ChartBar[], ltp: number | null | undefined, at: string | null | undefined, tf: TimeframeId): ChartBar[] {
-  if (!DAILY_OR_LONGER.has(tf)) return applyLivePrice(bars, ltp, at, tf);
+export function foldLive(bars: ChartBar[], ltp: number | null | undefined, at: string | null | undefined, tf: TimeframeId, exchange?: string): ChartBar[] {
+  if (!DAILY_OR_LONGER.has(tf)) return exchange && SESSION_EXCHANGES.has(exchange.trim().toUpperCase()) ? foldTick(bars, ltp, at, tf) : applyLivePrice(bars, ltp, at, tf);
   const last = bars[bars.length - 1];
   if (!last?.forming || ltp == null || !Number.isFinite(ltp)) return bars;
   return [...bars.slice(0, -1), { ...last, close: ltp, high: Math.max(last.high, ltp), low: Math.min(last.low, ltp) }];

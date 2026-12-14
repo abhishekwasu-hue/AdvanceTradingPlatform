@@ -4,12 +4,13 @@ import chartsSource from "./ChartsPageV2.tsx?raw";
 import type { Converters, Rect, Shape } from "../charting/geometry";
 import { MENU_ITEMS, isOn, offKey, onCount, toggle } from "./indicatorsModel";
 import {
-  LABEL_PAD, VISION_PLAN_LAYER_ID, VisionPlanStrip, isNiftySymbol, madeAt, placeLineLabels, stripText, visionDrawing, visionLayerData, visionShapes,
+  LABEL_PAD, VISION_PLAN_LAYER_ID, VisionPlanStrip, isNiftySymbol, madeAt, placeLineLabels, planNotToday, stripText, visionDrawing, visionLayerData, visionShapes,
   type VisionPlanReply,
 } from "./visionPlanLayer";
 
 // Made-up prices only.
 const PALETTE = { zone_demand: "rgb(0, 200, 0)", zone_supply: "rgb(200, 0, 0)", invalid: "rgb(250, 0, 0)", key: "rgb(150, 150, 150)", next: "rgb(250, 200, 0)" };
+const SAME_DAY = Date.parse("2030-01-07T18:00:00+05:30");
 const PLAN: VisionPlanReply = {
   on: true, reason: null, status: "NOT_REVIEWED", approved: false, created_at: "2030-01-07T10:12:00+00:00", mode: "FULL",
   areas: [{ plan: 0, side: "buyer", low: 1000, high: 1010 }, { plan: 1, side: "seller", low: 1060, high: 1070 }],
@@ -123,16 +124,16 @@ describe("Vision plan layer: the drawing", () => {
 describe("Vision plan layer: the strip", () => {
   it("names the status and the IST time it was made, in plain words", () => {
     expect(madeAt(PLAN.created_at)).toBe("7 Jan, 15:42 IST");
-    expect(stripText(PLAN)).toBe("Vision plan · Not reviewed · 7 Jan, 15:42 IST");
-    expect(stripText({ ...PLAN, status: "APPROVED", approved: true })).toBe("Vision plan · Approved · 7 Jan, 15:42 IST");
-    expect(stripText({ ...PLAN, status: "BROKEN" })).toBe("Vision plan · Broken · 7 Jan, 15:42 IST");
+    expect(stripText(PLAN, SAME_DAY)).toBe("Vision plan · Not reviewed · 7 Jan, 15:42 IST");
+    expect(stripText({ ...PLAN, status: "APPROVED", approved: true }, SAME_DAY)).toBe("Vision plan · Approved · 7 Jan, 15:42 IST");
+    expect(stripText({ ...PLAN, status: "BROKEN" }, SAME_DAY)).toBe("Vision plan · Broken · 7 Jan, 15:42 IST");
     expect(stripText({ on: true, plan: null, reason: "No vision plan yet - the next FULL read runs after the close." }))
       .toBe("Vision plan · No vision plan yet - the next FULL read runs after the close.");
     expect(stripText({ on: false, reason: "The vision plan covers NIFTY only." })).toBeNull();
   });
 
   it("renders the strip with the status colour by meaning; nothing when the server says off", () => {
-    const html = (reply: VisionPlanReply | null, failed = false) => renderToStaticMarkup(<VisionPlanStrip state={{ reply, loading: false, failed }} />);
+    const html = (reply: VisionPlanReply | null, failed = false) => renderToStaticMarkup(<VisionPlanStrip state={{ reply, loading: false, failed }} now={SAME_DAY} />);
     expect(html(PLAN)).toContain("Not reviewed");
     expect(html(PLAN)).toContain("7 Jan, 15:42 IST");
     expect(html({ ...PLAN, status: "APPROVED" })).toMatch(/data-vision-status="APPROVED" class="[^"]*text-up/);
@@ -141,6 +142,28 @@ describe("Vision plan layer: the strip", () => {
     expect(html(null)).toBe("");
     expect(html(null, true)).toContain("Not available now");
     expect(html(PLAN)).not.toMatch(/FULL|NOT_REVIEWED<|"id"/);
+  });
+});
+
+describe("LIVE-CHART (4): a plan not read today is never shown as today's", () => {
+  // the owner's case: the stored plan made 10 Dec 08:20 IST and broken on 11 Dec; no read since; seen on 14 Dec
+  const OLD: VisionPlanReply = { ...PLAN, status: "BROKEN", created_at: "2026-12-10T02:50:00+00:00" };
+  const ON_14_DEC = Date.parse("2026-12-14T11:00:00+05:30");
+
+  it("says No plan today with the last read's date, not the old status", () => {
+    expect(planNotToday(OLD, ON_14_DEC)).toBe(true);
+    expect(stripText(OLD, ON_14_DEC)).toBe("Vision plan · No plan today · last 10 Dec, 08:20 IST");
+    const html = renderToStaticMarkup(<VisionPlanStrip state={{ reply: OLD, loading: false, failed: false }} now={ON_14_DEC} />);
+    expect(html).toContain("No plan today");
+    expect(html).toContain("last 10 Dec, 08:20 IST");
+    expect(html).not.toContain("Broken");
+  });
+
+  it("the same IST day keeps the status; IST midnight is the line (not UTC)", () => {
+    expect(planNotToday(OLD, Date.parse("2026-12-10T23:59:00+05:30"))).toBe(false);
+    expect(planNotToday(OLD, Date.parse("2026-12-11T00:00:00+05:30"))).toBe(true);
+    expect(stripText(OLD, Date.parse("2026-12-10T15:00:00+05:30"))).toBe("Vision plan · Broken · 10 Dec, 08:20 IST");
+    expect(planNotToday({ ...OLD, created_at: null }, ON_14_DEC)).toBe(true);
   });
 });
 

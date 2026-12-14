@@ -483,7 +483,9 @@ def test_facebook_without_email_typing_an_existing_accounts_email_links_with_its
 def test_self_signup_off_creates_nothing(fake, monkeypatch):
     _flags(monkeypatch, self_signup=False)
     loc = _login(fake, "facebook", email="m73-closed@example.com", sub="fb-closed")
-    assert loc["query"] == {"social_error": "no_account", "provider": "facebook"} and _user("m73-closed@example.com") is None
+    # Sign-up access order item 6: Closed -> "Request access" opens with the e-mail filled (never a bare refusal).
+    assert loc["query"] == {"social_error": "request_access", "provider": "facebook", "request_email": "m73-closed@example.com"}
+    assert _user("m73-closed@example.com") is None
 
 
 @pytest.mark.parametrize("flag,code", [("beta_cohort_gate", "beta_invite_required"), ("legal_pages", "legal_acceptance_required")])

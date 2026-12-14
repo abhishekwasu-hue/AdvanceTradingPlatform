@@ -322,6 +322,16 @@ function asksForCode(response: Response, message: string): boolean {
   return response.status === 403 && response.headers.get("x-step-up") === "mfa" && !message.toLowerCase().includes("enable it");
 }
 
+/** Sign-up access order: what "Create account" opens (GET /auth/sign-up-open). */
+export type SignUpMode = "closed" | "code" | "open";
+export interface SignUpAccess { open: boolean; mode?: SignUpMode; captcha?: { provider: string; site_key: string } | null }
+
+/** The access mode of an answer (a server from before the order answers only `open`). */
+export function signUpModeOf(answer: SignUpAccess | null | undefined): SignUpMode {
+  if (answer?.mode === "closed" || answer?.mode === "code" || answer?.mode === "open") return answer.mode;
+  return answer?.open ? "open" : "closed";
+}
+
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return requestOnce<T>(path, init, false);
 }
@@ -522,10 +532,19 @@ export const api = {
 
   // PW6: `inviteCode` only matters while the closed-beta gate is on (the server ignores it otherwise).
   // Z10-f: `legal` is {slug: version} of the Terms, Privacy notice and Risk disclosure accepted on the form.
-  register: (email: string, password: string, inviteCode?: string, legal?: Record<string, LegalAckBody>) =>
+  register: (email: string, password: string, inviteCode?: string, legal?: Record<string, LegalAckBody>, captchaToken?: string) =>
     request<TokenResponse>("/auth/register", {
       method: "POST",
-      body: JSON.stringify({ email, password, ...(inviteCode ? { invite_code: inviteCode } : {}), ...(legal ? { legal_acceptance: legal } : {}) }),
+      body: JSON.stringify({ email, password, ...(inviteCode ? { invite_code: inviteCode } : {}), ...(legal ? { legal_acceptance: legal } : {}),
+        ...(captchaToken ? { captcha_token: captchaToken } : {}) }),
+    }),
+
+  /** Sign-up access order: an admin-approved invite link (`?signup_invite=`) - valid, and for which e-mail. */
+  signupInvitationInfo: (token: string) =>
+    request<{ valid: boolean; email: string | null; reason: string | null }>(`/auth/signup-invitation/${encodeURIComponent(token)}`),
+  acceptSignupInvitation: (token: string, password: string, legal?: Record<string, LegalAckBody>) =>
+    request<TokenResponse>(`/auth/signup-invitation/${encodeURIComponent(token)}/accept`, {
+      method: "POST", body: JSON.stringify({ password, ...(legal ? { legal_acceptance: legal } : {}) }),
     }),
 
   // Z10-f: the legal pages (public) and the signed-in user's acceptance of their current versions.
@@ -587,8 +606,9 @@ export const api = {
   mfaDisable: (password: string, code: string) =>
     request<void>("/auth/mfa/disable", { method: "POST", body: JSON.stringify({ password, code }) }),
 
-  /** UX1: whether the sign-in screen offers "Create an account" (public; the platform's `self_signup` switch). */
-  signUpOpen: () => request<{ open: boolean }>("/auth/sign-up-open"),
+  /** UX1: whether the sign-in screen offers "Create an account" (public; the platform's `self_signup` switch). Sign-up
+   * access order: `mode` (closed | code | open) and the CAPTCHA widget's public settings when one is required. */
+  signUpOpen: () => request<SignUpAccess>("/auth/sign-up-open"),
 
   forgotPassword: (email: string) =>
     request<{ detail: string }>("/auth/password/forgot", { method: "POST", body: JSON.stringify({ email }) }),

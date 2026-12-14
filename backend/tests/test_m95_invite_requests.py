@@ -159,7 +159,7 @@ def test_the_migration_runs_up_and_down_on_sqlite(tmp_path):
             module.upgrade()
         cols = {c["name"] for c in sa.inspect(conn).get_columns("invite_requests")}
         assert cols == {"id", "email", "note", "ip_hash", "status", "handled_by", "handled_at", "created_at"}
-        assert cols == set(InviteRequestRecord.__table__.c.keys())
+        assert cols | {"name"} == set(InviteRequestRecord.__table__.c.keys())   # sign-up access order: + name (c8e2f4a6b9d1)
         with Operations.context(ctx):
             module.downgrade()
         assert "invite_requests" not in sa.inspect(conn).get_table_names()

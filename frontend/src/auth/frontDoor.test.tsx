@@ -133,12 +133,11 @@ describe("M95 F6: self_signup on / off", () => {
     expect(screenSource).toContain("<InviteRequestSlot signUpOpen={signUpOpen} v2={v2} />");
   });
 
-  it("off (closed until the server says open): the Ask for an invite form under ui_v2, today's sentence without it", () => {
+  it("off (closed until the server says open): under ui_v2 the 'Request access' tab (sign-up access order), today's sentence without it", () => {
     state.v2 = true;
     const v2 = html();
     expect(v2).not.toContain("Create an account");
-    expect(v2).toContain('data-invite-request="closed"');
-    expect(v2).toContain("Ask for an invite");
+    expect(v2).toMatch(/role="tab"[^>]*>Request access<\/button>/);           // replaces the small "Ask for an invite" link
     state.v2 = false;
     const old = html();
     expect(old).toContain("New here? Ask your team owner for an invite link.");

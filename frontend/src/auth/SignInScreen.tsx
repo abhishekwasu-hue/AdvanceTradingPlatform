@@ -1,7 +1,7 @@
 import { Eye, EyeOff, TriangleAlert } from "lucide-react";
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router";
-import { api } from "../api/client";
+import { api, signUpModeOf, type SignUpAccess } from "../api/client";
 import { ApiError, friendlyError } from "../api/errors";
 import { ThemeToggle } from "../components/AppearanceCard";
 import { LogoMark } from "../components/Logo";
@@ -11,7 +11,8 @@ import { acceptanceFor, type LegalSummary } from "../legal/legal";
 import { ROLE_LABELS, type InviteInfo } from "../types";
 import { useAuth } from "./AuthContext";
 import { FRONT_BUNDLES, FrontDoorDetails, FrontHeadline, LanguageSwitch, useFrontDoorData, useFrontLang } from "./FrontDoor";
-import { InviteRequestSlot } from "./InviteRequest";
+import CaptchaWidget from "./CaptchaWidget";
+import { InviteRequestSlot, RequestAccessForm } from "./InviteRequest";
 import { OrUseEmail, SignInOptionsList, brokerOptions, useSignInProviders } from "./SocialButtons";
 import { takeSocialReturn } from "./social";
 import type { SocialPendingInfo } from "./socialTypes";
@@ -41,17 +42,25 @@ import LegalLinks from "../legal/LegalLinks";
  * beside it on a desktop - the benefit cards, "Start in 3 steps", the trust lines and the FAQ. The provider buttons
  * (the large "Continue with Google", only when the server lists Google) are on top of Sign in with or without `ui_v2`,
  * email below them. Every other mode (invite, reset, verify, two-factor ...) keeps the single card.
+ * Sign-up access order (docs/owner-orders/ATP_ORDER_SIGNUP.md), behind `ui_v2`: the card's top is ALWAYS a two-tab
+ * switch "Sign in" | "Create account" (same weight, above the fold on a phone - before it, "Create an account" was a
+ * small link under the Sign in button, below the first screen on a 360 px phone). What the second tab opens follows the
+ * server's access setting (/auth/sign-up-open `mode`): Open -> the form; Code -> the form with the invite code
+ * required; Closed -> "Request access" (e-mail, name, note; "Have an invite code?" opens the form with the code). An
+ * admin-approved invite link (`?signup_invite=`) opens "Create your account" with the e-mail fixed.
  */
-export type SignInMode = "signin" | "register" | "invite" | "forgot" | "reset" | "mfa" | "link" | "complete" | "confirm";
+export type SignInMode = "signin" | "register" | "invite" | "forgot" | "reset" | "mfa" | "link" | "complete" | "confirm"
+  | "request" | "signupInvite";
 
 const HEADINGS: Record<SignInMode, string> = {
   signin: "Sign in", register: "Create your account", invite: "Join your team", forgot: "Forgot your password?",
   reset: "Choose a new password", mfa: "Two-factor check", link: "Link your account", complete: "Finish creating your account",
-  confirm: "Create your account",
+  confirm: "Create your account", request: "Request access", signupInvite: "Create your account",
 };
 const ACTIONS: Record<SignInMode, string> = {
   signin: "Sign in", register: "Create account", invite: "Join team", forgot: "Send reset link", reset: "Set new password",
   mfa: "Verify", link: "Link and sign in", complete: "Create account", confirm: "Create my account",
+  request: "Request access", signupInvite: "Create account",
 };
 
 const inputClass = "w-full rounded-control border border-border bg-surface-2 px-space-3 text-t14 text-fg "
@@ -87,12 +96,13 @@ function PasswordInput({ id, value, onChange, autoComplete, minLength, described
 
 const linkClass = "text-t14 font-medium text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-control";
 
-export default function SignInScreen() {
-  const { login, completeMfaLogin, register, acceptInvite, resetPassword, socialConfirmLink, socialComplete, socialVerify } = useAuth();
+/** `initial`: the first access answer and mode (a story or a server-rendered test; the page itself passes nothing). */
+export default function SignInScreen({ initial }: { initial?: { access?: SignUpAccess; mode?: SignInMode } } = {}) {
+  const { login, completeMfaLogin, register, acceptInvite, acceptSignupInvitation, resetPassword, socialConfirmLink, socialComplete, socialVerify } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const ids = { email: useId(), password: useId(), code: useId(), beta: useId(), error: useId() };
-  const [mode, setMode] = useState<SignInMode>("signin");
+  const [mode, setMode] = useState<SignInMode>(initial?.mode ?? "signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [mfaToken, setMfaToken] = useState<string | null>(null);
@@ -100,7 +110,14 @@ export default function SignInScreen() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [signUpOpen, setSignUpOpen] = useState(false);
+  const [access, setAccess] = useState<SignUpAccess | null>(initial?.access ?? null);
+  const signUpOpen = access?.open === true;
+  const signUpMode = signUpModeOf(access);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  // Sign-up access order: an admin-approved invite link (`?signup_invite=`).
+  const [signupToken, setSignupToken] = useState<string | null>(null);
+  const [signupInfo, setSignupInfo] = useState<{ valid: boolean; email: string | null; reason: string | null } | null>(null);
+  const [requestEmail, setRequestEmail] = useState("");
   const [inviteToken, setInviteToken] = useState<string | null>(null);
   const [invite, setInvite] = useState<InviteInfo | null>(null);
   const [resetToken, setResetToken] = useState<string | null>(null);
@@ -121,10 +138,10 @@ export default function SignInScreen() {
   const [lang, setLang] = useFrontLang();
   const ft = FRONT_BUNDLES[lang];
   const { brokers, videoUrl } = useFrontDoorData(frontDoor);
-  const needsLegal = mode === "register" || mode === "invite" || (mode === "complete" && pendingInfo?.legal === true);
+  const needsLegal = mode === "register" || mode === "invite" || mode === "signupInvite" || (mode === "complete" && pendingInfo?.legal === true);
 
   useEffect(() => {
-    api.signUpOpen().then((r) => setSignUpOpen(r.open === true)).catch(() => setSignUpOpen(false));
+    api.signUpOpen().then(setAccess).catch(() => setAccess({ open: false, mode: "closed" }));
   }, []);
 
   useEffect(() => {
@@ -143,6 +160,11 @@ export default function SignInScreen() {
       setNotice("Your sign-in was confirmed. Enter your authenticator code to finish.");
     } else if (back?.kind === "link" || back?.kind === "complete") {
       openPending(back.token, back.kind);
+    } else if (back?.kind === "error" && back.code === "request_access") {
+      // Sign-up access order item 6: Closed and no invitation for this e-mail - the request form, the e-mail filled.
+      setRequestEmail(back.email ?? "");
+      setMode("request");
+      setNotice(back.message);
     } else if (back?.kind === "error") {
       setError(back.message);
     }
@@ -151,8 +173,9 @@ export default function SignInScreen() {
     const reset = params.get("reset");
     const inviteParam = params.get("invite");
     const socialVerifyToken = params.get("social_verify");
-    if (!verify && !reset && !inviteParam && !socialVerifyToken) return;
-    for (const k of ["verify", "reset", "invite", "social_verify"]) params.delete(k);
+    const signupInvite = params.get("signup_invite");
+    if (!verify && !reset && !inviteParam && !socialVerifyToken && !signupInvite) return;
+    for (const k of ["verify", "reset", "invite", "social_verify", "signup_invite"]) params.delete(k);
     const rest = params.toString();
     navigate({ pathname: location.pathname, search: rest ? `?${rest}` : "" }, { replace: true });
     if (socialVerifyToken) {
@@ -168,7 +191,13 @@ export default function SignInScreen() {
         .then((u) => setNotice(`${u.email} is verified. Sign in to continue.`))
         .catch((e) => setError(friendlyError(e)));
     }
-    if (reset) {
+    if (signupInvite) {
+      setSignupToken(signupInvite);
+      setMode("signupInvite");
+      api.signupInvitationInfo(signupInvite)
+        .then((info) => { setSignupInfo(info); if (info.email) setEmail(info.email); })
+        .catch((e) => setError(friendlyError(e)));
+    } else if (reset) {
       setResetToken(reset);
       setMode("reset");
       api.resetInfo(reset).then(setResetHint).catch((e) => setError(friendlyError(e)));
@@ -210,6 +239,8 @@ export default function SignInScreen() {
         if (challenge) { setMfaToken(challenge); setMode("mfa"); }
       } else if (mode === "mfa" && mfaToken) {
         await completeMfaLogin(mfaToken, mfaCode.replace(/\s+/g, ""));
+      } else if (mode === "signupInvite" && signupToken && acceptSignupInvitation) {
+        await acceptSignupInvitation(signupToken, password, legalDocs && legalAccepted ? acceptanceFor(legalDocs) : undefined);
       } else if (mode === "invite" && inviteToken) {
         await acceptInvite(inviteToken, password, legalDocs && legalAccepted ? acceptanceFor(legalDocs) : undefined);
       } else if (mode === "reset" && resetToken) {
@@ -217,7 +248,8 @@ export default function SignInScreen() {
       } else if (mode === "forgot") {
         setNotice((await api.forgotPassword(email)).detail);
       } else if (mode === "register") {
-        await register(email, password, betaCode.trim() || undefined, legalDocs && legalAccepted ? acceptanceFor(legalDocs) : undefined);
+        await register(email, password, betaCode.trim() || undefined, legalDocs && legalAccepted ? acceptanceFor(legalDocs) : undefined,
+          captchaToken ?? undefined);
       } else if (mode === "link" && pendingToken) {
         await socialConfirmLink(pendingToken, password, mfaCode.replace(/\s+/g, "") || undefined);
       } else if (mode === "confirm" && pendingToken) {
@@ -256,6 +288,8 @@ export default function SignInScreen() {
     : mode === "mfa" ? "Enter the 6-digit code from your authenticator app, or one of your backup codes."
     : mode === "forgot" ? "Enter the email you sign in with. We send you a link to choose a new password."
     : mode === "reset" ? (resetHint ? (resetHint.valid ? `For ${resetHint.email_hint}. You will be signed out on every other device.${resetHint.linked?.length ? ` This account also signs in with ${resetHint.linked.join(" and ")}.` : ""}` : resetHint.reason ?? "This link is no longer valid.") : "Checking your link…")
+    : mode === "signupInvite" ? (signupInfo ? (signupInfo.valid ? `Your invite for ${signupInfo.email ?? ""}. Choose a password to create your account.` : signupInfo.reason ?? "This invite link is no longer valid.") : "Checking your invite link…")
+    : mode === "request" ? "Tell us who you are. We will e-mail you an invite link."
     : mode === "invite" ? (invite ? (invite.valid ? `You were invited to ${invite.tenant_name} as ${ROLE_LABELS[invite.role] ?? invite.role}. Choose a password to join.` : invite.reason ?? "This invitation is no longer valid.") : "Checking your invitation…")
     : mode === "link" ? (pendingInfo ? (pendingInfo.has_password === false
       ? `${pendingInfo.email ?? "This email"} has an account without a password. Use "Forgot password?" to set one, then sign in with ${pendingInfo.label} again.`
@@ -265,28 +299,63 @@ export default function SignInScreen() {
     : "Start on paper first.";
   const blocked = (needsLegal && legalDocs !== null && !legalAccepted)
     || (mode === "invite" && !(invite && invite.valid)) || (mode === "reset" && !(resetHint && resetHint.valid))
+    || (mode === "signupInvite" && !(signupInfo && signupInfo.valid))
+    || (mode === "register" && v2 && !!access?.captcha && !captchaToken)
     || ((mode === "link" || mode === "complete" || mode === "confirm") && !pendingInfo) || (mode === "link" && pendingInfo?.has_password === false)
     || (mode === "complete" && mailedTo !== null);
-  const newPassword = mode === "register" || mode === "invite" || mode === "reset";
+  const newPassword = mode === "register" || mode === "invite" || mode === "reset" || mode === "signupInvite";
   // SL-5: under ui_v2, no intro paragraph where the heading says it all (Sign in, Create account).
   const showIntro = !(v2 && (mode === "signin" || mode === "register"));
-  const providerIntent = mode === "register" ? "signup" : mode === "invite" ? "invite" : "signin";
+  // Sign-up access order: the two-tab top of the card (ui_v2) on Sign in, Create account and Request access.
+  const accessTabs = v2 && (mode === "signin" || mode === "register" || mode === "request");
+  const createMode: SignInMode = signUpMode === "closed" ? "request" : "register";
+  // The invite code: required up front in Code mode, and on the form a Closed-mode visitor opens with "Have an invite code?".
+  const codeRequired = v2 && mode === "register" && (signUpMode === "code" || signUpMode === "closed");
+  const providerIntent = mode === "register" || mode === "request" ? "signup" : mode === "invite" ? "invite" : "signin";
   // M95 F2: on Sign in the provider list (the large "Continue with Google") is on top with or without ui_v2.
   const showProviders = providers.length > 0 && (mode === "signin" || (v2 && (mode === "register" || (mode === "invite" && !!invite?.valid))));
+  // Sign-up access order: also on "Request access" (an approved invitation for the provider's e-mail finishes there).
+  const showProviderList = showProviders || (providers.length > 0 && v2 && mode === "request");
   const controlH = v2 ? "h-12" : "h-11";      // the submit Button's own size (h-9) needs "!" to give way under v2
 
   const card = (
           <section aria-labelledby="sign-in-heading" className="rounded-panel border border-subtle bg-surface-1 p-space-5 shadow-card sm:p-space-6">
+            {accessTabs && (
+              <div role="tablist" aria-label="Sign in or create an account" data-access-tabs={signUpMode}
+                className="mb-space-4 grid grid-cols-2 gap-space-1 rounded-control bg-surface-2 p-space-1">
+                {([["signin", "Sign in"], [createMode, signUpMode === "closed" ? "Request access" : "Create account"]] as const).map(([target, label]) => {
+                  const selected = target === "signin" ? mode === "signin" : mode !== "signin";
+                  return (
+                    <button key={target} type="button" role="tab" aria-selected={selected} data-access-tab={target}
+                      onClick={() => { if (!selected) switchTo(target); }}
+                      className={`h-11 rounded-control text-t14 font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${selected ? "bg-surface-1 text-fg shadow-card" : "text-fg-muted hover:text-fg"}`}>
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             <h1 id="sign-in-heading" className="text-t20 font-semibold text-fg">{HEADINGS[mode]}</h1>
             {showIntro && <p className="mt-space-1 text-t14 text-fg-muted">{intro}</p>}
-            {showProviders && (
+            {showProviderList && (
               <div className="mt-space-5">
                 <SignInOptionsList providers={providers} intent={providerIntent} invite={inviteToken}
                   extra={brokerOptions(providers, providerIntent, inviteToken)} />
                 <OrUseEmail />
               </div>
             )}
-            <form onSubmit={submit} className={`${showProviders ? "" : "mt-space-5 "}space-y-space-4`} aria-describedby={error ? ids.error : undefined}>
+            {mode === "request" ? (
+              <div className={showProviderList ? "" : "mt-space-5"}>
+                {notice && <p role="status" className="mb-space-3 text-t14 text-fg">{notice}</p>}
+                <RequestAccessForm key={requestEmail} initialEmail={requestEmail} captcha={access?.captcha ?? null} />
+                <div className="mt-space-3 text-center">
+                  <button type="button" onClick={() => { setBetaField(true); switchTo("register"); }} className={linkClass} data-have-code>
+                    Have an invite code?
+                  </button>
+                </div>
+              </div>
+            ) : (
+            <form onSubmit={submit} className={`${showProviderList ? "" : "mt-space-5 "}space-y-space-4`} aria-describedby={error ? ids.error : undefined}>
               {mode === "mfa" && (
                 <Field id={ids.code} label="Authenticator code">
                   <input id={ids.code} autoFocus required inputMode="numeric" autoComplete="one-time-code" placeholder="123 456"
@@ -296,7 +365,7 @@ export default function SignInScreen() {
               {mode !== "reset" && mode !== "mfa" && mode !== "confirm" && (
                 <Field id={ids.email} label="Email">
                   <input id={ids.email} type="email" required autoComplete="email" inputMode="email"
-                    readOnly={mode === "invite" || mode === "link" || (mode === "complete" && !pendingInfo?.needs_email)}
+                    readOnly={mode === "invite" || mode === "signupInvite" || mode === "link" || (mode === "complete" && !pendingInfo?.needs_email)}
                     className={`${inputClass} ${controlH}`} value={email} onChange={(e) => setEmail(e.target.value)} />
                 </Field>
               )}
@@ -319,9 +388,10 @@ export default function SignInScreen() {
                   <button type="button" onClick={() => switchTo("forgot")} className={linkClass}>Forgot password?</button>
                 </div>
               )}
-              {(mode === "register" || (mode === "complete" && pendingInfo?.beta)) && (betaField ? (
-                <Field id={ids.beta} label="Beta invite code">
+              {(mode === "register" || (mode === "complete" && pendingInfo?.beta)) && (betaField || codeRequired ? (
+                <Field id={ids.beta} label={codeRequired ? "Invite code" : "Beta invite code"}>
                   <input id={ids.beta} autoComplete="off" spellCheck={false} maxLength={64} placeholder="XXXX-XXXX-XXXX-XXXX"
+                    required={codeRequired} data-invite-code={codeRequired ? "required" : "optional"}
                     className={`${inputClass} ${controlH} font-mono uppercase tracking-wider`} value={betaCode} onChange={(e) => setBetaCode(e.target.value)} />
                 </Field>
               ) : (
@@ -330,6 +400,7 @@ export default function SignInScreen() {
                 </button>
               ))}
               {needsLegal && legalDocs && <LegalConsentField checked={legalAccepted} onChange={setLegalAccepted} />}
+              {mode === "register" && v2 && access?.captcha && <CaptchaWidget config={access.captcha} onToken={setCaptchaToken} />}
               {notice && <p role="status" className="text-t14 text-up">{notice}</p>}
               {error && (
                 <p id={ids.error} role="alert" className="flex items-start gap-space-2 rounded-control bg-warn-tint px-space-3 py-space-2 text-t14 text-fg">
@@ -341,6 +412,8 @@ export default function SignInScreen() {
                 {busy ? "Please wait…" : ACTIONS[mode]}
               </Button>
             </form>
+            )}
+            {!accessTabs && (
             <div className="mt-space-5 flex flex-wrap items-center justify-center gap-x-space-4 gap-y-space-2 border-t border-subtle pt-space-4 text-t14 text-fg-muted">
               {mode === "signin" ? (
                 signUpOpen ? (
@@ -354,6 +427,7 @@ export default function SignInScreen() {
                 </button>
               )}
             </div>
+            )}
           </section>
   );
   const brand = frontDoor ? (
@@ -392,7 +466,8 @@ export default function SignInScreen() {
             <div className="lg:col-start-1 lg:row-start-1">{brand}</div>
             <div className="lg:sticky lg:top-space-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start" lang="en">{card}</div>
             <div className="lg:col-start-1 lg:row-start-2">
-              <FrontDoorDetails t={ft} googleOn={providers.some((p) => p.id === "google")} brokers={brokers} videoUrl={videoUrl} />
+              <FrontDoorDetails t={ft} googleOn={providers.some((p) => p.id === "google")} brokers={brokers} videoUrl={videoUrl}
+                signUp={v2 && access ? signUpMode : null} />
             </div>
             <div className="flex flex-col gap-space-6 lg:col-span-2">{footer}</div>
           </div>

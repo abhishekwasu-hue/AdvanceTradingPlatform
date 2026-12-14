@@ -316,15 +316,21 @@ class _Broker(BrokerInterface):
     async def get_margins(self): raise NotImplementedError
 
 
-def _band(monkeypatch, pct):
+@pytest.fixture
+def own_band():
+    """His own Price protection for one test. Its own patch, undone before conftest's saved Order defaults are: a plain
+    monkeypatch of `order_defaults.load` would restore the conftest's 0.5 % after that fixture ends and leak it."""
     from dataclasses import replace
 
     from app.execution import order_defaults
-    real = order_defaults.load
+    with pytest.MonkeyPatch.context() as patch:
+        def set_band(pct):
+            real = order_defaults.load
 
-    async def load(session, user):
-        return replace(await real(session, user), price_protection_pct=pct)
-    monkeypatch.setattr(order_defaults, "load", load)
+            async def load(session, user):
+                return replace(await real(session, user), price_protection_pct=pct)
+            patch.setattr(order_defaults, "load", load)
+        yield set_band
 
 
 def _live_pass(t, table, broker, now=NOW):
@@ -335,8 +341,8 @@ def _live_pass(t, table, broker, now=NOW):
     return _run(go())
 
 
-def test_live_legs_all_go_out_in_one_pass_shorts_first_as_marketable_limits_repriced_until_filled(monkeypatch):
-    _band(monkeypatch, 0.5)
+def test_live_legs_all_go_out_in_one_pass_shorts_first_as_marketable_limits_repriced_until_filled(monkeypatch, own_band):
+    own_band(0.5)
     t = _org()
     short, hedge = _spread(t, "SZL", mode="LIVE")
     row = _arm(t, [short, hedge], measure=gx.MTM_INR, sl_value=2500.0)
@@ -363,8 +369,8 @@ def test_live_legs_all_go_out_in_one_pass_shorts_first_as_marketable_limits_repr
     assert legs[str(short)]["fill_source"] == "BROKER" and gx.slip_split(done)["fill_label"] == "broker / market"
 
 
-def test_live_without_his_band_sends_market_orders_as_before(monkeypatch):
-    _band(monkeypatch, None)
+def test_live_without_his_band_sends_market_orders_as_before(monkeypatch, own_band):
+    own_band(None)
     t = _org()
     short, hedge = _spread(t, "SZM", mode="LIVE")
     _arm(t, [short, hedge], measure=gx.MTM_INR, sl_value=2500.0)
@@ -374,8 +380,8 @@ def test_live_without_his_band_sends_market_orders_as_before(monkeypatch):
                                                                         ("SZMH", "MARKET", None)]
 
 
-def test_live_a_short_whose_exit_is_refused_keeps_its_hedge_open(monkeypatch):
-    _band(monkeypatch, 0.5)
+def test_live_a_short_whose_exit_is_refused_keeps_its_hedge_open(monkeypatch, own_band):
+    own_band(0.5)
     t = _org()
     short, hedge = _spread(t, "SZN", mode="LIVE")
     _arm(t, [short, hedge], measure=gx.MTM_INR, sl_value=2500.0)

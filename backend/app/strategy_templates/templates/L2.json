@@ -1,6 +1,8 @@
 {
   "schema": "atp.template/1",
   "id": "L2",
+  "merged_into": "G1",
+  "merged_settings": {"reading": "fib_ew", "wave_tf": "1d"},
   "version": 1,
   "name": "Wave 3 from the end of wave 2",
   "family": "L",

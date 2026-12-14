@@ -462,7 +462,7 @@ def test_every_earlier_template_reads_exactly_as_before():
     """TPL-7 changed the schema (nested switches, a signal text switch, timeframes per choice), not the templates: every
     library template other than the new E2 and the packs' version 2 has neither, and its chosen parts are its own."""
     for t in library.templates():
-        if t.id in ("E2", "F1", "F2", "G9"):          # G9 version 3 (TPL-CLEAN Step 1): its text by the wave kind
+        if t.id in ("E2", "F1", "F2", "G1", "G8", "G9"):          # G9 v3 (TPL-CLEAN Step 1): by the wave kind; G1 / G8 v3 (Step 1b): by the reading
             continue
         assert t.timeframes_by is None and not hasattr(t.signal_text, "by"), t.id
         for part in (t.context, t.setup, t.trigger, t.invalidation, t.exit_signal):

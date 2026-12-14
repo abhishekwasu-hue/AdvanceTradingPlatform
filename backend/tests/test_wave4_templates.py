@@ -39,7 +39,7 @@ from tests.test_wave2_counter import _mirror_bars, path_bars
 # backtest has no INTRADAY cut-off / square-off (the NSE session rules are tested in tests/test_rev1_s1_s2_backtest_intraday.py).
 VENUE_24X7 = "BTCINR"
 
-G1, G3, G8 = library.get("G1"), library.get("G3"), library.get("G8")
+G1, G3, G8 = library.get_version("G1", 2), library.get("G3"), library.get_version("G8", 2)   # TPL-CLEAN Step 1b: G1 / G8 v2 archived (v3 adds the Fibonacci reading)
 TEMPLATES = (G1, G3, G8)
 STYLES = ("aggressive", "candle", "choch", "breakout", "retest")
 RISK = RiskConfig(capital=10_000_000, risk_per_trade_pct=0.5)
@@ -501,7 +501,7 @@ def test_g_templates_are_listed_only_with_strategy_templates_and_screener_waves(
     assert "screener_waves" not in text and "WaveState" not in text and "$" not in text
     r = client.post("/api/strategy-templates/G1/adopt", headers=org["headers"], json={"timeframe": "15m"})
     assert r.status_code == 200 and r.json()["deployment"]["mode"] == "PAPER"
-    assert r.json()["strategy_id"].startswith("template:G1:2:15m:both:")
+    assert r.json()["strategy_id"].startswith("template:G1:3:15m:both:")
     other = _org("waves-off", "strategy_templates", "screener_breakouts")
     assert client.post("/api/strategy-templates/G3/adopt", headers=other["headers"], json={}).status_code == 404
 

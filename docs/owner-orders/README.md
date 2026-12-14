@@ -121,3 +121,4 @@ Other closed rows (Upstox OAuth redirect, broker field map, `users.ai_language`)
 | ATP_ORDER_SIGNUP.md | Sign-up / access: Closed / Code / Open, request -> approve -> invitation link (14 Dec) | INBOX 14 Dec | SIGNUP | Step 0 APPROVED 14 Dec; building |
 | ATP_ORDER_AI_KEY.md | Platform AI key never for users; every user on his own AI key (14 Dec) | INBOX 14 Dec | AI-KEY | building |
 | ATP_ORDER_CAPTCHA.md | CAPTCHA on: Cloudflare Turnstile, CSP, widget, server checks (14 Dec) | INBOX 14 Dec | CAPTCHA | building |
+| ATP_ORDER_COMBINED_CLOSE_MSG.md | One close message per multi-leg position; severity by problem (14 Dec) | INBOX 14 Dec | CLOSE-MSG | building |

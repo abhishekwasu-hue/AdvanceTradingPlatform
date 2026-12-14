@@ -46,7 +46,7 @@ from app.instruments.master import INDEX_EXCHANGE, underlying_of
 from app.instruments.registry import get_contract_spec
 from app.journal import capture as journal_capture
 from app.notifications.service import notify
-from app.trading import stop_state
+from app.trading import close_message, stop_state
 from app.trading.exit_logic import check_contract_exit
 from app.trading.exit_rules import ExitRules, apply_exit_rules
 
@@ -994,7 +994,7 @@ async def close_position(
     session: AsyncSession, trade: TradeRecord, exit_price: float, reason: str, *,
     broker: Optional[BrokerInterface] = None, user_id: Optional[int] = None, now: Optional[datetime] = None,
     stop_dead: bool = False, underlying_price: Optional[float] = None, resume_only: bool = False,
-    closed_at_broker: bool = False,
+    closed_at_broker: bool = False, notify_close: bool = True,
 ) -> CloseOutcome:
     """Closes one open position. PAPER: books the exit at `exit_price`. LIVE: squares off at the
     broker first (see module docstring) and books the realised fill; if the broker leg fails the
@@ -1005,7 +1005,10 @@ async def close_position(
     of one that part-filled - never a whole new exit.
 
     `closed_at_broker` (owner 1 Dec, reconciliation only): the broker already holds no position and its order book shows
-    the closing fill made outside AiAlgoDesk (his broker app) - nothing is sent; the record is booked at that fill's price."""
+    the closing fill made outside AiAlgoDesk (his broker app) - nothing is sent; the record is booked at that fill's price.
+
+    `notify_close` (CLOSE-MSG): False when the caller closes several legs together (close_group) and sends ONE message for
+    the position itself; the close (price, P&L, orders) is the same either way."""
     outcome = CloseOutcome(trade_id=trade.id, closed=False)
     if trade.exit_time is not None:
         outcome.warnings.append("Position is already closed")
@@ -1095,15 +1098,9 @@ async def close_position(
     outcome.pnl = trade.pnl
     logger.info("Trade %s closed: %s at %s, P&L %s (%s)", trade.id, reason, trade.exit_price, trade.pnl, trade.mode)
 
-    detail = f"{reason} at {trade.exit_price}, P&L {trade.pnl}"
-    if outcome.warnings:
-        detail += " | " + "; ".join(outcome.warnings)
-    await notify(
-        session, trade.tenant_id, NotificationType.EXIT,
-        title=f"{trade.direction} position closed: {trade.symbol}", message=detail,
-        severity=NotificationSeverity.WARNING if trade.pnl is not None and trade.pnl < 0 else NotificationSeverity.INFO,
-        user_id=user_id, related_trade_id=trade.id,
-    )
+    if notify_close:
+        # CLOSE-MSG: a planned close is INFO whatever the P&L sign; WARNING only when the broker side is uncertain.
+        await close_message.notify_leg_closed(session, trade, outcome, user_id)
     # Z3: an "Exit now?" question still open on this position is void now (best effort, after the close is booked).
     await approval_policy.retire_proposals_for_closed(session, trade, reason)
     # Z5 / P1-d: a PAPER close that reaches the user's daily loss limit records the lockout now (after the exit, never raises).
@@ -1232,7 +1229,7 @@ async def _monitor_group(
 async def close_group(
     session: AsyncSession, legs: List[TradeRecord], prices: Dict[int, float], reason: str, *,
     broker: Optional[BrokerInterface], user_id: Optional[int], underlying_price: Optional[float] = None,
-    reasons: dict[int, str] | None = None,
+    reasons: dict[int, str] | None = None, summary: bool = True,
 ) -> List[CloseOutcome]:
     """Shorts first (risk off), then the wings. `reasons` (M68 PR-3, TS1-097): a leg's own reason where it differs (the price
     source of a user-pressed exit, per leg); `reason` otherwise. Each leg books its own P&L. `underlying_price`: the quote the exit was
@@ -1243,7 +1240,12 @@ async def close_group(
     notification - at most once per ALERT_COOLDOWN_SECONDS per structure); the next pass tries the short first again, then
     the wings. Every path that closes a structure (the monitor, the intraday square-off, the emergency exit, a combined
     exit) goes through here. A leg without a structure role (a hand-picked position of a combined exit) is a short when
-    it was sold."""
+    it was sold.
+
+    CLOSE-MSG: the legs send no message each; once every leg is closed ONE message for the position goes out
+    (close_message.notify_position_closed). Not wholly closed: no "closed" summary - the legs that closed keep their own
+    message and the problem its own alert. `summary=False`: the caller sends the message itself (the combined exit, whose
+    legs may close over several passes)."""
     from app.execution.group_exits import is_short
     outcomes: List[CloseOutcome] = []
     stuck_short: Optional[TradeRecord] = None
@@ -1260,10 +1262,16 @@ async def close_group(
             if leg.mode == ExecutionMode.LIVE.value and leg_broker is None:
                 leg_broker = await broker_for_trade(session, leg)
             outcome = await close_position(session, leg, prices[leg.id], (reasons or {}).get(leg.id, reason), broker=leg_broker, user_id=user_id,
-                                           underlying_price=underlying_price)
+                                           underlying_price=underlying_price, notify_close=False)
         outcomes.append(outcome)
         if is_short(leg) and not outcome.closed and leg.exit_time is None and stuck_short is None:
             stuck_short = leg
+    if summary:
+        try:
+            await close_message.notify_position_closed(session, legs, outcomes, reason, user_id=user_id)
+        except Exception:  # noqa: BLE001 - a message never undoes or blocks an exit (ADR-0004)
+            logger.exception("Close message for group %s failed", legs[0].leg_group_id if legs else None)
+            await session.rollback()
     group_id = legs[0].leg_group_id if legs else None
     if stuck_short is None:
         if group_id:

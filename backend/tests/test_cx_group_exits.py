@@ -516,9 +516,9 @@ def test_one_summary_notification_when_every_leg_is_closed(closes):
     async def notes():
         async with _session_factory() as session:
             return list(await session.scalars(select(NotificationRecord).where(
-                NotificationRecord.tenant_id == t["tenant_id"], NotificationRecord.title.like("Combined stop-loss%"))))
+                NotificationRecord.tenant_id == t["tenant_id"], NotificationRecord.title.like("%Combined stop-loss%"))))
     found = _run(notes())
-    assert len(found) == 1 and found[0].title == "Combined stop-loss: 2 legs closed"
+    assert len(found) == 1 and found[0].title == "Position closed - Combined stop-loss"      # CLOSE-MSG: one message
     assert json.loads(found[0].metadata_json)["group_exit"] == row.id
 
 

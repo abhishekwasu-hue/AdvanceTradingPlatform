@@ -107,7 +107,8 @@ export default function NotificationsPage() {
                   <span className="shrink-0 text-xs text-fg-muted whitespace-nowrap">{formatDateTimeIST(n.created_at)}</span>
                 </div>
                 <div className="mt-1 text-sm font-medium text-fg">{n.title}</div>
-                {n.message && <div className="mt-0.5 text-xs text-fg-muted">{n.message}</div>}
+                {/* CLOSE-MSG: a position close message is one line per leg / value - its lines are kept, as Telegram shows them. */}
+                {n.message && <div className="mt-0.5 whitespace-pre-line break-words text-xs text-fg-muted">{n.message}</div>}
                 {scanVision && scanVision.in_app && scanReports.has(n.id) && (
                   <div className="mt-1.5"><VisionReportView resp={single(scanVision, scanReports.get(n.id)!)} onChanged={refresh} /></div>
                 )}

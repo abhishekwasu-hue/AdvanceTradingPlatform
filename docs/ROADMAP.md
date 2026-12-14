@@ -106,6 +106,12 @@ LIVE stays OFF (the owner's switch). Marketplace, public API, self-signup and pa
 | SLIP-ZERO | in progress: Step 0 APPROVED (14 Dec); building 1 (Closed today cards), 2a-2c (ticks only, one pass, PAPER bid/ask fill), 4 (broker / market label); backstop OFF | merged + tests + phone / desktop screenshots + a PAPER combined exit with software delay ~ 0 | - |
 | PREM-FLOOR | folded into EXIT-ONLY (14 Dec) | - | - |
 | EXIT-ONLY | in progress: Step 0 APPROVED (14 Dec); scope narrowed by owner: only the platform-made premium floor (no tick stand-in stop) + reset of open PAPER stand-ins; stacked on SLIP-ZERO | merged + tests + a PAPER spread whose hedge decays to near zero and nothing closes | - |
+| LIVE-STREAM | in progress (first): owner org live stream (0 ticks, "cannot resolve NFO:NIFTY") - cause + fix + proof | merged + ticks seen on the owner org + tick-pass judging | - |
+| TICK-FIX | queued: F&O tick size units from the broker file; deployed before any LIVE stop order | merged + deployed | - |
+| EXIT-LIMIT | queued: LIVE exits (stop, combined stop, target) as a marketable limit with his own buffer, re-priced until filled | merged + tests | - |
+| RES-RANGE | queued: My trades > Results gets the Orders period control; every figure names its period | merged + screenshots | - |
+| VL-GAP | queued: a gap beyond the plan area = confirmed break -> LOCAL read within the daily caps | merged + tests | - |
+| CO-SMTP | queued: privacy page note - the support e-mail works only after mail (SMTP) is set up | merged + screenshot | - |
 | ORD-RANGE | in progress: Orders tab today by default + date range + exact server counts; Results / Money period check | merged + tests + phone / desktop screenshots | - |
 | LIVE-CHART | in progress: Step 0 cause (code + owner read-only server command); build 1-3 started; item 4 after the cause | merged + tests + GIF + phone / desktop screenshots | - |
 | CH-EW | Elliott wave drawing tools (impulse, correction, triangle, combinations) with settings (degree, colour, line, labels, magnet) + a chart screenshot (download / copy / share) on every v2 chart (owner 8 Dec) | INBOX 8 Dec; DECISIONS 8 Dec (CH-EW) | merged; deployed; drawn and screenshotted on production (phone + desktop); owner ✅ |
@@ -122,6 +128,12 @@ LIVE stays OFF (the owner's switch). Marketplace, public API, self-signup and pa
 | CLOSE-MSG | One message per multi-leg close with every leg and the net values; no "[WARNING]" on a planned exit (owner 14 Dec) | ATP_ORDER_COMBINED_CLOSE_MSG.md | merged; deployed; a PAPER combined exit checked on Telegram + in app; owner ✅ |
 | SLIP-ZERO | Closed positions with their stop ("Closed today" cards, slippage split software / fill / market); software share of slippage zero (fresh ticks only, all legs in one pass, PAPER bid/ask fill); LIVE exchange-side backstop as an owner setting (owner 14 Dec) | ATP_ORDER_SLIP_ZERO.md | merged; deployed; a PAPER combined exit with software delay ~ 0; phone + desktop screenshots; owner ✅ |
 | EXIT-ONLY | A position closes only by the user's own stop-loss, his own target, or expiry at the market close; no exit AiAlgoDesk adds by itself; no premium floor / ceiling at all, not even as a setting (owner 14 Dec); a hedge leg has no own premium stop inside a structure; a single leg never closes a basket (owner 14 Dec) | ATP_ORDER_EXIT_ONLY.md | merged; deployed; PAPER spread proof; owner ✅ |
+| LIVE-STREAM | Owner org publishes live ticks so charts and armed exits run on the tick pass (owner 14 Dec, #4) | DECISIONS 14 Dec | merged; deployed; ticks on the owner org; owner ✅ |
+| TICK-FIX | Tick size in rupees for F&O (owner 14 Dec, #5) | DECISIONS 14 Dec | merged; deployed before LIVE stops |
+| EXIT-LIMIT | Exits as marketable limit + his buffer, re-priced until filled (owner 14 Dec, #6) | DECISIONS 14 Dec | merged; deployed; owner ✅ |
+| RES-RANGE | Results period control, labelled figures (owner 14 Dec, #2) | DECISIONS 14 Dec | merged; deployed; owner ✅ |
+| VL-GAP | Gap beyond plan area -> LOCAL read (owner 14 Dec, #13) | DECISIONS 14 Dec | merged; deployed |
+| CO-SMTP | Privacy note until SMTP is set up (owner 14 Dec, #19) | DECISIONS 14 Dec | merged; deployed |
 | PREM-FLOOR | (folded into EXIT-ONLY) "Premium floor" only for SOLD options (Rs 1 NIFTY / Rs 5 SENSEX, settings); never on a LONG leg, never a whole-basket close from a LONG leg (owner 14 Dec) | DECISIONS 14 Dec; INBOX 14 Dec | merged; deployed; a PAPER basket where a LONG leg never closes the basket; owner ✅ |
 | ORD-RANGE | My trades > Orders: today by default; Today / Yesterday / This week / This month / Custom range in the URL; exact counts from the server; "Open now" tile; every count names its period (owner 14 Dec) | ATP_ORDER_ORDERS_RANGE.md | merged; deployed; checked on the site (phone + desktop); owner ✅ |
 | LIVE-CHART | Chart never stuck on "Loading prices..." (reason + Retry); tick-by-tick forming candle with Live / Delayed chip on Terminal, Charts and phone; plan chip "No plan today - last <date>"; the missed daily vision read fixed (owner 14 Dec) | ATP_ORDER_LIVE_CHART.md | merged; deployed; live chart checked in market hours (GIF); owner ✅ |

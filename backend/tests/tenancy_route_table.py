@@ -35,8 +35,9 @@ P_SOCIAL_PENDING = ("public: a pending provider step (M73) - the signed, single-
                     "two-factor code (rate limited and locked out as /login)")
 S_OWN_SIGN_IN_WAYS = ("self: the caller's own linked sign-in providers (M73 Settings › Account): start a link for the caller's own "
                       "account, or unlink one (refused when it is the last way to sign in)")
-P_INVITE_REQUEST = ("public: \"Ask for an invite\" (M95-Q3) - an e-mail and an optional note stored for the admin, only while "
-                    "self_signup is OFF; per-IP limited; the same 202 for every accepted call; no data returned")
+P_INVITE_REQUEST = ("public: \"Request access\" (M95-Q3, sign-up access order) - an e-mail, an optional name and note stored "
+                    "for the admin, in the Closed and Code modes; per-IP limited (+ CAPTCHA when set up); the same 202 for "
+                    "every accepted call; no data returned")
 S_OWN_VISION = ("self: the caller's own ✅ / ❌ on, or Use / Remove of the lesson of, one of the caller's own AI readings of a bot "
                 "chart (BOT-VISION V5); never an order")
 P_PAYMENT_WEBHOOK = "public: payment provider webhook, verified by its signature"
@@ -157,6 +158,12 @@ ROUTE_TABLE: Dict[Tuple[str, str], str] = {
     ("GET", "/api/admin/beta/cohort"): "admin",
     ("GET", "/api/admin/invite-requests"): "admin",
     ("PATCH", "/api/admin/invite-requests/{request_id}"): "admin",
+    ("POST", "/api/admin/invite-requests/{request_id}/approve"): "admin",
+    ("POST", "/api/admin/invite-requests/{request_id}/deny"): "admin",
+    ("GET", "/api/admin/signup-access"): "admin",
+    ("PUT", "/api/admin/signup-access"): "admin",
+    ("POST", "/api/admin/signup-access/invitations/{invitation_id}/resend"): "admin",
+    ("POST", "/api/admin/signup-access/invitations/{invitation_id}/revoke"): "admin",
     ("PUT", "/api/admin/beta/cohort/stage"): "admin",
     ("GET", "/api/admin/beta/feedback"): "admin",
     ("GET", "/api/admin/support/tickets"): "admin",
@@ -424,6 +431,8 @@ ROUTE_TABLE: Dict[Tuple[str, str], str] = {
     ("POST", "/api/auth/register"): P_SIGN_IN,
     ("GET", "/api/auth/sign-up-open"): P_SIGN_IN,
     ("POST", "/api/auth/invite-request"): P_INVITE_REQUEST,
+    ("GET", "/api/auth/signup-invitation/{token}"): P_SIGN_IN,
+    ("POST", "/api/auth/signup-invitation/{token}/accept"): P_SIGN_IN,
     ("GET", "/api/auth/scopes"): "member",
     ("GET", "/api/auth/sessions"): "member",
     ("DELETE", "/api/auth/sessions/{target_id}"): S_OWN_ACCOUNT,

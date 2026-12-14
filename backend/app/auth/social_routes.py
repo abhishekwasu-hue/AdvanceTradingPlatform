@@ -52,10 +52,11 @@ from app.auth.routes import (
     self_signup_account,
 )
 from app.auth.security import password_usable, verify_password_async
+from app.auth.signup_access import mark_used, pending_for_email
 from app.core import config
 from app.core.config import ENVIRONMENT, HARDENED_ENVIRONMENTS
 from app.core.rate_limit import rate_limit
-from app.db.models import User
+from app.db.models import SignupInvitationRecord, User
 from app.db.session import get_session, release_connection
 from app.legal import enabled as legal_enabled
 from app.legal.acceptance import LegalAcceptance
@@ -105,9 +106,9 @@ def _forget_flow(provider: social.Provider, response: Response) -> Response:
 
 
 def _back(provider: social.Provider, request: Request, *, error: str | None = None, outcome: str = "ok",
-          fragment: str = "") -> RedirectResponse:
+          fragment: str = "", extra: dict[str, str] | None = None) -> RedirectResponse:
     if error:
-        url = _app_url(request, "/account", {"social_error": error, "provider": provider.id})
+        url = _app_url(request, "/account", {"social_error": error, "provider": provider.id, **(extra or {})})
     else:
         url = _app_url(request, "/" if outcome in ("ok", "new") else "/account", {"social": outcome, "provider": provider.id})
     response = RedirectResponse(url + fragment, status_code=302)
@@ -334,12 +335,25 @@ async def _new_person(provider: social.Provider, request: Request, session: Asyn
         return _signed_up(provider, request, issued)
 
     email = identity.email
+    # Sign-up access order item 6: an admin-approved invitation for the provider-verified e-mail lets it finish in any
+    # mode (no beta code); Closed without one opens "Request access" with the e-mail filled - never a bare refusal.
+    invitation = await pending_for_email(session, email) if email and identity.email_verified else None
+    if invitation is not None:
+        if await _signup_form_needed(session, email, invite=True):
+            return _back_pending_signup(provider, request, identity)
+        assert email is not None
+        user, issued = await self_signup_account(session, request, email=email, password=None, legal_entries=None,
+                                                 invite_code=None, source=provider.id, email_verified=True,
+                                                 identity=identity, code_gate=False)
+        await mark_used(session, invitation, user)
+        await _run_hook(provider, session, user, identity, request)
+        return _signed_up(provider, request, issued)
     if not await flag_enabled(session, "self_signup"):
         if email:
             await record_login_event(session, email=email, user=None, success=False, reason=f"{provider.id}_no_account",
                                      request=request)
             await session.commit()
-        return _back(provider, request, error="no_account")
+        return _back(provider, request, error="request_access", extra={"request_email": email} if email else None)
     if await _signup_form_needed(session, email):
         return _back_pending_signup(provider, request, identity)
     assert email is not None
@@ -427,7 +441,8 @@ async def pending_info(request: PendingRequest, session: AsyncSession = Depends(
         body.update(intent=pending.intent, needs_email=pending.email is None and pending.intent != "invite",
                     legal=await legal_enabled(session, tenant_id),
                     beta=pending.intent != "invite" and await flag_enabled(session, "beta_cohort_gate")
-                    and not (pending.email and is_configured_super_admin(pending.email)))
+                    and not (pending.email and is_configured_super_admin(pending.email))
+                    and not (pending.email and pending.email_verified and await pending_for_email(session, pending.email)))
     return body
 
 
@@ -509,7 +524,8 @@ async def complete_signup(request: CompleteSignupRequest, http_request: Request,
         await social.burn(pending)
         return _token_response(issued, response)
 
-    if not await flag_enabled(session, "self_signup"):
+    invitation = await pending_for_email(session, pending.email) if pending.email and pending.email_verified else None
+    if invitation is None and not await flag_enabled(session, "self_signup"):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Self sign-up is disabled - ask an existing organisation for an invite")
     email = pending.email or (str(request.email).lower() if request.email else None)
     if not email:
@@ -542,9 +558,14 @@ async def complete_signup(request: CompleteSignupRequest, http_request: Request,
 
     identity = social.ProviderIdentity(provider=provider.id, subject=pending.subject, email=pending.email,
                                        email_verified=pending.email_verified)
-    _, issued = await self_signup_account(session, http_request, email=email, password=None,
-                                          legal_entries=request.legal_acceptance, invite_code=request.invite_code,
-                                          source=provider.id, email_verified=pending.email_verified, identity=identity)
+    user, issued = await self_signup_account(session, http_request, email=email, password=None,
+                                             legal_entries=request.legal_acceptance, invite_code=request.invite_code,
+                                             source=provider.id, email_verified=pending.email_verified, identity=identity,
+                                             code_gate=False if invitation is not None else None)
+    if invitation is not None:
+        live = await session.get(SignupInvitationRecord, invitation.id)
+        assert live is not None
+        await mark_used(session, live, user)
     await social.burn(pending)
     return _token_response(issued, response)
 

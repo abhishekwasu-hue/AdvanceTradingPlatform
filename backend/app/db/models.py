@@ -4359,11 +4359,35 @@ class InviteRequestRecord(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(320), nullable=False, index=True)
     note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # Sign-up access order: the name the person gave on "Request access" (optional; older rows have none).
+    name: Mapped[str | None] = mapped_column(String(120), nullable=True)
     ip_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     status: Mapped[str] = mapped_column(String(10), nullable=False, default="new")
     handled_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     handled_at: Mapped[datetime | None] = mapped_column(_TZ_DATETIME, nullable=True)
     created_at: Mapped[datetime] = mapped_column(_TZ_DATETIME, nullable=False, default=_utcnow, index=True)
+
+
+class SignupInvitationRecord(Base):
+    """Sign-up access order (ATP_ORDER_SIGNUP item 4): an admin-approved invitation for ONE prospect e-mail to create
+    their OWN new organisation (no tenant: the person has no account yet - unlike `TenantInviteRecord`, which joins the
+    inviter's organisation). Only a SHA-256 of the one-time token is stored (the raw token lives in the link). Single
+    use (`used_at`), expires (`expires_at`, admin setting, default 7 days), revocable (`revoked_at`); a resend replaces
+    the token and the expiry (the old link stops working). `mailed_at` = the link was e-mailed to the address."""
+
+    __tablename__ = "signup_invitations"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(320), nullable=False, index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    request_id: Mapped[int | None] = mapped_column(ForeignKey("invite_requests.id", ondelete="SET NULL"), nullable=True, index=True)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    expires_at: Mapped[datetime] = mapped_column(_TZ_DATETIME, nullable=False)
+    mailed_at: Mapped[datetime | None] = mapped_column(_TZ_DATETIME, nullable=True)
+    used_at: Mapped[datetime | None] = mapped_column(_TZ_DATETIME, nullable=True)
+    used_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(_TZ_DATETIME, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(_TZ_DATETIME, nullable=False, default=_utcnow)
 
 
 class TriggerPlanRecord(Base):

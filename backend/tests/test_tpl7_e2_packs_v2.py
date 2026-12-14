@@ -31,7 +31,8 @@ from app.strategy_templates.schema import Template, leaves
 from tests.test_tpl1_recipe_core import BASE, tpl
 
 E2 = library.get("E2")
-F1, F2, D1, D3, A2, E3 = (library.get(t) for t in ("F1", "F2", "D1", "D3", "A2", "E3"))
+F1, F2, D1, A2, E3 = (library.get(t) for t in ("F1", "F2", "D1", "A2", "E3"))
+D3 = packs.member_template("D3")                     # TPL-CLEAN Step 1b: the version F1 was built from (D3 version 1)
 RISK = RiskConfig(capital=10_000_000, risk_per_trade_pct=0.5)
 K = 400.0
 # the version 1 pack files exactly as they were on main before version 2 (#399): a kept version never changes
@@ -462,7 +463,7 @@ def test_every_earlier_template_reads_exactly_as_before():
     """TPL-7 changed the schema (nested switches, a signal text switch, timeframes per choice), not the templates: every
     library template other than the new E2 and the packs' version 2 has neither, and its chosen parts are its own."""
     for t in library.templates():
-        if t.id in ("E2", "F1", "F2"):
+        if t.id in ("E2", "F1", "F2", "G1", "G8", "G9", "B1", "D3", "H7"):  # G9 v3 (Step 1); G1 / G8 v3, B1 / D3 / H7 v2 (Step 1b)
             continue
         assert t.timeframes_by is None and not hasattr(t.signal_text, "by"), t.id
         for part in (t.context, t.setup, t.trigger, t.invalidation, t.exit_signal):
@@ -496,7 +497,7 @@ def test_a_version_one_id_keeps_resolving_to_exactly_its_behaviour(sid, member, 
     tf = settings.timeframe
     df = bars(seed, 900, tf=tf)
     old = engine.compute(C.compile_recipe(template, settings), {tf: df})
-    m = library.get(member)
+    m = packs.member_template(member)
     same_series(old, engine.compute(C.compile_recipe(m, C.resolve_settings(m, tf, settings.sides, params)), {tf: df}))
     new = library.get(template.id)                                                       # version 2, its first source
     new_settings = C.resolve_settings(new, tf, settings.sides, params)

@@ -125,19 +125,32 @@ def _sha(out):
 STRATX_NEW = ("C6", "B12", "D9")
 
 
+# TPL-CLEAN Step 1b: B1 / D3 version 2 came later (not in the pin); version 1 (archived) keeps its hash and its id.
+STEP1B_NEW = {("B1", 2), ("D3", 2)}
+
+
 def template_pins():
     out = {}
     for t in library.templates() + library.archived():
         if t.family in ("G", "H", "I", "J", "K", "L", "M") or t.id in STRATX_NEW:   # STRAT-X / M94 H / M97 I / M99 J-M came later: not in the pin
             continue
+        if (t.id, t.version) in STEP1B_NEW:
+            continue
         tf = t.allowed_timeframes[0]
         s = C.resolve_settings(t, tf)
         out[f"{t.id}.v{t.version}"] = C.params_hash(t, s)
-        if t.version == library.get(t.id).version and t.id != "C4":
+        if (t.version == library.get(t.id).version or (t.id, t.version + 1) in STEP1B_NEW) and t.id != "C4":
             out[f"{t.id}.id"] = ids.adopt(t, tf)[0]
     out.pop("C4.v1", None)                                                   # the new template is not part of the pin
     out.pop("A1.v1", None)                                                   # M55 T5: neither is A1 (added after the pin)
     out.pop("A1.id", None)
+    if "A5.v2" in out:                                                       # TPL-CLEAN Step 1b: A5 version 2 came later; the pin
+        out.pop("A5.v2")                                                     # keeps version 1's hash (archived) and id
+        out["A5.id"] = ids.adopt(library.get_version("A5", 1), library.get("A5").allowed_timeframes[0])[0]
+    for tid in ("B7", "D6"):                                                 # TPL-CLEAN Step 2: the book rules are version 2;
+        if f"{tid}.v2" in out:                                               # the pin keeps version 1's hash (archived) and id
+            out.pop(f"{tid}.v2")
+            out[f"{tid}.id"] = ids.adopt(library.get_version(tid, 1), library.get(tid).allowed_timeframes[0])[0]
     return out
 
 
@@ -542,10 +555,13 @@ def test_the_api_lists_c4_only_with_the_flag_and_adopts_it_as_paper():
     assert client.get("/api/strategy-templates", headers=off["headers"]).status_code == 404
     assert client.post("/api/strategy-templates/C4/adopt", headers=off["headers"], json={}).status_code == 404
     bare = _org("c4-bare", FLAG)
-    card = {c["id"]: c for c in client.get("/api/strategy-templates", headers=bare["headers"]).json()["templates"]}["C4"]
-    assert card["available"] is False                                             # the breakout flags are off
+    cards = {c["id"]: c for c in client.get("/api/strategy-templates", headers=bare["headers"]).json()["templates"]}
+    assert "C4" not in cards                                                      # TPL-CLEAN Step 1b: C4 is folded into A5
     org = _org("c4", FLAG, "screener_breakouts", "screener_breakouts_bk4")
-    card = {c["id"]: c for c in client.get("/api/strategy-templates", headers=org["headers"]).json()["templates"]}["C4"]
-    assert card["available"] and card["family"] == "C" and card["name"] == "Trendline breakout and retest"
-    body = client.post("/api/strategy-templates/C4/adopt", headers=org["headers"], json={"timeframe": "15m"}).json()
-    assert body["strategy_id"].startswith("template:C4:1:15m:") and body["deployment"]["mode"] == "PAPER"
+    cards = {c["id"]: c for c in client.get("/api/strategy-templates", headers=org["headers"]).json()["templates"]}
+    assert "C4" not in cards and {"name": "Trendline breakout and retest", "settings": library.get("C4").merged_settings,
+                                  "sides": "both"} in cards["A5"]["covers"]
+    assert client.post("/api/strategy-templates/C4/adopt", headers=org["headers"], json={"timeframe": "15m"}).status_code == 404
+    body = client.post("/api/strategy-templates/A5/adopt", headers=org["headers"],
+                       json={"timeframe": "15m", "params": library.get("C4").merged_settings}).json()
+    assert body["strategy_id"].startswith("template:A5:2:15m:") and body["deployment"]["mode"] == "PAPER"

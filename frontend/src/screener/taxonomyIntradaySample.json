@@ -313,27 +313,7 @@
    "setup": "breakout",
    "tags": {
     "timeframe_family": [
-     "swing"
-    ],
-    "direction": "long",
-    "data_tier": [
-     "live_per_user"
-    ],
-    "difficulty": "beginner",
-    "universe_default": "nifty500"
-   },
-   "evidence_ready": false,
-   "fitness_available": false
-  },
-  {
-   "id": "breakouts.weekly_52w_high",
-   "source": "breakouts",
-   "name": "Weekly 52-week high breakout",
-   "definition": "Weekly close above the prior 52-week high on volume; no higher-timeframe trend filter.",
-   "method": "price_action",
-   "setup": "breakout",
-   "tags": {
-    "timeframe_family": [
+     "swing",
      "positional"
     ],
     "direction": "long",
@@ -344,7 +324,24 @@
     "universe_default": "nifty500"
    },
    "evidence_ready": false,
-   "fitness_available": false
+   "fitness_available": false,
+   "settings": [
+    {
+     "key": "timeframe",
+     "label": "Timeframe",
+     "options": [
+      {
+       "value": "1d",
+       "label": "Daily"
+      },
+      {
+       "value": "1w",
+       "label": "Weekly"
+      }
+     ],
+     "default": "1d"
+    }
+   ]
   },
   {
    "id": "breakouts.intraday_15m_expansion",
@@ -407,49 +404,28 @@
     "universe_default": "fo_stocks"
    },
    "evidence_ready": false,
-   "fitness_available": false
-  },
-  {
-   "id": "breakouts.intraday_15m_orb30",
-   "source": "breakouts",
-   "name": "Intraday ORB: 30-minute opening range on 15m",
-   "definition": "First 15m close beyond the 09:15-09:45 range that passes the volume / VWAP checks; only when the 1H and Daily trends are not against it.",
-   "method": "price_action",
-   "setup": "breakout",
-   "tags": {
-    "timeframe_family": [
-     "intraday"
-    ],
-    "direction": "both",
-    "data_tier": [
-     "live_per_user"
-    ],
-    "difficulty": "beginner",
-    "universe_default": "fo_stocks"
-   },
-   "evidence_ready": false,
-   "fitness_available": false
-  },
-  {
-   "id": "breakouts.intraday_15m_first_hour",
-   "source": "breakouts",
-   "name": "Intraday first-hour high / low break on 15m",
-   "definition": "First 15m close beyond the 09:15-10:15 high or low that passes the volume / VWAP checks; 1H and Daily trends not against it.",
-   "method": "price_action",
-   "setup": "breakout",
-   "tags": {
-    "timeframe_family": [
-     "intraday"
-    ],
-    "direction": "both",
-    "data_tier": [
-     "live_per_user"
-    ],
-    "difficulty": "intermediate",
-    "universe_default": "fo_stocks"
-   },
-   "evidence_ready": false,
-   "fitness_available": false
+   "fitness_available": false,
+   "settings": [
+    {
+     "key": "range",
+     "label": "Opening range",
+     "options": [
+      {
+       "value": "15m",
+       "label": "15 minutes (5m bars)"
+      },
+      {
+       "value": "30m",
+       "label": "30 minutes (15m bars)"
+      },
+      {
+       "value": "60m",
+       "label": "First hour (15m bars)"
+      }
+     ],
+     "default": "15m"
+    }
+   ]
   },
   {
    "id": "breakouts.intraday_5m_prev_day",
@@ -525,7 +501,7 @@
     "timeframe_family": [
      "intraday"
     ],
-    "direction": "long",
+    "direction": "both",
     "data_tier": [
      "live_per_user"
     ],
@@ -533,28 +509,28 @@
     "universe_default": "fo_stocks"
    },
    "evidence_ready": false,
-   "fitness_available": false
-  },
-  {
-   "id": "intraday.new_day_low",
-   "source": "intraday",
-   "name": "New Day Low",
-   "definition": "A close below the session's low so far, on high volume for the time of day, the session's volume above normal and a recent range wide enough to move.",
-   "method": "price_action",
-   "setup": "breakout",
-   "tags": {
-    "timeframe_family": [
-     "intraday"
-    ],
-    "direction": "short",
-    "data_tier": [
-     "live_per_user"
-    ],
-    "difficulty": "intermediate",
-    "universe_default": "fo_stocks"
-   },
-   "evidence_ready": false,
-   "fitness_available": false
+   "fitness_available": false,
+   "settings": [
+    {
+     "key": "side",
+     "label": "Side",
+     "options": [
+      {
+       "value": "long",
+       "label": "Long"
+      },
+      {
+       "value": "short",
+       "label": "Short"
+      },
+      {
+       "value": "both",
+       "label": "Both"
+      }
+     ],
+     "default": "both"
+    }
+   ]
   },
   {
    "id": "intraday.top_reversal",
@@ -630,7 +606,7 @@
     "timeframe_family": [
      "intraday"
     ],
-    "direction": "long",
+    "direction": "both",
     "data_tier": [
      "live_per_user"
     ],
@@ -638,28 +614,28 @@
     "universe_default": "fo_stocks"
    },
    "evidence_ready": false,
-   "fitness_available": false
-  },
-  {
-   "id": "intraday.turbo_breakdown",
-   "source": "intraday",
-   "name": "Turbo Breakdown",
-   "definition": "A new session low on 1-minute bars with unusual 1-minute volume for the time of day.",
-   "method": "volume_flow",
-   "setup": "breakout",
-   "tags": {
-    "timeframe_family": [
-     "intraday"
-    ],
-    "direction": "short",
-    "data_tier": [
-     "live_per_user"
-    ],
-    "difficulty": "intermediate",
-    "universe_default": "fo_stocks"
-   },
-   "evidence_ready": false,
-   "fitness_available": false
+   "fitness_available": false,
+   "settings": [
+    {
+     "key": "side",
+     "label": "Side",
+     "options": [
+      {
+       "value": "long",
+       "label": "Long"
+      },
+      {
+       "value": "short",
+       "label": "Short"
+      },
+      {
+       "value": "both",
+       "label": "Both"
+      }
+     ],
+     "default": "both"
+    }
+   ]
   },
   {
    "id": "intraday.circuit_watch",
@@ -769,7 +745,7 @@
  ],
  "matrix": {
   "price_action": {
-   "breakout": 12,
+   "breakout": 8,
    "pullback": 0,
    "reversal": 2,
    "mean_reversion": 3,
@@ -789,7 +765,7 @@
    "internals": 0
   },
   "volume_flow": {
-   "breakout": 4,
+   "breakout": 3,
    "pullback": 0,
    "reversal": 0,
    "mean_reversion": 0,
@@ -829,7 +805,7 @@
    "internals": 0
   }
  },
- "total": 28,
+ "total": 23,
  "note": "Screens are filed by how they reason and what they look for. Filing is not a ranking and not advice.",
  "source_notes": {
   "intraday": "Information and education only, not investment advice."

@@ -1,49 +1,307 @@
 {
   "schema": "atp.template/1",
   "id": "B1",
-  "version": 1,
-  "name": "Range breakout",
+  "version": 2,
+  "name": "Breakout of a range, channel or line",
   "family": "B",
-  "idea": "A signal on the first close beyond a range or a consolidation by a set distance; the idea has ended when the close is back inside the range.",
+  "idea": "A signal on the first close beyond a level by a set distance: a range or consolidation, a channel's far edge, a trendline, or the highest high / lowest low of the last bars, as you choose. The idea has ended when the close is back inside.",
   "difficulty": "Beginner",
   "style": "Both",
-  "allowed_timeframes": ["5m", "15m", "30m", "1h", "1d"],
+  "allowed_timeframes": [
+    "5m",
+    "15m",
+    "30m",
+    "1h",
+    "1d"
+  ],
   "params": [
-    {"key": "range_mode", "label": "The range", "help": "Which range the break is measured from: the bars just before the break, or the consolidation found before it.",
-     "type": "enum", "default": "auto", "choices": ["fixed", "auto"],
-     "choice_labels": ["A set number of bars before the break", "The consolidation before the break"]},
-    {"key": "range_n", "label": "Range bars", "help": "For a set number of bars: how many bars before the break make the range.",
-     "type": "int", "default": 20, "min": 2, "max": 500, "step": 1},
-    {"key": "k", "label": "Break distance", "help": "How far beyond the range the close must be, in average true ranges (0 means any close beyond).",
-     "type": "float", "default": 0.2, "min": 0.0, "max": 5.0, "step": 0.05},
-    {"key": "vol_mult", "label": "Volume expansion", "help": "The breakout bar's volume must be at least this many times the average (0 means no volume condition; indices have no volume).",
-     "type": "float", "default": 0.0, "min": 0.0, "max": 20.0, "step": 0.1},
-    {"key": "invalidation", "label": "The idea is wrong beyond", "help": "The level that says the breakout failed: just beyond the broken edge, the range's far side, or its middle.",
-     "type": "enum", "default": "stop_level_atr", "choices": ["stop_level_atr", "stop_base", "stop_midpoint"],
-     "choice_labels": ["Just beyond the broken edge", "The far side of the range", "The middle of the range"]},
-    {"key": "stop_mult", "label": "Edge buffer", "help": "For 'just beyond the broken edge': how many average true ranges beyond the edge.",
-     "type": "float", "default": 1.0, "min": 0.0, "max": 10.0, "step": 0.1}
+    {
+      "key": "range_mode",
+      "label": "The range",
+      "help": "For a range: the bars just before the break, or the consolidation found before it.",
+      "type": "enum",
+      "default": "auto",
+      "choices": [
+        "fixed",
+        "auto"
+      ],
+      "choice_labels": [
+        "A set number of bars before the break",
+        "The consolidation before the break"
+      ]
+    },
+    {
+      "key": "range_n",
+      "label": "Bars",
+      "help": "For a set number of bars, and for the highest high / lowest low: how many bars before the break make the level.",
+      "type": "int",
+      "default": 20,
+      "min": 2,
+      "max": 500,
+      "step": 1
+    },
+    {
+      "key": "k",
+      "label": "Break distance",
+      "help": "How far beyond the range the close must be, in average true ranges (0 means any close beyond).",
+      "type": "float",
+      "default": 0.2,
+      "min": 0.0,
+      "max": 5.0,
+      "step": 0.05
+    },
+    {
+      "key": "vol_mult",
+      "label": "Volume expansion",
+      "help": "For a range: the breakout bar's volume must be at least this many times the average (0 means no volume condition; indices have no volume).",
+      "type": "float",
+      "default": 0.0,
+      "min": 0.0,
+      "max": 20.0,
+      "step": 0.1
+    },
+    {
+      "key": "invalidation",
+      "label": "The idea is wrong beyond (range or channel)",
+      "help": "For a range or a channel: the level that says the breakout failed: just beyond the broken edge, the far side, or the middle.",
+      "type": "enum",
+      "default": "stop_level_atr",
+      "choices": [
+        "stop_level_atr",
+        "stop_base",
+        "stop_midpoint"
+      ],
+      "choice_labels": [
+        "Just beyond the broken edge",
+        "The far side (the range's far side or the channel's other line)",
+        "The middle of the range or channel"
+      ]
+    },
+    {
+      "key": "stop_mult",
+      "label": "Edge buffer",
+      "help": "For 'just beyond the broken edge' or line: how many average true ranges beyond it.",
+      "type": "float",
+      "default": 1.0,
+      "min": 0.0,
+      "max": 10.0,
+      "step": 0.1
+    },
+    {
+      "key": "level_kind",
+      "label": "Level",
+      "help": "What is broken: a range or consolidation, a channel's far edge, a trendline, or the highest high / lowest low of the last bars.",
+      "type": "enum",
+      "default": "range",
+      "choices": [
+        "range",
+        "channel",
+        "trendline",
+        "donchian"
+      ],
+      "choice_labels": [
+        "A range or consolidation",
+        "A channel's far edge",
+        "A trendline",
+        "The highest high / lowest low of the last bars"
+      ]
+    },
+    {
+      "key": "touches",
+      "label": "Line touches",
+      "help": "For a channel or a trendline: how many swings must touch its main line.",
+      "type": "int",
+      "default": 2,
+      "min": 2,
+      "max": 10,
+      "step": 1
+    },
+    {
+      "key": "line_invalidation",
+      "label": "The idea is wrong beyond (trendline)",
+      "help": "For a trendline: the level that says the breakout failed: just beyond the broken line, or the far end of the move along the line.",
+      "type": "enum",
+      "default": "stop_level_atr",
+      "choices": [
+        "stop_level_atr",
+        "stop_base"
+      ],
+      "choice_labels": [
+        "Just beyond the broken line",
+        "The far end of the move along the line"
+      ]
+    },
+    {
+      "key": "donchian_invalidation",
+      "label": "The idea is wrong beyond (highest high / lowest low)",
+      "help": "For the highest high / lowest low: the middle of the channel, or the latest confirmed swing on the other side.",
+      "type": "enum",
+      "default": "stop_midpoint",
+      "choices": [
+        "stop_midpoint",
+        "swing"
+      ],
+      "choice_labels": [
+        "The middle of the channel",
+        "The latest confirmed opposite swing"
+      ]
+    },
+    {
+      "key": "swing_degree",
+      "label": "Swing size",
+      "help": "For the highest high / lowest low with the swing as the level: which swings count (0 the smallest, 3 the largest). Larger swings need more history.",
+      "type": "int",
+      "default": 1,
+      "min": 0,
+      "max": 3,
+      "step": 1
+    },
+    {
+      "key": "exit_n",
+      "label": "Exit channel bars",
+      "help": "For the highest high / lowest low: the idea has ended when the close goes beyond the opposite side of a channel of this many bars.",
+      "type": "int",
+      "default": 10,
+      "min": 2,
+      "max": 500,
+      "step": 1
+    }
   ],
   "constraints": [],
   "sides_default": "both",
   "setup": {
-    "kind": "event",
-    "long": "RangeBreakout(\"up\", $range_n, $k, $vol_mult, $range_mode)",
-    "short": "RangeBreakout(\"down\", $range_n, $k, $vol_mult, $range_mode)",
-    "same_bar": true
+    "by": "level_kind",
+    "variants": {
+      "range": {
+        "kind": "event",
+        "long": "RangeBreakout(\"up\", $range_n, $k, $vol_mult, $range_mode)",
+        "short": "RangeBreakout(\"down\", $range_n, $k, $vol_mult, $range_mode)",
+        "same_bar": true
+      },
+      "channel": {
+        "kind": "event",
+        "long": "TrendlineBreakout(\"up\", \"channel\", $touches, $k)",
+        "short": "TrendlineBreakout(\"down\", \"channel\", $touches, $k)",
+        "same_bar": true
+      },
+      "trendline": {
+        "kind": "event",
+        "long": "TrendlineBreakout(\"up\", \"line\", $touches, $k)",
+        "short": "TrendlineBreakout(\"down\", \"line\", $touches, $k)",
+        "same_bar": true
+      },
+      "donchian": {
+        "kind": "event",
+        "long": "DonchianBreakout(\"up\", $range_n, $k)",
+        "short": "DonchianBreakout(\"down\", $range_n, $k)",
+        "same_bar": true
+      }
+    }
   },
   "trigger": null,
   "invalidation": {
-    "long": "RangeBreakoutRef($invalidation, \"up\", $range_n, $k, $vol_mult, $range_mode, $stop_mult)",
-    "short": "RangeBreakoutRef($invalidation, \"down\", $range_n, $k, $vol_mult, $range_mode, $stop_mult)"
+    "by": "level_kind",
+    "variants": {
+      "range": {
+        "long": "RangeBreakoutRef($invalidation, \"up\", $range_n, $k, $vol_mult, $range_mode, $stop_mult)",
+        "short": "RangeBreakoutRef($invalidation, \"down\", $range_n, $k, $vol_mult, $range_mode, $stop_mult)"
+      },
+      "channel": {
+        "long": "LineBreakoutRef($invalidation, \"up\", \"channel\", $touches, $k, $stop_mult)",
+        "short": "LineBreakoutRef($invalidation, \"down\", \"channel\", $touches, $k, $stop_mult)"
+      },
+      "trendline": {
+        "long": "LineBreakoutRef($line_invalidation, \"up\", \"line\", $touches, $k, $stop_mult)",
+        "short": "LineBreakoutRef($line_invalidation, \"down\", \"line\", $touches, $k, $stop_mult)"
+      },
+      "donchian": {
+        "variants": {
+          "stop_midpoint": {
+            "long": "DonchianBreakoutRef(\"stop_midpoint\", \"up\", $range_n, $k)",
+            "short": "DonchianBreakoutRef(\"stop_midpoint\", \"down\", $range_n, $k)"
+          },
+          "swing": {
+            "long": "SwingLow($swing_degree)",
+            "short": "SwingHigh($swing_degree)"
+          }
+        },
+        "by": "donchian_invalidation"
+      }
+    }
   },
   "exit_signal": {
-    "long": "close < RangeBreakoutRef(\"held_level\", \"up\", $range_n, $k, $vol_mult, $range_mode)",
-    "short": "close > RangeBreakoutRef(\"held_level\", \"down\", $range_n, $k, $vol_mult, $range_mode)"
+    "by": "level_kind",
+    "variants": {
+      "range": {
+        "long": "close < RangeBreakoutRef(\"held_level\", \"up\", $range_n, $k, $vol_mult, $range_mode)",
+        "short": "close > RangeBreakoutRef(\"held_level\", \"down\", $range_n, $k, $vol_mult, $range_mode)"
+      },
+      "channel": {
+        "long": "close < LineBreakoutRef(\"held_level\", \"up\", \"channel\", $touches, $k)",
+        "short": "close > LineBreakoutRef(\"held_level\", \"down\", \"channel\", $touches, $k)"
+      },
+      "trendline": {
+        "long": "close < LineBreakoutRef(\"held_level\", \"up\", \"line\", $touches, $k)",
+        "short": "close > LineBreakoutRef(\"held_level\", \"down\", \"line\", $touches, $k)"
+      },
+      "donchian": {
+        "long": "close < Min(low, $exit_n)[1]",
+        "short": "close > Max(high, $exit_n)[1]"
+      }
+    }
   },
   "evidence": [],
   "signal_text": {
-    "long": [{"token": "range_broken_upward"}],
-    "short": [{"token": "range_broken_downward"}]
+    "by": "level_kind",
+    "variants": {
+      "range": {
+        "long": [
+          {
+            "token": "range_broken_upward"
+          }
+        ],
+        "short": [
+          {
+            "token": "range_broken_downward"
+          }
+        ]
+      },
+      "channel": {
+        "long": [
+          {
+            "token": "channel_broken_upward"
+          }
+        ],
+        "short": [
+          {
+            "token": "channel_broken_downward"
+          }
+        ]
+      },
+      "trendline": {
+        "long": [
+          {
+            "token": "trendline_broken_upward"
+          }
+        ],
+        "short": [
+          {
+            "token": "trendline_broken_downward"
+          }
+        ]
+      },
+      "donchian": {
+        "long": [
+          {
+            "token": "donchian_broken_upward"
+          }
+        ],
+        "short": [
+          {
+            "token": "donchian_broken_downward"
+          }
+        ]
+      }
+    }
   }
 }

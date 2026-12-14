@@ -1,42 +1,238 @@
 {
   "schema": "atp.template/1",
   "id": "D3",
-  "version": 1,
+  "version": 2,
   "name": "Moving-average pullback in trend",
   "family": "D",
   "idea": "In a trend (the close beyond a rising or falling slow average), wait for the pullback to reach the fast average and for a reversal there with the close back beyond it; the idea is wrong beyond the pullback's extreme.",
   "difficulty": "Intermediate",
   "style": "Both",
-  "allowed_timeframes": ["5m", "15m", "30m", "1h", "1d"],
+  "allowed_timeframes": [
+    "5m",
+    "15m",
+    "30m",
+    "1h",
+    "1d"
+  ],
   "params": [
-    {"key": "ma_type", "label": "Average type", "help": "How both averages are calculated.", "type": "ma_type", "default": "EMA", "choices": ["EMA", "SMA", "WMA", "HMA"], "choice_labels": ["Exponential", "Simple", "Weighted", "Hull"]},
-    {"key": "fast", "label": "Pullback average", "help": "Bars in the fast average the pullback comes back to.", "type": "int", "default": 20, "min": 2, "max": 200, "step": 1},
-    {"key": "slow", "label": "Trend average", "help": "Bars in the slow average that defines the trend.", "type": "int", "default": 50, "min": 3, "max": 500, "step": 1},
-    {"key": "slope_bars", "label": "Trend slope over (bars)", "help": "The trend average must be higher (rising trend) or lower (falling trend) than it was this many bars before.", "type": "int", "default": 5, "min": 1, "max": 100, "step": 1},
-    {"key": "trigger_bar", "label": "Reversal on the pullback bar", "help": "Whether the bar that first reaches the fast average may itself be the reversal bar, or the reversal must come on a later bar.", "type": "enum", "default": "later", "choices": ["later", "same"], "choice_labels": ["Only on a later bar", "The same bar may count"]},
-    {"key": "pullback_max_bars", "label": "Reversal within (bars)", "help": "The reversal must come within this many bars after the pullback first reached the fast average.", "type": "int", "default": 20, "min": 1, "max": 200, "step": 1},
-    {"key": "exit_rule", "label": "The idea has ended", "help": "When the close goes back across the trend average, or no exit signal from this template.", "type": "enum", "default": "slow_average", "choices": ["slow_average", "none"], "choice_labels": ["A close back across the trend average", "No exit signal"]}
+    {
+      "key": "ma_type",
+      "label": "Average type",
+      "help": "How both averages are calculated.",
+      "type": "ma_type",
+      "default": "EMA",
+      "choices": [
+        "EMA",
+        "SMA",
+        "WMA",
+        "HMA"
+      ],
+      "choice_labels": [
+        "Exponential",
+        "Simple",
+        "Weighted",
+        "Hull"
+      ]
+    },
+    {
+      "key": "fast",
+      "label": "Pullback average",
+      "help": "Bars in the fast average the pullback comes back to.",
+      "type": "int",
+      "default": 20,
+      "min": 2,
+      "max": 200,
+      "step": 1
+    },
+    {
+      "key": "slow",
+      "label": "Trend average",
+      "help": "Bars in the slow average that defines the trend.",
+      "type": "int",
+      "default": 50,
+      "min": 3,
+      "max": 500,
+      "step": 1
+    },
+    {
+      "key": "slope_bars",
+      "label": "Trend slope over (bars)",
+      "help": "The trend average must be higher (rising trend) or lower (falling trend) than it was this many bars before.",
+      "type": "int",
+      "default": 5,
+      "min": 1,
+      "max": 100,
+      "step": 1
+    },
+    {
+      "key": "trigger_bar",
+      "label": "Reversal on the pullback bar",
+      "help": "Whether the bar that first reaches the fast average may itself be the reversal bar, or the reversal must come on a later bar.",
+      "type": "enum",
+      "default": "later",
+      "choices": [
+        "later",
+        "same"
+      ],
+      "choice_labels": [
+        "Only on a later bar",
+        "The same bar may count"
+      ]
+    },
+    {
+      "key": "pullback_max_bars",
+      "label": "Reversal within (bars)",
+      "help": "The reversal must come within this many bars after the pullback first reached the fast average.",
+      "type": "int",
+      "default": 20,
+      "min": 1,
+      "max": 200,
+      "step": 1
+    },
+    {
+      "key": "exit_rule",
+      "label": "The idea has ended",
+      "help": "When the close goes back across the trend average, or no exit signal from this template.",
+      "type": "enum",
+      "default": "slow_average",
+      "choices": [
+        "slow_average",
+        "none",
+        "fast_average"
+      ],
+      "choice_labels": [
+        "A close back across the trend average",
+        "No exit signal",
+        "A close back across the pullback average"
+      ]
+    },
+    {
+      "key": "trend_on",
+      "label": "Trend read on",
+      "help": "Where the trend is read: on this chart (the close beyond the trend average, which slopes the same way), or on a higher timeframe (then this chart only needs the pullback).",
+      "type": "enum",
+      "default": "this",
+      "choices": [
+        "this",
+        "higher"
+      ],
+      "choice_labels": [
+        "This chart",
+        "A higher timeframe"
+      ]
+    },
+    {
+      "key": "trend_by",
+      "label": "Higher timeframe trend by",
+      "help": "With the trend read on a higher timeframe: by its trend average (the close beyond it and its slope), or by its swing structure.",
+      "type": "enum",
+      "default": "average",
+      "choices": [
+        "average",
+        "structure"
+      ],
+      "choice_labels": [
+        "The trend average",
+        "The swing structure"
+      ]
+    },
+    {
+      "key": "context_timeframe",
+      "label": "Higher timeframe",
+      "help": "The timeframe the trend is read on when it is a higher timeframe; higher than your chart.",
+      "type": "timeframe",
+      "default": "1w",
+      "choices": [
+        "1h",
+        "1d",
+        "1w"
+      ]
+    },
+    {
+      "key": "swing_degree",
+      "label": "Swing size",
+      "help": "With the trend by swing structure: the size of the swings read (0 the smallest).",
+      "type": "int",
+      "default": 0,
+      "min": 0,
+      "max": 1
+    }
   ],
   "constraints": [
-    {"left": "fast", "op": "<", "right": "slow", "message": "The pullback average must be shorter than the trend average."}
+    {
+      "left": "fast",
+      "op": "<",
+      "right": "slow",
+      "message": "The pullback average must be shorter than the trend average."
+    },
+    {
+      "left": "context_timeframe",
+      "op": ">",
+      "right": "signal_timeframe",
+      "message": "When the trend is read on a higher timeframe, that timeframe must be higher than your chart."
+    }
   ],
   "sides_default": "both",
-  "setup": {
-    "by": "trigger_bar",
+  "context": {
+    "by": "trend_on",
     "variants": {
-      "later": {
-        "kind": "event",
-        "long": "close > MA(close, $slow, $ma_type) AND MA(close, $slow, $ma_type) > Lag(MA(close, $slow, $ma_type), $slope_bars) AND low <= MA(close, $fast, $ma_type) AND low[1] > MA(close, $fast, $ma_type)[1]",
-        "short": "close < MA(close, $slow, $ma_type) AND MA(close, $slow, $ma_type) < Lag(MA(close, $slow, $ma_type), $slope_bars) AND high >= MA(close, $fast, $ma_type) AND high[1] < MA(close, $fast, $ma_type)[1]",
-        "expiry_bars": "$pullback_max_bars",
-        "same_bar": false
+      "this": null,
+      "higher": {
+        "by": "trend_by",
+        "variants": {
+          "average": {
+            "long": "close > MA(close, $slow, $ma_type) AND MA(close, $slow, $ma_type) > Lag(MA(close, $slow, $ma_type), $slope_bars)",
+            "short": "close < MA(close, $slow, $ma_type) AND MA(close, $slow, $ma_type) < Lag(MA(close, $slow, $ma_type), $slope_bars)"
+          },
+          "structure": {
+            "long": "DowTrend($swing_degree) == \"UP\"",
+            "short": "DowTrend($swing_degree) == \"DOWN\""
+          }
+        }
+      }
+    },
+    "timeframe_param": "context_timeframe"
+  },
+  "setup": {
+    "by": "trend_on",
+    "variants": {
+      "this": {
+        "by": "trigger_bar",
+        "variants": {
+          "later": {
+            "kind": "event",
+            "long": "close > MA(close, $slow, $ma_type) AND MA(close, $slow, $ma_type) > Lag(MA(close, $slow, $ma_type), $slope_bars) AND low <= MA(close, $fast, $ma_type) AND low[1] > MA(close, $fast, $ma_type)[1]",
+            "short": "close < MA(close, $slow, $ma_type) AND MA(close, $slow, $ma_type) < Lag(MA(close, $slow, $ma_type), $slope_bars) AND high >= MA(close, $fast, $ma_type) AND high[1] < MA(close, $fast, $ma_type)[1]",
+            "expiry_bars": "$pullback_max_bars",
+            "same_bar": false
+          },
+          "same": {
+            "kind": "event",
+            "long": "close > MA(close, $slow, $ma_type) AND MA(close, $slow, $ma_type) > Lag(MA(close, $slow, $ma_type), $slope_bars) AND low <= MA(close, $fast, $ma_type) AND low[1] > MA(close, $fast, $ma_type)[1]",
+            "short": "close < MA(close, $slow, $ma_type) AND MA(close, $slow, $ma_type) < Lag(MA(close, $slow, $ma_type), $slope_bars) AND high >= MA(close, $fast, $ma_type) AND high[1] < MA(close, $fast, $ma_type)[1]",
+            "expiry_bars": "$pullback_max_bars",
+            "same_bar": true
+          }
+        }
       },
-      "same": {
-        "kind": "event",
-        "long": "close > MA(close, $slow, $ma_type) AND MA(close, $slow, $ma_type) > Lag(MA(close, $slow, $ma_type), $slope_bars) AND low <= MA(close, $fast, $ma_type) AND low[1] > MA(close, $fast, $ma_type)[1]",
-        "short": "close < MA(close, $slow, $ma_type) AND MA(close, $slow, $ma_type) < Lag(MA(close, $slow, $ma_type), $slope_bars) AND high >= MA(close, $fast, $ma_type) AND high[1] < MA(close, $fast, $ma_type)[1]",
-        "expiry_bars": "$pullback_max_bars",
-        "same_bar": true
+      "higher": {
+        "by": "trigger_bar",
+        "variants": {
+          "later": {
+            "kind": "event",
+            "long": "low <= MA(close, $fast, $ma_type) AND low[1] > MA(close, $fast, $ma_type)[1]",
+            "short": "high >= MA(close, $fast, $ma_type) AND high[1] < MA(close, $fast, $ma_type)[1]",
+            "expiry_bars": "$pullback_max_bars",
+            "same_bar": false
+          },
+          "same": {
+            "kind": "event",
+            "long": "low <= MA(close, $fast, $ma_type) AND low[1] > MA(close, $fast, $ma_type)[1]",
+            "short": "high >= MA(close, $fast, $ma_type) AND high[1] < MA(close, $fast, $ma_type)[1]",
+            "expiry_bars": "$pullback_max_bars",
+            "same_bar": true
+          }
+        }
       }
     }
   },
@@ -44,17 +240,57 @@
     "long": "ReversalAt(MA(close, $fast, $ma_type), \"bullish\") AND close > MA(close, $fast, $ma_type)",
     "short": "ReversalAt(MA(close, $fast, $ma_type), \"bearish\") AND close < MA(close, $fast, $ma_type)"
   },
-  "invalidation": {"extreme": "since_setup"},
+  "invalidation": {
+    "extreme": "since_setup"
+  },
   "exit_signal": {
     "by": "exit_rule",
     "variants": {
-      "slow_average": {"long": "close < MA(close, $slow, $ma_type)", "short": "close > MA(close, $slow, $ma_type)"},
-      "none": null
+      "slow_average": {
+        "long": "close < MA(close, $slow, $ma_type)",
+        "short": "close > MA(close, $slow, $ma_type)"
+      },
+      "none": null,
+      "fast_average": {
+        "long": "close < MA(close, $fast, $ma_type)",
+        "short": "close > MA(close, $fast, $ma_type)"
+      }
     }
   },
   "evidence": [],
   "signal_text": {
-    "long": [{"token": "pullback_to_fast_ma_reversed_up"}],
-    "short": [{"token": "rally_to_fast_ma_reversed_down"}]
+    "by": "trend_on",
+    "variants": {
+      "this": {
+        "long": [
+          {
+            "token": "pullback_to_fast_ma_reversed_up"
+          }
+        ],
+        "short": [
+          {
+            "token": "rally_to_fast_ma_reversed_down"
+          }
+        ]
+      },
+      "higher": {
+        "long": [
+          {
+            "token": "daily_pullback_reversed_up"
+          },
+          {
+            "token": "ctx_trend_up"
+          }
+        ],
+        "short": [
+          {
+            "token": "daily_rally_reversed_down"
+          },
+          {
+            "token": "ctx_trend_down"
+          }
+        ]
+      }
+    }
   }
 }

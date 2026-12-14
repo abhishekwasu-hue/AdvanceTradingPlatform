@@ -32,18 +32,18 @@ describe("Supply & Demand pack chip (M97 PR-2)", () => {
   });
 
   it("offers Supply & Demand with its count when the pack is on", () => {
-    expect(packsShown(on)).toEqual([{ id: SD_SOURCE, label: SD_CHIP, count: 10 }]);
+    expect(packsShown(on)).toEqual([{ id: SD_SOURCE, label: SD_CHIP, count: 9 }]);          // SCR-CLEAN: supply_enter is a Side
     const t = text(render(on));
-    expect(t).toContain("Supply & Demand 10");
+    expect(t).toContain("Supply & Demand 9");
     expect(t).toContain(`All screens ${on.total}`);
   });
 
-  it("filters to the ten scanners, each with its settings and the footer", () => {
+  it("filters to the nine screens (SCR-CLEAN: entering supply is the Side of entering demand), each with its settings and the footer", () => {
     const html = render(on, { pack: SD_SOURCE });
-    expect(cards(html)).toEqual(IDS);
-    expect(inPack(on, SD_SOURCE).total).toBe(10);
-    expect(html.match(/data-testid="scanner-settings"/g)).toHaveLength(10);
-    expect(html.split(FOOTER).length - 1).toBe(10);
+    expect(cards(html)).toEqual(IDS.filter((id) => id !== "supply_demand.supply_enter"));
+    expect(inPack(on, SD_SOURCE).total).toBe(9);
+    expect(html.match(/data-testid="scanner-settings"/g)).toHaveLength(9);
+    expect(html.split(FOOTER).length - 1).toBe(9);
     const t = text(html);
     expect(t).toContain("Reference value - edit before use");
     expect(t).toContain("Settings (17) · Not set: 1 of 17. The run asks for it.");      // near a fresh zone (M98-P1 Q2: +1; M99 P1: +6)

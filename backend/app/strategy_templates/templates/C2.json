@@ -1,6 +1,8 @@
 {
   "schema": "atp.template/1",
   "id": "C2",
+  "merged_into": "A5",
+  "merged_settings": {"retest_of": "swing", "invalidation": "both", "stop_mult": 1.0, "exit_rule": "level"},
   "version": 1,
   "name": "Swing breakout and retest",
   "family": "C",

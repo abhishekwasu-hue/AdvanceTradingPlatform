@@ -1,6 +1,8 @@
 {
   "schema": "atp.template/1",
   "id": "H5",
+  "merged_into": "H4",
+  "merged_sides": "short",
   "version": 1,
   "name": "Bear flag",
   "family": "H",

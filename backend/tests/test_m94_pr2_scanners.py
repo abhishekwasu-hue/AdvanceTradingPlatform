@@ -20,6 +20,7 @@ from app.quality.causal_cases import with_preopen
 from app.screener import compile_screen
 from app.screener import intraday as itd
 from app.screener import library as lib
+from app.screener import merged as mg
 from app.screener import mirror as mr
 from app.screener import taxonomy as tx
 from app.screener.parser import parse
@@ -219,7 +220,7 @@ def test_reference_values_carry_over_and_other_market_units_are_not_set():
     assert (s2["v"].value, s2["v_max"].value, s2["cum_v"].value, s2["range_bars"].value) == (4, 20, 2, 3) and s2["range_atr"].value is None
     assert (s2["vwap"].value, s2["skip"].value, s2["k"].value) == (True, 15, 0.2) and not s2["skip"].ref
     assert all(p.value is None for p in itd.S4.params) and by(itd.S6)["v"].value == 1.5 and by(itd.S7)["v"].value == 1.5
-    assert (s10["hi"].value, s10["lo"].value, s10["n"].value) == (90, 10, 14) and all(s10[n].value is None for n in ("pmin", "pmax", "min_vol"))
+    assert (s10["hi"].value, s10["lo"].value, s10["n"].value) == (70, 30, 14) and all(s10[n].value is None for n in ("pmin", "pmax", "min_vol"))
     assert by(itd.S11)["v"].value is None and s12["tol_pct"].value is None and by(itd.S9)["near_pct"].value is None
     assert [s12[n].value for n in ("sma_a", "sma_b", "ema_a", "ema_b")] == [50, 200, 9, 20]
     for sc in itd.SCANNERS:
@@ -288,9 +289,11 @@ def test_the_library_lists_the_generated_mirror_of_each_long_scanner():
     import app.main  # noqa: F401
     entries = {m["mirror_of"]: m for m in lib.mirrors(tx.load())}
     resolved = {s.id: lib.resolve(s)[0] for s in tx.load().screens if s.source == "intraday"}
-    assert entries["intraday.new_day_high"]["text"] == lib.mirror_of(resolved["intraday.new_day_high"])["text"]
+    assert entries["intraday.vwap_break"]["text"] == lib.mirror_of(resolved["intraday.vwap_break"])["text"]
     assert entries["intraday.vwap_break"]["text"].startswith("CrossBelow(close, SessionVWAP())")
-    assert "intraday.new_day_low" not in entries                                    # a short screen has no .short entry
+    # SCR-CLEAN: a long screen with a short twin is one screen with a Side - no generated mirror; its old `.short` = the twin
+    assert "intraday.new_day_high" not in entries and "intraday.turbo_breakup" not in entries
+    assert lib.resolve_ref("intraday.new_day_high.short", tx.load())[0].text == itd.S3.text
 
 
 # ----------------------------------------------------------------------------------------- filing, words and the footer
@@ -300,12 +303,15 @@ def test_every_scanner_is_filed_on_both_axes_as_intraday_with_your_broker_data()
     src = tx.sources()["intraday"]
     assert src.flag == "intraday_pack" and src.also == ("screener_breakouts",) and src.note == itd.FOOTER
     filed = {s.id: s for s in tx.load().screens if s.source == "intraday"}
-    assert list(filed) == IDS
+    assert list(filed) == [i for i in IDS if i not in mg.FOLDED]          # SCR-CLEAN: the short twins are a Side setting
     for sc in itd.SCANNERS:
+        if sc.id in mg.FOLDED:
+            continue
         s = filed[sc.id]
         assert (s.name, s.definition) == (sc.name, sc.definition)
         assert s.tags["timeframe_family"] == ["intraday"] and s.tags["data_tier"] == ["live_per_user"]
-    assert {s.tags["direction"] for i, s in filed.items() if i in ("intraday.new_day_low", "intraday.top_reversal", "intraday.turbo_breakdown")} == {"short"}
+    assert filed["intraday.top_reversal"].tags["direction"] == "short"                   # a reversal with its own rules
+    assert {filed[i].tags["direction"] for i in ("intraday.new_day_high", "intraday.turbo_breakup")} == {"both"}
     assert "intraday" in tx.default_hidden()
 
 
@@ -323,7 +329,7 @@ def test_the_resolved_texts_validate_with_his_values():
     for screen in tx.load().screens:
         if screen.source != "intraday":
             continue
-        resolved, why = lib.resolve(screen)
+        resolved, why = lib.resolve(screen, {"side": "long"} if screen.id in mg.SHORT_OF else None)   # SCR-CLEAN: one side
         assert resolved is not None, why
         sc = itd.BY_ID[screen.id]
         assert resolved.text == sc.text and resolved.params == sc.defaults() and resolved.base_tf == sc.base_tf
@@ -342,7 +348,7 @@ def test_the_gallery_leaves_them_out_while_the_flag_is_off(gallery_on):
     assert not [s for s in client.get("/api/screener/taxonomy", headers=headers).json()["screens"] if s["source"] == "intraday"]
     _set_flags(screener_breakouts=True)
     on = client.get("/api/screener/taxonomy", headers=headers).json()
-    assert [s["id"] for s in on["screens"] if s["source"] == "intraday"] == IDS
+    assert [s["id"] for s in on["screens"] if s["source"] == "intraday"] == [i for i in IDS if i not in mg.FOLDED]
     assert on["source_notes"] == {"intraday": itd.FOOTER}
     body = client.get("/api/screener/intraday", headers=headers).json()
     assert [s["id"] for s in body["scanners"]] == IDS and body["footer"] == itd.FOOTER

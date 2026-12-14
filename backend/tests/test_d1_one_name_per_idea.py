@@ -20,5 +20,6 @@ def test_the_rename_keeps_the_strategy_id_and_hash():
     from app.strategy_templates import ids
     t = library.get("A5")
     sid, settings = ids.adopt(t, "1d", None, {})
-    assert sid.startswith("template:A5:") and t.version == 1
+    assert sid.startswith("template:A5:") and t.version == 2                 # TPL-CLEAN Step 1b: A5 <- C1-C5
+    assert ids.decode(ids.adopt(library.get_version("A5", 1), "1d", None, {})[0])[0].version == 1
     assert "Breakout" not in sid and isinstance(params_hash(t, settings), str)

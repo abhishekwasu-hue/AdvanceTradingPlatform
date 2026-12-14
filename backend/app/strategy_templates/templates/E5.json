@@ -1,6 +1,8 @@
 {
   "schema": "atp.template/1",
   "id": "E5",
+  "merged_into": "H7",
+  "merged_settings": {"held_check": "off", "use_trend": true},
   "version": 1,
   "name": "Session VWAP reclaim and reject",
   "family": "E",

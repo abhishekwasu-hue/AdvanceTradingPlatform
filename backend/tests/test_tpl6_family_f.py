@@ -77,7 +77,7 @@ def _member_cases():
     out = []
     for pack_id, sources in packs.MEMBERS.items():
         for source, member_id in sources.items():
-            for tf in library.get(member_id).allowed_timeframes:
+            for tf in packs.member_template(member_id).allowed_timeframes:
                 out.append((pack_id, source, tf, {}))
             if member_id == "D1":
                 out += [("F1", source, "15m", {"use_context": True, "context_timeframe": "1h"}),
@@ -118,7 +118,7 @@ def test_the_packs_settings_are_the_members_own():
         assert pack.params[0].key == packs.SOURCE and source.default == source.choices[0]
         union, constraints = [], []
         for choice, member_id in sources.items():
-            member = library.get(member_id)
+            member = packs.member_template(member_id)
             for p in member.params:                                             # keys, labels, defaults, bounds
                 mine = pack.param(p.key)
                 assert mine.model_dump(exclude={"help"}) == p.model_dump(exclude={"help"}), (pack_id, p.key)
@@ -135,7 +135,7 @@ def test_the_packs_settings_are_the_members_own():
                 theirs = [(p.token, p.when) for p in getattr(member.chosen_text(C.resolve_settings(member).params), side)]
                 assert mine_tokens[:-1] == theirs and mine_tokens[-1][0].startswith("pack_")    # the member's words first
         assert list(pack.params[1:]) == union and list(pack.constraints) == constraints
-        assert set(pack.allowed_timeframes) == {tf for m in sources.values() for tf in library.get(m).allowed_timeframes}
+        assert set(pack.allowed_timeframes) == {tf for m in sources.values() for tf in packs.member_template(m).allowed_timeframes}
 
 
 @pytest.mark.parametrize("pack_id, params, seed", [("F1", {}, 1), ("F1", {"use_context": True, "context_timeframe": "1h"}, 3),

@@ -158,7 +158,9 @@ def test_the_backtest_route_fetches_the_history_from_the_windows_source(monkeypa
         return bar_source.BacktestBars(frame, "broker:upstox", "broker", "your broker")
 
     monkeypatch.setattr(bar_source, "resolve", resolve)
-    sid = client.post("/api/strategy-templates/G4/adopt", headers=org["headers"], json={"timeframe": "15m"}).json()["strategy_id"]
+    # TPL-CLEAN Step 1: G4 (the wave-B channel break) is G3 with these settings
+    sid = client.post("/api/strategy-templates/G3/adopt", headers=org["headers"],
+                      json={"timeframe": "15m", "params": {"entry_style": "breakout", "a_structure": "any"}}).json()["strategy_id"]
     body = {"strategy_id": sid, "symbol": "BANKNIFTY", "base_timeframe": "15min",
             "risk_config": {"capital": 10_000_000, "risk_per_trade_pct": 0.5}}
     fetched = client.post("/api/backtest", headers=org["headers"], json={**body, "data_mode": "server", "broker": "upstox",

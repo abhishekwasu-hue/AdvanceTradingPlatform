@@ -1,6 +1,8 @@
 {
   "schema": "atp.template/1",
   "id": "D9",
+  "merged_into": "D3",
+  "merged_settings": {"trend_on": "higher", "context_timeframe": "1w", "slow": 30, "slope_bars": 4, "fast": 20, "pullback_max_bars": 10, "exit_rule": "none"},
   "version": 1,
   "name": "Weekly trend, daily pullback",
   "family": "D",

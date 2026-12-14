@@ -1027,6 +1027,10 @@ class GroupExitRecord(Base):
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     trail_log: Mapped[str | None] = mapped_column(Text, nullable=True)
     stale_json: Mapped[str | None] = mapped_column(Text, nullable=True)     # CX-F1: legs read at their last traded price
+    # SLIP-ZERO (owner order, items 1 / 4): what the exit fired on (first crossing, fire: time, value, pass, source, tick
+    # age), the stop in force, and per leg the reading, order, sent / booked times, fill price and fill source
+    # (app/execution/group_exits.slip_state / slip_split / closed_card).
+    slip_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(_TZ_DATETIME, default=_utcnow)
     updated_at: Mapped[datetime] = mapped_column(_TZ_DATETIME, default=_utcnow, onupdate=_utcnow)
 

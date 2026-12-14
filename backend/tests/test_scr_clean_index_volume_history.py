@@ -5,6 +5,8 @@ from datetime import date, datetime, timedelta
 from datetime import time as dtime
 
 import numpy as np
+import pytest
+from sqlalchemy import delete, or_
 
 from app.db.models import MdCandleRecord
 from app.market_data.calendar import IST
@@ -12,6 +14,24 @@ from app.market_data.index_volume import near_month_daily_volume, screen_frame
 from app.screener import history as H
 from tests.test_auth_api import _session_factory
 from tests.test_n3_s6_history import UTC, _run, _seed, _sessions
+
+SEEDED = datetime(2011, 1, 1, tzinfo=UTC)
+
+
+@pytest.fixture(autouse=True)
+def _remove_seeded_rows():
+    """The index / futures day bars these tests store live in the shared test database; other modules (the market strip's
+    end-of-day fallback) read index bars too, so they are removed again after each test."""
+    yield
+
+    async def go():
+        async with _session_factory() as session:
+            await session.execute(delete(MdCandleRecord).where(
+                MdCandleRecord.ingested_at == SEEDED,
+                or_(MdCandleRecord.instrument_key.in_(("NSE_INDEX:NIFTYBANK", "BSE_INDEX:SENSEX")),
+                    MdCandleRecord.instrument_key.like("NFO:BANKNIFTY:FUT:%"))))
+            await session.commit()
+    _run(go())
 
 
 def test_the_near_month_contract_on_each_session_and_its_roll():
@@ -35,7 +55,7 @@ def test_no_look_ahead_a_later_bar_changes_nothing_earlier():
 def _row(key, day, close, volume, source):
     end = datetime.combine(day, dtime(15, 30), IST).astimezone(UTC)
     return MdCandleRecord(instrument_key=key, timeframe="day", ts=end, source=source, version=1, open=close, high=close + 1,
-                          low=close - 1, close=close, volume=volume, ingested_at=datetime(2011, 1, 1, tzinfo=UTC))
+                          low=close - 1, close=close, volume=volume, ingested_at=SEEDED)
 
 
 def test_the_history_load_gives_an_index_its_futures_volume():

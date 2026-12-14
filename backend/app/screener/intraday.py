@@ -63,6 +63,7 @@ class Scanner:
     base_tf: str
     params: tuple[Param, ...] = ()
     mirror_of: str | None = None           # the long screen this one is the generated mirror of (M94-Q12)
+    fo_only_note: str | None = None        # SCR-CLEAN: what the card says when the picked list is F&O stocks only
 
     def defaults(self) -> dict[str, Value]:
         """The set values only: a Not set parameter is left out, so validation asks for it."""
@@ -74,7 +75,7 @@ class Scanner:
     def as_dict(self) -> dict[str, Any]:
         return {"id": self.id, "name": self.name, "definition": self.definition, "text": self.text, "base_tf": self.base_tf,
                 "params": [p.as_dict() for p in self.params], "unset": self.unset(), "mirror_of": self.mirror_of,
-                "footer": FOOTER}
+                "footer": FOOTER, **({"fo_only_note": self.fo_only_note} if self.fo_only_note else {})}
 
 
 # Shared settings of the DayExtremeBreak scanners: the breakout parameters' own defaults (breakouts/params.py).
@@ -141,7 +142,10 @@ S9 = Scanner(
     'BandDistancePct("upper") <= $near_pct OR BandDistancePct("lower") <= $near_pct',
     "5m",
     (Param("near_pct", None, "Distance from the price band, in percent of the last price. Needs a broker whose quote "
-                             "reports the band, else not available."),))
+                             "reports the band, else not available."),),
+    # SCR-CLEAN (owner order, section 6): an exchange-data screen - NSE sets no daily price band on stocks with derivatives
+    fo_only_note="Stocks with futures and options have no daily price band, so on an F&O-only list no price band applies "
+                 "and this screen finds nothing.")
 
 S10 = Scanner(
     "intraday.rsi_extreme", "RSI Extreme",
@@ -149,8 +153,9 @@ S10 = Scanner(
     "(RSI($n)@5m >= $hi OR RSI($n)@5m <= $lo) AND close >= $pmin AND close <= $pmax AND ($min_vol <= 0 OR SessionVolume() >= $min_vol)",
     "1m",
     (Param("n", 14, "RSI period on 5-minute bars."),
-     Param("hi", 90, "RSI at or above this level.", True),
-     Param("lo", 10, "RSI at or below this level.", True),
+     # SCR-CLEAN (owner order, section 6): Wilder, New Concepts in Technical Trading Systems - RSI 14, 70 / 30
+     Param("hi", 70, "RSI at or above this level (Wilder: above 70 = overbought).", True),
+     Param("lo", 30, "RSI at or below this level (Wilder: below 30 = oversold).", True),
      Param("pmin", None, "Lowest price, in rupees."),
      Param("pmax", None, "Highest price, in rupees."),
      Param("min_vol", None, "The session's volume so far (shares)." + _VOLUME_ZERO)))

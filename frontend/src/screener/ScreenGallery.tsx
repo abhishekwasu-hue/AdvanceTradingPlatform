@@ -12,7 +12,10 @@
  * the people named) is shown above any grid that lists a Legends screen.
  *
  * U9 TX2: with the library tools (flag `screener_tx2`), a long screen's card also shows its generated mirror (the same
- * rules on reflected prices) or why it has none.
+ * rules on reflected prices) - only when it has one (SCR-CLEAN: never the developer reason why not).
+ *
+ * SCR-CLEAN Step 1: a merged screen (a long / short twin, or one idea filed per timeframe, range or mode) is one card with
+ * its settings as chips (Side: Long / Short / Both; timeframe; range; mode); Open and Try pass the picked settings.
  *
  * M94 PR-2: with the intraday pack (flag `intraday_pack`), an "Intraday" chip shows only the pack's scanners (every count
  * and the matrix follow it); each of their cards carries its settings (a reference value, the AiAlgoDesk default or Not set) and
@@ -26,15 +29,16 @@ import type { MirrorEntry } from "./library";
 import { paramValueText, unsetText, type IntradayScanner } from "./intraday";
 import { cardFor, withLegendCards, type LegendCardData, type LegendsLibrary } from "./legends";
 import {
-  cellCount, chipCount, emptyText, filterScreens, inPack, NO_FILTER, packsShown, placeText, railCount, tagLabel,
-  type GalleryFilter, type TaxAxis, type Taxonomy, type TaxScreen,
+  cellCount, chipCount, chosenSettings, emptyText, filterScreens, inPack, NO_FILTER, packsShown, placeText, railCount, tagLabel,
+  type GalleryFilter, type ScreenSetting, type TaxAxis, type Taxonomy, type TaxScreen,
 } from "./taxonomy";
 
 export interface ScreenGalleryProps {
   taxonomy: Taxonomy;
   /** Whether this page can load the screen into the builder (a source whose builder is not here yet cannot). */
   canOpen: (screen: TaxScreen) => boolean;
-  onOpen: (screen: TaxScreen) => void;
+  /** SCR-CLEAN: `settings` = a merged screen's picked settings (absent for a screen without any). */
+  onOpen: (screen: TaxScreen, settings?: Record<string, string>) => void;
   initial?: Partial<GalleryFilter>;
   /** U7 LG1: the Legends cards (null while the flag is off - Legends screens then show no card text). */
   legends?: LegendsLibrary | null;
@@ -43,13 +47,15 @@ export interface ScreenGalleryProps {
   /** U9 TX2: the mirror of each long screen, by screen id (absent while `screener_tx2` is off). */
   mirrors?: Record<string, MirrorEntry>;
   /** Owner order 23 Oct (ui_v2): "Try as a scan" - open the screen and run it on the chosen universe in one tap. */
-  onTry?: (screen: TaxScreen) => void;
+  onTry?: (screen: TaxScreen, settings?: Record<string, string>) => void;
   /** M94 PR-2: the intraday scanners' settings, by screen id (empty while `intraday_pack` is off). */
   intraday?: Record<string, IntradayScanner>;
+  /** SCR-CLEAN: the picked list is F&O stocks only (a card whose scanner says what that means shows it). */
+  foOnly?: boolean;
 }
 
 export function ScreenGallery({ taxonomy: served, canOpen, onOpen, initial, legends = null, initialDetail = null, mirrors = {}, onTry,
-  intraday = {} }: ScreenGalleryProps) {
+  intraday = {}, foOnly = false }: ScreenGalleryProps) {
   // L1: a Legends screen is shown only with its card (and so its disclaimer); without the library they leave the counts too.
   const all = useMemo(() => withLegendCards(served, legends), [served, legends]);
   const [filter, setFilter] = useState<GalleryFilter>({ ...NO_FILTER, ...initial });
@@ -128,9 +134,10 @@ export function ScreenGallery({ taxonomy: served, canOpen, onOpen, initial, lege
           <ul aria-label="Screens" className="screen-gallery-cards mt-3">
             {shown.map((s) => (
               <li key={s.id}>
-                <ScreenCard taxonomy={taxonomy} screen={s} canOpen={canOpen(s)} onOpen={() => onOpen(s)} onTry={onTry ? () => onTry(s) : undefined}
+                <ScreenCard taxonomy={taxonomy} screen={s} canOpen={canOpen(s)} onOpen={(set) => onOpen(s, set)}
+                            onTry={onTry ? (set) => onTry(s, set) : undefined}
                             legend={cardFor(legends, s.id)} onAbout={() => setDetail({ id: s.id, focus: true })} mirror={mirrors[s.id] ?? null}
-                            scanner={intraday[s.id] ?? null} sourceNote={taxonomy.source_notes?.[s.source] ?? null} />
+                            scanner={intraday[s.id] ?? null} sourceNote={taxonomy.source_notes?.[s.source] ?? null} foOnly={foOnly} />
               </li>
             ))}
           </ul>
@@ -179,10 +186,13 @@ function Count({ n }: { n: number }) {
   );
 }
 
-function ScreenCard({ taxonomy, screen, canOpen, onOpen, onTry, legend, onAbout, mirror, scanner, sourceNote }: {
-  taxonomy: Taxonomy; screen: TaxScreen; canOpen: boolean; onOpen: () => void; onTry?: () => void; legend: LegendCardData | null; onAbout: () => void;
-  mirror: MirrorEntry | null; scanner: IntradayScanner | null; sourceNote: string | null;
+function ScreenCard({ taxonomy, screen, canOpen, onOpen, onTry, legend, onAbout, mirror, scanner, sourceNote, foOnly }: {
+  taxonomy: Taxonomy; screen: TaxScreen; canOpen: boolean; onOpen: (settings?: Record<string, string>) => void;
+  onTry?: (settings?: Record<string, string>) => void; legend: LegendCardData | null; onAbout: () => void;
+  mirror: MirrorEntry | null; scanner: IntradayScanner | null; sourceNote: string | null; foOnly: boolean;
 }) {
+  const [picked, setPicked] = useState<Record<string, string>>({});
+  const settings = screen.settings?.length ? chosenSettings(screen, picked) : undefined;
   const method = taxonomy.methods.find((m) => m.id === screen.method);
   const setup = taxonomy.setups.find((s) => s.id === screen.setup);
   const t = screen.tags;
@@ -192,9 +202,18 @@ function ScreenCard({ taxonomy, screen, canOpen, onOpen, onTry, legend, onAbout,
       <h4 id={`screen-${screen.id}`} className="mt-1 text-t15 font-semibold text-fg">{screen.name}</h4>
       <p className="mt-1 flex-1 text-t13 text-fg-muted">{screen.definition}</p>
       {legend && <p className="mt-1 text-t12 text-fg-muted" data-testid="legend-card-disclaimer">{legend.disclaimer}</p>}
-      {mirror && (
+      {mirror?.text && (
         <p className="mt-1 text-t12 text-fg-muted" data-testid="screen-mirror">
-          {mirror.text ? <>Mirror (down side): <code className="break-words font-mono text-fg">{mirror.text}</code></> : mirror.reason}
+          Mirror (down side): <code className="break-words font-mono text-fg">{mirror.text}</code>
+        </p>
+      )}
+      {screen.settings?.map((s) => (
+        <SettingChips key={s.key} screen={screen} setting={s} value={settings?.[s.key] ?? s.default}
+                      onPick={(v) => setPicked((p) => ({ ...p, [s.key]: v }))} />
+      ))}
+      {foOnly && scanner?.fo_only_note && (
+        <p role="note" className="mt-2 rounded-control border border-warn/40 bg-warn/10 px-2 py-1 text-t12 text-fg" data-testid="screen-fo-note">
+          {scanner.fo_only_note}
         </p>
       )}
       {scanner && <ScannerSettings scanner={scanner} />}
@@ -210,15 +229,32 @@ function ScreenCard({ taxonomy, screen, canOpen, onOpen, onTry, legend, onAbout,
         <span className="text-t12 text-fg-muted">{tagLabel(taxonomy, "universe_default", t.universe_default)}</span>
         <div className="flex items-center gap-1">
           {legend && <Button size="sm" variant="ghost" onClick={onAbout} aria-label={`About ${screen.name}: the method, its sources and the screen`}>About</Button>}
-          <Button size="sm" onClick={onOpen} disabled={!canOpen} aria-label={`Open ${screen.name} in the builder`}
+          <Button size="sm" onClick={() => onOpen(settings)} disabled={!canOpen} aria-label={`Open ${screen.name} in the builder`}
                   reason="This screen opens in the builder soon">Open</Button>
           {onTry && canOpen && (
-            <Button size="sm" variant="primary" onClick={onTry} aria-label={`Try ${screen.name} as a scan`} data-testid="screen-try">Try as a scan</Button>
+            <Button size="sm" variant="primary" onClick={() => onTry(settings)} aria-label={`Try ${screen.name} as a scan`} data-testid="screen-try">Try as a scan</Button>
           )}
         </div>
       </div>
       {sourceNote && <p className="mt-2 border-t border-border pt-2 text-t12 text-fg-muted" data-testid="screen-source-note">{sourceNote}</p>}
     </article>
+  );
+}
+
+/** SCR-CLEAN: one setting of a merged screen as chips (Side: green Long, red Short, neutral Both; other settings neutral). */
+function SettingChips({ screen, setting, value, onPick }: { screen: TaxScreen; setting: ScreenSetting; value: string; onPick: (v: string) => void }) {
+  const tone = (v: string) => (setting.key !== "side" ? "border-signal bg-signal/10" : v === "long" ? "border-up bg-up/10" : v === "short" ? "border-down bg-down/10" : "border-signal bg-signal/10");
+  return (
+    <div role="group" aria-label={`${setting.label} of ${screen.name}`} className="mt-2 flex flex-wrap items-center gap-1" data-testid="screen-setting" data-setting={setting.key}>
+      <span className="mr-1 text-t12 text-fg-muted">{setting.label}</span>
+      {setting.options.map((o) => (
+        <button key={o.value} type="button" aria-pressed={value === o.value} onClick={() => onPick(o.value)} data-value={o.value}
+                className={cx("inline-flex min-h-7 items-center rounded-full border px-2.5 text-t12 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand",
+                  value === o.value ? cx(tone(o.value), "text-fg") : "border-border text-fg-muted hover:bg-surface-2")}>
+          {o.label}
+        </button>
+      ))}
+    </div>
   );
 }
 

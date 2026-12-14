@@ -20,8 +20,8 @@ import pytest
 from app.platform import controls
 from app.price_action import sd_zones as sd
 from app.screener import compile_screen, nodes
-from app.screener import merged as mg
 from app.screener import library as lib
+from app.screener import merged as mg
 from app.screener import sd_scanners as sds
 from app.screener import taxonomy as tx
 from app.screener.parser import parse

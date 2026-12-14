@@ -13,8 +13,8 @@ import pytest
 from app.charts import wyckoff_layer
 from app.platform import controls, flag_catalog, flag_state, trader_pack
 from app.price_action import wyckoff
-from app.screener import parse, wyckoff_gate
 from app.screener import merged as mg
+from app.screener import parse, wyckoff_gate
 from app.screener import taxonomy as tx
 from app.screener import wyckoff_scanners as wys
 from app.screener.registry import FUNCTIONS, WYCKOFF_FLAG, WYCKOFF_FUNCTIONS, WYCKOFF_KWARGS

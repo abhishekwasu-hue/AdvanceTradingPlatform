@@ -4,7 +4,7 @@
   "version": 2,
   "name": "Demand / supply zone",
   "family": "I",
-  "idea": "Price comes back to a zone an explosive move left behind: demand below for longs, supply above for shorts (a base, a swing's extreme candle, or a broken zone with swap levels on). The signal is the touch, a confirmation candle or the retest. Wrong on a close beyond the far line by your buffer.",
+  "idea": "Price returns to a zone an explosive move left (a base, a swing's extreme candle, or a broken zone with swap levels on): demand below for longs, supply above for shorts. The signal is the touch, a confirmation candle or the retest. The idea is wrong on a close beyond the far line by your buffer.",
   "difficulty": "Intermediate",
   "style": "Both",
   "allowed_timeframes": [

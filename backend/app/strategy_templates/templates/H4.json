@@ -4,7 +4,7 @@
   "version": 1,
   "name": "Bull / bear flag",
   "family": "H",
-  "idea": "Within one session: a strong move, then a tight, shallow consolidation; the signal is the first close out of it in the move's direction that makes a new session high (bull flag) or low (bear flag), on volume, for the session's first flags only. Wrong beyond the consolidation's far side.",
+  "idea": "Within one session: a strong move, then a tight, shallow consolidation; the signal is the first close out of it with the move, making a new session high (bull flag) or low (bear flag), on volume, for the session's first flags only. The idea is wrong beyond the consolidation's far side.",
   "difficulty": "Intermediate",
   "style": "Intraday (session-based)",
   "allowed_timeframes": ["5m", "1m", "3m", "15m"],

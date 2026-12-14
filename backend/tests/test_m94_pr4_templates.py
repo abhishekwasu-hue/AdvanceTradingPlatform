@@ -463,7 +463,7 @@ def test_family_h_is_hidden_with_the_flag_off_and_listed_with_its_label_with_it_
     assert client.post("/api/strategy-templates/H6/adopt", headers=off["headers"], json={}).status_code == 404
     on = _org("h-on", FLAG, "screener_breakouts", "intraday_pack")
     listed = {c["id"]: c for c in client.get("/api/strategy-templates", headers=on["headers"]).json()["templates"]}
-    assert {tid for tid, c in listed.items() if c["family"] == "H"} == set(FAMILY_H)
+    assert {tid for tid, c in listed.items() if c["family"] == "H"} == set(FAMILY_H) - {"H3", "H5"}   # TPL-CLEAN: folded into H2 / H4
     assert set(listed) - set(FAMILY_H) == {c["id"] for c in cards}                    # A-G are the same cards either way
     for tid in H_IDS:
         card = listed[tid]

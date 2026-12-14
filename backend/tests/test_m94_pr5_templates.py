@@ -37,7 +37,8 @@ from tests.breakout_fixtures import history, profile, quiet_day, sessions_frame
 
 P_IDS = ("H1", "H2", "H3", "H4", "H5")
 T = {tid: library.get(tid) for tid in P_IDS}
-NAMED_SIDE = {"H1": "long", "H2": "long", "H3": "short", "H4": "long", "H5": "short"}
+NAMED_SIDE = {"H1": "long", "H2": "both", "H3": "short", "H4": "both", "H5": "short"}   # TPL-CLEAN: H2 / H4 carry both sides
+MERGED = {"H3", "H5"}                                          # TPL-CLEAN Step 1: folded into H2 / H4 (no card of their own)
 MIRROR_OF = {"H3": "H2", "H5": "H4"}                          # the short template: the long one with the short side named
 RISK = RiskConfig(capital=10_000_000, risk_per_trade_pct=0.5)
 K = 400.0                                                     # mirror axis: price -> K - price
@@ -127,7 +128,8 @@ def test_each_template_is_family_h_with_reference_values_and_its_named_side(tid)
 @pytest.mark.parametrize("short, long", sorted(MIRROR_OF.items()))
 def test_the_short_templates_are_the_long_ones_with_the_short_side_named(short, long):
     assert _parts(T[short]) == _parts(T[long])
-    assert T[short].sides_default == "short" and T[long].sides_default == "long" and T[short].name != T[long].name
+    assert T[short].sides_default == "short" and T[long].sides_default == "both" and T[short].name != T[long].name
+    assert T[short].merged_into == long and T[short].merged_sides == "short"            # TPL-CLEAN Step 1
 
 
 @pytest.mark.parametrize("tid", P_IDS)
@@ -506,16 +508,20 @@ def test_the_five_templates_are_hidden_with_the_flag_off_and_listed_with_their_l
         assert client.post(f"/api/strategy-templates/{tid}/adopt", headers=off["headers"], json={}).status_code == 404
     on = _org("h5-on", FLAG, "screener_breakouts", "intraday_pack")
     listed = {c["id"]: c for c in client.get("/api/strategy-templates", headers=on["headers"]).json()["templates"]}
-    for tid in P_IDS:
+    assert not MERGED & set(listed)                                    # TPL-CLEAN Step 1: folded into H2 / H4
+    for tid in sorted(set(P_IDS) - MERGED):
         card = listed[tid]
         assert card["family_name"] == "Intraday" and card["reference_values"] is True, tid
-        side, other = NAMED_SIDE[tid], {"long": "short", "short": "long"}[NAMED_SIDE[tid]]
-        assert card["reads"][side] and card["reads"][other] is None and card["sides_default"] == side   # the named side
-        assert card["available"] is (tid not in ("H4", "H5")), tid            # the flag breakout needs its own flag too
+        if NAMED_SIDE[tid] == "both":
+            assert card["reads"]["long"] and card["reads"]["short"] and card["sides_default"] == "both"
+        else:
+            side, other = NAMED_SIDE[tid], {"long": "short", "short": "long"}[NAMED_SIDE[tid]]
+            assert card["reads"][side] and card["reads"][other] is None and card["sides_default"] == side   # the named side
+        assert card["available"] is (tid != "H4"), tid            # the flag breakout needs its own flag too
     bk4 = _org("h5-bk4", FLAG, "screener_breakouts", "intraday_pack", "screener_breakouts_bk4")
     listed = {c["id"]: c for c in client.get("/api/strategy-templates", headers=bk4["headers"]).json()["templates"]}
-    assert all(listed[tid]["available"] for tid in P_IDS)
-    for tid in P_IDS:
+    assert all(listed[tid]["available"] for tid in set(P_IDS) - MERGED)
+    for tid in sorted(set(P_IDS) - MERGED):
         body = client.post(f"/api/strategy-templates/{tid}/adopt", headers=bk4["headers"], json={"timeframe": "5m"}).json()
         assert body["deployment"] == {"strategy_id": body["strategy_id"], "timeframe": "5min", "holding": "INTRADAY", "mode": "PAPER"}
         assert f"{REFERENCE_LABEL}." in body["notes"] and WINDOW_NOTE in body["notes"]
@@ -541,11 +547,12 @@ def test_one_paper_trade_of_h5_a_short_through_the_deployment_route_and_the_work
     _upgrade_plan(t["tenant_id"])
     for flag in (FLAG, "screener_breakouts", "screener_breakouts_bk4", "intraday_pack"):
         _set_flag(flag, t["tenant_id"])
-    pre = client.post("/api/strategy-templates/H5/adopt", headers=t["headers"], json={"timeframe": "5m"}).json()["deployment"]
+    # TPL-CLEAN Step 1: the bear flag is H4's short side (H5 is folded into H4)
+    pre = client.post("/api/strategy-templates/H4/adopt", headers=t["headers"], json={"timeframe": "5m", "sides": "short"}).json()["deployment"]
     made = client.post("/api/deployments", headers=t["headers"], json={**pre, "symbol": "reliance", "instrument_kind": "UNDERLYING"})
     assert made.status_code == 201, made.text
     dep = made.json()
-    assert dep["mode"] == "PAPER" and dep["strategy_id"].startswith("template:H5:1:5m:") and dep["timeframe"] == "5min"
+    assert dep["mode"] == "PAPER" and dep["strategy_id"].startswith("template:H4:1:5m:short:") and dep["timeframe"] == "5min"
 
     # three quiet sessions and the bear flag session (the bull flag mirrored) up to its breaking bar (10:35) plus the bar
     # still forming (10:40)
@@ -553,7 +560,7 @@ def test_one_paper_trade_of_h5_a_short_through_the_deployment_route_and_the_work
     first = pd.bdate_range(end=last, periods=4)[0].strftime("%Y-%m-%d")
     df = mirror(sessions_frame(history(3) + [_flag_day() + [bar(103.5)]], first=first), 200.0)
     assert df.index[-1] == pd.Timestamp("2026-09-25 05:10", tz="UTC")                   # 10:40 IST, still forming at 10:41
-    expected = TemplateStrategy(T["H5"], C.resolve_settings(T["H5"], "5m"))._compute(df.iloc[:-1])
+    expected = TemplateStrategy(T["H4"], C.resolve_settings(T["H4"], "5m", sides="short"))._compute(df.iloc[:-1])
     assert expected.direction[-1] == -1 and expected.invalidation[-1] == pytest.approx(97.6)
 
     async def frames(session, user, market_data, symbol, exchange, base_timeframe, timeframes, *, now=None, store=None):

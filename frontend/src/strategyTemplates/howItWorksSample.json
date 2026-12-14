@@ -265,6 +265,7 @@
  },
  "template": {
   "available": true,
+  "covers": [],
   "default_timeframe": "5m",
   "difficulty": "Beginner",
   "family": "H",

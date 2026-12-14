@@ -379,7 +379,7 @@ def test_home_shows_the_no_key_state_the_jobs_and_the_market_line(v2_on, recorde
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["top_line"] == "Ask me anything about the market or your trades."
-    assert body["ai"]["ready"] is False and body["ai"]["title"] == "Connect your own AI key — answers are from rules until then" and body["ai"]["settings"] == "/settings/ai"
+    assert body["ai"]["ready"] is False and body["ai"]["title"] == "Connect your own AI key" and body["ai"]["settings"] == "/settings/ai"
     assert body["ai"]["line"] == chat.NO_KEY_LINE
     # jobs 9-10 (23 Oct order) sit behind screener_copilot / ai_multiview, off here: hidden (CP-UX CU7)
     assert len(body["jobs"]) == 8 and len(body["starters"]) == 8 and body["disclaimer"] == chat.DISCLAIMER

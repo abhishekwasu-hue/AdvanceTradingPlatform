@@ -735,6 +735,8 @@ FEATURE_FLAGS: Dict[str, str] = {
 # pins both sets.
 DEFAULT_ON_FLAGS: frozenset[str] = frozenset({
     "ai_copilot",          # Phase N kill switch for AI strategy drafts; the AI never places orders (ADR-0006)
+    "ai_one_key",          # owner decision AI-KEY-Q1: every user's own AI key, ON for everyone (new organisations too);
+                           # needs ui_v2; the AI never places, blocks or changes an order (ADR-0006)
     "backtest_optimizer",  # Phase N kill switch for optimisation grid runs; a simulation, places no orders
     "colour_v2",           # owner ✅ 24 Oct (DECISIONS): colour v2 ON by default; layout only, needs ui_v2, places no orders
     "amw_a1_bot",          # owner 2 Dec (AMW-BOT, INBOX "default active on paper mode, default on"): the owner's organisation

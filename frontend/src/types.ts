@@ -2045,6 +2045,8 @@ export type AiDraftStatus = "DRAFT" | "FAILED" | "BACKTESTED" | "APPROVED" | "RE
 export interface AiStrategyDraft {
   id: number;
   prompt: string;
+  /** Owner decision AI-KEY-Q2: set when the draft was made by rules without an AI key ("Made by rules, without AI - ..."). */
+  ai_key?: { code: string; message: string; settings: string } | null;
   provider: string;
   model: string;
   status: AiDraftStatus;

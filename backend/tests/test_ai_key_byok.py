@@ -166,3 +166,41 @@ def test_the_strategist_without_a_key_says_so_and_with_a_key_does_not(one_key, m
     assert _connect(headers, A_KEY, consent=True).json()["ok"] is True
     body = client.post("/api/ai/strategist/build", headers=headers, json={"symbol": "NIFTY 50", "candles": candles}).json()
     assert body["provider"] == "anthropic" and body["ai_key"] is None
+
+
+# --- owner decisions AI-KEY-Q1..Q3 -----------------------------------------------------------------------------------------
+
+def test_q1_ai_one_key_is_on_by_default_for_a_new_organisation():
+    assert "ai_one_key" in controls.DEFAULT_ON_FLAGS
+
+    async def go():
+        async with _session_factory() as session:
+            current = await controls._get(session, controls.KEY_FEATURE_FLAGS)
+            flags = dict(current.get("flags") or {})
+            flags.pop("ai_one_key", None)                                    # no stored entry: the code default
+            await controls._set(session, controls.KEY_FEATURE_FLAGS, {"flags": flags}, None)
+            await session.commit()
+            return await controls.features_for_tenant(session, 987654)       # an organisation nobody listed
+    assert _run(go())["ai_one_key"] is True
+
+
+def test_q2_a_strategy_draft_without_a_key_is_labelled_made_by_rules(one_key):
+    from tests.test_phase_l_ai import _owner
+    headers, _ = _owner("aikey-draft-rules@example.com")
+    draft = client.post("/api/ai/drafts", headers=headers, json={"prompt": "Go long when RSI(14) crosses above 30 on 5min"})
+    assert draft.status_code == 201, draft.text
+    body = draft.json()
+    assert body["provider"] == "rule_based" and body["status"] == "DRAFT"                    # the draft is kept
+    assert body["ai_key"] == {"code": "ai_not_connected", "message": "Made by rules, without AI - connect your own AI key",
+                              "settings": "/settings/ai"}
+    listed = client.get("/api/ai/drafts", headers=headers).json()
+    assert listed[0]["ai_key"]["message"].startswith("Made by rules, without AI")
+
+
+def test_q3_the_copilot_no_key_line_is_only_the_new_message(one_key):
+    from app.ai import copilot_chat as chat
+    assert chat.NO_KEY_TITLE == "Connect your own AI key"
+    headers, _me = _user("aikey-copilot-line@example.com", plan="free")
+    ai = client.get("/api/ai/chat/home", headers=headers).json()["ai"]
+    assert ai["ready"] is False and ai["title"] == "Connect your own AI key"
+    assert "answers are from rules" not in ai["title"] and "AI is off" not in ai["title"]

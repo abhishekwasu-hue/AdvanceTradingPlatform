@@ -47,6 +47,7 @@ NOT_CONNECTED_CODE = "ai_not_connected"
 # key the answer says so plainly, with the way to fix it one tap away (Settings › AI) - never a silent rules answer.
 NOT_CONNECTED_MESSAGE = "Connect your own AI key in Settings › AI to use this. Paste one key and every AI feature works."
 SETTINGS_AI_PATH = "/settings/ai"
+RULES_DRAFT_MESSAGE = "Made by rules, without AI - connect your own AI key"   # AI-KEY-Q2: the strategy draft without a key
 LIMIT_CODE = "ai_limit_reached"
 LIMIT_MESSAGES = {"day": "You reached your AI limit for today. It starts again tomorrow, or raise the limit under Connect AI.",
                   "month": "You reached your AI limit for this month. It starts again on the 1st, or raise the limit under Connect AI."}

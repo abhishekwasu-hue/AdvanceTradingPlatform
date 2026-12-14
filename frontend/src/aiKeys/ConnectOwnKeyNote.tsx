@@ -13,11 +13,11 @@ export function isNoKeyCode(code: string | null | undefined): boolean {
 }
 
 /** "Connect your own AI key" with the link to Settings › AI, one tap away. */
-export default function ConnectOwnKeyNote({ className = "" }: { className?: string }) {
+export default function ConnectOwnKeyNote({ className = "", text = CONNECT_OWN_KEY }: { className?: string; text?: string }) {
   return (
     <p role="alert" data-testid="connect-own-key" className={`flex flex-wrap items-center gap-space-2 rounded-control bg-warn-tint p-space-3 text-t14 text-fg ${className}`}>
       <KeyRound size={16} aria-hidden className="shrink-0" />
-      <span className="font-semibold">{CONNECT_OWN_KEY}</span>
+      <span className="font-semibold">{text}</span>
       <InPlaceLink to={SETTINGS_PATH.ai} data-testid="connect-own-key-link"
         className="inline-flex min-h-11 items-center font-semibold text-brand hover:underline md:min-h-0">{CONNECT_OWN_KEY_LINK}</InPlaceLink>
     </p>

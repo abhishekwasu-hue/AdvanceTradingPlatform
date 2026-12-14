@@ -127,7 +127,8 @@ def test_family_h_is_a_schema_change_and_families_a_to_g_are_unchanged():
 def test_the_recipe_compiles_on_every_timeframe_and_choice_and_its_text_passes_the_guard(tid):
     t = T[tid]
     assert C.validate_template(t) == []
-    assert t.allowed_timeframes == ("5m", "1m", "3m", "15m") and set(t.allowed_timeframes) <= set(ENGINE_LABEL)
+    own = ("5m", "1m", "3m", "15m") + (("30m",) if tid == "H7" else ())          # TPL-CLEAN Step 1b: H7 took E5's 30m
+    assert t.allowed_timeframes == own and set(t.allowed_timeframes) <= set(ENGINE_LABEL)
     for tf in t.allowed_timeframes:
         settings = C.resolve_settings(t, tf)
         recipe = C.compile_recipe(t, settings)
@@ -463,7 +464,7 @@ def test_family_h_is_hidden_with_the_flag_off_and_listed_with_its_label_with_it_
     assert client.post("/api/strategy-templates/H6/adopt", headers=off["headers"], json={}).status_code == 404
     on = _org("h-on", FLAG, "screener_breakouts", "intraday_pack")
     listed = {c["id"]: c for c in client.get("/api/strategy-templates", headers=on["headers"]).json()["templates"]}
-    assert {tid for tid, c in listed.items() if c["family"] == "H"} == set(FAMILY_H)
+    assert {tid for tid, c in listed.items() if c["family"] == "H"} == set(FAMILY_H) - {"H3", "H5"}   # TPL-CLEAN: folded into H2 / H4
     assert set(listed) - set(FAMILY_H) == {c["id"] for c in cards}                    # A-G are the same cards either way
     for tid in H_IDS:
         card = listed[tid]
@@ -472,8 +473,10 @@ def test_family_h_is_hidden_with_the_flag_off_and_listed_with_its_label_with_it_
     body = client.post("/api/strategy-templates/H6/adopt", headers=on["headers"], json={"timeframe": "5m"}).json()
     assert body["deployment"] == {"strategy_id": body["strategy_id"], "timeframe": "5min", "holding": "INTRADAY", "mode": "PAPER"}
     assert f"{REFERENCE_LABEL}." in body["notes"] and WINDOW_NOTE in body["notes"]
-    e5 = client.post("/api/strategy-templates/E5/adopt", headers=on["headers"], json={"timeframe": "5m"}).json()
-    assert f"{REFERENCE_LABEL}." not in e5["notes"] and WINDOW_NOTE not in e5["notes"]
+    # TPL-CLEAN Step 1b: E5 is folded into H7 (no card, no adopt); a family A-G adopt still carries neither note
+    assert client.post("/api/strategy-templates/E5/adopt", headers=on["headers"], json={"timeframe": "5m"}).status_code == 404
+    d2 = client.post("/api/strategy-templates/D2/adopt", headers=on["headers"], json={"timeframe": "5m"}).json()
+    assert f"{REFERENCE_LABEL}." not in d2["notes"] and WINDOW_NOTE not in d2["notes"]
 
 
 def test_a_family_h_strategy_id_runs_only_with_the_flag_on():

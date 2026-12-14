@@ -1262,7 +1262,7 @@ FUNCTIONS: Dict[str, Spec] = {s.name: s for s in (
          flag=PA_FLAG,
          doc="the named price pattern on this bar - fault / double / trap / climax (a swing extreme against the one before it),"
              " missing_link (the close through the line after a trend's end), baston (the return to the area after an"
-             " acceleration and its pullback), trigger_candle (inside / outside / long-tail bar at a validated swing level),"
+             " acceleration and its pullback), trigger_candle (inside / outside / long-tail bar or a climax at a validated swing level),"
              " inside_bar, outside_bar, hammer (its mirror: the shooting star), two_bar_reversal, head_shoulders (the inverse"
              " as its mirror), cup_handle - side any / up / down (the way the pattern points; a description, not advice)." + _PA_DOC),
     Spec("PricePatternLevel", "factor", NUM, "price", (Arg("what", STR, choices=_pa_values("LEVELS")),),

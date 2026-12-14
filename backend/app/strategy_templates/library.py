@@ -29,7 +29,21 @@ def _load() -> Dict[str, Template]:
         if path.stem != template.id:
             raise ValueError(f"{path.name}: the file name must be the template id {template.id}")
         out[template.id] = template
+    for template in out.values():                     # TPL-CLEAN: a merge names a listed template, one step only
+        target = out.get(template.merged_into) if template.merged_into else None
+        if template.merged_into and (target is None or not listed(target)):
+            raise ValueError(f"{template.id}: merged_into must name a template that is itself listed")
     return out
+
+
+def listed(template: Template) -> bool:
+    """TPL-CLEAN: the template has its own card - it was not folded into another one (Step 1) nor retired (Step 2)."""
+    return template.merged_into is None and not template.retired
+
+
+def merged_from(template_id: str) -> list[Template]:
+    """The templates folded into `template_id` (each still resolves for the strategies adopted from it)."""
+    return [t for t in _load().values() if t.merged_into == template_id]
 
 
 def templates() -> List[Template]:
@@ -85,4 +99,4 @@ def signal_text(template: Template, settings: Settings, side: str, context_timef
     return language.render(tokens, timeframe=None if neutral else settings.timeframe, context_timeframe=context_timeframe, **tf_words)
 
 
-__all__ = ["TEMPLATES_DIR", "ARCHIVE_DIR", "templates", "get", "get_version", "archived", "signal_text"]
+__all__ = ["TEMPLATES_DIR", "ARCHIVE_DIR", "templates", "listed", "merged_from", "get", "get_version", "archived", "signal_text"]

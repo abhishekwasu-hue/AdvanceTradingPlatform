@@ -349,7 +349,7 @@ def test_family_m_templates_signal_on_the_readings(tid):
         f = pd.concat([pad, body])
     s = engine.compute(C.compile_recipe(t, C.resolve_settings(t, "1d")), {"1d": f})
     got = sorted((int(i), int(s.direction[i])) for i in s.signal_bars())
-    r = pa.evaluate(f)
+    r = pa.evaluate(f, pa.settings_from({"book_triggers": True} if tid == "M3" else None))   # TPL-CLEAN Step 2: M3 version 2
     sides: dict[int, set[int]] = {}
     for e in r.events:
         if e.name == name and e.bar >= s.warmup_bars:

@@ -1,10 +1,10 @@
 {
   "schema": "atp.template/1",
   "id": "M3",
-  "version": 1,
+  "version": 2,
   "name": "Trigger candle at a level",
   "family": "M",
-  "idea": "At a recent swing level, after an arrival bar that reached it (a double), ended just short (a fault) or went just beyond and closed back (a trap), a signal on an inside bar, an outside bar closing away or a long-tail bar. Wrong beyond the arrival and trigger bars.",
+  "idea": "At a recent swing level, after an arrival that reached it (double), ended just short (fault) or went just beyond and closed back (trap): a signal on the break of an inside bar, an outside bar closing away, a long-tail bar or a fast give-back (climax). Wrong beyond those bars.",
   "difficulty": "Intermediate",
   "style": "Swing",
   "allowed_timeframes": [
@@ -78,21 +78,53 @@
     {
       "key": "trigger",
       "label": "Trigger candle form",
-      "help": "any, inside (an inside bar after the arrival bar), outside (an outside bar closing away) or tail (a long tail).",
+      "help": "any, inside (an inside bar after the arrival bar, counted on its break), outside (an outside bar closing away), tail (a long tail) or climax (the arrival given back fast).",
       "type": "enum",
       "default": "any",
       "choices": [
         "any",
         "inside",
         "outside",
-        "tail"
+        "tail",
+        "climax"
       ],
       "choice_labels": [
-        "Any of the three",
-        "Inside bar",
+        "Any of the four",
+        "Inside bar, on its break",
         "Outside bar",
-        "Long tail"
+        "Long tail",
+        "Climax"
       ]
+    },
+    {
+      "key": "break_bars",
+      "label": "Inside trigger: bars after the inside bar for its break",
+      "help": "The inside bar counts when a bar within this many bars after it goes beyond it, away from the level (a bar beyond its other side first ends the wait). Not from the book: 3.",
+      "type": "int",
+      "default": 3,
+      "min": 1,
+      "max": 100,
+      "step": 1
+    },
+    {
+      "key": "climax_r",
+      "label": "Climax trigger: share of the arrival given back",
+      "help": "The close must give back at least this share of the arrival bar's move (its open to the furthest point since). Reference: 1 (the book: given back in full).",
+      "type": "float",
+      "default": 1.0,
+      "min": 0.5,
+      "max": 2.0,
+      "step": 0.05
+    },
+    {
+      "key": "climax_bars",
+      "label": "Climax trigger: bars for the give-back",
+      "help": "The give-back must come within this many bars of the arrival bar. Reference: 2 (the book: one or two candles).",
+      "type": "int",
+      "default": 2,
+      "min": 1,
+      "max": 20,
+      "step": 1
     },
     {
       "key": "tail_part",
@@ -126,26 +158,26 @@
   "sides_default": "both",
   "setup": {
     "kind": "event",
-    "long": "PricePattern(\"trigger_candle\", \"up\", degree=$degree, atr_n=$atr_n, eq_tol=$eq_tol, levels_n=$levels_n, at_tol=$at_tol, arrive_k=$arrive_k, trigger=$trigger, tail_part=$tail_part, body_part=$body_part)",
-    "short": "PricePattern(\"trigger_candle\", \"down\", degree=$degree, atr_n=$atr_n, eq_tol=$eq_tol, levels_n=$levels_n, at_tol=$at_tol, arrive_k=$arrive_k, trigger=$trigger, tail_part=$tail_part, body_part=$body_part)",
+    "long": "PricePattern(\"trigger_candle\", \"up\", degree=$degree, atr_n=$atr_n, eq_tol=$eq_tol, levels_n=$levels_n, at_tol=$at_tol, arrive_k=$arrive_k, trigger=$trigger, tail_part=$tail_part, body_part=$body_part, book_triggers=TRUE, break_bars=$break_bars, climax_r=$climax_r, climax_bars=$climax_bars)",
+    "short": "PricePattern(\"trigger_candle\", \"down\", degree=$degree, atr_n=$atr_n, eq_tol=$eq_tol, levels_n=$levels_n, at_tol=$at_tol, arrive_k=$arrive_k, trigger=$trigger, tail_part=$tail_part, body_part=$body_part, book_triggers=TRUE, break_bars=$break_bars, climax_r=$climax_r, climax_bars=$climax_bars)",
     "same_bar": true
   },
   "trigger": null,
   "invalidation": {
-    "long": "PricePatternLevel(\"trigger_void\", degree=$degree, atr_n=$atr_n, eq_tol=$eq_tol, levels_n=$levels_n, at_tol=$at_tol, arrive_k=$arrive_k, trigger=$trigger, tail_part=$tail_part, body_part=$body_part)",
-    "short": "PricePatternLevel(\"trigger_void\", degree=$degree, atr_n=$atr_n, eq_tol=$eq_tol, levels_n=$levels_n, at_tol=$at_tol, arrive_k=$arrive_k, trigger=$trigger, tail_part=$tail_part, body_part=$body_part)"
+    "long": "PricePatternLevel(\"trigger_void\", degree=$degree, atr_n=$atr_n, eq_tol=$eq_tol, levels_n=$levels_n, at_tol=$at_tol, arrive_k=$arrive_k, trigger=$trigger, tail_part=$tail_part, body_part=$body_part, book_triggers=TRUE, break_bars=$break_bars, climax_r=$climax_r, climax_bars=$climax_bars)",
+    "short": "PricePatternLevel(\"trigger_void\", degree=$degree, atr_n=$atr_n, eq_tol=$eq_tol, levels_n=$levels_n, at_tol=$at_tol, arrive_k=$arrive_k, trigger=$trigger, tail_part=$tail_part, body_part=$body_part, book_triggers=TRUE, break_bars=$break_bars, climax_r=$climax_r, climax_bars=$climax_bars)"
   },
   "exit_signal": null,
   "evidence": [],
   "signal_text": {
     "long": [
       {
-        "token": "trigger_candle_at_support"
+        "token": "book_trigger_at_support"
       }
     ],
     "short": [
       {
-        "token": "trigger_candle_at_resistance"
+        "token": "book_trigger_at_resistance"
       }
     ]
   }

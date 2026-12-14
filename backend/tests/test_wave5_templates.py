@@ -94,7 +94,8 @@ def fixture(key, style):
 # ============================================================================================================ the library
 def test_the_new_templates_are_family_g_and_validate_against_the_registry():
     for tid, t in TEMPLATES.items():
-        assert t.family == "G" and t.version == 2 and C.validate_template(t) == [], tid   # version 2: the companions
+        # version 2: the companions; G9 version 3 (TPL-CLEAN Step 1: G10 folded in as its wave-kind setting)
+        assert t.family == "G" and t.version == (3 if tid == "G9" else 2) and C.validate_template(t) == [], tid
         for style in t.param("entry_style").choices:
             flags = recipe(t, entry_style=style).required_flags
             assert "screener_waves" in flags, (tid, style)
@@ -429,7 +430,9 @@ def test_the_new_templates_are_listed_only_with_screener_waves():
     assert client.post("/api/strategy-templates/G7/adopt", headers=org["headers"], json={"timeframe": "15m"}).status_code == 404
     _set_flag("screener_waves", org["tenant_id"])
     cards = {c["id"]: c for c in client.get("/api/strategy-templates", headers=org["headers"]).json()["templates"]}
-    assert set(NEW) <= set(cards) and all(cards[t]["family_name"] == "Waves" and cards[t]["available"] for t in NEW)
+    shown = {t for t in NEW if library.get(t).merged_into is None}            # TPL-CLEAN Step 1: G10 folded into G9
+    assert shown <= set(cards) and not set(NEW) - shown & set(cards)
+    assert all(cards[t]["family_name"] == "Waves" and cards[t]["available"] for t in shown)
     r = client.post("/api/strategy-templates/G6/adopt", headers=org["headers"], json={"timeframe": "15m"})
     assert r.status_code == 200 and r.json()["deployment"]["mode"] == "PAPER"
     assert r.json()["strategy_id"].startswith("template:G6:2:15m:both:")

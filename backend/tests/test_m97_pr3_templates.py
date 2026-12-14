@@ -91,10 +91,10 @@ def test_family_i_is_a_schema_change_and_the_other_families_are_unchanged():
     for bad in ({"id": "H99"}, {"family": "H"}, {"id": "Z1"}, {"family": "Z"}):
         with pytest.raises(ValueError):
             Template.model_validate({**data, **bad})
-    assert (T["I1"].sides_default, T["I2"].sides_default) == ("long", "short")
+    assert (T["I1"].sides_default, T["I2"].sides_default) == ("both", "short")        # TPL-CLEAN: I2 is I1's short side
     one, two = (T[i].model_dump(by_alias=True) for i in I_IDS)
     differ = {k for k in one if one[k] != two[k]}
-    assert differ == {"id", "name", "idea", "sides_default"}                 # the mirror: the same recipe, the other side
+    assert differ == {"id", "name", "idea", "sides_default", "merged_into", "merged_sides"}   # the same recipe, the other side
 
 
 @pytest.mark.parametrize("tid", I_IDS)
@@ -301,12 +301,12 @@ def test_family_i_is_hidden_with_the_flag_off_and_listed_with_it_on():
     assert client.get("/api/strategy-templates/I1/how-it-works", headers=off["headers"]).status_code == 404
     on = _org("i-on", FLAG, "sd_pack")
     listed = {c["id"]: c for c in client.get("/api/strategy-templates", headers=on["headers"]).json()["templates"]}
-    assert {tid for tid, c in listed.items() if c["family"] == "I"} == set(I_IDS)
-    for tid in I_IDS:
+    assert {tid for tid, c in listed.items() if c["family"] == "I"} == {"I1"}    # TPL-CLEAN Step 1: I2 folded into I1
+    for tid in ("I1",):
         card = listed[tid]
         assert card["family_name"] == "Supply & Demand" and card["reference_values"] is True and card["available"], tid
         assert card["default_timeframe"] == "1d"
-    assert listed["I1"]["reads"]["long"] and listed["I2"]["reads"]["short"]
+    assert listed["I1"]["reads"]["long"] and listed["I1"]["reads"]["short"]
     body = client.post("/api/strategy-templates/I1/adopt", headers=on["headers"], json={"timeframe": "1d"}).json()
     assert body["deployment"]["strategy_id"] == body["strategy_id"] and body["deployment"]["timeframe"] == "day"
     assert f"{REFERENCE_LABEL}." in body["notes"]

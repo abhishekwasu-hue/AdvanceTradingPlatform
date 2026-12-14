@@ -123,3 +123,4 @@ Other closed rows (Upstox OAuth redirect, broker field map, `users.ai_language`)
 | ATP_ORDER_CAPTCHA.md | CAPTCHA on: Cloudflare Turnstile, CSP, widget, server checks (14 Dec) | INBOX 14 Dec | CAPTCHA | building |
 | ATP_ORDER_COMBINED_CLOSE_MSG.md | One close message per multi-leg position; severity by problem (14 Dec) | INBOX 14 Dec | CLOSE-MSG | building |
 | ATP_ORDER_SLIP_ZERO.md | Closed positions with their stop; zero software slippage (14 Dec) | INBOX 14 Dec | SLIP-ZERO | Step 0 (waits for APPROVED) |
+| ATP_ORDER_ORDERS_RANGE.md | Orders tab: today by default, date range, exact counts (14 Dec) | INBOX 14 Dec | ORD-RANGE | building |

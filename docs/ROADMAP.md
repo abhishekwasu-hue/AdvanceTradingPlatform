@@ -105,9 +105,9 @@ LIVE stays OFF (the owner's switch). Marketplace, public API, self-signup and pa
 | CLOSE-MSG | in progress: one message per multi-leg close, severity by problem not by P&L sign | merged + tests + Telegram proof | - |
 | SLIP-ZERO | in progress: Step 0 APPROVED (14 Dec); building 1 (Closed today cards), 2a-2c (ticks only, one pass, PAPER bid/ask fill), 4 (broker / market label); backstop OFF | merged + tests + phone / desktop screenshots + a PAPER combined exit with software delay ~ 0 | - |
 | PREM-FLOOR | folded into EXIT-ONLY (14 Dec) | - | - |
-| EXIT-ONLY | in progress: Step 0 APPROVED (14 Dec); scope narrowed by owner: only the platform-made premium floor (no tick stand-in stop) + reset of open PAPER stand-ins; stacked on SLIP-ZERO | merged + tests + a PAPER spread whose hedge decays to near zero and nothing closes | - |
+| EXIT-ONLY | in progress: Step 0 APPROVED (14 Dec); final scope 14 Dec: remove premium floor / ceiling + stand-in + whole-basket rule + AI 50/150 prefill; expiry exit to 15:30; keep Vision / strategy targets / opt-ins; stacked on SLIP-ZERO | merged + tests + a PAPER spread whose hedge decays to near zero and nothing closes | - |
 | LIVE-STREAM | in progress (first): owner org live stream (0 ticks, "cannot resolve NFO:NIFTY") - cause + fix + proof | merged + ticks seen on the owner org + tick-pass judging | - |
-| TICK-FIX | queued: F&O tick size units from the broker file; deployed before any LIVE stop order | merged + deployed | - |
+| TICK-FIX | in progress (URGENT, own PR, before EXIT-ONLY): F&O tick size units from the broker file; deployed before any LIVE stop order | merged + deployed | - |
 | EXIT-LIMIT | queued: LIVE exits (stop, combined stop, target) as a marketable limit with his own buffer, re-priced until filled | merged + tests | - |
 | RES-RANGE | queued: My trades > Results gets the Orders period control; every figure names its period | merged + screenshots | - |
 | VL-GAP | queued: a gap beyond the plan area = confirmed break -> LOCAL read within the daily caps | merged + tests | - |

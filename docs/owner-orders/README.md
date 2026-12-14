@@ -119,3 +119,4 @@ Other closed rows (Upstox OAuth redirect, broker field map, `users.ai_language`)
 | ATP_ORDER_SCR_CLEAN.md | Find setups (screener) production grade and book-sourced (14 Dec) | INBOX 14 Dec | SCR-CLEAN | Step 0 APPROVED 14 Dec; building |
 | ATP_ORDER_PLAIN_NAMES.md | Plain names for every scan and template; grouped by what it does (14 Dec; replaces "group by book") | INBOX 14 Dec | NAMES | waits on TPL-CLEAN Step 3 / SCR-CLEAN Step 2 |
 | ATP_ORDER_SIGNUP.md | Sign-up / access: Closed / Code / Open, request -> approve -> invitation link (14 Dec) | INBOX 14 Dec | SIGNUP | Step 0 APPROVED 14 Dec; building |
+| ATP_ORDER_AI_KEY.md | Platform AI key never for users; every user on his own AI key (14 Dec) | INBOX 14 Dec | AI-KEY | building |

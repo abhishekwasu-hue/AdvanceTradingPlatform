@@ -77,8 +77,11 @@ async def _enabled(session: AsyncSession, user: User) -> None:
 
 
 async def _listed(session: AsyncSession, user: User, template: Template) -> bool:
-    """The template is shown at all: its family's own flag (FAMILY_FLAGS) is on for the organisation, or it has none."""
+    """The template is shown at all: it has its own card (TPL-CLEAN: not folded into another) and its family's own flag
+    (FAMILY_FLAGS) is on for the organisation, or it has none."""
     from app.platform.controls import flag_enabled
+    if not library.listed(template):
+        return False
     flag = FAMILY_FLAGS.get(template.family)
     return flag is None or await flag_enabled(session, flag, user.tenant_id)
 
@@ -144,6 +147,8 @@ def _card(template: Template, available: bool) -> Dict[str, Any]:
         "available": available,
         # M94 (F8): shown as REFERENCE_LABEL in the picker and the form; family H is listed only with `intraday_pack` on
         "reference_values": template.reference_values,
+        # TPL-CLEAN Step 1: the cards folded into this one, each with the settings that give its signals here
+        "covers": [{"name": m.name, "settings": dict(m.merged_settings), "sides": m.merged_sides or m.sides_default} for m in library.merged_from(template.id)],
     }
 
 

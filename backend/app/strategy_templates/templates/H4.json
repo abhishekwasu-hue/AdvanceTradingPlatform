@@ -2,9 +2,9 @@
   "schema": "atp.template/1",
   "id": "H4",
   "version": 1,
-  "name": "Bull flag",
+  "name": "Bull / bear flag",
   "family": "H",
-  "idea": "Within one session: a strong move up, then a tight, shallow consolidation; the signal is the first close above the consolidation that makes a new session high, on volume, for the session's first flags only. The idea is wrong below the consolidation's low.",
+  "idea": "Within one session: a strong move, then a tight, shallow consolidation; the signal is the first close out of it in the move's direction that makes a new session high (bull flag) or low (bear flag), on volume, for the session's first flags only. Wrong beyond the consolidation's far side.",
   "difficulty": "Intermediate",
   "style": "Intraday (session-based)",
   "allowed_timeframes": ["5m", "1m", "3m", "15m"],
@@ -23,7 +23,7 @@
   "constraints": [
     {"left": "flag_min", "op": "<=", "right": "flag_max", "message": "The consolidation's fewest bars cannot be more than its most bars."}
   ],
-  "sides_default": "long",
+  "sides_default": "both",
   "setup": {
     "kind": "event",
     "long": "PatternBreakout(\"up\", \"flag\", $vol_mult, $k, pole=$pole, pole_bars=$pole_bars, flag_min=$flag_min, flag_max=$flag_max, retrace=$retrace) AND high >= SessionHigh() AND SessionCount(PatternBreakout(\"up\", \"flag\", $vol_mult, $k, pole=$pole, pole_bars=$pole_bars, flag_min=$flag_min, flag_max=$flag_max, retrace=$retrace)) <= $max_flags",

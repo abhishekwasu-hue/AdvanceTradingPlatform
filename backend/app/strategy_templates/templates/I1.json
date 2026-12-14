@@ -2,9 +2,9 @@
   "schema": "atp.template/1",
   "id": "I1",
   "version": 2,
-  "name": "Demand zone long",
+  "name": "Demand / supply zone",
   "family": "I",
-  "idea": "Price comes back to a demand zone that an explosive move up left behind (a base, a swing's extreme candle, or a broken zone with swap levels on). The signal is the touch, a confirmation candle or the retest, as you choose. The idea is wrong on a close beyond the far line by your buffer.",
+  "idea": "Price comes back to a zone an explosive move left behind: demand below for longs, supply above for shorts (a base, a swing's extreme candle, or a broken zone with swap levels on). The signal is the touch, a confirmation candle or the retest. Wrong on a close beyond the far line by your buffer.",
   "difficulty": "Intermediate",
   "style": "Both",
   "allowed_timeframes": [
@@ -285,7 +285,7 @@
       "message": "The base candle size must be below the leg-out size"
     }
   ],
-  "sides_default": "long",
+  "sides_default": "both",
   "setup": {
     "kind": "event",
     "long": "SDZoneEntry(\"demand\", $entry, avg_n=$avg_n, leg_mult=$leg_mult, base_mult=$base_mult, out_mult=$out_mult, leg_body_pct=$leg_body_pct, base_body_pct=$base_body_pct, base_max=$base_max, out_ref=$out_ref, edge=$edge, skip_flat_bars=$skip_flat_bars, kind=$kind, swing_left=$swing_left, confirm_within=$confirm_within, engulf=$engulf, swap=$swap, swap_mult=$swap_mult, confirm_bars=$confirm_bars, confirm_body_pct=$confirm_body_pct)",

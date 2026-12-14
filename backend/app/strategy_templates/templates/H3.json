@@ -1,6 +1,8 @@
 {
   "schema": "atp.template/1",
   "id": "H3",
+  "merged_into": "H2",
+  "merged_sides": "short",
   "version": 1,
   "name": "Reverse ABCD",
   "family": "H",

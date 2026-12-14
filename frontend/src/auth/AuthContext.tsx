@@ -12,17 +12,19 @@ interface AuthState {
   loading: boolean;
   /** Resolves to a challenge token when the account needs a second factor; the caller then
    * calls `completeMfaLogin`. Resolves to null when the login is complete. */
-  login: (email: string, password: string) => Promise<string | null>;
+  login: (email: string, password: string, captchaToken?: string) => Promise<string | null>;
   completeMfaLogin: (mfaToken: string, code: string) => Promise<void>;
   /** Z10-f: `legal` is {slug: {version, sha256}} of the legal documents accepted on the form. */
-  register: (email: string, password: string, inviteCode?: string, legal?: Record<string, LegalAckBody>) => Promise<void>;
+  register: (email: string, password: string, inviteCode?: string, legal?: Record<string, LegalAckBody>, captchaToken?: string) => Promise<void>;
+  /** Sign-up access order: an admin-approved invite link creates the person's own new account. */
+  acceptSignupInvitation?: (token: string, password: string, legal?: Record<string, LegalAckBody>) => Promise<void>;
   acceptInvite: (token: string, password: string, legal?: Record<string, LegalAckBody>) => Promise<void>;
   resetPassword: (token: string, password: string) => Promise<void>;
   /** M73 SL-2: a pending provider link confirmed with the account's password (and its two-factor code). */
   socialConfirmLink: (token: string, password: string, code?: string) => Promise<void>;
   /** M73 SL-3: a pending provider sign-up finished (an e-mail the provider did not give, the beta code, the terms). */
   /** Resolves to the address a confirmation link was mailed to (nobody is signed in yet), or null when signed in. */
-  socialComplete: (token: string, body: { email?: string; invite_code?: string; legal_acceptance?: Record<string, LegalAckBody> }) => Promise<string | null>;
+  socialComplete: (token: string, body: { email?: string; invite_code?: string; legal_acceptance?: Record<string, LegalAckBody>; captcha_token?: string }) => Promise<string | null>;
   /** M73: the mailed confirmation link was opened - the account is made and signed in. */
   socialVerify: (token: string) => Promise<void>;
   logout: () => void;
@@ -60,8 +62,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(me);
   }
 
-  async function login(email: string, password: string): Promise<string | null> {
-    const response = await api.login(email, password);
+  async function login(email: string, password: string, captchaToken?: string): Promise<string | null> {
+    const response = await api.login(email, password, captchaToken);
     if (response.mfa_required && response.mfa_token) return response.mfa_token;
     setToken(response.access_token, response.refresh_token);
     await signedIn();
@@ -94,8 +96,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await signedIn();
   }
 
-  async function register(email: string, password: string, inviteCode?: string, legal?: Record<string, LegalAckBody>) {
-    const response = await api.register(email, password, inviteCode, legal);
+  async function register(email: string, password: string, inviteCode?: string, legal?: Record<string, LegalAckBody>, captchaToken?: string) {
+    const response = await api.register(email, password, inviteCode, legal, captchaToken);
+    setToken(response.access_token, response.refresh_token);
+    await signedIn(true);
+  }
+
+  async function acceptSignupInvitation(token: string, password: string, legal?: Record<string, LegalAckBody>) {
+    const response = await api.acceptSignupInvitation(token, password, legal);
     setToken(response.access_token, response.refresh_token);
     await signedIn(true);
   }
@@ -106,7 +114,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await signedIn();
   }
 
-  async function socialComplete(token: string, body: { email?: string; invite_code?: string; legal_acceptance?: Record<string, LegalAckBody> }) {
+  async function socialComplete(token: string, body: { email?: string; invite_code?: string; legal_acceptance?: Record<string, LegalAckBody>; captcha_token?: string }) {
     const response = await api.socialComplete(token, body);
     if ("status" in response) return response.email;
     setToken(response.access_token, response.refresh_token);
@@ -131,7 +139,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }
 
-  return <AuthContext.Provider value={{ user, loading, login, completeMfaLogin, register, logout, acceptInvite, resetPassword, socialConfirmLink, socialComplete, socialVerify, refreshUser }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, loading, login, completeMfaLogin, register, logout, acceptInvite, acceptSignupInvitation, resetPassword, socialConfirmLink, socialComplete, socialVerify, refreshUser }}>{children}</AuthContext.Provider>;
 }
 
 /** The sign-in state, or null outside an AuthProvider (a card rendered on its own: a story, a test). */

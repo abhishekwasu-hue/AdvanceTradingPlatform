@@ -70,14 +70,15 @@ def test_captcha_is_demanded_after_the_configured_failures_and_verified_with_the
     posted = {}
     real_verify = captcha.verify
 
-    async def fake_verify(token, remote_ip, client=None):
+    async def fake_check(token, remote_ip, client=None):
         posted["token"] = token
-        return token == "good-token"
-    monkeypatch.setattr(captcha, "verify", fake_verify)
+        return "ok" if token == "good-token" else "bad"
+    monkeypatch.setattr(captcha, "check", fake_check)
     for _ in range(2):
         assert client.post("/api/auth/login", json={"email": "p02-captcha@example.com", "password": "nope"}).status_code == 401
     refused = client.post("/api/auth/login", json={"email": "p02-captcha@example.com", "password": "S3cur3Pass!"})
-    assert refused.status_code == 403 and refused.json()["detail"] == "captcha_required" and refused.headers["x-captcha"] == "required"
+    # CAPTCHA order item 4: the machine code plus a plain message.
+    assert refused.status_code == 403 and refused.json()["detail"]["code"] == "captcha_required" and refused.headers["x-captcha"] == "required"
     ok = client.post("/api/auth/login", json={"email": "p02-captcha@example.com", "password": "S3cur3Pass!", "captcha_token": "good-token"})
     assert ok.status_code == 200 and posted["token"] == "good-token"
     # The provider call itself: the secret goes to the provider only, never into an error, and a network failure refuses.

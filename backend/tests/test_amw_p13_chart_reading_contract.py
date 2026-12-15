@@ -137,3 +137,14 @@ def test_the_new_move_points_and_its_reasons():
                 {"move_direction": "up", "move_wave": "4", "move_points": ("1",)}):
         with pytest.raises(c.ContractViolation):
             _reading(**bad)
+
+
+def test_the_plan_pending_text_with_its_missing_steps_fits():
+    """AMW-PARITY: the engine's pending carries the plan's READY / WAIT words and each missing step (161 characters on a
+    real read); up to MAX_PENDING_CHARS it is accepted, longer is refused."""
+    text = ("Trend: EW up, price structure range, decides 26142.05; WAIT: no area; correction pattern not near completion; "
+            "no commitment candle closing up out of the area yet")
+    assert len(text) == 161 and _reading(pending=text).pending == text
+    assert _reading(pending="x" * c.MAX_PENDING_CHARS).pending
+    with pytest.raises(c.ContractViolation):
+        _reading(pending="x" * (c.MAX_PENDING_CHARS + 1))

@@ -18,6 +18,12 @@ Not drawn: market-structure marks (BOS / CHoCH / MSS / sweep / swing tags), Fibo
 
 The PNG: labels never overprint each other or the candles - a label that has no free spot is moved, else left out; the
 level and area labels sit in a gutter right of the candles. A timeframe with nothing to draw says so in one plain line.
+
+AMW-PARITY (owner decisions PAR-D1 / D4 / D5): a frame read with the engine setting {"drawables": "plan"} (`plan` True)
+is drawn from the engine's plan drawables only - its count labels (wave "label" items), its plan area per timeframe (a
+zone box, shown with the item's own label, e.g. "Demand area" or "REZ") and its two levels (wave "level" items "Invalid" /
+"Decides"); the engine already left out structure tags, dead / swap zones, guides and levels outside the plan's relevance.
+A point before the first shown bar is clipped to that bar (an area or a level never vanishes because it starts earlier).
 """
 from __future__ import annotations
 
@@ -32,6 +38,7 @@ ZONES = {"zone_demand": "buyer", "zone_supply": "seller"}
 LIVE_STATES = ("fresh", "tested", "spring")       # the engine's own active zone states (auto_chart.STATE_TEXT)
 DEAD_STYLE = "light"                              # the engine's grey "no longer live" style (dead / broken)
 LEVEL_WORDS = {"invalidation": "Invalidation", "deciding": "Deciding level"}
+PLAN_LEVELS = {"invalid": "invalidation", "decides": "deciding"}     # the engine's plan level labels (PAR-D1)
 SIDE_WORDS = {"buyer": "Buyer area", "seller": "Seller area"}
 NOTHING = "the engine has no drawing on this timeframe"
 # display geometry only (pixels); never a trading value
@@ -63,6 +70,21 @@ def bar_index(bars: Sequence[Any], at: datetime) -> int | None:
     return None
 
 
+def clip_index(bars: Sequence[Any], at: datetime | None) -> int | None:
+    """The bar a start point is drawn from: its own bar; a point before the first shown bar -> that first bar, one after
+    the last shown bar -> the last bar (clipped, never dropped); None only when there are no bars or no time."""
+    if not bars or at is None:
+        return None
+    got = bar_index(bars, at)
+    if got is not None:
+        return got
+    if at < bars[0].end:
+        return 0
+    if at >= bars[-1].end:
+        return len(bars) - 1
+    return next((i for i, b in enumerate(bars) if at < b.end), len(bars) - 1)   # in a gap between two bars: the next one
+
+
 # ------------------------------------------------------------------ what is drawn (pure)
 def live_area(d: Mapping[str, Any]) -> dict | None:
     """A drawable that is one LIVE area as the engine drew it ({side, low, high, at}); None for anything else (a dead or
@@ -76,7 +98,57 @@ def live_area(d: Mapping[str, Any]) -> dict | None:
     prices = [p for p in (_f((x or {}).get("price")) for x in d.get("points") or []) if p is not None]
     if len(prices) < 2 or max(prices) <= min(prices):
         return None
-    return {"side": side, "low": min(prices), "high": max(prices), "at": _when((d.get("points") or [{}])[0].get("at"))}
+    return {"side": side, "low": min(prices), "high": max(prices), "at": _when((d.get("points") or [{}])[0].get("at")),
+            "label": None}
+
+
+def plan_area(d: Mapping[str, Any]) -> dict | None:
+    """A plan drawable that is the engine's plan area of its timeframe ({side, low, high, at, label}: a zone box that is
+    not grey); None for anything else. The label is the item's own (e.g. "Demand area", "REZ")."""
+    side = ZONES.get(str(d.get("concept") or ""))
+    if side is None or d.get("kind") != "box" or d.get("style") == DEAD_STYLE:
+        return None
+    prices = [p for p in (_f((x or {}).get("price")) for x in d.get("points") or []) if p is not None]
+    if len(prices) < 2 or max(prices) <= min(prices):
+        return None
+    label = str(d.get("label") or "").strip()
+    return {"side": side, "low": min(prices), "high": max(prices), "at": _when((d.get("points") or [{}])[0].get("at")),
+            "label": label or None}
+
+
+def plan_areas(drawables: Sequence[Mapping[str, Any]]) -> list[dict]:
+    return [a for a in (plan_area(d) for d in drawables or []) if a is not None]
+
+
+def plan_levels(drawables: Sequence[Mapping[str, Any]]) -> list[dict]:
+    """The plan's level items ("Invalid" / "Decides" wave levels) as {kind, price, at}: one each, in that order."""
+    got: dict[str, dict] = {}
+    for d in drawables or []:
+        kind = PLAN_LEVELS.get(str(d.get("label") or "").strip().lower())
+        pts = d.get("points") or []
+        price = _f((pts[0] if pts else {}).get("price"))
+        if d.get("concept") == "wave" and d.get("kind") == "level" and kind and price is not None and kind not in got:
+            got[kind] = {"kind": kind, "price": price, "at": _when(pts[0].get("at"))}
+    return [got[k] for k in ("invalidation", "deciding") if k in got]
+
+
+def plan_reading(drawables: Sequence[Mapping[str, Any]], reading: Mapping[str, Any] | None) -> dict:
+    """The plan drawables' count labels in the reading's label shape; each keeps the reading's degree where the reading
+    has the same label at the same time and price (else the current degree)."""
+    known = {(str(x.get("at")), _f(x.get("price")), str(x.get("label") or "").strip()): x.get("degree")
+             for x in (reading or {}).get("labels") or []}
+    out = []
+    for d in drawables or []:
+        pts = d.get("points") or []
+        if d.get("concept") != "wave" or d.get("kind") != "label" or not pts:
+            continue
+        at, price, text = _when(pts[0].get("at")), _f(pts[0].get("price")), str(d.get("label") or "").strip()
+        if at is None or price is None or not text:
+            continue
+        degree = next((g for (t, p, x), g in known.items() if _when(t) == at and p is not None and _same(p, price)
+                       and x == text), 1)
+        out.append({"at": at.isoformat(), "price": price, "label": text, "degree": degree})
+    return {"labels": out}
 
 
 def live_areas(drawables: Sequence[Mapping[str, Any]]) -> list[dict]:
@@ -149,9 +221,12 @@ class Drawing:
         return not (self.labels or self.areas or self.levels)
 
 
-def drawing(bars: Sequence[Any], drawables: Sequence[Mapping[str, Any]], reading: Mapping[str, Any] | None) -> Drawing:
-    """What is drawn on these shown bars (see the module text)."""
+def drawing(bars: Sequence[Any], drawables: Sequence[Mapping[str, Any]], reading: Mapping[str, Any] | None,
+            plan: bool = False) -> Drawing:
+    """What is drawn on these shown bars (see the module text). `plan`: the frame was read with the plan drawables."""
     bars = list(bars)
+    if plan:
+        return _plan_drawing(bars, drawables, reading)
     labels = count_labels(reading, bars)
     lv = levels(reading)
     if not bars:
@@ -164,6 +239,18 @@ def drawing(bars: Sequence[Any], drawables: Sequence[Mapping[str, Any]], reading
     if areas:
         lo, hi = min([lo] + [a["low"] for a in areas]), max([hi] + [a["high"] for a in areas])
     return Drawing(bars, labels, count_lines(labels), sorted(areas, key=lambda a: -a["high"]), lv, lo, hi)
+
+
+def _plan_drawing(bars: list, drawables: Sequence[Mapping[str, Any]], reading: Mapping[str, Any] | None) -> Drawing:
+    """PAR-D1: the plan drawables only - count labels, every plan area, the two levels; start points clipped."""
+    lv = [{**x, "from_bar": clip_index(bars, x["at"]) or 0} for x in plan_levels(drawables)]
+    areas = sorted(plan_areas(drawables), key=lambda a: -a["high"])
+    if not bars:
+        return Drawing(bars, [], [], areas, lv, 0.0, 0.0)
+    labels = count_labels(plan_reading(drawables, reading), bars)
+    prices = [b.low for b in bars] + [b.high for b in bars] + [x["price"] for x in lv]
+    prices += [a["low"] for a in areas] + [a["high"] for a in areas]
+    return Drawing(bars, labels, count_lines(labels), areas, lv, min(prices), max(prices))
 
 
 # ------------------------------------------------------------------ the PNG
@@ -183,8 +270,13 @@ def _price(x: float) -> str:
     return _num(x)
 
 
+def area_name(a: Mapping[str, Any]) -> str:
+    """The area's own label when the engine gave one (a plan item), else the side's plain words."""
+    return str(a.get("label") or SIDE_WORDS[a["side"]])
+
+
 def area_text(a: Mapping[str, Any]) -> str:
-    return f"{SIDE_WORDS[a['side']]} {_price(a['low'])} - {_price(a['high'])}"
+    return f"{area_name(a)} {_price(a['low'])} - {_price(a['high'])}"
 
 
 def level_text(lv: Mapping[str, Any]) -> str:
@@ -192,7 +284,7 @@ def level_text(lv: Mapping[str, Any]) -> str:
 
 
 def area_lines(a: Mapping[str, Any]) -> tuple[str, str]:
-    return SIDE_WORDS[a["side"]], f"{_price(a['low'])} - {_price(a['high'])}"
+    return area_name(a), f"{_price(a['low'])} - {_price(a['high'])}"
 
 
 def level_lines(lv: Mapping[str, Any]) -> tuple[str, str]:
@@ -217,7 +309,7 @@ def render(fr: Any, n: int, title: str, tf_words: str) -> bytes:
     from app.study import fonts
     from app.study.palette import palette
     pal = palette()
-    dr = drawing(list(fr.bars)[-n:], fr.drawables, fr.reading)
+    dr = drawing(list(fr.bars)[-n:], fr.drawables, fr.reading, bool(getattr(fr, "plan", False)))
     img = Image.new("RGB", (PNG_W, PNG_H), pal.background)
     d = ImageDraw.Draw(img, "RGBA")
     title_f, line_f, label_f, small_f = (fonts.regular(px) for px in (TITLE_PX, LINE_PX, LABEL_PX, SMALL_PX))
@@ -242,7 +334,7 @@ def render(fr: Any, n: int, title: str, tf_words: str) -> bytes:
         return py0 + (hi - p) / (hi - lo) * ph
 
     for a in dr.areas:                                 # each area as the engine drew it, never merged
-        i0 = bar_index(dr.bars, a["at"]) if a["at"] is not None else None
+        i0 = clip_index(dr.bars, a["at"])
         x0 = X(i0) - slot / 2 if i0 is not None else px0
         c = pal.buyer if a["side"] == "buyer" else pal.seller
         d.rectangle((x0, Y(a["high"]), px0 + pw, Y(a["low"])), fill=(*c, 40), outline=(*c, 200), width=2)
@@ -258,7 +350,8 @@ def render(fr: Any, n: int, title: str, tf_words: str) -> bytes:
     level_colour = {"invalidation": pal.warn, "deciding": pal.brand}
     for lv in dr.levels:
         y = Y(lv["price"])
-        for x in range(int(px0), int(px0 + pw), 18):
+        start = X(lv["from_bar"]) - slot / 2 if lv.get("from_bar") is not None else px0
+        for x in range(int(start), int(px0 + pw), 18):
             d.line((x, y, min(x + 10, px0 + pw), y), fill=level_colour[lv["kind"]], width=LEVEL_WIDTH)
     for ln in dr.lines:
         d.line((X(ln["from_bar"]), Y(ln["p0"]), X(ln["to_bar"]), Y(ln["p1"])), fill=pal.text, width=WAVE_WIDTH)
@@ -281,18 +374,22 @@ def render(fr: Any, n: int, title: str, tf_words: str) -> bytes:
     items = [(level_lines(lv), Y(lv["price"]), level_colour[lv["kind"]]) for lv in dr.levels]
     items += [(area_lines(a), (Y(a["high"]) + Y(a["low"])) / 2, pal.buyer if a["side"] == "buyer" else pal.seller)
               for a in dr.areas]
-    sh = 2 * SMALL_PX + 3 * PAD                        # two lines: the name, then the price(s)
-    for text, y, colour in items:
+    for text, y, colour in items:                      # the name, then the price(s)
         w = max(small_f.getlength(t) for t in text) + 2 * PAD
+        if gx + w > PNG_W - 4 and " - " in text[-1]:   # a wide range goes on two lines (low -, high), never left out
+            lo_t, hi_t = text[-1].split(" - ", 1)
+            text = (*text[:-1], f"{lo_t} -", hi_t)
+            w = max(small_f.getlength(t) for t in text) + 2 * PAD
         if gx + w > PNG_W - 4:
             continue
+        sh = len(text) * SMALL_PX + (len(text) + 1) * PAD
         spot = _free(Box(gx, y - sh / 2, w, sh), gutter, py0 + 2, py0 + ph - 2, sh / 2, 6)
         if spot is None:
             continue
         gutter.append(spot)
         d.line((px0 + pw, y, spot.x, spot.y + sh / 2), fill=colour, width=1)
-        d.text((spot.x + PAD, spot.y + PAD), text[0], font=small_f, fill=colour, anchor="la")
-        d.text((spot.x + PAD, spot.y + 2 * PAD + SMALL_PX), text[1], font=small_f, fill=colour, anchor="la")
+        for k, t in enumerate(text):
+            d.text((spot.x + PAD, spot.y + PAD + k * (SMALL_PX + PAD)), t, font=small_f, fill=colour, anchor="la")
     _axes(d, dr, pal, small_f, X, Y, lo, hi, gx, gutter, py0, ph, str(getattr(fr, "tf", "")))
     return _png(img)
 
@@ -323,4 +420,5 @@ def _png(img: Any) -> bytes:
 
 
 __all__ = ["LIVE_STATES", "NOTHING", "live_area", "live_areas", "nearest", "levels", "count_labels", "count_lines", "drawing",
-           "Drawing", "area_text", "level_text", "render"]
+           "Drawing", "area_text", "level_text", "render", "clip_index", "plan_area", "plan_areas", "plan_levels",
+           "plan_reading", "area_name"]

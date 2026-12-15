@@ -103,14 +103,16 @@ def _option_config(base: OptionBacktestConfig, **changes) -> OptionBacktestConfi
 # Owner order EXIT-ONLY re-recorded the six ":single" pins: the 30% premium stop no longer makes a premium floor (the
 # bought option sizes on its whole premium and exits on its underlying levels). Before: B1 357b6d34134653af, B3
 # 16f14eb3787306b9, C1 73a266bd4c7e54fe, D1 879841e3f9236913, D2 0386963396500afe, E3 4de168a943f8d179.
+# Pins are recorded on the CI interpreter (Python 3.11 with requirements.lock); another Python / numpy can differ in the
+# last float bits. EXIT-ONLY: the "single" pins changed because the premium stop % of SINGLE is no longer an exit.
 BASE_PINS = {
     "B1:5:single": "31a7bca883518e6d", "B1:5:spread": "8821754b9ca89451", "B1:5:underlying": "f37e71fa6091642c",
     "B3:8:single": "15a8674c56f3c836", "B3:8:spread": "50f4c523717c48ec", "B3:8:underlying": "2898863d5f5c86f6",
     "C1:6:single": "2ef330427b352f88", "C1:6:spread": "9c5e80cb0d004c27", "C1:6:underlying": "9f39bd369f8038b4",
-    "D1:3:single": "c4afb84fbbb094a6", "D1:3:spread": "966852aa6cf20fe5", "D1:3:underlying": "c3bfb9a9497f1e87",
-    "D2:4:single": "9fcfad3161040e39", "D2:4:spread": "ee043b4ffdcbf1b6", "D2:4:underlying": "6b0aed77ef2ff901",
+    "D1:3:single": "39e6157dae8db5f3", "D1:3:spread": "966852aa6cf20fe5", "D1:3:underlying": "c3bfb9a9497f1e87",
+    "D2:4:single": "a4de1510b534f4c4", "D2:4:spread": "ee043b4ffdcbf1b6", "D2:4:underlying": "6b0aed77ef2ff901",
     "D5:9:single": "ff17ea9d05ee5c5b", "D5:9:spread": "c354f54ab0c73e14", "D5:9:underlying": "2a25ffe3c1d4d26d",
-    "E3:7:single": "e29a41cfe5580a4b", "E3:7:spread": "afa8859718b00294", "E3:7:underlying": "9633ed416e99a8e9",
+    "E3:7:single": "2a3dd91e8ba8acda", "E3:7:spread": "afa8859718b00294", "E3:7:underlying": "9633ed416e99a8e9",
 }
 # P1-2b: the pins were recorded with the then built-in minimum reward:risk 1.2; it is stated here so they stay comparable.
 # DEF-0: the pins were recorded under the old platform risk limits too - set explicitly (tests/def0_legacy.py).

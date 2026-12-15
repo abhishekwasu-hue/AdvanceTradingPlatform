@@ -4,7 +4,7 @@ import { overlaps, type Converters, type Rect, type Shape } from "../charting/ge
 import { AmwBar, DEFAULT_AMW_SHOW, amwLayerData, amwReadingLayer, amwStatus, amwStrip, readAmwPalette, snapper, type AmwDrawable,
          type AmwReply, type AmwState } from "./amwLayer";
 import { AMW_POLICY, AMW_READING_TOGGLES, DEFAULT_AMW_LAYERS, DROP_ORDER, PHONE_DROP_ORDER, TIER, clampRect, cleanAmwLayers, defaultZoom, labelBudget,
-         levelText, pickZones, placeLabels, readingPlan, readingZones, readingShapes, stripOf, waveText, withinBudget, type AmwReading,
+         levelText, PLAN_WORD, pickZones, placeLabels, readingPlan, readingZones, readingShapes, stripOf, waveText, withinBudget, type AmwReading,
          type PlanLabel } from "./amwReading";
 
 /** AMW P13 (TD1-TD3): the AMW A1 reading drawn as the approved layout. Made-up bars and a hand-made reading only. */
@@ -137,6 +137,23 @@ describe("AMW P13: zones, strip and words", () => {
     const none = stripOf({ ...READING, status: "NONE", trend: null, wave: null, invalidation: null, next: [], pending: null }, { above: null, below: null }, price);
     expect(none.text).toBe("Trend unclear");
     expect(stripOf({ ...READING, trend: null }, { above: null, below: null }, price).text.startsWith("Trend unclear")).toBe(true);
+  });
+
+  it("AMW-PARITY: a pending text with its own READY / WAIT / NO TRADE word is shown once, never 'WAIT: WAIT'", () => {
+    const plan = "Trend: EW up, price structure range, decides 26142.05; WAIT: no area; correction pattern not near completion; "
+      + "no commitment candle closing up out of the area yet";                       // the engine's 161-character text
+    const s = stripOf({ ...READING, pending: plan }, { above: null, below: null }, price).text;
+    expect(s).toContain(` · ${plan} · `);
+    expect(s).not.toContain("WAIT: Trend");
+    expect(s.match(/WAIT/g)).toHaveLength(1);
+    for (const p of ["READY: commitment candle closed up out of the area", "WAIT: no area", "NO TRADE: a close beyond the rule level",
+      "NO_TRADE: a close beyond the rule level"]) {
+      const t = stripOf({ ...READING, pending: p }, { above: null, below: null }, price).text;
+      expect(t).toContain(` · ${p} · `);
+      expect(t).not.toContain(`WAIT: ${p}`);
+    }
+    expect(PLAN_WORD.test("close beyond the deciding level")).toBe(false);
+    expect(stripOf(READING, { above: null, below: null }, price).text).toContain("WAIT: close beyond the deciding level");
   });
 
   it("owner G0 round 2b: 'WAIT: zone visit' only with a zone shown; no next level says why", () => {

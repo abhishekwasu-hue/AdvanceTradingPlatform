@@ -46,7 +46,7 @@ from app.instruments.master import INDEX_EXCHANGE, underlying_of
 from app.instruments.registry import get_contract_spec
 from app.journal import capture as journal_capture
 from app.notifications.service import notify
-from app.trading import stop_state
+from app.trading import close_message, stop_state
 from app.trading.exit_logic import check_contract_exit
 from app.trading.exit_rules import ExitRules, apply_exit_rules
 
@@ -1028,6 +1028,7 @@ async def close_position(
     broker: BrokerInterface | None = None, user_id: int | None = None, now: datetime | None = None,
     stop_dead: bool = False, underlying_price: float | None = None, resume_only: bool = False,
     closed_at_broker: bool = False, limit_band_pct: float | None = None, defer_fill: bool = False,
+    notify_close: bool = True,
 ) -> CloseOutcome:
     """Closes one open position. PAPER: books the exit at `exit_price`. LIVE: squares off at the
     broker first (see module docstring) and books the realised fill; if the broker leg fails the
@@ -1041,7 +1042,10 @@ async def close_position(
     the closing fill made outside AiAlgoDesk (his broker app) - nothing is sent; the record is booked at that fill's price.
 
     `limit_band_pct` / `defer_fill` (LIVE only, SLIP-ZERO 2b - a combined exit's legs): see `_square_off_live`. PAPER
-    ignores both (it books at `exit_price`)."""
+    ignores both (it books at `exit_price`).
+
+    `notify_close` (CLOSE-MSG): False when the caller closes several legs together (close_group) and sends ONE message for
+    the position itself; the close (price, P&L, orders) is the same either way."""
     outcome = CloseOutcome(trade_id=trade.id, closed=False)
     if trade.exit_time is not None:
         outcome.warnings.append("Position is already closed")
@@ -1132,15 +1136,9 @@ async def close_position(
     outcome.pnl = trade.pnl
     logger.info("Trade %s closed: %s at %s, P&L %s (%s)", trade.id, reason, trade.exit_price, trade.pnl, trade.mode)
 
-    detail = f"{reason} at {trade.exit_price}, P&L {trade.pnl}"
-    if outcome.warnings:
-        detail += " | " + "; ".join(outcome.warnings)
-    await notify(
-        session, trade.tenant_id, NotificationType.EXIT,
-        title=f"{trade.direction} position closed: {trade.symbol}", message=detail,
-        severity=NotificationSeverity.WARNING if trade.pnl is not None and trade.pnl < 0 else NotificationSeverity.INFO,
-        user_id=user_id, related_trade_id=trade.id,
-    )
+    if notify_close:
+        # CLOSE-MSG: a planned close is INFO whatever the P&L sign; WARNING only when the broker side is uncertain.
+        await close_message.notify_leg_closed(session, trade, outcome, user_id)
     # Z3: an "Exit now?" question still open on this position is void now (best effort, after the close is booked).
     await approval_policy.retire_proposals_for_closed(session, trade, reason)
     # Z5 / P1-d: a PAPER close that reaches the user's daily loss limit records the lockout now (after the exit, never raises).
@@ -1270,7 +1268,7 @@ async def close_group(
     session: AsyncSession, legs: list[TradeRecord], prices: dict[int, float], reason: str, *,
     broker: BrokerInterface | None, user_id: int | None, underlying_price: float | None = None,
     reasons: dict[int, str] | None = None, send_all: bool = False, limit_band_pct: float | None = None,
-    on_send: Callable[[TradeRecord], None] | None = None,
+    on_send: Callable[[TradeRecord], None] | None = None, summary: bool = True,
 ) -> list[CloseOutcome]:
     """Shorts first (risk off), then the wings. `reasons` (M68 PR-3, TS1-097): a leg's own reason where it differs (the price
     source of a user-pressed exit, per leg); `reason` otherwise. Each leg books its own P&L. `underlying_price`: the quote the exit was
@@ -1289,7 +1287,12 @@ async def close_group(
     session, no price, an earlier exit in an unknown state) - a short whose order is at the broker (sent now, or found
     still working) no longer holds them. `limit_band_pct`: the user's own
     price protection for LIVE legs (a marketable limit; None = market orders as before). `on_send(leg)`: called right
-    before each leg is sent (the exit's record of the send time). Other callers: unchanged."""
+    before each leg is sent (the exit's record of the send time). Other callers: unchanged.
+
+    CLOSE-MSG: the legs send no message each; once every leg is closed ONE message for the position goes out
+    (close_message.notify_position_closed). Not wholly closed: no "closed" summary - the legs that closed keep their own
+    message and the problem its own alert. `summary=False`: the caller sends the message itself (the combined exit, whose
+    legs may close over several passes)."""
     from app.execution.group_exits import is_short
     outcomes: list[CloseOutcome] = []
     stuck_short: TradeRecord | None = None
@@ -1309,11 +1312,17 @@ async def close_group(
                 on_send(leg)
             extra = {"limit_band_pct": limit_band_pct, "defer_fill": True} if send_all else {}
             outcome = await close_position(session, leg, prices[leg.id], (reasons or {}).get(leg.id, reason), broker=leg_broker, user_id=user_id,
-                                           underlying_price=underlying_price, **extra)
+                                           underlying_price=underlying_price, notify_close=False, **extra)
         outcomes.append(outcome)
         sent = send_all and (outcome.exit_sent or outcome.exit_working)     # its order is at the broker now
         if is_short(leg) and not outcome.closed and leg.exit_time is None and stuck_short is None and not sent:
             stuck_short = leg
+    if summary:
+        try:
+            await close_message.notify_position_closed(session, legs, outcomes, reason, user_id=user_id)
+        except Exception:  # noqa: BLE001 - a message never undoes or blocks an exit (ADR-0004)
+            logger.exception("Close message for group %s failed", legs[0].leg_group_id if legs else None)
+            await session.rollback()
     group_id = legs[0].leg_group_id if legs else None
     if stuck_short is None:
         if group_id:

@@ -132,11 +132,12 @@ def test_paper_close_books_pnl_and_notifies():
     assert [n.event_type for n in notes] == ["EXIT"] and notes[0].severity == "INFO"
 
 
-def test_losing_close_is_a_warning_notification():
+def test_losing_planned_close_is_an_info_notification():
+    # CLOSE-MSG (owner 14 Dec): a planned exit is never "[WARNING]" whatever the P&L sign; the loss shows by its sign.
     user = _user("pm-loss@example.com")
     trade_id = _trade(user)
     _close(trade_id, 98.0, "Stop Loss")
-    assert _notifications(user.tenant_id)[0].severity == "WARNING"
+    assert _notifications(user.tenant_id)[0].severity == "INFO"
 
 
 def test_already_closed_position_is_not_closed_twice():

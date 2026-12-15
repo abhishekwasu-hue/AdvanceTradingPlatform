@@ -869,6 +869,32 @@ async def _group_notify(session: AsyncSession, row: GroupExitRecord, title: str,
         await session.rollback()
 
 
+def _fired(row: GroupExitRecord) -> dict[str, Any]:
+    """What the combined exit read when it fired and the level in force: the stop (trailed or his own, ₹ MTM signed) or
+    the target (₹ MTM: the profit amount)."""
+    if row.fired_kind == gx.SL:
+        level = gx.stop_now(row)
+    else:
+        level = row.target_value
+        if level is not None and row.measure == gx.MTM_INR:
+            level = abs(float(level))
+    return {"kind": row.fired_kind, "measure": row.measure, "value": row.fired_value, "level": level, "spot": row.spot_symbol}
+
+
+async def _closed_message(session: AsyncSession, row: GroupExitRecord, trades: list[TradeRecord], outcomes: list[Any],
+                          what: str) -> None:
+    """CLOSE-MSG: ONE message for the position once every leg of the combined exit is closed - every leg, the net credit
+    at entry, the combined value at exit with the reading and level it fired on, the net P&L (the legs' sum). A message
+    never undoes the exit."""
+    from app.trading import close_message
+    try:
+        await close_message.notify_position_closed(session, trades, outcomes, what, user_id=row.user_id, fired=_fired(row),
+                                                   metadata={"group_exit": row.id})
+    except Exception:  # noqa: BLE001 - a notification never undoes the exit
+        logger.exception("Trigger engine: close message for combined exit %s failed", row.id)
+        await session.rollback()
+
+
 async def _paper_fills(session: AsyncSession, row: GroupExitRecord, legs: list[TradeRecord], prices: dict[int, float],
                        reader: _Prices, venues: dict[int, str], stale: set[int]) -> dict[int, dict[str, Any]]:
     """SLIP-ZERO 2c: each PAPER leg's fill - a buy-back at the ASK, a sale at the BID of a quote read now (the stream
@@ -994,6 +1020,7 @@ async def _close_group_legs(session: AsyncSession, row: GroupExitRecord, reader:
     from app.trading.position_monitor import close_group, venue_for
     trades = [t for t in [await session.get(TradeRecord, i) for i in gx.trade_ids(row)] if t is not None]
     still_open = [t for t in trades if t.exit_time is None]
+    outcomes: list[Any] = []
     slip = gx.slip_state(row)
     sent: dict[int, str] = {}
     fills: dict[int, dict[str, Any]] = {}
@@ -1031,7 +1058,8 @@ async def _close_group_legs(session: AsyncSession, row: GroupExitRecord, reader:
             sent.setdefault(leg.id, datetime.now(UTC).isoformat())
             order.append(leg.id)
         outcomes = await close_group(session, still_open, prices, reason, broker=broker, user_id=row.user_id,
-                                     underlying_price=spot, send_all=True, limit_band_pct=band, on_send=on_send)
+                                     underlying_price=spot, send_all=True, limit_band_pct=band, on_send=on_send,
+                                     summary=False)   # CLOSE-MSG: one message below, once all are closed
         outcome_of = {o.trade_id: o for o in outcomes}
         report.filled += sum(1 for o in outcomes if o.closed)
         for t in still_open:
@@ -1046,8 +1074,7 @@ async def _close_group_legs(session: AsyncSession, row: GroupExitRecord, reader:
         gx.add_log(row, gx.DONE, f"All {len(trades)} legs closed", now)
         await session.commit()
         what = "Combined stop-loss" if row.fired_kind == gx.SL else "Combined target"
-        await _group_notify(session, row, f"{what}: {len(trades)} legs closed",
-                            f"{gx.describe(row)} It fired at {row.fired_value}; every leg is now closed.")
+        await _closed_message(session, row, trades, outcomes, what)
         return
     row.passes_firing = int(row.passes_firing or 0) + 1
     names = ", ".join(t.symbol for t in still_open)

@@ -24,6 +24,7 @@ const EVENT_WORDS: Readonly<Record<string, string>> = {
   SETTLEMENT_WARNING: "Settlement reminder",
   STRUCTURE_INCOMPLETE: "Order only partly placed",
   COPILOT_WATCH: "Copilot watch",
+  LIVE_STREAM: "Live prices",
 };
 
 /** "Daily loss limit reached"; an unknown code becomes words ("NEW_KIND" -> "New kind"), never the code itself. */

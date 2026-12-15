@@ -38,6 +38,7 @@ _CATEGORY_OF: Dict[str, str] = {
     NotificationType.SETTLEMENT_WARNING.value: "risk",
     NotificationType.STRUCTURE_INCOMPLETE.value: "risk",
     NotificationType.TOKEN_EXPIRED.value: "account",
+    NotificationType.LIVE_STREAM.value: "account",
     NotificationType.BROKER_DISCONNECT.value: "account",
     NotificationType.SECURITY.value: "account",
     NotificationType.SYSTEM_FAILURE.value: "account",
@@ -74,6 +75,11 @@ def app_path(notification) -> str:
         return "/orders?" + urlencode({"order": notification.related_order_id})
     if event == NotificationType.TOKEN_EXPIRED.value or event == NotificationType.BROKER_DISCONNECT.value:
         return "/broker"                                                # Settings redesign B: the Broker page
+    if event == NotificationType.LIVE_STREAM.value:
+        from app.market_data.stream_alert import open_path
+        found = open_path(getattr(notification, "metadata_json", None))       # STREAM-ALERT: "Log in again" -> the Broker page
+        if found:
+            return found
     if getattr(notification, "id", None):
         return "/notifications?" + urlencode({"n": notification.id})
     return "/notifications"

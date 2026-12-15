@@ -155,7 +155,7 @@ test.describe("live prices: states without a notice", () => {
 
   test("UX-7: the header dot says when the broker login has ended", async ({ page }) => {
     await open(page, "light", { state: "renew_needed" });
-    await expect(page.locator("header [data-feed='renew']")).toHaveAttribute("aria-label", "Prices: Broker login needed");
+    await expect(page.locator("header [data-feed='renew']")).toHaveAttribute("aria-label", "Prices: Log in again");
   });
 
   test("one renew prompt: the page's own broker card asks, the notice does not ask again", async ({ page }) => {

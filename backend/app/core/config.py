@@ -479,6 +479,9 @@ BYOB_SESSION_SYMBOL_CAP = max(1, int(os.environ.get("BYOB_SESSION_SYMBOL_CAP", "
 # TM Part 1 (data hub, flag `data_hub`): an option-chain snapshot is shared within one broker connection for this many
 # seconds (the chain page, a chart and a Copilot question in the same moment make one broker call). 0 = no sharing.
 HUB_CHAIN_SNAPSHOT_SECONDS = max(0, int(os.environ.get("HUB_CHAIN_SNAPSHOT_SECONDS", "5")))
+# STREAM-ALERT (owner 14 Dec): while NSE is open, a live connection with symbols subscribed and no price for this many
+# seconds (or reconnecting this long) is "down": one alert to its owner, and a stalled stream is opened again.
+STREAM_STALL_SECONDS = max(10, int(os.environ.get("STREAM_STALL_SECONDS", "60")))
 
 # Phase G2: per-broker circuit breaker on call health (distinct from the kill switch). When more
 # than BROKER_CIRCUIT_FAILURE_RATIO of the broker calls in the last BROKER_CIRCUIT_WINDOW_SECONDS

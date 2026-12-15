@@ -5,7 +5,7 @@ import { InPlaceLink } from "../inplace/InPlaceLink";
 
 /**
  * UX-7 (owner order UX-2, 25 Oct): one small dot in the header that says how fresh the prices are - green "Live",
- * amber "Reconnecting" / "Prices every few seconds", red "Broker login needed", grey "Market closed". Words go with the
+ * amber "Reconnecting" / "Delayed", red "Log in again", grey "Market closed". Words go with the
  * colour (the label on desktop, the screen-reader name and tooltip everywhere), never colour alone. Shown only when
  * live prices are on (flag `data_hub`) for a signed-in user; it reads the same connection state as the live-prices
  * notice (src/live/liveTicks.ts) and the NSE session from the shared status read.

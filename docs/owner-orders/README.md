@@ -129,3 +129,5 @@ Other closed rows (Upstox OAuth redirect, broker field map, `users.ai_language`)
 | ATP_ORDER_EXIT_ONLY.md | A position closes only by his stop / his target / expiry at the close (14 Dec) | INBOX 14 Dec | EXIT-ONLY | building (Step 0 APPROVED 14 Dec) |
 | ATP_ORDER_ORDERS_RANGE.md | Orders tab: today by default, date range, exact counts (14 Dec) | INBOX 14 Dec | ORD-RANGE | building |
 | ATP_ORDER_LIVE_CHART.md | Chart stuck on Loading prices; live like a broker chart; stale plan chip (14 Dec) | INBOX 14 Dec | LIVE-CHART | Step 0 + building |
+| - | Engine must follow the Vision prompt (same decisions); defaults PAR-D1..D5 accepted (15 Dec) | INBOX 2026-12-15 | AMW-PARITY | build |
+| - | Engine self-review R1-R10 + auto FIX + report card; AI reviewer later (15 Dec) | INBOX 2026-12-15 | AMW-SELFREVIEW | after AMW-PARITY |

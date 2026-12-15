@@ -353,3 +353,4 @@ Closed by the owner (DECISIONS 2026-12-10 "Internal names stay ATP"): only the d
 | AMW-DIAG-Q3 | Fix 2 test of "only a smaller-degree reaction follows" | The reaction after the largest's end is smaller than the largest's last leg | AMW-DIAG | open |
 | AMW-DIAG-Q4 | Answer-key bars for the new case (only the swing list exists) | Built with the existing nested-bars fixture builder, every leg a zigzag; mirror added | AMW-DIAG | open |
 | AMW-DIAG-Q5 | Keep the rule that fails a complete diagonal whose wave 5 falls short of wave 3 | Keep | AMW-DIAG | open |
+| AMW-FALLBACK-Q1 | When the AI comes back after an outage, what happens to the engine read and an open engine-sourced PAPER position? | The next read is a FULL vision read; the engine read stops being the read of record; an open engine position follows his own exit settings | AMW-FALLBACK | open |

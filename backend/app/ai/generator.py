@@ -287,6 +287,12 @@ def as_dict(draft: AiStrategyDraftRecord, *, include_raw: bool = False) -> dict:
         "lineage": {"provider": draft.provider, "model": draft.model, "prompt_chars": len(draft.prompt), "generated_at": draft.created_at.isoformat() if draft.created_at else None},
         "disclaimer": "Generated rules are a starting point, not advice. Backtest, paper-trade and review every condition before approving.",
     }
+    if draft.provider == "rule_based":
+        # Owner decision AI-KEY-Q2: a draft made without an AI key is kept, and labelled plainly - never a silent rules answer.
+        from app.ai.resolve import RULES_DRAFT_MESSAGE, not_connected_detail
+        out["ai_key"] = {**not_connected_detail(), "message": RULES_DRAFT_MESSAGE}
+    else:
+        out["ai_key"] = None
     if include_raw:
         out["raw_response"] = draft.raw_response
     return out

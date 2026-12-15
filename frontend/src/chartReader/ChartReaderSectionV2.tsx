@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { InPlaceLink } from "../inplace/InPlaceLink";
-import { friendlyError } from "../api/errors";
+import ConnectOwnKeyNote from "../aiKeys/ConnectOwnKeyNote";
+import { ApiError, friendlyError } from "../api/errors";
 import { isFeatureOff } from "../chartAnalyze/api";
 import { guardText } from "../chartAnalyze/signalLanguage";
 import { Button, Skeleton } from "../components/primitives";
@@ -95,7 +95,7 @@ export default function ChartReaderSectionV2({ itemId, symbol: knownSymbol, onMa
       return { phase: "done", result };
     } catch (e) {
       if (isFeatureOff(e)) setOff(true);
-      return { phase: "failed", message: friendlyError(e) };
+      return { phase: "failed", message: friendlyError(e), code: e instanceof ApiError ? e.code : null };
     }
   }, []);
 
@@ -147,16 +147,18 @@ export default function ChartReaderSectionV2({ itemId, symbol: knownSymbol, onMa
     return (
       <section className={card} aria-labelledby="reader-title" data-testid="chart-reader">
         {header}
-        <div role="status" className="mt-space-2 rounded-control bg-warn-tint p-space-3 text-t14 text-fg" data-testid="reader-unavailable">
-          <p className="font-semibold">{NOT_AVAILABLE}</p>
-          {list.message ? <p className="mt-space-1 text-t12 text-fg-muted">{guardText(list.message)}</p> : null}
-          {list.installed && list.connected === false && (
-            <InPlaceLink to="/settings/ai" data-testid="reader-connect-key"
-                  className="mt-space-2 inline-flex min-h-11 items-center rounded-control px-space-1 text-t14 font-semibold text-brand hover:underline md:min-h-9">
-              Connect my Claude key
-            </InPlaceLink>
-          )}
-        </div>
+        {list.installed && list.connected === false ? (
+          // Owner decision AI-KEY: no own key -> the one plain line and the link to Settings › AI (Claude keys read charts).
+          <div data-testid="reader-unavailable">
+            <ConnectOwnKeyNote className="mt-space-2" />
+            <p className="mt-space-1 text-t12 text-fg-muted">The chart reader reads with your own Claude key; nothing runs until you press Read.</p>
+          </div>
+        ) : (
+          <div role="status" className="mt-space-2 rounded-control bg-warn-tint p-space-3 text-t14 text-fg" data-testid="reader-unavailable">
+            <p className="font-semibold">{NOT_AVAILABLE}</p>
+            {list.message ? <p className="mt-space-1 text-t12 text-fg-muted">{guardText(list.message)}</p> : null}
+          </div>
+        )}
         {/* CP-AMW: AMW A1 needs no Claude key - its free reading of the stored candles still shows */}
         <div className="mt-space-4"><AmwA1CardV2 symbol={knownSymbol ?? ""} lake on={amwOn} /></div>
         <div className="mt-space-4"><AmwVisionReadV2 on={visionOn} /></div>

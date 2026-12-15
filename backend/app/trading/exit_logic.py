@@ -106,6 +106,8 @@ def check_contract_exit(trade: TradeRecord, contract_price: float, underlying_pr
     kind = (trade.instrument_kind or "UNDERLYING").upper()
     if kind != "OPTION":
         return check_exit(trade, contract_price)
+    # PREMIUM-FLOOR hotfix guard kept: a stop of 0 is "no stop" (option_own_stop returns None for stop <= 0) - never an
+    # exit at a 0 price. Owner order EXIT-ONLY: only the stop he typed, reason "Stop Loss" (no platform floor / ceiling).
     stop = option_own_stop(trade)
     if stop is not None and touched(stop, BELOW if trade.direction == "LONG" else ABOVE, contract_price, contract_price):
         return "Stop Loss", contract_price

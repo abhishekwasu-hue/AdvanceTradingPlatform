@@ -76,3 +76,5 @@ f633ec1a7fc54fdb371b1c8700d05a4e432a7a17:backend/app/study/routes.py:generic-api
 # SRV2 Vision env (claude/srv2-vision-env): the first version of test_srv2_bot.py mapped variable NAMES to their SRV2_ source
 # names in a dict literal, read as a credential; there is no value in it. Rewritten to build the names in the next commit.
 c7c3799b74ab9095a19c6e3498e263e50708bdd5:backend/tests/test_srv2_bot.py:generic-api-key:192
+# AI-KEY (claude/ai-key-byok): the sha256 pin of the synthetic strategist_no_key.json fixture, not a credential
+e2a56a6ed430f99103ee5082af5b8b9ba0525912:scripts/check_public_repo.py:generic-api-key:117

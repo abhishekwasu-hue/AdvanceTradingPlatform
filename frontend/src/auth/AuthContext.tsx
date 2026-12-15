@@ -15,7 +15,9 @@ interface AuthState {
   login: (email: string, password: string) => Promise<string | null>;
   completeMfaLogin: (mfaToken: string, code: string) => Promise<void>;
   /** Z10-f: `legal` is {slug: {version, sha256}} of the legal documents accepted on the form. */
-  register: (email: string, password: string, inviteCode?: string, legal?: Record<string, LegalAckBody>) => Promise<void>;
+  register: (email: string, password: string, inviteCode?: string, legal?: Record<string, LegalAckBody>, captchaToken?: string) => Promise<void>;
+  /** Sign-up access order: an admin-approved invite link creates the person's own new account. */
+  acceptSignupInvitation?: (token: string, password: string, legal?: Record<string, LegalAckBody>) => Promise<void>;
   acceptInvite: (token: string, password: string, legal?: Record<string, LegalAckBody>) => Promise<void>;
   resetPassword: (token: string, password: string) => Promise<void>;
   /** M73 SL-2: a pending provider link confirmed with the account's password (and its two-factor code). */
@@ -94,8 +96,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await signedIn();
   }
 
-  async function register(email: string, password: string, inviteCode?: string, legal?: Record<string, LegalAckBody>) {
-    const response = await api.register(email, password, inviteCode, legal);
+  async function register(email: string, password: string, inviteCode?: string, legal?: Record<string, LegalAckBody>, captchaToken?: string) {
+    const response = await api.register(email, password, inviteCode, legal, captchaToken);
+    setToken(response.access_token, response.refresh_token);
+    await signedIn(true);
+  }
+
+  async function acceptSignupInvitation(token: string, password: string, legal?: Record<string, LegalAckBody>) {
+    const response = await api.acceptSignupInvitation(token, password, legal);
     setToken(response.access_token, response.refresh_token);
     await signedIn(true);
   }
@@ -131,7 +139,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }
 
-  return <AuthContext.Provider value={{ user, loading, login, completeMfaLogin, register, logout, acceptInvite, resetPassword, socialConfirmLink, socialComplete, socialVerify, refreshUser }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, loading, login, completeMfaLogin, register, logout, acceptInvite, acceptSignupInvitation, resetPassword, socialConfirmLink, socialComplete, socialVerify, refreshUser }}>{children}</AuthContext.Provider>;
 }
 
 /** The sign-in state, or null outside an AuthProvider (a card rendered on its own: a story, a test). */

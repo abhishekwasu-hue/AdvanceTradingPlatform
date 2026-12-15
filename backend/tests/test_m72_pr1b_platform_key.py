@@ -30,6 +30,11 @@ PLATFORM_KEY = "sk-ant-api03-FAKEFAKE-test-only-platform-pppppppp-5151"
 def platform(monkeypatch):
     """The flag on, a platform key on the 'host', every provider built on a mocked transport (calls recorded)."""
     _flags(ui_v2=True, ai_platform_key=True)
+    # Owner decision AI-KEY: the platform key is the owner's organisation's only - these users stand in for it here
+    # (tests/test_ai_key_byok.py covers every other organisation).
+    async def owner_org(session, tenant_id):
+        return True
+    monkeypatch.setattr(platform_key, "is_owner_org", owner_org)
     monkeypatch.setenv(platform_key.ENV_PROVIDER, "anthropic")
     monkeypatch.setenv(platform_key.ENV_KEY, PLATFORM_KEY)
     for plan in registry.PLANS:

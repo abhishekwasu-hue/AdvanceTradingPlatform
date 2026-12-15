@@ -44,6 +44,9 @@ export interface ChartV2Props {
   marketOpen?: boolean | null;
   /** AUD-G2.2 (flag `live_push`): the chip reads the age of this symbol's last pushed tick while the push is live. */
   livePush?: boolean;
+  /** Owner order LIVE-CHART (2): the broker-like "Live" / "Delayed <age>" chip (the Charts page and the Terminal's
+   * chart). Left out: the chip as before. */
+  brokerLive?: boolean;
   /** UI2-4e: levels to mark (a signal's entry, stop and target). */
   levels?: readonly LevelLine[];
   /** M75 W-1: areas (a Copilot answer's nearest area) as filled bands with their label inside or beside them. */
@@ -158,7 +161,7 @@ export function BandSheet({ band, onClose }: { band: BandRef; onClose: () => voi
 
 export default function ChartV2({
   candles, timeframe, symbol, exchange = "NSE", chartType = "candles", prefs = DEFAULT_CHART_PREFS, overlays = NO_OVERLAYS, live,
-  marketOpen, livePush = false, levels = NO_LEVELS, areas = NO_AREAS, markers = NO_MARKERS, onLoadOlder, volumeLabel = "Volume", emptyText = "Prices for this timeframe load as they arrive.", drawingTools = true, drawingMessage = true, onEngine, onTools, onBandTip, viewControls = true, captureTouch = false, rememberViewFor = null, className = "h-[480px]",
+  marketOpen, livePush = false, brokerLive = false, levels = NO_LEVELS, areas = NO_AREAS, markers = NO_MARKERS, onLoadOlder, volumeLabel = "Volume", emptyText = "Prices for this timeframe load as they arrive.", drawingTools = true, drawingMessage = true, onEngine, onTools, onBandTip, viewControls = true, captureTouch = false, rememberViewFor = null, className = "h-[480px]",
 }: ChartV2Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const plotRef = useRef<HTMLDivElement>(null);
@@ -172,7 +175,7 @@ export default function ChartV2({
   const theme = resolveChartTheme(prefs.theme, appTheme);
   const callbacks = useRef({ onLoadOlder, onEngine, onTools, onBandTip });
   callbacks.current = { onLoadOlder, onEngine, onTools, onBandTip };
-  const display = useMemo(() => foldLive(candles, live?.ltp, live?.timestamp ?? live?.fetched_at, timeframe), [candles, live, timeframe]);
+  const display = useMemo(() => foldLive(candles, live?.ltp, live?.timestamp ?? live?.fetched_at, timeframe, exchange), [candles, live, timeframe, exchange]);
 
   // Built once per mount (and per venue: the time axis zone); everything else changes in place below.
   useEffect(() => {
@@ -295,7 +298,7 @@ export default function ChartV2({
       <div ref={plotRef} className="h-full w-full" />
       {(overlays.length > 0 || (marketOpen !== undefined && !!live) || readout) && (
         <div ref={setTopRow} data-chart-top-row className="pointer-events-none absolute left-space-2 top-space-2 z-10 flex flex-wrap items-center gap-x-space-3 gap-y-space-1">
-          {marketOpen !== undefined && <span data-label-avoid className="pointer-events-auto empty:hidden"><LiveChip live={live} marketOpen={marketOpen} push={livePush && symbol ? { symbol, exchange } : null} /></span>}
+          {marketOpen !== undefined && <span data-label-avoid className="pointer-events-auto empty:hidden"><LiveChip live={live} marketOpen={marketOpen} push={livePush && symbol ? { symbol, exchange } : null} broker={brokerLive} /></span>}
           {overlays.length > 0 && (
             // The price lines' legend (UI2-4b2), in their chart colours; the lower panes name themselves on the canvas.
             <ul aria-label="Price lines" data-chart-legend data-label-avoid className="flex flex-wrap gap-x-space-3 text-t12" style={{ color: "rgb(var(--chart-text))" }}>

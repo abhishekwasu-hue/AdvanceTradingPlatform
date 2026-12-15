@@ -356,7 +356,7 @@ class UserSessionFanIn:
             live.fingerprint = data_hub.record_fingerprint(record)
             stream = self.stream_factory(self._adapter(record))
             if stream is not None:
-                live.cache = self.hub.attach(stream, ref.namespace, ref.broker, ref.account_label)
+                live.cache = self.hub.attach(stream, ref.namespace, ref.broker, ref.account_label, tenant_id=ref.tenant_id)
                 live.stream = stream
                 live.task = asyncio.create_task(stream.run(), name=f"hub-stream:{ref.namespace}")
             else:

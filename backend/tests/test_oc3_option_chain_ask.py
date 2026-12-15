@@ -30,6 +30,14 @@ from tests.test_auth_api import _session_factory, client
 from tests.test_n1_e1_execution_core import _flag
 from tests.test_trading_worker import _tenant
 
+
+@pytest.fixture(autouse=True)
+def _one_key_off():
+    """These tests read the organisation-provider path (`ai_one_key` OFF); AI-KEY-Q1 made `ai_one_key` ON by default."""
+    from tests.test_settings_a_connect_ai import _flags
+    _flags(ai_one_key=False)
+    yield
+
 NOW = datetime(2026, 10, 21, 6, 0, tzinfo=timezone.utc)          # 11:30 IST
 STRIKES = [21900.0, 21950.0, 22000.0, 22050.0, 22100.0, 22150.0, 22200.0]
 CE_OI = [100.0, 200.0, 300.0, 400.0, 500.0, 600.0, 700.0]

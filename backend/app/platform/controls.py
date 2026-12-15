@@ -735,6 +735,8 @@ FEATURE_FLAGS: Dict[str, str] = {
 # pins both sets.
 DEFAULT_ON_FLAGS: frozenset[str] = frozenset({
     "ai_copilot",          # Phase N kill switch for AI strategy drafts; the AI never places orders (ADR-0006)
+    "ai_one_key",          # owner decision AI-KEY-Q1: every user's own AI key, ON for everyone (new organisations too);
+                           # needs ui_v2; the AI never places, blocks or changes an order (ADR-0006)
     "backtest_optimizer",  # Phase N kill switch for optimisation grid runs; a simulation, places no orders
     "colour_v2",           # owner ✅ 24 Oct (DECISIONS): colour v2 ON by default; layout only, needs ui_v2, places no orders
     "amw_a1_bot",          # owner 2 Dec (AMW-BOT, INBOX "default active on paper mode, default on"): the owner's organisation
@@ -960,6 +962,12 @@ async def features_for_tenant(session: AsyncSession, tenant_id: Optional[int]) -
     for name in engine_missing_flags():                     # item 7: no engine, no feature for users
         if name in answer:
             answer[name] = False
+    if answer.get("ai_platform_key") and tenant_id is not None:
+        # Owner decision AI-KEY: the platform AI key is the owner's organisation's only (app/ai/platform_key.platform_on,
+        # same rule as platform_key.is_owner_org; read here through phase0_lock so the runner's closure reaches no app.ai).
+        from app.platform import phase0_lock
+        owner = await phase0_lock.owner_tenant_id(session)
+        answer["ai_platform_key"] = owner is not None and int(tenant_id) == owner
     return answer
 
 

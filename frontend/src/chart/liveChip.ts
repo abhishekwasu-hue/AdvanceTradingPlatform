@@ -54,3 +54,38 @@ export function liveChipText(state: LiveChipState): { text: string; title: strin
   if (state.ageSeconds === null) return { text: "Price delayed", title: "Your broker did not say when this price was traded." };
   return { text: `Price delayed · ${ageText(state.ageSeconds)}`, title: `The newest price is ${ageText(state.ageSeconds)} old.` };
 }
+
+// --- Owner order LIVE-CHART (2): the broker-like chip of the Charts page (Chart tab, the Terminal's chart, phone) -------
+
+/** The chart's last price arrives every this many ms when no live stream carries it: the fastest the /ltp read allows
+ * here (the server allows 60 a minute per user, shared with the Terminal's spot and other pollers). */
+export const LIVE_POLL_MS = 3_000;
+
+/** The broker-like chip: "Live" only while the live stream carries this symbol and its last tick is fresh; "Delayed
+ * <age>" once that tick is older than the server's tick-age limit; "Delayed" (with the price's age) while the price
+ * comes from polling (no stream, the stream down or quiet); nothing while the market is closed or there is no price.
+ * `tickAt`: when this browser got the last pushed tick (null: none, or no stream). Pure. */
+export function brokerChipState(args: {
+  quote: LiveQuote | null | undefined; receivedAt: number | null; marketOpen: boolean | null | undefined; nowMs: number;
+  tickAt: number | null; streamLive: boolean; staleAfterMs: number | null;
+}): (LiveChipState & { polled: boolean }) | null {
+  const { quote, receivedAt, marketOpen, nowMs, tickAt, streamLive, staleAfterMs } = args;
+  if (marketOpen === false || !quote || receivedAt === null) return null;
+  if (streamLive && tickAt !== null && staleAfterMs !== null) {
+    const age = Math.max(0, (nowMs - tickAt) / 1000);
+    return { kind: age * 1000 > staleAfterMs ? "delayed" : "live", ageSeconds: age, polled: false };
+  }
+  const since = Math.max(0, (nowMs - receivedAt) / 1000);
+  const known = typeof quote.age_seconds === "number" && Number.isFinite(quote.age_seconds);
+  return { kind: "delayed", ageSeconds: known ? Math.max(0, quote.age_seconds as number) + since : null, polled: true };
+}
+
+/** The broker-like chip's words: "Live", "Delayed 12 s", "Delayed 4 min", or "Delayed" (age not known). */
+export function brokerChipText(state: LiveChipState & { polled: boolean }): { text: string; title: string } {
+  if (state.kind === "live") return { text: "Live", title: state.ageSeconds < 1 ? "Live price, updated just now" : `Live price, updated ${ageText(state.ageSeconds)} ago` };
+  const text = state.ageSeconds === null ? "Delayed" : `Delayed ${ageText(state.ageSeconds)}`;
+  const title = state.polled
+    ? `No live stream for this chart: the price is read every ${LIVE_POLL_MS / 1000} s${state.ageSeconds === null ? "." : ` and is ${ageText(state.ageSeconds)} old.`}`
+    : `The live stream sent no new price for ${ageText(state.ageSeconds ?? 0)}.`;
+  return { text, title };
+}

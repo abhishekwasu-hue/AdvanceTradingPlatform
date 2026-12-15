@@ -584,6 +584,7 @@ export class ChartCore {
   /** New bars. The same `key` (symbol, timeframe, type) keeps the trader's view, shifted by the bars added on the left
    * (older history loaded); a new key fits every bar. */
   setData(bars: ChartBar[], key: string): void {
+    if (this.patchTail(bars, key)) return;
     const prevFirst = this.data[0]?.timestamp;
     const keep = key === this.key && this.data.length > 0 ? this.chart.timeScale().getVisibleLogicalRange() : null;
     if (key !== this.key) {                                   // another chart: a pending save belongs to the old one
@@ -597,6 +598,50 @@ export class ChartCore {
     const added = keep ? bars.findIndex((b) => b.timestamp === prevFirst) : -1;
     if (keep && added > 0) this.chart.timeScale().setVisibleLogicalRange({ from: keep.from + added, to: keep.to + added });
     this.queueSync();                                                         // a new bar may be past the screen
+  }
+
+  /** Owner order LIVE-CHART (2): a live tick moved the newest bar, or opened the next one. Only the changed tail goes
+   * to the library (`series.update`): no setData, no refit, the trader's zoom and scroll stay, and the library's
+   * last-price line and its price-scale label follow the bar. False (the full path) for anything else: another chart,
+   * older history on the left, or a refresh that rewrote earlier bars (each bar before the newest must be the very
+   * same object as before - `foldLive` keeps them). */
+  private patchTail(bars: ChartBar[], key: string): boolean {
+    const old = this.data;
+    if (key !== this.key || old.length < 2 || (bars.length !== old.length && bars.length !== old.length + 1)) return false;
+    const last = old.length - 1;
+    for (let i = 0; i < last; i += 1) if (bars[i] !== old[i]) return false;
+    if (bars[last].timestamp !== old[last].timestamp) return false;
+    const from = bars[last] === old[last] ? old.length : last;
+    this.data = bars;
+    if (from >= bars.length) return true;                                      // nothing new
+    const { palette: p, type, overlays } = this.opts;
+    const times = bars.map((b) => toTime(b.timestamp));
+    if (bars.length > old.length) this.barIndex.set(times[bars.length - 1] as number, bars.length - 1);
+    const ohlc = bars.map((b, i) => ({ time: times[i] as number, open: b.open, high: b.high, low: b.low, close: b.close }));
+    const shown = chartView(type === "heikin_ashi" ? "heikin_ashi" : "candles", ohlc, ohlc, { periodSec: 60, nowSec: 0, up: p.up, down: p.down })
+      .bars.map((b) => ({ ...b, time: b.time as UTCTimestamp }));
+    const cl = closes(bars);
+    const values: Record<OverlayId, () => Series> = {
+      ema_fast: () => ema(cl, DEFAULT_SETTINGS.emaFast), ema_slow: () => ema(cl, DEFAULT_SETTINGS.emaSlow),
+      vwap: () => vwap(bars), sma: () => sma(cl, DEFAULT_SETTINGS.smaPeriod),
+    };
+    const lines = OVERLAYS_V2.map((id) => (overlays.includes(id) ? values[id]() : null));
+    const strength = this.rsi ? rsi(cl, DEFAULT_SETTINGS.rsiPeriod) : null;
+    const point = (time: UTCTimestamp, v: number | null | undefined) => (v == null || !Number.isFinite(v) ? { time } : { time, value: v });
+    for (let i = from; i < bars.length; i += 1) {
+      const time = times[i];
+      this.candles.update(shown[i]);
+      if (type === "bars") this.bars.update(shown[i]);
+      if (type === "line") this.line.update({ time, value: shown[i].close });
+      this.volume?.update({ time, value: bars[i].volume || 0, color: bars[i].close >= bars[i].open ? p.volUp : p.volDown });
+      lines.forEach((s, k) => { if (s) this.overlays[k].update(point(time, s[i])); });
+      if (strength) this.rsi?.update(point(time, strength[i]));
+    }
+    if (bars.length > old.length) {
+      if (this.markers.length > 0) this.paintMarkers();
+      this.queueSync();                                                       // a new bar may be past the screen
+    }
+    return true;
   }
 
   private paintVolume(times: UTCTimestamp[]): void {

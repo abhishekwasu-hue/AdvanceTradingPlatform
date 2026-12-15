@@ -1,9 +1,11 @@
 import { FlaskConical, Gauge, Layers, MessageSquareText } from "lucide-react";
 import { useEffect, useState } from "react";
+import ConnectOwnKeyNote from "../../aiKeys/ConnectOwnKeyNote";
 import { api } from "../../api/client";
 import { DataSourceBar, SampleChip, useCandleSource } from "../../components/DataSource";
 import { Badge, Button, Input, Select } from "../../components/primitives";
 import type { OHLCVBar, Regime, StrategistRequestParsed, StrategistResult } from "../../types";
+import { useFeatures } from "../../ui/useFeatures";
 import { useAiTask } from "../aiTask";
 import AiProgress from "../components/AiProgress";
 import CostChip from "../components/CostChip";
@@ -82,6 +84,7 @@ export default function StrategyLabTab() {
   const [result, setResult] = useState<StrategistResult | null>(null);
   const task = useAiTask(t, 120_000);
   const estimate = useCostEstimate("strategist");
+  const uiV2 = useFeatures().on("ui_v2");
 
   // The idea in words fills the fields (the trader can still correct them by hand before running).
   useEffect(() => {
@@ -156,6 +159,8 @@ export default function StrategyLabTab() {
 
       {result && (
         <>
+          {/* Owner decision AI-KEY: no own key -> the rule sets still run, and the AI part says plainly why it did not. */}
+          {uiV2 && result.ai_key && <ConnectOwnKeyNote />}
           <StudyView s={result.study} source={result.data_source} />
           <Panel title={t("lab.templates", { n: result.tested, ai: result.ai_candidates })} icon={<Layers size={15} />}>
             <ul className="mb-3 space-y-0.5 text-xs text-fg-muted">{result.notes.map((n) => <li key={n}>· {n}</li>)}</ul>

@@ -1034,24 +1034,23 @@ test.describe("UI2-4e: old chart window links and the live chip", () => {
     expect(calls.candles.at(-1)?.symbol).toBe("SBIN");
   });
 
-  test("Live while the price is fresh; Price delayed with its age once it is older than the staleness rule", async ({ page }) => {
+  test("LIVE-CHART: a polled price (no live stream) reads Delayed with its age; the age grows while the broker stops answering", async ({ page }) => {
     await open(page, "light");
     await chartReady(page);
-    await expect(chip(page)).toHaveText("Live");
-    await expect(chip(page)).toHaveAttribute("title", /^Updated (just now|\d+ s ago)$/);
-    // The broker stops answering: after the server's two-minute rule the same price reads as delayed.
+    await expect(chip(page)).toHaveText("Delayed 2 s");
+    await expect(chip(page)).toHaveAttribute("title", /^No live stream for this chart: the price is read every 3 s and is 2 s old\.$/);
     await page.route(/\/api(?:\/v1)?\/market-data\/ltp/, (r) => r.fulfill({ status: 503, json: { detail: "unavailable" } }));
     await page.clock.runFor(130_000);
-    await expect(chip(page)).toHaveText(/^Price delayed · 2 min$/);
+    await expect(chip(page)).toHaveText(/^Delayed 2 min$/);
     await expect(chip(page)).toHaveAttribute("data-live-chip", "delayed");
   });
 
-  test("a quote the server marks stale reads Price delayed at once, with its age", async ({ page }) => {
+  test("a quote the server marks stale reads Delayed at once, with its age", async ({ page }) => {
     await open(page, "light", { before: (p) => p.route(/\/api(?:\/v1)?\/market-data\/ltp/, (r) => r.fulfill({ json: {
       symbol: "NIFTY 50", exchange: "NSE", source_broker: "upstox", fetched_at: "2026-10-19T05:30:00Z", ltp: 24_420.5, timestamp: "2026-10-19T05:25:00Z",
       age_seconds: 300, stale: true, stale_reason: "quote stale", source: "quote", bid: null, ask: null, volume: null } })) });
     await chartReady(page);
-    await expect(chip(page)).toHaveText("Price delayed · 5 min");
+    await expect(chip(page)).toHaveText("Delayed 5 min");
   });
 
   test("the market closed: no chip, and no price poll", async ({ page }) => {
@@ -1062,10 +1061,10 @@ test.describe("UI2-4e: old chart window links and the live chip", () => {
     expect(calls.ltp).toBe(0);
   });
 
-  test("a hidden tab stops the chip's clock: shown again it is still Live, then delayed only after two shown minutes", async ({ page }) => {
+  test("a hidden tab stops the chip's clock: shown again the age has not grown, it grows only while shown", async ({ page }) => {
     await open(page, "light");
     await chartReady(page);
-    await expect(chip(page)).toHaveText("Live");
+    await expect(chip(page)).toHaveText("Delayed 2 s");
     await page.route(/\/api(?:\/v1)?\/market-data\/ltp/, (r) => r.fulfill({ status: 503, json: { detail: "unavailable" } }));
     const show = (state: "hidden" | "visible") => page.evaluate((v) => {
       Object.defineProperty(document, "visibilityState", { configurable: true, get: () => v });
@@ -1074,9 +1073,9 @@ test.describe("UI2-4e: old chart window links and the live chip", () => {
     await show("hidden");
     await page.clock.runFor(150_000);
     await show("visible");
-    await expect(chip(page)).toHaveText("Live");
+    await expect(chip(page)).toHaveText(/^Delayed \d s$/);
     await page.clock.runFor(125_000);
-    await expect(chip(page)).toHaveText("Price delayed · 2 min");
+    await expect(chip(page)).toHaveText("Delayed 2 min");
   });
 
   test("a Multi-chart cell shows the chip too", async ({ page }) => {

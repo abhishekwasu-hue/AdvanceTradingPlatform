@@ -22,6 +22,8 @@ export interface HubStatus {
   message: string;
   since: string;
   retry_seconds: number | null;
+  /** STREAM-ALERT: "stalled" = the stream is open but no price came for a while (older servers leave it out). */
+  reason?: string | null;
 }
 export interface TickItem { symbol: string; exchange: string }
 /** AUD-G2.2 (flag `live_push`): the push settings the server sends in the stream's `ready` event (its LIVE_PUSH_*

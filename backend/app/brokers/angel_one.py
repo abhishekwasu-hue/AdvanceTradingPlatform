@@ -56,6 +56,7 @@ from app.brokers.timestamps import parse_broker_timestamp
 from app.brokers.totp import totp_code
 from app.core.enums import OrderSide
 from app.core.models import OHLCVBar
+from app.instruments.ticks import rupee_tick_from_paise
 
 logger = logging.getLogger(__name__)
 
@@ -264,10 +265,9 @@ class AngelOneBroker(BrokerInterface):
                 strike = float(row.get("strike") or 0) / 100.0
             except (TypeError, ValueError):
                 strike = 0.0
-            try:
-                tick = float(row.get("tick_size") or 5) / 100.0
-            except (TypeError, ValueError):
-                tick = 0.05
+            # TICK-FIX: Angel's tick_size is in PAISE ("5.000000" = Rs 0.05) - rupees, through the shared guard.
+            tick = rupee_tick_from_paise(row.get("tick_size"), broker=self.name, exchange=exchange,
+                                         instrument_type=row.get("instrumenttype"), underlying=row.get("name"), symbol=symbol)
             out.append(Instrument(instrument_token=token, exchange=exchange, tradingsymbol=symbol, name=(row.get("name") or None),
                                   segment=row.get("exch_seg"), instrument_type=(row.get("instrumenttype") or None) or ("EQ" if exchange in ("NSE", "BSE") else None),
                                   lot_size=lot_or_none(row.get("lotsize")), tick_size=tick or 0.05, expiry=_parse_expiry(row.get("expiry")),

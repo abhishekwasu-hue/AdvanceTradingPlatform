@@ -54,6 +54,7 @@ from app.brokers.shared_http import ORDER_POOL, shared_client
 from app.brokers.timestamps import parse_broker_timestamp
 from app.core.enums import OrderSide
 from app.core.models import OHLCVBar
+from app.instruments.ticks import rupee_tick_from_paise
 
 logger = logging.getLogger(__name__)
 
@@ -305,13 +306,12 @@ class DhanBroker(BrokerInterface):
                 strike = 0.0
             option_type = str(row.get("SEM_OPTION_TYPE") or "").upper()
             lot = lot_or_none(row.get("SEM_LOT_UNITS"))      # M68 TS1-088: none given = None, never 1
-            try:
-                tick = float(row.get("SEM_TICK_SIZE") or 0.05)
-            except (TypeError, ValueError):
-                tick = 0.05
             instrument_type = option_type if option_type in ("CE", "PE") else ("FUT" if kind.startswith("FUT") else ("INDEX" if kind == "INDEX" else "EQ"))
             name = str(row.get("SM_SYMBOL_NAME") or row.get("SEM_CUSTOM_SYMBOL") or symbol).strip().upper()
             underlying = name.split(" ")[0].split("-")[0] if kind.startswith(("OPT", "FUT")) else name
+            # TICK-FIX: Dhan's SEM_TICK_SIZE is in PAISE (5.0 = Rs 0.05; Dhan: "read in Paisa") - rupees here, guarded.
+            tick = rupee_tick_from_paise(row.get("SEM_TICK_SIZE"), broker=self.name, exchange=exchange,
+                                         instrument_type="FUTIDX" if kind == "FUTIDX" else instrument_type, underlying=underlying, symbol=symbol)
             out.append(Instrument(instrument_token=str(row.get("SEM_SMST_SECURITY_ID") or "").strip(), exchange=exchange, tradingsymbol=symbol, name=underlying or None,
                                   segment=segment, instrument_type=instrument_type, lot_size=lot, tick_size=tick or 0.05,
                                   expiry=expiry.date().isoformat() if expiry and kind != "EQUITY" and kind != "INDEX" else None, strike=strike if strike > 0 else None))

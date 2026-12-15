@@ -120,6 +120,11 @@ export default function NotificationsPage() {
                   <div className="mt-1.5"><InPlaceLink to={copilotToolPath("read", n.open_here.symbol)} data-open-here
                     className="inline-flex min-h-11 items-center text-xs font-semibold text-brand hover:underline md:min-h-0">Open here</InPlaceLink></div>
                 )}
+                {/* STREAM-ALERT: "Live prices stopped - broker login expired - Log in again" opens the Broker page. */}
+                {n.open_path === "/broker" && (
+                  <div className="mt-1.5"><InPlaceLink to="/broker" data-open-broker
+                    className="inline-flex min-h-11 items-center text-xs font-semibold text-brand hover:underline md:min-h-0">Log in again</InPlaceLink></div>
+                )}
                 {!n.read && (
                   <button
                     onClick={() => markRead(n.id)}

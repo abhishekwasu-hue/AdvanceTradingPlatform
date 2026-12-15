@@ -105,7 +105,7 @@ async def execute_structure(
     underlying_exit: bool = False, holding: str | None = None,
     origin: str = approval_gate.ORIGIN_AUTOMATIC, approval_action_id: int | None = None,
     chart_exits: dict[str, dict[str, Any]] | None = None, exit_plan: dict[str, Any] | None = None,
-    entry_limit: bool = False,
+    entry_limit: bool = False, read_source: str | None = None,
 ) -> StructureResult:
     """M55 T2: `origin` / `approval_action_id` as on `execute_signal_for_user` - "approval" with the id of an APPROVED
     entry proposal (app/execution/approval.py::execute_entry) is the only way a structure passes approval-only mode;
@@ -338,6 +338,9 @@ async def execute_structure(
     if exit_plan:
         # Vision auto-trade AT-Q4 (owner): the T1-half / stop-to-cost step (app/execution/vision_exit_plan.py reads it).
         group_meta["vision_exit_plan"] = exit_plan
+    if read_source:
+        # AMW-FALLBACK: the read the entry came from ("engine" while the AI read is not available) - a tag only.
+        group_meta["read_source"] = read_source
     fills: Dict[str, Tuple[float, Optional[str]]] = {}
 
     from app.execution import smart_execution

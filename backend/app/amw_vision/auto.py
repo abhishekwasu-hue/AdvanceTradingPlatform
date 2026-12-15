@@ -31,7 +31,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
@@ -43,6 +43,8 @@ TRADE = "SENSEX"
 STRATEGY_ID = "amw_vision"               # ONE vision position in total (owner AT-Q3 answer)
 CREDIT_STRUCTURES = ("Bull Put Spread", "Bear Call Spread", "Iron Condor", "Iron Butterfly")   # hedged net credit
 AUTO_KEY = "auto"
+VISION, ENGINE = "vision", "engine"     # AMW-FALLBACK: who read the plan of a CHECK (the engine only while the AI is unavailable)
+ENGINE_TAG = "ENGINE READ (AI unavailable)"
 DEFAULT_CUTOFF = time(14, 0)
 DEFAULT_SLIPPAGE_PCT = 20.0
 T1_HALF, T2_FULL = "T1_HALF", "T2_FULL"    # owner AT-Q4: (A) T1 half, rest T2 (DEFAULT); (B) T2 full
@@ -205,6 +207,14 @@ def vision_credit(option: Mapping[str, Any]) -> float | None:
         return None
 
 
+def engine_option(row: Mapping[str, Any] | None) -> dict | None:
+    """option_fit's ranked row in the vision option's shape (structure, legs with action, net_per_lot) for credit_refusal."""
+    if not isinstance(row, Mapping):
+        return None
+    legs = [{"action": g.get("direction"), "price": g.get("premium")} for g in row.get("legs") or [] if isinstance(g, Mapping)]
+    return {"structure": row.get("structure"), "legs": legs, "net_per_lot": (row.get("metrics") or {}).get("net_per_lot")}
+
+
 def credit_refusal(option: Mapping[str, Any] | None) -> str | None:
     """The method rule: a hedged net-credit structure (both sold and bought legs, sold premium above bought), else why not."""
     from app.option_fit import method as M
@@ -330,8 +340,13 @@ async def _open_position(s: Any, tenant_id: int) -> bool:
 
 async def place(s: Any, user: Any, *, choice: tuple[str, date], answer: Mapping[str, Any], plan: Mapping[str, Any],
                 a: AutoSettings, lots: int | None, now: datetime, calc: Mapping[Any, Sequence[str]] | None = None,
-                quotes: Any = None, job_key: str | None = None, pattern: Mapping[str, Any] | None = None) -> str:
-    """The ONE trade's entry: the Telegram line ("ENTRY placed ..." / "REFUSED ...")."""
+                quotes: Any = None, job_key: str | None = None, pattern: Mapping[str, Any] | None = None,
+                source: str = VISION) -> str:
+    """The ONE trade's entry: the Telegram line ("ENTRY placed ..." / "REFUSED ...").
+    AMW-FALLBACK (owner D2): `source` ENGINE = the engine read stands in while the AI is unavailable - always PAPER (never
+    LIVE, whatever his Vision mode), the structure is option_fit's own method pick on the engine read's levels (there is
+    no model trade to cross-check), then the same checks: hedged net credit, one position, no other read, plan unchanged,
+    the event before expiry and every execute_structure gate. The trade's group carries read_source "engine"."""
     from app.amw_vision import live_store as S
     from app.amw_vision.watcher import ist
     from app.core.enums import SignalDirection
@@ -344,14 +359,17 @@ async def place(s: Any, user: Any, *, choice: tuple[str, date], answer: Mapping[
     from app.option_fit import vision as V
 
     answered = datetime.now(now.tzinfo) if now.tzinfo else now   # the CHECK answer is in hand
+    engine = source == ENGINE
+    if engine:
+        a = replace(a, mode=PAPER)               # D2: an engine read trades PAPER only
     inst, expiry = choice
-    head = f"vision trade {inst} {expiry.isoformat()} ({a.mode})"
+    head = f"vision trade {inst} {expiry.isoformat()} ({a.mode}{', ' + ENGINE_TAG if engine else ''})"
     why = mode_refusal(a, S.check_status(plan))
     if why:
         return f"REFUSED {head}: {why}"
     idx, vplan = V.pick_plan(answer)
     option = PN.vision_option(vplan, inst)
-    why = credit_refusal(option)
+    why = None if engine else credit_refusal(option)
     if why:
         return f"REFUSED {head}: {why}"
     if await _open_position(s, int(user.tenant_id)):
@@ -364,12 +382,21 @@ async def place(s: Any, user: Any, *, choice: tuple[str, date], answer: Mapping[
     got = await PN.compute(s, int(user.tenant_id), inst, now, answer=answer, expiry=expiry)
     if isinstance(got, str):
         return f"REFUSED {head}: {PN.note_for(got, inst)}"
-    row = next((r for r in got.result.get("structures") or [] if got.cross.get("method_ok")
-                and r.get("structure") == (got.cross.get("option_fit") or {}).get("structure")), None)
+    if engine:                                    # the method's own pick on the engine levels (no model trade)
+        row = O.chosen(got.result, got.cross)
+        option = engine_option(row)
+        why = credit_refusal(option) if row is not None else "no method structure fits the engine read"
+        if why:
+            return f"REFUSED {head}: {why}"
+        cross, calc_lines, vision = {"method_ok": True}, [], None
+    else:
+        row = next((r for r in got.result.get("structures") or [] if got.cross.get("method_ok")
+                    and r.get("structure") == (got.cross.get("option_fit") or {}).get("structure")), None)
+        cross, calc_lines = got.cross, list((calc or {}).get(idx) or (calc or {}).get(str(idx)) or [])
+        vision = vision_credit(option)
     live = (row or {}).get("metrics", {}).get("net_per_lot")
-    why = check_refusal(got.cross, got.result, calc_lines=list((calc or {}).get(idx) or (calc or {}).get(str(idx)) or []),
-                        vision=vision_credit(option), live=abs(float(live)) if isinstance(live, (int, float)) else None,
-                        slippage_pct=a.credit_slippage_pct)
+    why = check_refusal(cross, got.result, calc_lines=calc_lines, vision=vision,
+                        live=abs(float(live)) if isinstance(live, (int, float)) else None, slippage_pct=a.credit_slippage_pct)
     if why or row is None:
         return f"REFUSED {head}: {why or 'no method structure matches the vision trade'}"
     direction = (got.result.get("view") or {}).get("direction")
@@ -388,13 +415,14 @@ async def place(s: Any, user: Any, *, choice: tuple[str, date], answer: Mapping[
             return f"REFUSED {head}: {why}"
     chart, step = book_exits(vplan, direction, a.exit_plan, k=_ratio(vplan, got.levels), cap_pct=a.profit_cap_pct)
     signal = Signal(symbol=structure.underlying_symbol, strategy_id=STRATEGY_ID, strategy_name="AMW vision", direction=side,
-                    timestamp=now, reasons=[f"Vision CHECK TRADE_NOW, plan {ref}: {row.get('structure')}"])
+                    timestamp=now, reasons=[f"{ENGINE_TAG}: engine signal, plan {ref}: {row.get('structure')}" if engine
+                                            else f"Vision CHECK TRADE_NOW, plan {ref}: {row.get('structure')}"])
     result = await execute_structure(
         s, user, mode=a.mode,                     # the vision bot's OWN mode - never the account LIVE switch
         strategy_id=STRATEGY_ID, signal=signal, structure=structure, rules=O.structure_rules(max_lots=lots),
-        target_credit_pct=a.premium_target_pct, stop_credit_pct=a.premium_stop_pct, idempotency_key=f"vision:{plan.get('id')}:{ref}:{job_key or now.isoformat()}",   # one per CHECK read
+        target_credit_pct=a.premium_target_pct, stop_credit_pct=a.premium_stop_pct, idempotency_key=f"{source}:{plan.get('id')}:{ref}:{job_key or now.isoformat()}",   # one per CHECK read
         broker=broker, account_id=account_id, quote_broker=quotes, origin=ORIGIN_VISION, chart_exits=chart, exit_plan=step,
-        entry_limit=a.mode == LIVE)
+        entry_limit=a.mode == LIVE, read_source=ENGINE if engine else None)
     if not result.executed:
         if result.trades:                         # SE-7 INCOMPLETE: some legs filled - real positions, never "refused"
             got_legs = ", ".join(f"{_side(x)} {x.symbol} @ {float(x.entry_price):g}" for x in result.trades)
@@ -408,7 +436,8 @@ async def place(s: Any, user: Any, *, choice: tuple[str, date], answer: Mapping[
         logger.info("vision auto-trade timing: pattern bar close -> CHECK answer %.0f s, -> fill %.0f s",
                     t["to_answer_s"], t["to_fill_s"])
     return entry_line(head, str(row.get("structure")), result.trades, row.get("metrics") or {}, vision_credit(option),
-                      levels_line(vplan, _ratio(vplan, got.levels)), await entry_margin(quotes, result.trades), inst)
+                      levels_line(vplan, _ratio(vplan, got.levels)), await entry_margin(quotes, result.trades), inst,
+                      vision_word="engine" if engine else "vision")
 
 
 def _side(trade: Any) -> str:
@@ -416,7 +445,7 @@ def _side(trade: Any) -> str:
 
 
 def entry_line(head: str, structure: str, trades: Sequence[Any], metrics: Mapping[str, Any], vision: float | None,
-               levels: str, margin: float | None, inst: str) -> str:
+               levels: str, margin: float | None, inst: str, vision_word: str = "vision") -> str:
     """Order point 5: ENTRY placed (mode, structure, strikes with their fills, lots, credit, margin, SL, T1-T3)."""
     import json
     meta: dict = {}
@@ -430,7 +459,7 @@ def entry_line(head: str, structure: str, trades: Sequence[Any], metrics: Mappin
     fills = ", ".join(f"{_side(x)} {x.symbol} @ {float(x.entry_price):g}" for x in trades)
     per_lot = f"{credit / float(lots):,.2f}" if isinstance(lots, (int, float)) and lots else "n/a"
     return (f"ENTRY placed {head}: {structure} - {fills}; lots {lots if lots else 'n/a'}; credit at fills {credit:,.2f} "
-            f"({per_lot} a lot; quoted {metrics.get('net_per_lot')} a lot, vision {vision}); max loss "
+            f"({per_lot} a lot; quoted {metrics.get('net_per_lot')} a lot, {vision_word} {vision}); max loss "
             f"{metrics.get('max_loss_per_lot')} a lot; margin {f'{margin:,.0f}' if margin is not None else 'n/a'}; "
             f"{levels} ({inst})")
 
@@ -469,7 +498,7 @@ async def entry_margin(adapter: Any, trades: Sequence[Any]) -> float | None:
 async def on_check(s: Any, user: Any, *, answer: Any, plan: Mapping[str, Any] | None, raw_settings: Any,
                    choice: tuple[str, date] | None, lots: int | None, now: datetime, calc: Mapping[Any, Any] | None = None,
                    quotes: Any = None, job_key: str | None = None, pattern: Mapping[str, Any] | None = None,
-                   review: Mapping[str, Any] | None = None) -> list[str]:
+                   review: Mapping[str, Any] | None = None, source: str = "vision") -> list[str]:
     """After a CHECK read: TRADE_NOW -> the ONE trade on the chosen expiry (a Telegram line); anything else -> nothing.
     Owner 11 Dec (prompt v2.9 0b): a reviewed CHECK enters only when the review passed (PASS, or the FIX answer still
     TRADE_NOW - `entry_ok`); a review that did not run or failed is one Telegram line and no entry."""
@@ -478,11 +507,13 @@ async def on_check(s: Any, user: Any, *, answer: Any, plan: Mapping[str, Any] | 
         return []
     if review is not None and not review.get("entry_ok"):
         return [f"NO ENTRY vision trade ({a.mode}): {review.get('line') or 'the review did not pass'}"]
+    if source == ENGINE:
+        a = replace(a, mode=PAPER)                  # D2: an engine read trades PAPER only
     if choice is None:
         return [f"REFUSED vision trade ({a.mode}): no NIFTY / SENSEX expiry found in the instrument list"]
     try:
         return [await place(s, user, choice=choice, answer=answer, plan=plan, a=a, lots=lots, now=now, calc=calc,
-                            quotes=quotes, job_key=job_key, pattern=pattern)]
+                            quotes=quotes, job_key=job_key, pattern=pattern, source=source)]
     except Exception as exc:                    # a failure never stops the read loop
         logger.exception("vision auto-trade failed")
         return [f"REFUSED vision trade {choice[0]} ({a.mode}): {type(exc).__name__}"]

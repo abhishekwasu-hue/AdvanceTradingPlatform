@@ -335,6 +335,10 @@ MAX_NEXT_LEVELS = 2
 MAX_KEY_POINTS = 2
 MAX_UNRESOLVED_LEGS = 5                     # G0 round 4 fix 2: the unresolved legs named in Details
 MAX_LEG_NOTE_CHARS = 60
+# AMW-PARITY: the reading's pending text carries the plan's READY / WAIT words with each missing step (the engine's own
+# words, e.g. "Trend: ...; WAIT: no area; ...", 161 characters on the 15 Dec read). At 80 every such reading was refused
+# whole (labels, levels and area lost with it).
+MAX_PENDING_CHARS = 240
 MAX_MOVE_LEGS = 5                          # G0 round 5 fix 2: the new move's legs named in Details
 MAX_MOVE_POINTS = 6                        # G0 round 6 fix 2: the new move's pivots drawn on the chart
 
@@ -483,7 +487,7 @@ class ChartReading:
             if value is not None:
                 _short(value, f"ChartReading.{name}", 40)
         if self.pending is not None:
-            _short(self.pending, "ChartReading.pending", 80)
+            _short(self.pending, "ChartReading.pending", MAX_PENDING_CHARS)
         for name in ("b_pct", "invalidation", "deciding_level", "alternate_b_pct", "count_invalidation"):
             if getattr(self, name) is not None:
                 _price(getattr(self, name), f"ChartReading.{name}")

@@ -212,6 +212,10 @@ export function waveText(w: AmwReading["wave"]): string | null {
 
 const NEXT_NOTE = { passed: "Next: every projection passed", none: "Next: none from this count" } as const;
 
+/** AMW-PARITY: a pending text that already holds the plan's own status word (READY / WAIT / NO TRADE, e.g. "Trend: EW up;
+ * WAIT: no area"). */
+export const PLAN_WORD = /\b(READY|WAIT|NO[ _]TRADE)\s*:/;
+
 export function stripOf(r: AmwReading, zones: { above: AmwZone | null; below: AmwZone | null }, price: PriceText): AmwStrip {
   const ambiguous = r.status === "AMBIGUOUS";
   const parts: string[] = [];
@@ -231,7 +235,8 @@ export function stripOf(r: AmwReading, zones: { above: AmwZone | null; below: Am
   const area = [zones.above, zones.below].filter((z): z is AmwZone => !!z).map((z) => zoneText(z, price));
   if (area.length) parts.push(`Area ${area.join(" / ")}`);
   // owner G0 round 2b fix 4: "WAIT: zone visit" only when a zone is shown
-  if (r.pending && (area.length || !/zone/i.test(r.pending))) parts.push(`WAIT: ${r.pending}`);
+  // AMW-PARITY: the engine's plan text already carries its own READY / WAIT / NO TRADE word - shown as it is, never "WAIT: WAIT"
+  if (r.pending && (area.length || !/zone/i.test(r.pending))) parts.push(PLAN_WORD.test(r.pending) ? r.pending : `WAIT: ${r.pending}`);
   // owner G0 round 6 fix 4: one "Invalid / Decides" when the plan invalidation is the deciding level
   const same = ambiguous && r.invalidation != null && r.deciding_level != null && price(r.invalidation) === price(r.deciding_level);
   if (r.invalidation != null) parts.push(`${same ? "Invalid / Decides" : "Invalid"} ${price(r.invalidation)}`);

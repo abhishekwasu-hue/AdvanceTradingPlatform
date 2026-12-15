@@ -70,7 +70,7 @@ READING = {"status": "PRIMARY", "trend": "up", "area": {"side": "demand", "low":
            "next": [160.0, 175.0], "deciding_level": 140.0, "labels": []}
 
 
-def _frames(*, signal_side=None, reading=READING):
+def _frames(*, signal_side=None, reading=READING, model=FB.PLAN_MODEL, plan_reading=None):
     out = []
     for tf, minutes in (("1d", 1440), ("1h", 60), ("15m", 15), ("5m", 5)):
         bars = _bars(30, minutes)
@@ -80,7 +80,9 @@ def _frames(*, signal_side=None, reading=READING):
                  "points": [{"at": bars[5].end.isoformat(), "price": 104.0}, {"at": bars[10].end.isoformat(), "price": 111.0}]},
                 {"concept": "zone_demand", "kind": "box", "timeframe": tf, "style": "solid", "label": "Demand fresh RBR", "light_from": None,
                  "points": [{"at": bars[3].end.isoformat(), "price": 110.0}, {"at": bars[-1].end.isoformat(), "price": 100.0}]}]
-        sig = (NS(side=signal_side, bar_end=bars[-1].end, timeframe=tf),) if signal_side and tf == "5m" else ()
+        if plan_reading is not None and tf == FB.PLAN_TF:
+            r = dict(plan_reading, labels=r["labels"])
+        sig = (NS(model_id=model, side=signal_side, bar_end=bars[-1].end, timeframe=tf),) if signal_side and tf == "5m" else ()
         out.append(FB.EngineFrame(tf=tf, bars=bars, as_of=bars[-1].end, drawables=draw, reading=r, signals=sig))
     return out
 
@@ -325,6 +327,27 @@ def test_a_correction_during_the_outage_is_saved_and_its_revise_waits(monkeypatc
     assert sent[0].startswith("Correction saved - it will be used by the next AI read")
 
 
+def test_the_15m_reading_is_the_plan_of_record_with_its_ready_wait_words(monkeypatch):
+    pending = "Trend: EW up; WAIT: price has not reached the area; no commitment candle closing up out of the area yet"
+    plan15 = {**READING, "area": {"side": "demand", "low": 101.0, "high": 104.0}, "pending": pending}
+    P = _live_plan_levels(fake_private(read_result=CREDIT))
+    _runner(monkeypatch, P)
+    _engine(monkeypatch, _frames(plan_reading=plan15))
+    _albums(monkeypatch)
+
+    async def go():
+        await _job("FULL", trigger="08:00 pre-open read")
+        async with _session_factory() as s:
+            return await S.current_plan(s)
+    plan = _run(go())
+    assert plan["json"]["engine"]["timeframe"] == "15m"
+    assert plan["levels"]["areas"] == [{"plan": 0, "side": "buy", "low": 101.0, "high": 104.0}]
+    (note,) = [n for n in _notes(P) if n.startswith(FB.TAG)]
+    assert "Read of record: AMW A1 engine, 15 min" in note and "Plan (15 min): WAIT" in note
+    assert "Missing: price has not reached the area · no commitment candle closing up out of the area yet" in note
+    assert is_clean(note)
+
+
 def test_details_of_an_engine_plan_is_its_note(monkeypatch):
     async def go():
         async with _session_factory() as s:
@@ -388,11 +411,36 @@ def test_the_engine_signal_on_the_plan_side_is_a_paper_trade_now_through_the_aut
     P, calls, seen = _check_env(monkeypatch, _frames(signal_side="buyer"))
     status, _ = _run(_engine_plan_then("e", T0 + timedelta(seconds=30)))
     (kw,) = calls
-    assert status == "done" and seen == [("5m",)] and kw["source"] == "engine"
+    # PAR-D4: the 5 min read is the trigger only; the answer is the 15 min plan of record read at that moment
+    assert status == "done" and seen == [("5m",), ("15m",)] and kw["source"] == "engine"
     assert kw["answer"]["decision"]["action"] == "TRADE_NOW" and kw["answer"]["q"]["plans"][0]["side"] == "buy"
     assert kw["answer"]["q"]["plans"][0]["Q4_status"] == "READY" and kw["choice"] == ("NIFTY", date(2030, 1, 9))
+    assert kw["answer"]["engine"]["timeframe"] == "15m"
     (n,) = _notes(P)
     assert n.startswith("ENTRY placed") and "ENGINE READ" in n
+
+
+def test_the_trade_answer_is_the_15m_plan_not_the_5m_read(monkeypatch):
+    plan15 = {**READING, "area": {"side": "demand", "low": 101.0, "high": 104.0}, "invalidation": 95.0, "next": [150.0]}
+    P, calls, _ = _check_env(monkeypatch, _frames(signal_side="buyer", plan_reading=plan15))
+    _run(_engine_plan_then("e", T0 + timedelta(seconds=30)))
+    (kw,) = calls
+    p = kw["answer"]["q"]["plans"][0]
+    assert (p["area"], p["invalidation"], p["projections"]) == ({"low": 101.0, "high": 104.0}, 95.0, [150.0])
+
+
+def test_only_the_plan_ready_signal_is_the_trigger(monkeypatch):
+    P, calls, seen = _check_env(monkeypatch, _frames(signal_side="buyer", model="amw_a1.setup_confirmed"))
+    _run(_engine_plan_then("e", T0 + timedelta(seconds=30)))
+    assert calls == [] and seen == [("5m",)]
+    assert _notes(P)[0].startswith(f"{FB.TAG}\nCHECK: no engine signal on the plan side on the last closed 5 min bar")
+
+
+def test_a_ready_signal_whose_15m_plan_turned_side_is_not_traded(monkeypatch):
+    turned = {**READING, "area": {"side": "supply", "low": 120.0, "high": 125.0}}
+    P, calls, _ = _check_env(monkeypatch, _frames(signal_side="buyer", plan_reading=turned))
+    _run(_engine_plan_then("e", T0 + timedelta(seconds=30)))
+    assert calls == [] and "15 min engine read changed side" in _notes(P)[0]
 
 
 @pytest.mark.parametrize("side", [None, "seller"])
@@ -428,6 +476,24 @@ def test_the_engine_tick_queues_one_check_per_closed_bar_only_during_the_outage(
     off, one, again, q = _run(go())
     assert (off, one, again) == (None, "engine", None)
     assert [(x["mode"], x["event"]) for x in q] == [("CHECK", FB.ENGINE_EVENT)]
+
+
+def test_the_engine_tick_follows_the_5m_trigger_even_with_a_15m_signal_timeframe(monkeypatch):
+    from tests.test_amw_vision_live import bars, ist
+    _engine(monkeypatch)
+
+    async def sig_15m(s, tid):
+        return "15m"
+    monkeypatch.setattr(FB, "signal_timeframe", sig_15m)
+
+    async def go():
+        async with _session_factory() as s:
+            plan = await S.save_plan(s, obj={}, mode="FULL", levels={}, ref_close=None, now=T0, source="engine")
+            await s.commit()
+            await _outage()
+            b = bars((9, 15), [100.0] * 12, day=8)                  # 9:15-9:26: a 5 min bar closed, no 15 min bar yet
+            return await FB.engine_tick(s, 1, plan, b, ist(9, 27, day=8))
+    assert _run(go()) == "engine"
 
 
 # ------------------------------------------------------------------ the auto-trade with source engine: PAPER only
@@ -512,12 +578,12 @@ def test_engine_frames_reads_each_vision_timeframe_the_engine_counts_on_without_
             return EngineResult(interface=INTERFACE_VERSION, version="t", data_problems=("missing_1h",))
 
     async def build(s, user, cfg, watch, have, tf, now):
-        built.append((watch.name, tf, tuple(have)))
+        built.append((watch.name, tf, tuple(have), dict(cfg.engine_settings)))
         bars = _bars(5, 5)
         return NS(as_of=bars[-1].end, frames={tf: NS(bars=bars)}), ()
 
     async def settings(s, user):
-        return R.RunnerSettings(tenant_id=1, user_id=1, symbols=(), signal_timeframe="15m")
+        return R.RunnerSettings(tenant_id=1, user_id=1, symbols=(), signal_timeframe="15m", engine_settings={"rsi_period": 14})
 
     async def bot_off(s, tid):
         return False                                     # D1: the outage lifts the bot switch for this read
@@ -529,5 +595,8 @@ def test_engine_frames_reads_each_vision_timeframe_the_engine_counts_on_without_
     assert problem is None and sig == "15m" and [f.tf for f in frames] == ["1d", "15m", "5m"]   # 1h: not an engine timeframe
     assert [b[:2] for b in built] == [("NIFTY", "1d"), ("NIFTY", "15m"), ("NIFTY", "5m")]
     assert all(f.signals == () and len(f.bars) == 5 for f in frames)             # a data problem: no signal is acted on
+    # PAR-D1 / D5: every engine read asks for the plan drawables and the plan READY signal, his own settings kept
+    assert all(b[3] == {"rsi_period": 14, "drawables": "plan", "plan_signals": True} for b in built)
+    assert all(f.plan for f in frames)
     monkeypatch.setattr(loader, "load", lambda: None)
     assert _run(FB.engine_frames(None, NS(id=1, tenant_id=1), T0))[1] == "the AMW A1 engine is not installed"

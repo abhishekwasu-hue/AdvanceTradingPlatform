@@ -62,7 +62,7 @@ docs/WORKING_RULES.md. Begin each report with "Rules re-read: CLAUDE.md, roadmap
 - One `claude/<name>` branch and one draft PR per item; merge when CI is green (DECISIONS 23 Oct), except where the
   owner holds a ✅. With every PR: the deploy line and migration yes / no.
 - Deploy (Abhi, detached): `su - atp -c "nohup sh -c '/opt/atp/deploy/atp.sh deploy
-  && /opt/atp/deploy/atp.sh health' > /tmp/atp-deploy.log 2>&1 &"`, then ONE check: `grep -nE "deployed|database at|chart analysis engine|FAILED|refus" /tmp/atp-deploy.log | tail -n 12; tail -n 8 /tmp/atp-deploy.log` (owner 15 Dec: one deploy block and one check that shows the release, migration, engine and health together - never a second command to ask what was deployed; every override a deploy needs goes in the first block). Production: https://aialgodesk.tech. New user-facing work goes behind `ui_v2`.
+  && /opt/atp/deploy/atp.sh health' > /tmp/atp-deploy.log 2>&1 &"`, then ONE check: `grep -nE "deployed |database at|engine source at|FAILED|refus" /tmp/atp-deploy.log | tail -n 8; tail -n 8 /tmp/atp-deploy.log` (owner 15 Dec: one deploy block and one check that shows the release, migration, engine and health together - never a second command to ask what was deployed; every override a deploy needs goes in the first block). Production: https://aialgodesk.tech. New user-facing work goes behind `ui_v2`.
 - CI checks and guards: docs/WORKING_RULES.md. Text sizes and colours only from the tokens.
 
 ## 8. Keep what was built

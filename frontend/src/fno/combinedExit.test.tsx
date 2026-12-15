@@ -123,7 +123,9 @@ describe("CX6 / CX-F1 the chip and the status bar", () => {
   });
 
   it("chip words: what, how many legs, the distance; closing while it fires", () => {
-    expect(chipText(exit())).toEqual({ title: "Combined stop-loss · 2 legs", distance: "stop ₹2,100 to go", closing: false });
+    // SLIP-ZERO (owner 15 Dec): the stop he set shows on the chip, also without a trailing
+    expect(chipText(exit())).toEqual({ title: "Combined stop-loss · 2 legs", distance: "stop ₹2,100 to go", closing: false,
+      stop: "stop at −₹2,500", stopLead: "stop at ", stopValue: -2500 });
     expect(chipText(exit({ target_value: 3000, distance: { sl: 2100, target: 3400 } })).distance).toBe("stop ₹2,100 to go · target ₹3,400 to go");
     expect(chipText(exit({ sl_value: null, target_value: 3000, distance: { sl: null, target: 3400 } })).title).toBe("Combined target · 2 legs");
     expect(chipText(exit({ status: "FIRING" }))).toMatchObject({ distance: "closing the legs now", closing: true });

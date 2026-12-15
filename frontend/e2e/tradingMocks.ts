@@ -91,6 +91,8 @@ export async function mockTrading(page: Page, { empty = false, positionsFail = f
       const range = rangeOf(url);
       if (api("/trades/counts(\\?|$)").test(path)) return route.fulfill({ json: fillCounts(empty ? [] : tradesOf(), range ?? todayRange()) });
       if (range && api("/trades\\?").test(path)) return route.fulfill({ json: tradesInRange(empty ? [] : tradesOf(), range) });
+      // SLIP-ZERO item 1: the closed positions, one card per position, for the period asked.
+      if (api("/positions/closed(\\?|$)").test(path)) return route.fulfill({ json: closedOf(empty ? "none" : new URL(url).searchParams.get("period") ?? "today") });
       const hit = gets.find(([re]) => re.test(path));
       return hit ? route.fulfill({ json: hit[1]() }) : route.fallback();
     }
@@ -112,4 +114,58 @@ export async function mockTrading(page: Page, { empty = false, positionsFail = f
     return route.fallback();
   });
   return writes;
+}
+
+// --- SLIP-ZERO item 1: closed positions (made-up records, the page's clock day 19 Oct 2026) ------------------------------
+
+const closedLeg = (over: Record<string, unknown>) => ({
+  trade_id: 0, symbol: "", direction: "SHORT", mode: "PAPER", quantity: 75, lot_size: 75, entry_price: 0, exit_price: 0, gross: 0, charges: 0,
+  pnl: 0, exit_reason: "Combined stop-loss", entry_time: "2026-10-19T04:10:00+00:00", exit_time: "2026-10-19T05:02:11.640+00:00",
+  sent_at: null, filled_at: "2026-10-19T05:02:11.640+00:00", fill_source: null, reading: null, bid: null, ask: null, own_slippage_pct: null,
+  closed_before_fire: false, ...over,
+});
+const NO_TIMES = { crossed: null, fired: null, crossed_pass: null, fired_pass: null, tick_age: null, before: null, first_sent: null, last_sent: null, last_filled: null };
+
+/** A strategy exit with the engine's full record: stop ₹1,500, crossed and fired on one live tick. */
+export const CLOSED_RECORDED = {
+  key: "exit-41", kind: "combined", origin: "SX", mode: "PAPER", title: "Strategy exit", exit_reason: "Combined stop-loss", fired_kind: "SL",
+  stop: { measure: "MTM_INR", set: 1500, in_force: -1500, trailed: false, target: null, check: "TOUCH", spot_symbol: null },
+  fired_value: -1560, net_pnl: -1640.5, gross: -1575, charges: 65.5,
+  slippage: { recorded: true, unit: "INR", stop: -1500, first_cross: -1560, fired: -1560, booked_gross: -1575, charges: 65.5, net: -1640.5,
+    market: -60, software: 0, fill: -15, slippage: -140.5, fill_label: "fill model" },
+  times: { ...NO_TIMES, crossed: "2026-10-19T05:02:11.200+00:00", fired: "2026-10-19T05:02:11.200+00:00", crossed_pass: "tick", fired_pass: "tick",
+    tick_age: 0.3, first_sent: "2026-10-19T05:02:11.230+00:00", last_sent: "2026-10-19T05:02:11.250+00:00", last_filled: "2026-10-19T05:02:11.640+00:00" },
+  closed_at: "2026-10-19T05:02:11.640+00:00",
+  legs: [
+    closedLeg({ trade_id: 301, symbol: "NIFTY 24900 CE 23 OCT 26", entry_price: 82.4, exit_price: 104.2, gross: -1635, charges: 34.1, pnl: -1669.1,
+      sent_at: "2026-10-19T05:02:11.230+00:00", fill_source: "ASK", reading: 104.1, bid: 104.0, ask: 104.2 }),
+    closedLeg({ trade_id: 302, symbol: "NIFTY 25100 CE 23 OCT 26", direction: "LONG", entry_price: 31.6, exit_price: 32.4, gross: 60, charges: 31.4,
+      pnl: 28.6, sent_at: "2026-10-19T05:02:11.250+00:00", fill_source: "BID", reading: 32.5, bid: 32.4, ask: 32.6 }),
+  ],
+};
+/** An exit fired before the record existed (earlier this week): only what its row and its legs hold. */
+const CLOSED_OLD = {
+  ...CLOSED_RECORDED, key: "exit-38", fired_value: -2210, net_pnl: -2301.2, gross: -2235, charges: 66.2,
+  slippage: { recorded: false, unit: "INR", stop: -1500, first_cross: null, fired: -2210, booked_gross: -2235, charges: 66.2, net: -2301.2,
+    market: null, software: null, fill: null, slippage: -801.2, fill_label: "fill model" },
+  times: { ...NO_TIMES, fired: "2026-10-16T08:12:53.258+00:00", last_filled: "2026-10-16T08:12:53.990+00:00" },
+  closed_at: "2026-10-16T08:12:53.990+00:00",
+  legs: CLOSED_RECORDED.legs.map((l) => ({ ...l, trade_id: l.trade_id - 20, sent_at: null, fill_source: null, exit_time: "2026-10-16T08:12:53.990+00:00",
+    filled_at: "2026-10-16T08:12:53.990+00:00" })),
+};
+/** One position of its own, no stop set (stored 0). */
+const CLOSED_SINGLE = {
+  key: "trade-190", kind: "single", origin: null, mode: "PAPER", title: null, exit_reason: "Exit now", fired_kind: null,
+  stop: { measure: "PRICE", set: null, in_force: null, trailed: false, target: null, check: null, spot_symbol: null },
+  fired_value: null, net_pnl: 812.4, gross: 850, charges: 37.6,
+  slippage: { recorded: false, unit: null, stop: null, first_cross: null, fired: null, booked_gross: 850, charges: 37.6, net: 812.4,
+    market: null, software: null, fill: null, slippage: null, fill_label: "fill model" },
+  times: { ...NO_TIMES, last_filled: "2026-10-19T04:40:00+00:00" }, closed_at: "2026-10-19T04:40:00+00:00",
+  legs: [closedLeg({ trade_id: 190, symbol: "HDFCBANK", direction: "LONG", quantity: 50, lot_size: null, entry_price: 1650, exit_price: 1667,
+    gross: 850, charges: 37.6, pnl: 812.4, exit_reason: "Exit now", exit_time: "2026-10-19T04:40:00+00:00", filled_at: "2026-10-19T04:40:00+00:00" })],
+};
+
+function closedOf(period: string) {
+  const cards = period === "none" ? [] : period === "today" ? [CLOSED_RECORDED, CLOSED_SINGLE] : [CLOSED_RECORDED, CLOSED_SINGLE, CLOSED_OLD];
+  return { period, since: null, capped: false, cards };
 }

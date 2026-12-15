@@ -116,6 +116,12 @@ for (const size of SIZES) {
       await expect(chip).toContainText("Combined stop-loss · 3 legs");
       await expect(chip.locator("[data-distance]")).toHaveText("stop ₹2,100 to go");
       await expect(chip.locator("[data-stale]")).toHaveText("Stale price");
+      // SLIP-ZERO (owner 15 Dec, "stop loss mismatched"): the stop he set is on the chip and on each leg it watches; a leg
+      // it watches is no longer marked "Set premium ceiling".
+      await expect(chip.locator("[data-stop-now]")).toHaveAttribute("aria-label", "stop at −₹2,500");
+      const watched = page.locator("[data-position='301']");
+      await expect(watched.locator("[data-leg-combined-stop]")).toHaveText("Combined exit: stop at −₹2,500");
+      await expect(watched.getByText("Set premium ceiling")).toHaveCount(0);
       await expect(page.getByText(`Combined exit set: ${WORDS}`)).toBeVisible();
       if (SHOTS) {
         await chip.scrollIntoViewIfNeeded();

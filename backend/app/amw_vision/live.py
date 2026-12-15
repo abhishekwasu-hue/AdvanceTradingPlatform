@@ -210,8 +210,12 @@ async def tick(session_factory: Callable, now: datetime | None = None) -> str | 
             plan = await S.current_plan(s)
             await S.put(s, "watch", {**w, "full_day": today.isoformat()})
             await s.commit()
+            from app.amw_vision import fallback as FB
             try:
-                d = await _full_decision(s, who, plan, ls, now, hol)
+                if await FB.state(s) is not None:          # AMW-FALLBACK: the daily FULL read tries the AI again
+                    d = {"skip": False, "failed": "the AI read was not available - it is tried again"}
+                else:
+                    d = await _full_decision(s, who, plan, ls, now, hol)
             except Exception as exc:  # noqa: BLE001 - the check never costs the day its FULL read
                 await s.rollback()
                 logger.warning("vision live: the 08:00 skip check failed (%s) - the FULL read runs", exc.__class__.__name__)
@@ -387,7 +391,9 @@ async def _watch(s: Any, tid: int, now: datetime, w: dict) -> str:
             await S.enqueue(s, "CHECK", trigger=ev["text"], event=ev["event"], plan_id=plan["id"], now=now)
     judged = await _judge(s, tid, plan["id"], bars, now)
     pats = await _patterns(s, tid, plan["id"], bars, now, judged)
-    return ",".join([*(e["event"] for e in evs), *(j for j in judged if j), *pats]) or "watching"
+    from app.amw_vision import fallback as FB
+    eng = await FB.engine_tick(s, tid, plan, bars, now)    # AMW-FALLBACK: the engine reads each closed bar during the outage
+    return ",".join([*(e["event"] for e in evs), *(j for j in judged if j), *pats, *([eng] if eng else [])]) or "watching"
 
 
 async def _patterns(s: Any, tid: int, plan_id: str, bars: list, now: datetime, judged: list) -> list[str]:
@@ -765,6 +771,15 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
             return status
 
         plan = await S.current_plan(s)
+        from app.amw_vision import fallback as FB
+        outage = await FB.state(s)
+        if outage is not None and mode == "CHECK":         # AMW-FALLBACK: the engine answers the entry check (no AI cost)
+            return await FB.engine_check(s, P, tid=tid, user=who[1], token=token, chat=chat, plan=plan, job=job, key=key,
+                                         now=now, raw=raw)
+        if outage is not None and mode in ("REVISE", S.LOCAL):   # D3: the next AI read is a FULL read
+            if mode == "REVISE":
+                await FB.keep_revise(s, job.get("correction"))
+            mode = "FULL"
         brk = job.get("break") if mode in ("FULL", S.LOCAL) and isinstance(job.get("break"), dict) else None   # addendum 3
         pat = job.get("pattern") if mode == "CHECK" and isinstance(job.get("pattern"), dict) else None   # addendum 7
         if brk is not None and S.break_capped(ls, day["used"]):
@@ -776,6 +791,9 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
         if mode in ("REVISE", "CHECK", S.LOCAL) and plan is None:
             return await note(f"No plan yet - the {mode} read did not run; a FULL read runs after the close.", "skipped")
         user, adapter, client, problem = await _context(s, now)
+        if problem and user is not None and client is None:   # no AI key connected: the AI is unavailable (auth)
+            return await FB.fallback(s, P, tid=tid, user=user, token=token, chat=chat, mode=mode, job=job, key=key, plan=plan,
+                                     kind="auth", reason=problem, now=now, label=await label(s, now), raw=raw)
         if problem:
             return await note(f"Vision {mode} read did not run: {problem}.", "skipped")
         allowed, why = await byok.byok_allowed(s, user.id, PROVIDER, now=now, estimate_usd=EST_READ_USD)
@@ -814,10 +832,26 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
                 logger.info("vision live: this private package takes no break event - a plain FULL read runs")
         await s.commit()                                    # no transaction held open through a read of several minutes
         res = await asyncio.to_thread(P.run.read, INSTRUMENT, candles, as_of, **kw)
+        kind = FB.error_kind(res)
+        if kind in FB.TRANSIENT:                           # AMW-FALLBACK: a busy / unreachable AI gets one retry
+            logger.warning("vision live %s read: %s (%s) - one retry", mode, kind, FB.reason_of(res))
+            await _meter(s, user, mode, trigger, res)
+            await asyncio.sleep(FB.RETRY_PAUSE_SECONDS)
+            res = await asyncio.to_thread(P.run.read, INSTRUMENT, candles, as_of, **kw)
+            kind = FB.error_kind(res)
         await _meter(s, user, mode, trigger, res)
         counted = S.LOCAL if mode == S.LOCAL else (S.BREAK if brk is not None else mode)
         day = await S.count_read(s, today, counted, float(res.get("cost_usd") or 0.0), float(res.get("seconds") or 0.0),
                                  uses_cap=bool(res.get("ok"))) if res.get("calls") else day   # owner 11 Dec: a failed read keeps the cap
+        if kind is not None:                               # AMW-FALLBACK: the AI is unavailable - the engine read stands in
+            await s.commit()
+            got = await FB.fallback(s, P, tid=tid, user=user, token=token, chat=chat, mode=mode, job=job, key=key, plan=plan,
+                                    kind=kind, reason=FB.reason_of(res), now=now, label=await label(s, now), raw=raw)
+            if job.get("then_total"):
+                await total_line(s, P, token, chat, today, ls)
+            return got
+        if res.get("ok") and outage is not None:           # the first read that works again: "AI read is back"
+            await FB.recovered(s, P, token=token, chat=chat, now=now)
         rv = res.get("review") if isinstance(res.get("review"), dict) else None
         if rv is not None and _takes(P.tg.cost_text, "review_usd"):   # owner 11 Dec: "read $x + review $y"
             cost_line = P.tg.cost_text(float(res.get("cost_usd") or 0.0), day["cost"], dict(day["used"]), S.shown_caps(ls),

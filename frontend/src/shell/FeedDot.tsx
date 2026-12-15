@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
 import { STREAM_DOWN_NOTICE_MS, liveTicks, type HubStatus } from "../live/liveTicks";
 import type { SystemStatus } from "../types";
+import { InPlaceLink } from "../inplace/InPlaceLink";
 
 /**
  * UX-7 (owner order UX-2, 25 Oct): one small dot in the header that says how fresh the prices are - green "Live",
@@ -79,10 +79,10 @@ export function FeedDotView({ state, message }: { state: FeedState; message?: st
   const box = "inline-flex h-11 shrink-0 items-center gap-space-1 px-space-1 text-t12 font-medium text-fg-muted md:h-9";
   if (state === "renew") {
     return (
-      <Link to="/broker" role="status" aria-label={`Prices: ${t.label}`} title={title} data-feed={state}
+      <InPlaceLink to="/broker" role="status" aria-label={`Prices: ${t.label}`} title={title} data-feed={state}
         className={`${box} rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand`}>
         {inner}
-      </Link>
+      </InPlaceLink>
     );
   }
   return (

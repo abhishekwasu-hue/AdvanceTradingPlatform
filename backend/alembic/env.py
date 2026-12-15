@@ -34,7 +34,7 @@ def include_name(name, type_, parent_names) -> bool:
 
 
 # One-off backups other data migrations keep for a downgrade (PREMIUM-FLOOR hotfix: the stand-in stops it reset).
-MIGRATION_BACKUP_TABLES = frozenset({"premium_floor_standin_backup"})
+MIGRATION_BACKUP_TABLES = frozenset({"premium_floor_standin_backup", "instruments_tick_fix_backup"})   # TICK-FIX: its own backup
 
 # other values from the config, defined by the needs of env.py,
 # can be acquired:

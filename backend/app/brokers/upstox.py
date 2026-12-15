@@ -36,6 +36,7 @@ from app.core.enums import OrderSide
 from app.core.models import OHLCVBar, candle_oi
 from app.execution.order_safety import apply_market_protection
 from app.instruments.master import normalise_expiry
+from app.instruments.ticks import rupee_tick_from_paise
 
 UPSTOX_INTERVAL_MAP = {
     "1min": "1minute", "30min": "30minute", "day": "day", "week": "week", "month": "month",
@@ -273,7 +274,10 @@ class UpstoxBroker(BrokerInterface):
                 segment=row.get("segment"),
                 instrument_type=row.get("instrument_type"),
                 lot_size=lot_or_none(row.get("lot_size")),       # M68 TS1-088: none given = None, never 1
-                tick_size=float(row.get("tick_size", 0.05) or 0.05),
+                # TICK-FIX: Upstox's file carries the tick in PAISE (5.0 = Rs 0.05) - rupees here, sanity-guarded.
+                tick_size=rupee_tick_from_paise(row.get("tick_size"), broker=self.name, exchange=row.get("exchange") or exchange,
+                                                instrument_type=row.get("instrument_type"), underlying=row.get("underlying_symbol"),
+                                                symbol=row.get("trading_symbol")),
                 # Upstox sends expiry as epoch milliseconds; the Instrument model carries ISO dates.
                 expiry=(normalise_expiry(row.get("expiry")).isoformat() if normalise_expiry(row.get("expiry")) else None),
                 strike=float(row["strike_price"]) if row.get("strike_price") else None,

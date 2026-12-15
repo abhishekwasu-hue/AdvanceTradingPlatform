@@ -27,6 +27,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import InstrumentRecord
+from app.instruments.ticks import rupee_tick, rupee_tick_from_paise
 
 logger = logging.getLogger(__name__)
 
@@ -177,10 +178,9 @@ def parse_upstox_master(rows: Iterable[Dict[str, Any]], exchange: str) -> List[M
         if lot is None:
             skipped_no_lot += 1                # M68 TS1-088: no lot size for a derivative - never assumed; the row is left out
             continue
-        try:
-            tick = float(row.get("tick_size") or 0.05) or 0.05
-        except (TypeError, ValueError):
-            tick = 0.05
+        # TICK-FIX: Upstox's file carries the tick in PAISE (5.0 = Rs 0.05); stored in rupees, sanity-guarded (ticks.py).
+        tick = rupee_tick_from_paise(row.get("tick_size"), broker=UPSTOX_BROKER, exchange=exch, instrument_type=itype,
+                                     underlying=(str(underlying).upper() if underlying else None), symbol=str(symbol))
         out.append(MasterRow(
             broker=UPSTOX_BROKER, exchange=exch, segment=segment, instrument_key=str(key), tradingsymbol=str(symbol).upper(),
             name=row.get("name"), underlying=(str(underlying).upper() if underlying else None), instrument_type=itype,
@@ -215,7 +215,8 @@ def parse_broker_instruments(broker: str, instruments: Sequence[Any]) -> List[Ma
             instrument_key=str(getattr(i, "instrument_token")), tradingsymbol=symbol, name=getattr(i, "name", None),
             underlying=str(underlying).upper() if underlying else None, instrument_type=itype,
             expiry=normalise_expiry(getattr(i, "expiry", None)), strike=getattr(i, "strike", None),
-            lot_size=lot, tick_size=float(getattr(i, "tick_size", 0.05) or 0.05),
+            lot_size=lot, tick_size=rupee_tick(getattr(i, "tick_size", None), broker=broker, exchange=getattr(i, "exchange", None),
+                                               instrument_type=itype, underlying=underlying, symbol=symbol),   # TICK-FIX: rupees, guarded
         ))
     _flag_no_lot(skipped_no_lot, broker)
     return out

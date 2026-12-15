@@ -190,8 +190,8 @@ def test_stored_fixture_rows_hold_rupee_ticks():
 
 def test_the_order_ticket_contract_and_its_checks_use_the_rupee_tick():
     """fno_ticket.find_contract -> Contract.tick_size; ask_errors (limit / trigger / stop / target on the tick);
-    position_stop (the one-tick stand-in of a bought leg without a stop - removed by the EXIT-ONLY PR; here only the
-    value: Rs 0.05, never Rs 5); the contract dict the ticket and the frontend read."""
+    position_stop (the PREMIUM-FLOOR hotfix removed the one-tick stand-in: no stop of his = 0 on either side, whatever the
+    tick); the contract dict the ticket and the frontend read."""
     _load_fixture()
 
     async def go():
@@ -204,7 +204,8 @@ def test_the_order_ticket_contract_and_its_checks_use_the_rupee_tick():
     assert fno_ticket.ask_errors(ask, contract.tick_size) == []
     ask.stop_loss = 88.17
     assert fno_ticket.ask_errors(ask, contract.tick_size) == ["Stop-loss 88.17 is not a multiple of the tick size 0.05"]
-    assert fno_ticket.position_stop("BUY", None, contract.tick_size) == 0.05
+    assert fno_ticket.position_stop("BUY", None, contract.tick_size) == 0.0
+    assert fno_ticket.position_stop("BUY", 88.15, contract.tick_size) == 88.15
     assert fno_ticket._spec(contract).tick_size == 0.05
 
 
@@ -283,7 +284,7 @@ def test_migration_is_the_single_head_and_passes_the_rollback_lint():
     script = _script()
     heads = script.get_heads()
     assert len(heads) == 1 and REVISION in {r.revision for r in script.iterate_revisions(heads[0], "base")}
-    assert script.get_revision(REVISION).down_revision == "e3a5c7e9f1b2"
+    assert script.get_revision(REVISION).down_revision == "f1a3c5e7b9d2"
     lint = _load("migration_rollback_safety", BACKEND / "scripts" / "migration_rollback_safety.py")
     assert lint.lint() == []
 

@@ -15,14 +15,14 @@ left alone - the previous release reads any value) and drops the backup table. N
 a broker file: `instrument_master_versions` has no writer.
 
 Revision ID: c8e2a4f6b0d1
-Revises: e3a5c7e9f1b2
+Revises: f1a3c5e7b9d2
 """
 import sqlalchemy as sa
 
 from alembic import op
 
 revision = 'c8e2a4f6b0d1'
-down_revision = 'e3a5c7e9f1b2'
+down_revision = 'f1a3c5e7b9d2'
 branch_labels = None
 depends_on = None
 ROLLBACK_SAFE = True     # Z11

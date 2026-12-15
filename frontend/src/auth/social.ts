@@ -66,6 +66,7 @@ const MESSAGES: Record<string, (p: string) => string> = {
   failed: (p) => `${p} sign-in did not work this time. Please try again, or use your email.`,
   unverified: (p) => `${p} has not verified this email address, so it cannot be used to sign in.`,
   no_account: (p) => `No account uses this ${p} email. Ask your organisation owner for an invite.`,
+  request_access: (p) => `No account uses this ${p} email yet. Request access below - the team will send you an invite link.`,
   inactive: () => "This account is switched off. Ask your organisation owner.",
   locked: () => "Too many sign-in attempts from this network. Please wait a few minutes and try again.",
   wait: () => "Too many sign-in attempts for this account. Please wait a minute and try again.",
@@ -92,7 +93,7 @@ export type SocialReturn =
   | { kind: "link"; token: string; provider: string }
   | { kind: "complete"; token: string; provider: string }
   | { kind: "linked"; provider: string }
-  | { kind: "error"; message: string; provider: string };
+  | { kind: "error"; message: string; provider: string; code?: string; email?: string };
 
 /** Pure: what the address says (search like "?social=ok&provider=google", hash like "#social_mfa=..."), or null. */
 export function parseSocialReturn(search: string, hash: string): SocialReturn | null {
@@ -101,7 +102,13 @@ export function parseSocialReturn(search: string, hash: string): SocialReturn | 
   const legacy = q.has("google") || q.has("google_error");
   const provider = legacy ? "google" : (q.get("provider") ?? "");
   const error = q.get("social_error") ?? q.get("google_error");
-  if (error) return { kind: "error", message: socialErrorMessage(error, provider), provider };
+  if (error) {
+    // Sign-up access order: `request_access` carries the provider's e-mail for the "Request access" form.
+    const base = { kind: "error", message: socialErrorMessage(error, provider), provider } as const;
+    if (error !== "request_access") return base;
+    const email = q.get("request_email");
+    return { ...base, code: error, ...(email ? { email } : {}) };
+  }
   const outcome = q.get("social") ?? q.get("google");
   if (!outcome) return null;
   if (outcome === "ok" || outcome === "new") return { kind: "signed_in", isNew: outcome === "new", provider };
@@ -118,7 +125,7 @@ export function parseSocialReturn(search: string, hash: string): SocialReturn | 
   return null;
 }
 
-const OWN_PARAMS = ["social", "social_error", "provider", "google", "google_error"];
+const OWN_PARAMS = ["social", "social_error", "provider", "google", "google_error", "request_email"];
 const OWN_HASH = /(social_mfa|social_pending|google_mfa)=/;
 
 /** Pure: the search string without the return parameters ("" when nothing else is left). */

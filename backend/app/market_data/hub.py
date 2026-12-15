@@ -31,7 +31,7 @@ import json
 import logging
 import time
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timezone
 from enum import Enum
 from typing import Any, Awaitable, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
@@ -231,6 +231,10 @@ class HubSnapshotReader(TickCache):
 
 
 _hub_caches: Dict[str, HubTickCache] = {}
+# LIVE-STREAM (owner 14 Dec): the organisation each streaming connection belongs to - its own (org.t<id>) and, with
+# byob_data_tier on, each of its users' own sessions (u<user>.c<credential>) - so the tick pass finds every live tick of
+# an organisation, not only the organisation-wide stream (off whenever byob is on).
+_hub_tenants: dict[str, int] = {}
 
 
 def tick_cache_for(namespace: str) -> TickCache:
@@ -244,6 +248,27 @@ def live_ticks(namespace: str) -> Dict[str, list]:
     time]}), for the trigger engine's tick pass inside the worker. Empty when no stream of that connection runs here."""
     cache = _hub_caches.get(namespace)
     return dict(cache.latest) if cache is not None else {}
+
+
+def _tick_time(tick: list) -> datetime:
+    try:
+        at = datetime.fromisoformat(str(tick[1]))
+    except (TypeError, ValueError, IndexError):
+        return datetime.min.replace(tzinfo=UTC)
+    return at if at.tzinfo else at.replace(tzinfo=UTC)
+
+
+def tenant_live_ticks(tenant_id: int) -> dict[str, list]:
+    """LIVE-STREAM: the newest tick per symbol across every connection of this organisation streaming in THIS process -
+    its own stream and its users' own sessions (byob). Where two connections carry the same symbol the newer tick wins."""
+    namespaces = {org_namespace(tenant_id)} | {ns for ns, tid in _hub_tenants.items() if tid == int(tenant_id)}
+    merged: dict[str, list] = {}
+    for namespace in sorted(namespaces):
+        for key, tick in live_ticks(namespace).items():
+            held = merged.get(key)
+            if held is None or _tick_time(tick) > _tick_time(held):
+                merged[key] = tick
+    return merged
 
 
 _snapshot_memo: Dict[str, Tuple[float, Dict[str, list]]] = {}
@@ -417,9 +442,12 @@ class DataHub:
     _prompted: Dict[str, str] = field(default_factory=dict)      # namespace -> the fingerprint already prompted for
 
     # -- a stream joins the hub --
-    def attach(self, stream: TickStream, namespace: str, broker: str, account_label: str = "primary") -> HubTickCache:
+    def attach(self, stream: TickStream, namespace: str, broker: str, account_label: str = "primary",
+               tenant_id: int | None = None) -> HubTickCache:
         cache = HubTickCache(namespace)
         _hub_caches[namespace] = cache
+        if tenant_id is not None:
+            _hub_tenants[namespace] = int(tenant_id)
         stream.cache = cache
         stream.notify_listeners = False            # never pooled into the lake or a platform-wide consumer
         stream.stop_on_auth_error = True           # a refused token is not retried every few seconds
@@ -501,6 +529,7 @@ class DataHub:
         conn.cache.clear()
         if _hub_caches.get(namespace) is conn.cache:
             _hub_caches.pop(namespace, None)
+            _hub_tenants.pop(namespace, None)
         return True
 
     async def stop_all(self) -> None:

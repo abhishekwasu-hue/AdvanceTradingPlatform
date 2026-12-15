@@ -29,9 +29,12 @@ target_metadata = Base.metadata
 
 def include_name(name, type_, parent_names) -> bool:
     """A one-off data backup a migration keeps for the owner (DEF-0: `*_def0_backup`, rows kept as they were before the
-    migration) is not a model table: autogenerate (the schema drift check) leaves it alone. TICK-FIX:
-    `instruments_tick_fix_backup` (the rows its data fix changed, for the downgrade) likewise."""
-    return not (type_ == "table" and name is not None and (name.endswith("_def0_backup") or name == "instruments_tick_fix_backup"))
+    migration; the tables in MIGRATION_BACKUP_TABLES) is not a model table: autogenerate (the schema drift check) leaves it alone."""
+    return not (type_ == "table" and name is not None and (name.endswith("_def0_backup") or name in MIGRATION_BACKUP_TABLES))
+
+
+# One-off backups other data migrations keep for a downgrade (PREMIUM-FLOOR hotfix: the stand-in stops it reset).
+MIGRATION_BACKUP_TABLES = frozenset({"premium_floor_standin_backup", "instruments_tick_fix_backup"})   # TICK-FIX: its own backup
 
 # other values from the config, defined by the needs of env.py,
 # can be acquired:

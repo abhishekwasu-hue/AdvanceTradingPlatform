@@ -211,7 +211,8 @@ def reading_json(r: Any) -> dict[str, Any]:
                      if getattr(r, "move_wave", None) else None),
             # G0 round 6 fix 2: the new move's pivots - whole or none (a label that fails the word check drops them all)
             "move_points": ([{"at": _iso(x.at), "price": float(x.price), "label": x.label} for x in r.move_points]
-                            if all(_text(x.label) for x in getattr(r, "move_points", ())) else [])}
+                            if all(_text(x.label) for x in getattr(r, "move_points", ())) else []),
+            "review_note": _text(getattr(r, "review_note", None))}     # AMW-SELFREVIEW: the engine's own review line
 
 
 def reading_of(result: Any, tf: str) -> dict[str, Any] | None:

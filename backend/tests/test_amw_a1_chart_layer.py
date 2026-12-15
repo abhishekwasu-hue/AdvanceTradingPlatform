@@ -362,7 +362,7 @@ def test_the_reading_of_the_charts_own_timeframe_only_as_plain_json(org, monkeyp
         "key_lows": [{"at": "2026-11-02T04:05:00Z", "price": 100.0}],
         "context": {"timeframe": "1d", "pattern": "zigzag", "leg": "B"},
         "pending": None, "next_note": None, "area": None, "unresolved": None,
-        "count_invalidation": None, "move": None, "move_points": []}                      # "sell below 104" fails the word check
+        "count_invalidation": None, "move": None, "move_points": [], "review_note": None}                      # "sell below 104" fails the word check
     AC.cache_clear()
     assert _layer(a, tf="1h")["reading"]["labels"] == [{"at": "2026-11-02T04:00:00Z", "price": 90.0, "label": "A", "degree": 0}]
     AC.cache_clear()
@@ -447,3 +447,10 @@ def test_the_new_move_points_go_to_the_chart_whole_or_not_at_all():
                                                  {"at": "2026-11-02T04:00:00Z", "price": 99.5, "label": "2"}]
     bad = dataclasses.replace(r, move_points=(pts[0], c.CountLabel(at=t, price=99.5, label="sell", degree=1)))
     assert AC.reading_json(bad)["move_points"] == []
+
+
+def test_the_engine_review_line_goes_to_the_chart_when_it_passes_the_word_check():
+    """AMW-SELFREVIEW: the reading's review line reaches the chart JSON; none when the engine gave none."""
+    r = c.ChartReading(timeframe="1h", status="PRIMARY", trend="up", review_note="Review: PASS")
+    assert AC.reading_json(r)["review_note"] == "Review: PASS"
+    assert AC.reading_json(READING_1H)["review_note"] is None

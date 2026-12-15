@@ -339,6 +339,7 @@ MAX_LEG_NOTE_CHARS = 60
 # words, e.g. "Trend: ...; WAIT: no area; ...", 161 characters on the 15 Dec read). At 80 every such reading was refused
 # whole (labels, levels and area lost with it).
 MAX_PENDING_CHARS = 240
+MAX_REVIEW_NOTE_CHARS = 160      # AMW-SELFREVIEW: "Review: PASS" / "Review: FIX - <what was fixed>"
 MAX_MOVE_LEGS = 5                          # G0 round 5 fix 2: the new move's legs named in Details
 MAX_MOVE_POINTS = 6                        # G0 round 6 fix 2: the new move's pivots drawn on the chart
 
@@ -398,6 +399,8 @@ class ChartReading:
     move_points: G0 round 6 fix 2 - the new move's pivots on this chart (current degree), drawn whole or not at all.
     count_invalidation: G0 round 5 fix 1 - when the panel shows the trade-side plan (Q1 opposite to a corrective wave),
     `invalidation` is the plan's (the correction's end) and this is the corrective count's own (Details only).
+    review_note: AMW-SELFREVIEW - the engine's own review of this reading in one line ("Review: PASS" /
+    "Review: FIX - <what it fixed>"); information only.
     move_*: G0 round 5 fix 2 - the move counted from that correction's end: its direction, forming wave ("4",
     "B", "1 (or A)"), pattern (None for bare legs), the timeframe it was counted on and one note per leg with PR / TR.
     """
@@ -438,6 +441,7 @@ class ChartReading:
     move_timeframe: str | None = None
     move_legs: tuple[str, ...] = ()
     move_points: tuple[CountLabel, ...] = ()
+    review_note: str | None = None
 
     def __post_init__(self) -> None:
         _short(self.timeframe, "ChartReading.timeframe", 4)
@@ -488,6 +492,10 @@ class ChartReading:
                 _short(value, f"ChartReading.{name}", 40)
         if self.pending is not None:
             _short(self.pending, "ChartReading.pending", MAX_PENDING_CHARS)
+        if self.review_note is not None:
+            _short(self.review_note, "ChartReading.review_note", MAX_REVIEW_NOTE_CHARS)
+            if not self.review_note.startswith("Review: "):
+                raise ContractViolation('ChartReading.review_note starts with "Review: "')
         for name in ("b_pct", "invalidation", "deciding_level", "alternate_b_pct", "count_invalidation"):
             if getattr(self, name) is not None:
                 _price(getattr(self, name), f"ChartReading.{name}")

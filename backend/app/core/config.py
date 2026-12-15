@@ -40,6 +40,9 @@ LOGIN_DELAY_MAX_SECONDS = int(os.environ.get("LOGIN_DELAY_MAX_SECONDS", "60"))
 LOGIN_CAPTCHA_AFTER_FAILURES = int(os.environ.get("LOGIN_CAPTCHA_AFTER_FAILURES", "0"))      # 0 = never
 CAPTCHA_PROVIDER = os.environ.get("CAPTCHA_PROVIDER", "").strip().lower()                   # "", turnstile, hcaptcha
 CAPTCHA_SECRET = os.environ.get("CAPTCHA_SECRET", "")
+# Sign-up access order: the provider's PUBLIC site key for the widget on "Create account" and "Request access". With
+# CAPTCHA_PROVIDER + CAPTCHA_SECRET + this key set, both forms require a CAPTCHA token (not a secret: it is in the page).
+CAPTCHA_SITE_KEY = os.environ.get("CAPTCHA_SITE_KEY", "").strip()
 # P0.2 / S1: the request limiter counts in Redis (shared across API replicas) in hardened environments or when
 # RATE_LIMIT_BACKEND=redis; otherwise in-process (one replica, as in dev/test).
 RATE_LIMIT_BACKEND = os.environ.get("RATE_LIMIT_BACKEND", "").strip().lower()

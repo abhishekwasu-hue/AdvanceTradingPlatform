@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
+import ConnectOwnKeyNote, { isNoKeyCode } from "../aiKeys/ConnectOwnKeyNote";
 import { Button } from "../components/primitives";
 import { guardDeep, guardText } from "../chartAnalyze/signalLanguage";
 import { Chip, type ChipTone } from "../ui/Chip";
@@ -23,7 +24,7 @@ export type ReadState =
   | { phase: "idle" }
   | { phase: "loading" }
   | { phase: "done"; result: ReaderResult }
-  | { phase: "failed"; message: string };
+  | { phase: "failed"; message: string; code?: string | null };
 
 export const card = "rounded-panel border border-subtle bg-surface-1 p-space-4 shadow-card md:p-space-5";
 
@@ -142,6 +143,8 @@ function CostLine({ result }: { result: ReaderResult }) {
 /** Loading, refused, error and failed (the call itself) in plain words; null for a good read. */
 function NotOk({ state, onRetry }: { state: ReadState; onRetry?: () => void }) {
   if (state.phase === "loading") return <p className="mt-space-3 text-t14 text-fg-muted" role="status" data-testid="reader-loading">{LOADING_TEXT}</p>;
+  // Owner decision AI-KEY: no own key -> the one plain line with the link to Settings › AI.
+  if (state.phase === "failed" && isNoKeyCode(state.code)) return <ConnectOwnKeyNote className="mt-space-3" />;
   let headline: string | null = null;
   let detail: string | null = null;
   if (state.phase === "failed") { headline = ERROR_TEXT; detail = state.message; }

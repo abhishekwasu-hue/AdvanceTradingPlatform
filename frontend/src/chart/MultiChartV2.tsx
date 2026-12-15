@@ -1,5 +1,5 @@
 import { ExternalLink, Save, Trash2, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CrosshairLink } from "../charting/crosshairLink";
 import type { LightweightEngine } from "../charting/lightweight";
 import { ACTIVE_LTP_MS, INACTIVE_LTP_MS, type LtpHub, type LtpUpdate } from "../charting/ltpHub";
@@ -11,6 +11,7 @@ import { cx } from "../components/primitives/cx";
 import { recentKeyFor } from "../ui/SymbolPicker";
 import { PHONE_QUERY, useMediaQuery } from "../utils/useMediaQuery";
 import { usePageVisible } from "../utils/usePageVisible";
+import { useOnScreen } from "../utils/useOnScreen";
 import ChartV2 from "./ChartV2";
 import type { OverlayId } from "./chartCore";
 import { ChartToolbar } from "./ChartToolbar";
@@ -73,19 +74,6 @@ const SYNC_LABELS: Record<keyof GroupSync, string> = { symbol: "Link symbol", in
 /** CT-1 C1: a cell's Indicators offer the price-pane lines (its panes follow the trader's chart settings). */
 const CELL_GROUPS = ["popular"] as const;
 const groupColour = (g: Group) => `rgb(var(--chart-ov-${GROUPS.indexOf(g) + 1}))`;
-
-/** True while the element is on screen (or near it); false until the browser first says so. */
-function useOnScreen(ref: RefObject<HTMLElement | null>): boolean {
-  const [on, setOn] = useState(() => typeof IntersectionObserver === "undefined");
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof IntersectionObserver === "undefined") return undefined;
-    const io = new IntersectionObserver((entries) => setOn(entries.some((e) => e.isIntersecting)), { rootMargin: "64px" });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [ref]);
-  return on;
-}
 
 /** The cell's share of the tab's last-price poll (nothing while off). */
 function useSharedLtp(hub: LtpHub, enabled: boolean, symbol: string, exchange: string, intervalMs: number): LtpUpdate {
@@ -343,6 +331,7 @@ function Cell({
       <ChartV2 candles={data.candles} timeframe={shownTf} symbol={c.symbol} exchange={c.exchange} chartType={cellChartType(c.chart_type)} prefs={prefs} overlays={overlays}
         live={live.ltp} marketOpen={marketOpen(c.exchange)} livePush={livePush} onLoadOlder={data.loadOlder} drawingTools={active && !drawingsHidden} volumeLabel={volumeLabelFor(data.volumeSource)} emptyText={emptyText}
         onEngine={onEngine} viewControls={active} className={phone ? "h-[46vh] min-h-[240px]" : "min-h-0 flex-1"} />
+      {!data.error && data.note && <p role="status" data-newest-note className="border-t border-subtle px-space-2 py-space-1 text-t12 text-fg">{data.note}</p>}
       {data.error && (
         <p role="status" className="flex flex-wrap items-center gap-x-space-2 border-t border-subtle px-space-2 py-space-1 text-t12 text-fg">
           {data.error}

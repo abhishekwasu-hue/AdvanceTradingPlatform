@@ -79,6 +79,8 @@ class RegisterRequest(BaseModel):
     # sign-up form (all three, current versions). Read only while the `legal_pages` flag is on (ignored otherwise);
     # recorded with the account; without it the next sign-in asks.
     legal_acceptance: Optional[LegalAcceptance] = Field(default=None, max_length=3)
+    # Sign-up access order: required (403 `captcha_required`) when the sign-up CAPTCHA is set up (captcha.signup_configured).
+    captcha_token: str | None = Field(default=None, max_length=4096)
 
 
 async def _legal_versions(session: AsyncSession, entries: Optional[LegalAcceptance], tenant_id: Optional[int] = None) -> Optional[Dict[str, str]]:
@@ -177,15 +179,50 @@ def _user_response(user: User) -> UserResponse:
                         email_verified=user.email_verified_at is not None, scopes=scopes_for(user))
 
 
+class SignUpCaptcha(BaseModel):
+    provider: str
+    site_key: str
+
+
 class SignUpOpenResponse(BaseModel):
     open: bool
+    # Sign-up access order: what "Create account" opens - "closed" (Request access), "code" (the form with the invite
+    # code required) or "open" (the form). `captcha`: the widget's provider and public site key when one is required.
+    mode: str = "open"
+    captcha: SignUpCaptcha | None = None
+    # Whether the platform mailer is set up (a boolean only - never a host or an address). False: the sign-in card does
+    # not promise an e-mail (password reset, invite link) and shows how to get help instead.
+    mail: bool = True
+    # Only while mail is NOT set up: the support desk's own contact answer (app/support/desk.contact - the WhatsApp /
+    # e-mail link the owner set, shown only while the market is open; `next_open` otherwise). None when none is set.
+    help: dict[str, Any] | None = None
+
+
+async def require_signup_captcha(token: str | None, http_request: Request) -> None:
+    """Sign-up access order (S7): "Create account" and "Request access" need a CAPTCHA token when it is set up."""
+    if not captcha.signup_configured():
+        return
+    ip = http_request.client.host if http_request.client else None
+    if not await captcha.verify(token, ip):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="captcha_required", headers={"X-Captcha": "required"})
 
 
 @router.get("/sign-up-open", response_model=SignUpOpenResponse)
 async def sign_up_open(session: AsyncSession = Depends(get_session)) -> SignUpOpenResponse:
     """UX1: whether the sign-in screen offers "Create an account" (the platform-wide `self_signup` flag). Public, like
     /register itself: it answers only open or closed - no flag name, no other flag, nothing about any organisation."""
-    return SignUpOpenResponse(open=await flag_enabled(session, "self_signup"))
+    from app.auth.signup_access import signup_mode
+    mode = await signup_mode(session, flag_enabled)
+    widget = captcha.public_config()
+    from app.notifications import mailer
+    mail = mailer.configured()
+    help_contact = None
+    if not mail:
+        from app.support import desk
+        answer = await desk.contact(session)
+        help_contact = answer if answer.get("configured") else None
+    return SignUpOpenResponse(open=mode != "closed", mode=mode, captcha=SignUpCaptcha(**widget) if widget else None,
+                              mail=mail, help=help_contact)
 
 
 @router.post(
@@ -197,21 +234,26 @@ async def register(request: RegisterRequest, http_request: Request, response: Re
     user as its OWNER. Teammates join an existing tenant through an owner's invite instead
     (app/team/routes.py + /api/auth/invite/{token}/accept), never through this endpoint.
     """
-    if not await flag_enabled(session, "self_signup"):
+    from app.auth.signup_access import signup_mode
+    # Sign-up access order: Closed - only a beta invite code (itself an invitation, S3) opens the form; Code / Open as before.
+    mode = await signup_mode(session, flag_enabled)
+    if mode == "closed" and not (request.invite_code or "").strip():
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Self sign-up is disabled - ask an existing organisation for an invite")
+    await require_signup_captcha(request.captcha_token, http_request)
     existing = await session.scalar(select(User).where(User.email == request.email))
     if existing is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")
     _enforce_password_policy(request.password, request.email)
     _, issued = await self_signup_account(session, http_request, email=request.email, password=request.password,
-                                          legal_entries=request.legal_acceptance, invite_code=request.invite_code)
+                                          legal_entries=request.legal_acceptance, invite_code=request.invite_code,
+                                          code_gate=True if mode == "closed" else None)
     return _token_response(issued, response)
 
 
 async def self_signup_account(
     session: AsyncSession, http_request: Request, *, email: str, password: str | None,
     legal_entries: LegalAcceptance | None, invite_code: str | None, source: str | None = None,
-    email_verified: bool = False, identity: Any | None = None,
+    email_verified: bool = False, identity: Any | None = None, code_gate: bool | None = None,
 ) -> tuple[User, IssuedTokens]:
     """The ONE sign-up path (M73 SL-3): the register form and a sign-in provider (Google, Facebook) both come here, so the
     terms acceptance (`legal_pages`), the closed beta (`beta_cohort_gate`), the new organisation with its default plan
@@ -219,13 +261,15 @@ async def self_signup_account(
     free. `password` None = a provider account: an unusable password ("Forgot password?" sets one). `email_verified`:
     the provider verified the address (else the verification link goes out, as for the form). `identity` (a
     `social.ProviderIdentity`) is linked to the new account in the same transaction. Commits; returns the user and the
-    new session."""
+    new session. `code_gate` (sign-up access order): None = the `beta_cohort_gate` flag decides (as before); True = a beta
+    code is required (Closed mode: the code is the invitation); False = no code (an admin-approved invitation)."""
     legal_versions = await _legal_versions(session, legal_entries)
     # PW6: the closed beta. Off (the default): nothing changes. On: a valid invite code and a place in the cohort, spent
     # in this transaction - a sign-up that fails below does not use the code up. The operator's own configured
     # SUPER_ADMIN addresses (SUPER_ADMIN_EMAILS) are exempt: they issue the codes, so they cannot need one.
     beta_code = None
-    beta_gate = not is_configured_super_admin(email) and await flag_enabled(session, "beta_cohort_gate")
+    beta_gate = code_gate if code_gate is not None else (
+        not is_configured_super_admin(email) and await flag_enabled(session, "beta_cohort_gate"))
     await release_connection(session)                       # LD-7: reads only so far; no pool connection held during bcrypt
     hashed_password = await hash_password_async(password) if password is not None else await _unusable_hash_async()
     if beta_gate:

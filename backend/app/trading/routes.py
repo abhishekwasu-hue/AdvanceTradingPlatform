@@ -1,10 +1,10 @@
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, date, datetime, time, timedelta, timezone
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import func, or_, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit.log import verify_audit_chain
@@ -19,6 +19,7 @@ from app.db.models import (
     User,
 )
 from app.db.session import get_session
+from app.market_data.calendar import IST
 from app.option_chain.greeks import today_ist
 from app.trading.analytics import AnalyticsSummary, build_analytics_summary
 from app.trading.exit_logic import check_contract_exit
@@ -107,25 +108,100 @@ TRADES_PAGE_DEFAULT = 200
 TRADES_PAGE_MAX = 500
 
 
+#: ORD-RANGE: the longest date range one /trades question may span (a guard on the query, not a trading rule).
+TRADES_RANGE_MAX_DAYS = 3660
+
+
+def _ist_range(start: Optional[date], end: Optional[date]) -> Optional[tuple[datetime, datetime]]:
+    """ORD-RANGE: the UTC instants [start of `start`, start of the day after `end`) for an inclusive range of IST
+    calendar days; None when no range was asked. One end alone means that single day. Day boundaries are IST midnight
+    whatever the host clock (PAPER and LIVE alike)."""
+    if start is None and end is None:
+        return None
+    start = start or end
+    end = end or start
+    if end < start:
+        raise HTTPException(status_code=422, detail="The end date is before the start date.")
+    if (end - start).days > TRADES_RANGE_MAX_DAYS:
+        raise HTTPException(status_code=422, detail="The date range is too long.")
+    lo = datetime.combine(start, time(0, 0), tzinfo=IST).astimezone(UTC)
+    hi = datetime.combine(end + timedelta(days=1), time(0, 0), tzinfo=IST).astimezone(UTC)
+    return lo, hi
+
+
+def _in_range(column, bounds: tuple[datetime, datetime]):
+    return (column >= bounds[0]) & (column < bounds[1])
+
+
 @router.get("/trades", response_model=List[TradeRecordResponse])
 async def list_trades(
     response: Response,
     user: User = Depends(get_current_user), session: AsyncSession = Depends(get_session),
     limit: int = Query(TRADES_PAGE_DEFAULT, ge=1, le=TRADES_PAGE_MAX),
     offset: int = Query(0, ge=0),
+    from_day: Optional[date] = Query(None, alias="from"),
+    to_day: Optional[date] = Query(None, alias="to"),
 ) -> List[TradeRecordResponse]:
     """The persisted paper (and eventually live) trades for the logged-in user's tenant, most recent first.
 
     REV-1 M3: paged (`limit`, `offset`); the `X-Total-Count` header carries the tenant's full row count so a list can
-    page through. The order is stable (entry time, then id, both newest first) so pages never overlap."""
+    page through. The order is stable (entry time, then id, both newest first) so pages never overlap.
+
+    ORD-RANGE: with `from` / `to` (IST calendar days, inclusive) only the trades with a fill in the range answer - an
+    entry fill counts on the IST day of its entry time, an exit fill on the IST day of its exit time. They come newest
+    fill first: each trade is placed by its newest fill inside the range (then id, newest first), so the fills of the
+    first N trades read include every fill of the range at or after the N-th trade's place. `X-Total-Count` is then
+    the number of such trades. Without a range the answer is exactly as before."""
     scope = TradeRecord.tenant_id == user.tenant_id
-    total = await session.scalar(select(func.count()).select_from(TradeRecord).where(scope))
-    rows = await session.scalars(
-        select(TradeRecord).where(scope).order_by(TradeRecord.entry_time.desc(), TradeRecord.id.desc())
-        .offset(offset).limit(limit)
-    )
+    bounds = _ist_range(from_day, to_day)
+    if bounds is None:
+        total = await session.scalar(select(func.count()).select_from(TradeRecord).where(scope))
+        rows = await session.scalars(
+            select(TradeRecord).where(scope).order_by(TradeRecord.entry_time.desc(), TradeRecord.id.desc())
+            .offset(offset).limit(limit)
+        )
+    else:
+        entry_in = _in_range(TradeRecord.entry_time, bounds)
+        exit_in = TradeRecord.exit_time.is_not(None) & _in_range(TradeRecord.exit_time, bounds)
+        where = scope & or_(entry_in, exit_in)
+        # An exit in the range is always the trade's newest fill there (an exit never precedes its entry).
+        newest_fill = case((exit_in, TradeRecord.exit_time), else_=TradeRecord.entry_time)
+        total = await session.scalar(select(func.count()).select_from(TradeRecord).where(where))
+        rows = await session.scalars(
+            select(TradeRecord).where(where).order_by(newest_fill.desc(), TradeRecord.id.desc())
+            .offset(offset).limit(limit)
+        )
     response.headers["X-Total-Count"] = str(total or 0)
     return [TradeRecordResponse.from_record(r) for r in rows]
+
+
+class TradeFillCounts(BaseModel):
+    """ORD-RANGE: exact fill counts for an IST date range, and the positions open now (not range-bound)."""
+    fills: int
+    entries: int
+    exits: int
+    open_now: int
+
+
+@router.get("/trades/counts", response_model=TradeFillCounts)
+async def trade_fill_counts(
+    user: User = Depends(get_current_user), session: AsyncSession = Depends(get_session),
+    from_day: Optional[date] = Query(None, alias="from"),
+    to_day: Optional[date] = Query(None, alias="to"),
+) -> TradeFillCounts:
+    """ORD-RANGE: the Orders page's tiles, counted on the server with the same tenant scope and the same fill-day rule
+    as GET /trades?from=&to= (entry fills by entry time, exit fills by exit time, IST days, inclusive). With no range
+    the range is today (IST). `open_now` is every position of the tenant with no exit yet, whatever the range."""
+    bounds = _ist_range(from_day, to_day) or _ist_range(today_ist(), None)
+    scope = TradeRecord.tenant_id == user.tenant_id
+    entries = await session.scalar(
+        select(func.count()).select_from(TradeRecord).where(scope, _in_range(TradeRecord.entry_time, bounds)))
+    exits = await session.scalar(select(func.count()).select_from(TradeRecord).where(
+        scope, TradeRecord.exit_time.is_not(None), _in_range(TradeRecord.exit_time, bounds)))
+    open_now = await session.scalar(
+        select(func.count()).select_from(TradeRecord).where(scope, TradeRecord.exit_time.is_(None)))
+    entries, exits = int(entries or 0), int(exits or 0)
+    return TradeFillCounts(fills=entries + exits, entries=entries, exits=exits, open_now=int(open_now or 0))
 
 
 @router.get("/positions", response_model=List[TradeRecordResponse])

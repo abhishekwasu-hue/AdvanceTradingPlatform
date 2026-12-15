@@ -252,6 +252,8 @@ export async function openAdmin(page: Page, path: string, o: AdminOptions = {}) 
     { id: 2, email: "new.trader@example.com", note: "A friend told me about the paper trading practice.", status: "new", created_at: T(2), handled_by: null, handled_at: null },
     { id: 1, email: "learner@example.com", note: null, status: "new", created_at: T(26), handled_by: null, handled_at: null },
   ] }));
+  // Sign-up access order: "Who can create an account" (Open; mail not set up, so Approve shows "copy the link").
+  await page.route(A("/admin/signup-access$"), ok({ mode: "open", invite_days: 7, mail_ready: false, captcha_ready: false }));
   await page.route(A("/admin/console/ai-cost(\\?.*)?$"), ok(AI_COST));
   await page.route(A("/admin/console/support/users/12$"), ok(SUPPORT_USER));
   await page.route(A("/admin/console/support/users/404$"), (r) => r.fulfill({ status: 404, json: { detail: "Unknown user" } }));

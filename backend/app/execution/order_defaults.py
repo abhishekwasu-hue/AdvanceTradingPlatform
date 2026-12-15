@@ -20,6 +20,10 @@ order. Where the broker takes no market order (a broker fact, TS1-094) the close
 a protective stop goes as SL with the user's gap, else `EXIT_STOP_LIMIT_BAND_PCT` (or the operator's STOP_LIMIT_BAND_PCT)
 - both only so that closing a position can never wait for a setting (the TS-7 allow-list reason: "exit never
 blocked").
+
+SLIP-ZERO 2b (owner order): a fired combined exit's LIVE legs read the user's own Price protection here - set, each leg goes
+as a marketable LIMIT that far past its fresh price (re-priced until filled); Not set, the legs go as market orders, exactly
+as before. The exit never waits for this setting.
 """
 from __future__ import annotations
 

@@ -108,7 +108,7 @@ README_HISTORY.md. INBOX.md (every instruction, verbatim) and DECISIONS.md are a
 | - | G0 round 5 NOT approved; round 6 fixes 1-5 + blind random NIFTY holdout (7 Dec) | trade-data handover/amw_ew/ATP_G0_round6_order.md | AMW-BOT | in progress |
 | - | PRIORITY: vision analyst live on Telegram first (steps 0-9; G0 round 6 + OPT-FIT P1+ frozen) | trade-data handover/amw_ew/ATP_PRIORITY_vision_live_first.md | AMW-VISION | in progress |
 | - | Holdout = 2022-01 -> 2024-12 only; lock removed from all other data (7 Dec) | Trade claude/holdout-2022-2024 + atp-private claude/holdout-2022-2024 | AMW-BOT | in progress |
-| - | AMW engine fix: diagonal readings, ambiguous largest structure, running-flat down-weight everywhere, same list as SRv2 (14 Dec) | trade-data handover/amw_ew/AMW_ENGINE_FIX_missing_diagonal.md | AMW-DIAG | Step 0 (root cause) - WAIT APPROVED |
+| - | AMW engine fix: diagonal readings, ambiguous largest structure, running-flat down-weight everywhere, same list as SRv2 (14 Dec) | trade-data handover/amw_ew/AMW_ENGINE_FIX_missing_diagonal.md | AMW-DIAG | Step 0 (root cause), then build (gate waived 15 Dec) |
 | - | Elliott wave drawing tools + settings + chart screenshot (8 Dec) | INBOX / DECISIONS 8 Dec | CH-EW | in progress |
 
 Other closed rows (Upstox OAuth redirect, broker field map, `users.ai_language`): README_HISTORY.md.

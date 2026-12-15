@@ -119,7 +119,7 @@ ALLOWED_TEST_DATA: Dict[str, str] = {
     "frontend/e2e/fixtures/book-chart-demo.png": "a5b727fd10916194e0798c16f1ebd459775b30b9a7c054efdcb5a974f0bcfa23",
     # M55 Q1: the moved and scanner routes (paths, dependencies, schema hashes) - generated from the code, no data;
     # re-pin after regenerating it (tests/route_table_snapshot.py)
-    "backend/tests/fixtures/route_table.json": "f954f14cece763c522d931d3ac90253d27ff7a90f911826ca1143351ed533c82",
+    "backend/tests/fixtures/route_table.json": "21a865a5a86d8ebcdde2403f284f3bdbff4bc14022b1cafbf0b90759dfab580e",
     # F&O 8b slice 3: UI screenshots of the auto journal card on made-up trades (e2e/fno8b-slice3-v2.e2e.ts); re-pin
     # after regenerating them
     "frontend/e2e/__screenshots__/fno8b3-journal-v2-1440-dark.png": "445f6eaf5030c874e09efb555e77238bea985e6f0a840b55913d29383c6dd3fc",

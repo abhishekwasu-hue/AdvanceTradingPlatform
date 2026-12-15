@@ -51,7 +51,13 @@ export interface VisionPlanReply {
   areas?: VisionArea[]; invalidation?: number | null; deciding?: number | null; next?: VisionPrice[]; plan_inval?: VisionPrice[];
   /** Order "terminal waves": what the read drew on this timeframe's Telegram chart (null: no drawing of it). */
   draw?: VisionDraw | null;
+  /** AMW-FALLBACK: "engine" while the AI read is not available (the engine read of record), with its tag. */
+  source?: "vision" | "engine"; tag?: string | null;
 }
+
+/** AMW-FALLBACK: the tag of the engine read of record (the server sends the same words). */
+export const ENGINE_TAG = "ENGINE READ (AI unavailable)";
+export const isEngineRead = (r: VisionPlanReply | null) => !!r && r.source === "engine";
 
 export const isNiftySymbol = (symbol: string) => NIFTY.has(symbol.trim().toUpperCase());
 
@@ -96,7 +102,8 @@ export function stripText(r: VisionPlanReply | null, nowMs: number = Date.now())
   if (!hasPlan(r)) return r.on && r.reason ? `${VISION_PLAN_LABEL} · ${r.reason}` : null;
   const when = madeAt(r.created_at);
   if (planNotToday(r, nowMs)) return [VISION_PLAN_LABEL, NO_PLAN_TODAY, when ? `last ${when}` : null].filter(Boolean).join(" · ");
-  return [VISION_PLAN_LABEL, STATUS_WORDS[r.status] ?? STATUS_WORDS.NOT_REVIEWED, when].filter(Boolean).join(" · ");
+  return [VISION_PLAN_LABEL, isEngineRead(r) ? r.tag || ENGINE_TAG : null, STATUS_WORDS[r.status] ?? STATUS_WORDS.NOT_REVIEWED, when]
+    .filter(Boolean).join(" · ");
 }
 
 /** When the plan was made, in IST ("8 Dec, 15:42 IST"); null when not known. */
@@ -425,6 +432,11 @@ export function VisionPlanStrip({ state, now }: { state: VisionPlanState; /** te
   }
   return (
     <Strip>
+      {isEngineRead(r) ? (
+        <span data-testid="vision-plan-engine-tag" className="rounded-pill bg-warn-tint px-space-2 py-px text-t12 font-semibold text-warn">
+          {r.tag || ENGINE_TAG}
+        </span>
+      ) : null}
       <span data-vision-status={r.status} className={cx("font-semibold", STATUS_CLASS[r.status] ?? "text-fg-muted")}>{STATUS_WORDS[r.status] ?? STATUS_WORDS.NOT_REVIEWED}</span>
       {when ? <><span aria-hidden className="text-fg-muted">·</span><span className="text-fg-muted tabular-nums">{when}</span></> : null}
     </Strip>

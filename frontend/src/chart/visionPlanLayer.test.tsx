@@ -143,6 +143,15 @@ describe("Vision plan layer: the strip", () => {
     expect(html(null, true)).toContain("Not available now");
     expect(html(PLAN)).not.toMatch(/FULL|NOT_REVIEWED<|"id"/);
   });
+
+  it("AMW-FALLBACK: the engine read of record carries its tag on the strip (warn colour); a vision read has none", () => {
+    const engine: VisionPlanReply = { ...PLAN, source: "engine", tag: "ENGINE READ (AI unavailable)" };
+    expect(stripText(engine, SAME_DAY)).toBe("Vision plan · ENGINE READ (AI unavailable) · Not reviewed · 7 Jan, 15:42 IST");
+    const html = renderToStaticMarkup(<VisionPlanStrip state={{ reply: engine, loading: false, failed: false }} now={SAME_DAY} />);
+    expect(html).toMatch(/data-testid="vision-plan-engine-tag" class="[^"]*text-warn[^"]*">ENGINE READ \(AI unavailable\)</);
+    const vision = renderToStaticMarkup(<VisionPlanStrip state={{ reply: { ...PLAN, source: "vision", tag: null }, loading: false, failed: false }} now={SAME_DAY} />);
+    expect(vision).not.toContain("ENGINE READ");
+  });
 });
 
 describe("LIVE-CHART (4): a plan not read today is never shown as today's", () => {

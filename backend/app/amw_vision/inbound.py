@@ -106,6 +106,9 @@ async def details_text(session: Any, plan_id: str | None) -> str:
     cur = await S.current_plan(session)
     if cur is None or not plan_id or cur.get("id") != plan_id:
         return "This plan is no longer the current one - no details."
+    if cur.get("source") == "engine":                     # AMW-FALLBACK: the engine read has no details tables
+        from app.amw_vision import fallback as FB
+        return FB.details_text(cur)
     P = private()
     obj = cur.get("json") if isinstance(cur.get("json"), dict) else {}
     if P is not None and hasattr(P.tg, "details_html"):
@@ -172,8 +175,15 @@ async def on_message(session: Any, tenant: Any, cfg: Any, message: dict, chat_id
         else:
             key = await S.save_correction(session, plan_id=aw.get("plan_id"), text=text or None, image=image, media_type=media, now=now)
             await S.put(session, "await", None)
-            answer = "Correction saved. " + await _queue(session, tenant.id, "REVISE", trigger="owner correction", event=None,
-                                                         plan_id=aw.get("plan_id"), now=now, correction_key=key)
+            from app.amw_vision import fallback as FB
+            out = await FB.state(session)
+            if out is not None:                            # AMW-FALLBACK: kept for the next AI read; its REVISE waits
+                await FB.keep_revise(session, key)
+                answer = (f"Correction saved - it will be used by the next AI read ({FB.plain(out.get('kind'))} now). "
+                          "The REVISE read runs when the AI read is back.")
+            else:
+                answer = "Correction saved. " + await _queue(session, tenant.id, "REVISE", trigger="owner correction",
+                                                             event=None, plan_id=aw.get("plan_id"), now=now, correction_key=key)
     await session.commit()
     await reply(cfg, chat_id, answer, client, parse_mode=None)
     return {"handled": "vision", "reply": answer}

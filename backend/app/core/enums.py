@@ -59,6 +59,10 @@ class NotificationType(str, Enum):
     # Runner S3 (docs/design/USER_RUNNER.md section 4): the user's own runner sent no heartbeat within his own
     # offline_after_minutes. Addressed to him alone (never organisation-wide), in the app and on his own Telegram only.
     RUNNER_OFFLINE = "RUNNER_OFFLINE"
+    # STREAM-ALERT (owner 14 Dec): a broker connection's live prices stopped (login ended, no prices, reconnecting, a symbol
+    # the broker could not find) and when they are back. A user's own session: his alone, in the app and on his own
+    # Telegram; the organisation's own connection: organisation-wide. Information only - never an order (ADR-0006).
+    LIVE_STREAM = "LIVE_STREAM"
 
 
 class NotificationSeverity(str, Enum):

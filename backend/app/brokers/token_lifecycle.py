@@ -246,6 +246,15 @@ def _is_auth_failure(exc: Exception) -> bool:
     return "token" in text or "unauthorized" in text or bool(_SESSION_DEAD.search(text))
 
 
+async def _stream_of(session: AsyncSession, record: BrokerCredentialRecord) -> tuple[str, int | None] | None:
+    try:
+        from app.market_data import stream_alert
+        return await stream_alert.stream_of_credential(session, record)
+    except Exception as exc:  # noqa: BLE001 - not knowing the stream keeps the notice as before
+        logger.info("Stream of credential %s not known: %s", getattr(record, "id", None), type(exc).__name__)
+        return None
+
+
 async def verify_token(
     session: AsyncSession, record: BrokerCredentialRecord, client: Optional[httpx.AsyncClient] = None,
     user_id: Optional[int] = None,
@@ -260,8 +269,17 @@ async def verify_token(
     except Exception as exc:  # noqa: BLE001 - every failure mode must be classified, never raised
         if _is_auth_failure(exc):
             already_flagged = record.token_status == BrokerTokenStatus.EXPIRED.value
+            # STREAM-ALERT (owner review of #1335, Q1): a credential that feeds a live price stream (data hub on) gets
+            # ONE alert for its ended login - the stream's "Live prices stopped - broker login expired - Log in again"
+            # (app/market_data/stream_alert.login_ended, shared with the stream check) - not also this notice. Read
+            # before the row is marked expired (the organisation's stream choice moves once it is).
+            streamed = None if already_flagged else await _stream_of(session, record)
             mark_expired(record)
-            if not already_flagged:
+            if streamed is not None:
+                from app.market_data import stream_alert
+                await stream_alert.login_ended(session, tenant_id=int(record.tenant_id), namespace=streamed[0], user_id=streamed[1],
+                                               broker=record.broker_name)
+            elif not already_flagged:
                 await notify(
                     session, record.tenant_id, NotificationType.TOKEN_EXPIRED,
                     title=f"{record.broker_name} session expired",

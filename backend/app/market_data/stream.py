@@ -38,7 +38,7 @@ import logging
 import struct
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timezone
 from typing import Any, AsyncIterator, Awaitable, Callable, Dict, Iterable, List, Optional, Set, Tuple
 
 from app.cache.client import cache_get, cache_set
@@ -49,6 +49,31 @@ logger = logging.getLogger(__name__)
 
 TICK_REDIS_TTL_SECONDS = 180
 BACKOFF_SECONDS = (1, 2, 5, 10, 30)
+
+
+# STREAM-ALERT (owner 14 Dec, worker log "cannot resolve NFO:NIFTY"): the option chain pages take a session budget slot
+# for the bare underlying in the F&O segment (`(underlying, "NFO")`, app/market_data/candles_routes.py option_chains,
+# app/option_chain/ask_adapter.py, analyses_routes.py). That pair then reached the stream's subscription, and the F&O
+# segment holds only contracts - no instrument is called "NIFTY" there - so the broker could not resolve it and the
+# symbol fell back to REST. A stream subscribes to the underlying's own price instead (an index on its index segment,
+# a share on NSE): the same pair a position's underlying uses (`position_monitor.underlying_exchange`).
+_FNO_SEGMENTS = {"NFO": "NSE", "BFO": "BSE"}
+
+
+def stream_pair(symbol: str, exchange: str) -> tuple[str, str]:
+    """The (symbol, exchange) a stream subscribes for a requested pair: a bare underlying asked in an F&O segment
+    ("NIFTY" on NFO, "SENSEX" on BFO, "RELIANCE" on NFO) maps to its own price (NIFTY / SENSEX on the index segment,
+    RELIANCE on NSE); a contract ("NIFTY 24000 CE 30 DEC 25") and every other pair are unchanged. Pure."""
+    from app.instruments.master import INDEX_EXCHANGE, INDEX_SYMBOLS, underlying_of
+    segment = (exchange or "").strip().upper()
+    if segment not in _FNO_SEGMENTS:
+        return symbol, exchange
+    underlying = underlying_of(symbol)
+    if underlying in INDEX_SYMBOLS:
+        return underlying, INDEX_EXCHANGE.get(underlying, "NSE")
+    if underlying.replace("&", "").replace("-", "").isalpha():     # a share's name; every contract carries digits
+        return underlying, _FNO_SEGMENTS[segment]
+    return symbol, exchange
 
 
 # --- ticks and the cache -------------------------------------------------------------------------
@@ -437,11 +462,18 @@ class TickStream:
         self.stop_on_auth_error = False
         self.auth_failed = False
         self.next_retry_seconds: Optional[int] = None
+        # STREAM-ALERT (owner 14 Dec): when the state last changed and when the socket last went live (the "no prices for
+        # N seconds" check counts from the later of this and the last tick), and the symbols the broker could not find
+        # in the last `set_symbols` ("EXCHANGE:SYMBOL" -> the reason; those symbols stay on the REST price check).
+        self.state_since: datetime = datetime.now(UTC)
+        self.live_since: datetime | None = None
+        self.unresolved: dict[str, str] = {}
 
     async def _set_state(self, state: str) -> None:
         if state == self.state:
             return
         self.state = state
+        self.state_since = datetime.now(UTC)
         if self.on_state is not None:
             try:
                 await self.on_state(self)
@@ -471,17 +503,21 @@ class TickStream:
         """Make the subscription exactly `symbols` ((symbol, exchange) pairs). Additions and
         removals are sent on the live connection, or on the next one."""
         wanted: Dict[str, Tuple[str, str]] = {}
-        for symbol, exchange in symbols:
+        unresolved: dict[str, str] = {}
+        for asked_symbol, asked_exchange in symbols:
+            symbol, exchange = stream_pair(asked_symbol, asked_exchange)
             try:
                 key = await self.wire_key(symbol, exchange)
             except Exception as exc:  # noqa: BLE001 - an unresolvable symbol is polled, not fatal
                 logger.warning("%s stream: cannot resolve %s:%s (%s) - REST fallback", self.name, exchange, symbol, exc)
+                unresolved[f"{exchange.upper()}:{symbol.upper()}"] = str(exc)[:200]
                 continue
             if key:
                 wanted[key] = (symbol, exchange)
         added = set(wanted) - set(self._wanted)
         removed = set(self._wanted) - set(wanted)
         self._wanted = wanted
+        self.unresolved = unresolved
         self._pending |= added
         self._pending -= removed
         self._pending_unsub |= removed
@@ -526,6 +562,7 @@ class TickStream:
                 self._pending_unsub.clear()
                 await self._flush()
                 self.next_retry_seconds = None
+                self.live_since = datetime.now(UTC)
                 await self._set_state("live")
                 async for frame in self._connection:
                     if self._stop.is_set():

@@ -348,3 +348,8 @@ Closed by the owner (DECISIONS 2026-12-10 "Internal names stay ATP"): only the d
 | EXIT-ONLY-Q8 | Old closed trades show the exit reason "Premium floor / ceiling" in history. Relabel them? | no - history keeps the reason it closed with | exits | open |
 | EXIT-ONLY-Q9 | The backtest settles options at expiry at its own time, not the 15:30 close the live path now uses. Align it? | yes - follow-up PR so backtest = live | exits | open |
 | STREAM-ALERT-Q4 | Stream alerts now go only to the app and the person's own Telegram, not to the organisation's shared channels (push, email) the old notice reached. | keep - personal only | data | open |
+| AMW-DIAG-Q1 | Which output is "SRv2" (no EW output of that name exists in atp-private; srv2/ is the 15M trading bot)? | One shared reading pool (weights + deciding levels) feeds the engine report, the screenshot output and the vision output | AMW-DIAG | open |
+| AMW-DIAG-Q2 | G-10 scope: the method text names only "1-2, i-ii, extended 3" for a failed impulse; the order adds the diagonal | Add both readings | AMW-DIAG | open |
+| AMW-DIAG-Q3 | Fix 2 test of "only a smaller-degree reaction follows" | The reaction after the largest's end is smaller than the largest's last leg | AMW-DIAG | open |
+| AMW-DIAG-Q4 | Answer-key bars for the new case (only the swing list exists) | Built with the existing nested-bars fixture builder, every leg a zigzag; mirror added | AMW-DIAG | open |
+| AMW-DIAG-Q5 | Keep the rule that fails a complete diagonal whose wave 5 falls short of wave 3 | Keep | AMW-DIAG | open |

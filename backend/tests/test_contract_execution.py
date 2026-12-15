@@ -346,7 +346,8 @@ def test_worker_trades_option_deployment_end_to_end(monkeypatch):
 
     class Broker(_FakeBroker):
         async def get_ltp(self, symbols):
-            return {s: (24512.0 if "NIFTY 50" in s else 150.0) for s in symbols}
+            # EXIT-ONLY: the whole premium is at risk (no floor from premium_stop_pct), so 10,000 / 50 -> 2 lots (his max)
+            return {s: (24512.0 if "NIFTY 50" in s else 50.0) for s in symbols}
     broker = Broker()
     # The fake candles close at 100.5 - override the resolver's spot with the worker's own frames
     # is what production does; here the master's strikes start at 24000, so spot must be in range.

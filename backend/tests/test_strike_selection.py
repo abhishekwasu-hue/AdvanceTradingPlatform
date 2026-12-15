@@ -174,7 +174,8 @@ def test_worker_trades_the_filtered_strike_and_records_why(monkeypatch):
 
     class Broker(_FakeBroker):
         async def get_ltp(self, symbols):
-            return {s: (24512.0 if "NIFTY 50" in s else 150.0) for s in symbols}
+            # EXIT-ONLY: the whole premium is at risk (premium_stop_pct makes no floor): 10,000 / 100 -> one lot fits
+            return {s: (24512.0 if "NIFTY 50" in s else 100.0) for s in symbols}
         async def get_option_chain(self, underlying, expiry=None):
             chain_reads.append((underlying, expiry))
             return _chain()

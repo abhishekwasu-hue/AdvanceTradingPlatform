@@ -56,7 +56,9 @@ describe("user-friendly pass: guards", () => {
   });
 
   it("item 4: one money rule - paise only in tickets, fills and P&L detail rows; no hand-built rupees on v2 screens", () => {
-    const PAISE_OK = new Set(["./fno/ticketModel.ts", "./trading/model.ts", "./trading/PositionsV2.tsx", "./fno/journal.ts", "./fno/JournalDraftsV2.tsx"]);
+    const PAISE_OK = new Set(["./fno/ticketModel.ts", "./trading/model.ts", "./trading/PositionsV2.tsx", "./fno/journal.ts", "./fno/JournalDraftsV2.tsx",
+      // SLIP-ZERO item 1: the closed-position cards are fills and P&L detail rows (net P&L, fired value, the slippage split)
+      "./trading/ClosedPositionsV2.tsx", "./trading/closedPositions.ts"]);
     for (const [f, src] of v2UserFiles()) {
       if (src.includes("paise: true")) expect(PAISE_OK.has(f), `${f} shows paise: only tickets, fills and P&L detail rows may`).toBe(true);
       expect(src, `${f} builds rupees by hand; use formatINR (src/ui/format.ts)`).not.toMatch(/₹\$\{[^}]*(toFixed|toLocaleString)/);

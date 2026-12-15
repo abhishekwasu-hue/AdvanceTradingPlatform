@@ -16,6 +16,8 @@ import { formatNumber, formatTimeIST } from "../ui/format";
 
 /** M63 I-7: figures go through the shared formatter (src/ui/format.ts); "-" stays this page's mark for a missing one. */
 const num = (v: number | null | undefined, decimals: number) => (v == null ? "-" : formatNumber(v, decimals));
+/** SLIP-ZERO (owner 15 Dec): a stored stop of 0 (or less) is "no stop" (DEF-0 D7, PREMIUM-FLOOR) - never "0.00". */
+const stopNum = (v: number | null | undefined) => (v == null || !Number.isFinite(v) || v <= 0 ? "no stop" : formatNumber(v, 2));
 
 // N1 F3 (flag portfolio_risk): the portfolio risk card is its own chunk, loaded only while the flag is on.
 const PortfolioRiskCard = lazy(() => import("../portfolio/PortfolioRiskCard"));
@@ -196,12 +198,12 @@ export default function PositionsPage() {
                   <span className="text-xs text-fg-muted">Entry {formatNumber(p.entry_price, 2)} × {p.quantity}</span>
                   {p.instrument_kind && p.instrument_kind !== "UNDERLYING" && p.underlying_symbol ? (
                     <span className="text-xs text-fg-muted">
-                      on {p.underlying_direction} {p.underlying_symbol}: SL {num(p.underlying_stop_loss, 2)} / T1 {num(p.underlying_target1, 2)}
-                      {p.instrument_kind === "OPTION" ? ` · premium ${p.option_position === "WRITE" ? "ceiling" : "floor"} ${formatNumber(p.stop_loss, 2)}` : ` · stop ${formatNumber(p.stop_loss, 2)}`}
+                      on {p.underlying_direction} {p.underlying_symbol}: SL {stopNum(p.underlying_stop_loss)} / T1 {num(p.underlying_target1, 2)}
+                      {p.instrument_kind === "OPTION" ? ` · premium ${p.option_position === "WRITE" ? "ceiling" : "floor"} ${stopNum(p.stop_loss)}` : ` · stop ${stopNum(p.stop_loss)}`}
                     </span>
                   ) : (
                     <>
-                      <span className="text-xs text-down">SL {formatNumber(p.stop_loss, 2)}</span>
+                      <span className="text-xs text-down">SL {stopNum(p.stop_loss)}</span>
                       <span className="text-xs text-up">T1 {num(p.target1, 2)}</span>
                     </>
                   )}
@@ -282,7 +284,7 @@ function TradeTable({ rows, emptyMessage }: { rows: TradeRecord[]; emptyMessage:
               </td>
               <td className="py-1 pr-3">{formatNumber(r.entry_price, 2)}</td>
               <td className="py-1 pr-3">{r.quantity}</td>
-              <td className="py-1 pr-3 text-down">{formatNumber(r.stop_loss, 2)}</td>
+              <td className="py-1 pr-3 text-down">{stopNum(r.stop_loss)}</td>
               <td className="py-1 pr-3 text-up">{r.target1 != null ? formatNumber(r.target1, 2) : (r.underlying_target1 != null ? `${formatNumber(r.underlying_target1, 2)} (${r.underlying_symbol})` : "-")}</td>
               <td className="py-1 pr-3">{num(r.exit_price, 2)}</td>
               <td className={`py-1 pr-3 ${signClass(r.pnl)}`}>

@@ -314,3 +314,73 @@ test.describe("flag off", () => {
     await expect(page.getByRole("heading", { name: "Positions", exact: true })).toBeVisible();
   });
 });
+
+/** Phone: the block from a full-page capture (an element taller than the screen is cut otherwise); desktop: the screen
+ * with the block at its top, beside the sidebar. */
+async function shot(page: Page, block: ReturnType<Page["locator"]>, name: string) {
+  if ((page.viewportSize()?.width ?? 0) > 1000) {
+    await block.evaluate((e) => e.scrollIntoView({ block: "start" }));
+    await page.screenshot({ path: `${process.env.SLIP_SHOTS}/${name}.png` });
+    return;
+  }
+  const box = await block.evaluate((e) => { const r = e.getBoundingClientRect(); return { x: r.left + window.scrollX, y: r.top + window.scrollY, width: r.width, height: r.height }; });
+  await page.screenshot({ path: `${process.env.SLIP_SHOTS}/${name}.png`, fullPage: true, clip: box });
+}
+
+// SLIP-ZERO item 1 / 4 (owner 14 Dec): "Closed today" under the open positions - one card per position, the filter, the
+// split behind "How this exit went", "Not recorded" for an older exit; the phone layout at 360 px. SLIP_SHOTS=<dir>
+// writes the proof screenshots (phone 360 px and desktop).
+for (const size of [{ width: 360, height: 800, phone: true }, { width: 1440, height: 900, phone: false }]) {
+  test.describe(`v2 closed positions ${size.width}`, () => {
+    test.use({ viewport: { width: size.width, height: size.height }, isMobile: size.phone, hasTouch: size.phone, deviceScaleFactor: 1 });
+
+    test("one card per position, the filter, the split and the times, nothing cut off", async ({ page }) => {
+      // The "More" fold starts closed here: its contract-note form is checked by its own specs, not this card's.
+      await page.addInitScript(() => { try { localStorage.setItem("atp.positions.more", "closed"); } catch { /* none */ } });
+      await open(page, "light");
+      const block = page.locator("[data-block='closed-positions']");
+      await expect(block.getByRole("heading", { name: /Closed today/ })).toBeVisible();
+      // directly under the open positions
+      const order = await page.locator("[data-block]").evaluateAll((els) => els.map((e) => e.getAttribute("data-block")));
+      expect(order.indexOf("closed-positions")).toBe(order.indexOf("positions") + 1);
+      const cards = block.locator("[data-closed-card]");
+      await expect(cards).toHaveCount(2);
+      const combined = block.locator("[data-closed-card='exit-41']");
+      await expect(combined.locator("[data-leg]")).toHaveCount(2);                 // one card, both legs inside
+      await expect(combined.locator("[data-card-title]")).toHaveText("Strategy exit · 2 legs");
+      await expect(combined.locator("[data-fact='stop']")).toContainText("Combined loss ₹1,500");
+      await expect(combined.locator("[data-fact='fired']")).toContainText("−₹1,560.00");
+      await expect(combined.locator("[data-col='net']")).toContainText("−₹1,640.50");
+      await expect(combined.locator("[data-fact='slippage']")).toContainText("−₹140.50");
+      await expect(block.locator("[data-closed-card='trade-190'] [data-fact='stop']")).toContainText("No stop");
+      await combined.locator("[data-exit-detail] > summary").click();
+      await expect(combined.locator("[data-part='software']")).toContainText("₹0.00");
+      await expect(combined.locator("[data-part='fill']")).toContainText("−₹15.00");
+      await expect(combined.locator("[data-time='filled']")).toContainText("10:32:11.640 (+0.44 s)");
+      await expect(combined.locator("[data-fill-sources]")).toContainText("bought back at the ask");
+      if (size.phone) await expectPhoneLayout(page);
+      if (process.env.SLIP_SHOTS) await shot(page, block, `closed-today-${size.width}`);
+
+      await block.locator("[data-period='week']").click();
+      await expect(block.getByRole("heading", { name: /Closed this week/ })).toBeVisible();
+      await expect(cards).toHaveCount(3);
+      const old = block.locator("[data-closed-card='exit-38']");
+      await old.locator("[data-exit-detail] > summary").click();
+      await expect(old.locator("[data-not-recorded]")).toBeVisible();
+      await expect(old.locator("[data-part='software']")).toContainText("Not recorded");
+      await expect(old.locator("[data-part='total']")).toContainText("−₹801.20");
+      if (size.phone) await expectPhoneLayout(page);
+      if (process.env.SLIP_SHOTS) await shot(page, block, `closed-week-${size.width}`);
+      await block.locator("[data-period='all']").click();
+      await expect(block.getByRole("heading", { name: /All closed positions/ })).toBeVisible();
+    });
+  });
+}
+
+test.describe("v2 closed positions without a broker session", () => {
+  test.use({ viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+  test("before the day's broker login the closed positions still show (his own records)", async ({ page }) => {
+    await open(page, "light", { broker: "login", paperAccount: true });
+    await expect(page.locator("[data-block='closed-positions'] [data-closed-card]")).toHaveCount(2);
+  });
+});

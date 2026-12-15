@@ -248,6 +248,19 @@ async def _own_account_labels(session: AsyncSession, user: User, rows: List[Trad
     return {row_id: label for row_id, label in found.all()}
 
 
+@router.get("/positions/closed")
+async def list_closed_positions(
+    user: User = Depends(get_current_user), session: AsyncSession = Depends(get_session),
+    period: str = Query("today", pattern="^(today|week|all)$"),
+) -> dict:
+    """SLIP-ZERO item 1 / 4: the closed positions of today / this week (IST, from Monday) / all - ONE card per position
+    (a combined or strategy exit, a structure or basket, else one trade), with the stop the user set, the value it fired
+    at, the realised NET P&L and the slippage split from the exit's own record (app/trading/closed_positions.py). The
+    same organisation scope as GET /api/trades. Read only."""
+    from app.trading import closed_positions
+    return await closed_positions.closed_cards(session, user.tenant_id, period)
+
+
 class PositionGreeksResponse(BaseModel):
     """Phase H2 / master prompt section 25: Greeks per open option leg and per structure, from
     live premiums (IV solved from each leg's last price) and the underlying's spot."""

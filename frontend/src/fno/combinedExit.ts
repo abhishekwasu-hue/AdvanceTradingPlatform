@@ -338,6 +338,14 @@ export function stopNowParts(x: Pick<CombinedExit, "measure" | "trail_kind" | "s
   return { lead: `${moved} ${formatNumber(stop, 2)}` };
 }
 
+/** The stop as he set it, no trailing: ₹ MTM signed ("stop at −₹2,500"), a level as typed. Null: no stop-loss set. Pure. */
+export function setStopParts(x: Pick<CombinedExit, "measure" | "sl_value" | "stop_now">, masked = false): { lead: string; value?: number } | null {
+  const stop = x.stop_now ?? (x.sl_value === null ? null : x.measure === "MTM_INR" ? -Math.abs(x.sl_value) : x.sl_value);
+  if (stop === null || stop === undefined) return null;
+  if (x.measure === "MTM_INR") return masked ? { lead: "stop at ₹ •••" } : { lead: "stop at ", value: stop };
+  return { lead: `stop at ${formatNumber(stop, 2)}` };
+}
+
 /** The chip's words (CX6): what it is, how many legs, and the distance to the stop-loss (else the target); with a
  * trailing (CX2), the stop in force now. Pure. */
 export function chipText(x: CombinedExit, masked = false):
@@ -349,8 +357,10 @@ export function chipText(x: CombinedExit, masked = false):
   const kind = x.origin === "SX" ? "Strategy exit"
     : trailing ? "Combined trailing stop" : x.sl_value !== null ? "Combined stop-loss" : "Combined target";
   const title = `${kind} · ${n} ${n === 1 ? "leg" : "legs"}`;
-  const stop = stopNowText(x, masked);
-  const parts = stopNowParts(x, masked);
+  // SLIP-ZERO (owner 15 Dec, "stop loss mismatched"): without a trailing the chip showed only the distance, never the
+  // stop he set - it now shows it too ("stop at −₹2,500"), the server's own value (`stop_now`, else `sl_value`).
+  const parts = stopNowParts(x, masked) ?? setStopParts(x, masked);
+  const stop = parts && (parts.value !== undefined ? `${parts.lead}${signedParts({ value: parts.value }).text}` : parts.lead);
   const shown = stop && parts ? { stop, ...(parts.value !== undefined ? { stopLead: parts.lead, stopValue: parts.value } : {}) } : {};
   if (x.status === "FIRING") return { title, distance: "closing the legs now", closing: true, ...shown };
   // F2: the distance is the server's, measured to the same `stop_now` the stop words show.

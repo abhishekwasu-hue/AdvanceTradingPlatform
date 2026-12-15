@@ -1,0 +1,326 @@
+"""AMW-FALLBACK charts (owner 15 Dec: "Is this the AMW A1 engine? Can even you make out what is drawn on the chart?"): what
+the engine read of record shows on its Telegram charts and on the plan layer - only what a trader needs to read it, per
+timeframe, readable on a phone. Presentation only: the engine, its reading and its areas are never changed, merged or
+re-judged here.
+
+Drawn (one source for the Telegram PNG and the plan layer, so the two agree):
+- the reading of record's own count: its labels at their swings (`reading.labels`; one count - never the engine's
+  alternate, conditional, setup or debug guides) and its wave lines (the count's own swings joined in order);
+- the LIVE areas only, each as the engine drew it (never merged): a demand / supply box whose engine state is an active one
+  (LIVE_STATES: the plugin's fresh / tested / spring-back-inside zones, `market.zone_lifecycle` active = no violation).
+  Never drawn: a dead or broken area (the engine's grey "light" style: "dead", "broken, awaiting return") and a swap level
+  (the engine's own words: "used only as an opposing level for clearance and targets, never as a setup zone"). An area is
+  drawn when its range lies on the chart's price span (the shown bars and the two levels), and the live buyer area nearest
+  below and the live seller area nearest above the last close are always drawn (the note names them);
+- the invalidation and deciding level lines of the reading, each with a short plain label.
+Not drawn: market-structure marks (BOS / CHoCH / MSS / sweep / swing tags), Fibonacci and channel guides, setup guides
+(ARMED / trigger), the alternate count, wave boxes and their ratio text.
+
+The PNG: labels never overprint each other or the candles - a label that has no free spot is moved, else left out; the
+level and area labels sit in a gutter right of the candles. A timeframe with nothing to draw says so in one plain line.
+"""
+from __future__ import annotations
+
+import io
+import math
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta, timezone
+from typing import Any
+
+ZONES = {"zone_demand": "buyer", "zone_supply": "seller"}
+LIVE_STATES = ("fresh", "tested", "spring")       # the engine's own active zone states (auto_chart.STATE_TEXT)
+DEAD_STYLE = "light"                              # the engine's grey "no longer live" style (dead / broken)
+LEVEL_WORDS = {"invalidation": "Invalidation", "deciding": "Deciding level"}
+SIDE_WORDS = {"buyer": "Buyer area", "seller": "Seller area"}
+NOTHING = "the engine has no drawing on this timeframe"
+# display geometry only (pixels); never a trading value
+PNG_W, PNG_H, HEAD_H, AXIS_H, GUTTER_W = 1080, 1350, 110, 52, 290   # portrait: fills a phone screen
+TITLE_PX, LINE_PX, LABEL_PX, SMALL_PX = 34, 28, 30, 26
+PAD, LEVEL_WIDTH, WAVE_WIDTH = 6, 3, 3
+_IST = timezone(timedelta(hours=5, minutes=30))
+
+
+def _f(x: Any) -> float | None:
+    return float(x) if isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) else None
+
+
+def _when(x: Any) -> datetime | None:
+    try:
+        return datetime.fromisoformat(str(x).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def bar_index(bars: Sequence[Any], at: datetime) -> int | None:
+    """The bar a point belongs to: the bar closing at `at`, else the bar holding it."""
+    for i, b in enumerate(bars):
+        if b.end == at:
+            return i
+    for i, b in enumerate(bars):
+        if b.start <= at < b.end:
+            return i
+    return None
+
+
+# ------------------------------------------------------------------ what is drawn (pure)
+def live_area(d: Mapping[str, Any]) -> dict | None:
+    """A drawable that is one LIVE area as the engine drew it ({side, low, high, at}); None for anything else (a dead or
+    broken area, a swap level, a spring mark, any non-area drawable)."""
+    side = ZONES.get(str(d.get("concept") or ""))
+    if side is None or d.get("kind") != "box" or d.get("style") == DEAD_STYLE:
+        return None
+    words = str(d.get("label") or "").lower().split()
+    if len(words) < 2 or words[0] not in ("demand", "supply") or words[1] not in LIVE_STATES:
+        return None
+    prices = [p for p in (_f((x or {}).get("price")) for x in d.get("points") or []) if p is not None]
+    if len(prices) < 2 or max(prices) <= min(prices):
+        return None
+    return {"side": side, "low": min(prices), "high": max(prices), "at": _when((d.get("points") or [{}])[0].get("at"))}
+
+
+def live_areas(drawables: Sequence[Mapping[str, Any]]) -> list[dict]:
+    return [a for a in (live_area(d) for d in drawables or []) if a is not None]
+
+
+def nearest(areas: Sequence[Mapping[str, Any]], close: float | None) -> tuple[dict | None, dict | None]:
+    """(the live buyer area nearest below the last close, the live seller area nearest above it); an area holding the
+    close counts as nearest."""
+    if close is None:
+        return None, None
+    below = [a for a in areas if a["side"] == "buyer" and a["low"] <= close]
+    above = [a for a in areas if a["side"] == "seller" and a["high"] >= close]
+    return (max(below, key=lambda a: a["high"], default=None), min(above, key=lambda a: a["low"], default=None))
+
+
+def levels(reading: Mapping[str, Any] | None) -> list[dict]:
+    r = reading or {}
+    return [{"kind": k, "price": float(v)} for k, v in (("invalidation", r.get("invalidation")),
+                                                         ("deciding", r.get("deciding_level"))) if _f(v) is not None]
+
+
+def _same(a: float, b: float) -> bool:
+    return abs(a - b) <= 1e-6 * max(abs(a), abs(b), 1.0)
+
+
+def count_labels(reading: Mapping[str, Any] | None, bars: Sequence[Any]) -> list[dict]:
+    """The reading of record's count labels on these bars: {bar, text, price, at high|low, degree}, in time order. A
+    label of a larger bar (the count's own time is that bar's close) goes on the candle of this chart that holds the same
+    high / low, searched back from that close to the previous label's candle; the candle holding the time when none does."""
+    got = []
+    for x in (reading or {}).get("labels") or []:
+        t, price, text = _when(x.get("at")), _f(x.get("price")), str(x.get("label") or "").strip()
+        i = bar_index(bars, t) if t is not None else None
+        if i is not None and price is not None and text:
+            got.append((i, price, text, x.get("degree")))
+    out: list[dict] = []
+    for i, price, text, degree in sorted(got, key=lambda g: g[0]):
+        low = abs(price - bars[i].low) <= abs(price - bars[i].high)
+        stop = out[-1]["bar"] if out else -1
+        hit = next((k for k in range(i, stop, -1) if _same(bars[k].low if low else bars[k].high, price)), i)
+        out.append({"bar": hit, "text": text[:8], "price": price, "at": "low" if low else "high",
+                    "degree": "larger" if degree == 0 else "current"})
+    return out
+
+
+def count_lines(labels: Sequence[Mapping[str, Any]]) -> list[dict]:
+    """The count's wave lines: its own swings joined in order (one degree with the next of the same degree)."""
+    out = []
+    for deg in dict.fromkeys(x["degree"] for x in labels):
+        same = [x for x in labels if x["degree"] == deg]
+        out += [{"from_bar": a["bar"], "to_bar": b["bar"], "p0": a["price"], "p1": b["price"]}
+                for a, b in zip(same, same[1:]) if b["bar"] > a["bar"]]
+    return out
+
+
+@dataclass
+class Drawing:
+    """One timeframe's drawing on its shown bars."""
+    bars: list
+    labels: list
+    lines: list
+    areas: list
+    levels: list
+    lo: float
+    hi: float
+
+    @property
+    def empty(self) -> bool:
+        return not (self.labels or self.areas or self.levels)
+
+
+def drawing(bars: Sequence[Any], drawables: Sequence[Mapping[str, Any]], reading: Mapping[str, Any] | None) -> Drawing:
+    """What is drawn on these shown bars (see the module text)."""
+    bars = list(bars)
+    labels = count_labels(reading, bars)
+    lv = levels(reading)
+    if not bars:
+        return Drawing(bars, [], [], [], lv, 0.0, 0.0)
+    lo = min([b.low for b in bars] + [x["price"] for x in lv])
+    hi = max([b.high for b in bars] + [x["price"] for x in lv])
+    every = live_areas(drawables)
+    keep = [a for a in nearest(every, bars[-1].close) if a is not None]
+    areas = [a for a in every if any(a is k for k in keep) or (a["high"] >= lo and a["low"] <= hi)]
+    if areas:
+        lo, hi = min([lo] + [a["low"] for a in areas]), max([hi] + [a["high"] for a in areas])
+    return Drawing(bars, labels, count_lines(labels), sorted(areas, key=lambda a: -a["high"]), lv, lo, hi)
+
+
+# ------------------------------------------------------------------ the PNG
+@dataclass(frozen=True)
+class Box:
+    x: float
+    y: float
+    w: float
+    h: float
+
+    def hits(self, o: Box) -> bool:
+        return self.x < o.x + o.w and o.x < self.x + self.w and self.y < o.y + o.h and o.y < self.y + self.h
+
+
+def _price(x: float) -> str:
+    from app.amw_vision.watcher import _num
+    return _num(x)
+
+
+def area_text(a: Mapping[str, Any]) -> str:
+    return f"{SIDE_WORDS[a['side']]} {_price(a['low'])} - {_price(a['high'])}"
+
+
+def level_text(lv: Mapping[str, Any]) -> str:
+    return f"{LEVEL_WORDS[lv['kind']]} {_price(lv['price'])}"
+
+
+def area_lines(a: Mapping[str, Any]) -> tuple[str, str]:
+    return SIDE_WORDS[a["side"]], f"{_price(a['low'])} - {_price(a['high'])}"
+
+
+def level_lines(lv: Mapping[str, Any]) -> tuple[str, str]:
+    return LEVEL_WORDS[lv["kind"]], _price(lv["price"])
+
+
+def _free(want: Box, taken: Sequence[Box], top: float, bottom: float, step: float, tries: int, way: int = 0) -> Box | None:
+    """`want`, or the nearest spot moved by `step` (at most `tries` steps; `way` -1 only up, 1 only down, 0 both, up
+    first) inside [top, bottom] clear of `taken`; None when there is none (the label is then left out)."""
+    order = [0] + [s for k in range(1, tries + 1) for s in ((-k, k) if way == 0 else (way * k,))]
+    for k in order:
+        b = Box(want.x, want.y + k * step, want.w, want.h)
+        if b.y >= top and b.y + b.h <= bottom and not any(b.hits(t) for t in taken):
+            return b
+    return None
+
+
+def render(fr: Any, n: int, title: str, tf_words: str) -> bytes:
+    """The engine read of one timeframe as a phone-readable PNG (see the module text)."""
+    from PIL import Image, ImageDraw
+
+    from app.study import fonts
+    from app.study.palette import palette
+    pal = palette()
+    dr = drawing(list(fr.bars)[-n:], fr.drawables, fr.reading)
+    img = Image.new("RGB", (PNG_W, PNG_H), pal.background)
+    d = ImageDraw.Draw(img, "RGBA")
+    title_f, line_f, label_f, small_f = (fonts.regular(px) for px in (TITLE_PX, LINE_PX, LABEL_PX, SMALL_PX))
+    d.text((16, 12), title, font=title_f, fill=pal.text)
+    if dr.empty:
+        d.text((16, 12 + TITLE_PX + 14), f"{tf_words}: {NOTHING}.", font=line_f, fill=pal.text_muted)
+    px0, py0 = 0, HEAD_H
+    pw, ph = PNG_W - GUTTER_W, PNG_H - HEAD_H - AXIS_H
+    d.rectangle((0, py0, PNG_W - 1, py0 + ph), outline=pal.border)
+    if not dr.bars:
+        return _png(img)
+    span = (dr.hi - dr.lo) or max(1.0, abs(dr.hi) * 0.01)
+    room = (LABEL_PX + 2 * PAD + 12) / ph                 # head / foot room for a count label above the top / below the low
+    pad = span * max(0.06, room / (1 - 2 * room))
+    lo, hi = dr.lo - pad, dr.hi + pad
+    slot = pw / len(dr.bars)
+
+    def X(i: float) -> float:
+        return px0 + (i + 0.5) * slot
+
+    def Y(p: float) -> float:
+        return py0 + (hi - p) / (hi - lo) * ph
+
+    for a in dr.areas:                                 # each area as the engine drew it, never merged
+        i0 = bar_index(dr.bars, a["at"]) if a["at"] is not None else None
+        x0 = X(i0) - slot / 2 if i0 is not None else px0
+        c = pal.buyer if a["side"] == "buyer" else pal.seller
+        d.rectangle((x0, Y(a["high"]), px0 + pw, Y(a["low"])), fill=(*c, 40), outline=(*c, 200), width=2)
+    candles: list[Box] = []
+    body = max(1.0, slot * 0.7)
+    for i, b in enumerate(dr.bars):
+        c = pal.buyer if b.close >= b.open else pal.seller
+        x = X(i)
+        d.line((x, Y(b.high), x, Y(b.low)), fill=c, width=1 if slot < 4 else 2)
+        top, bot = sorted((Y(b.open), Y(b.close)))
+        d.rectangle((x - body / 2, top, x + body / 2, max(top + 1, bot)), fill=c)
+        candles.append(Box(x - max(body, 2) / 2 - 1, Y(b.high), max(body, 2) + 2, Y(b.low) - Y(b.high)))
+    level_colour = {"invalidation": pal.warn, "deciding": pal.brand}
+    for lv in dr.levels:
+        y = Y(lv["price"])
+        for x in range(int(px0), int(px0 + pw), 18):
+            d.line((x, y, min(x + 10, px0 + pw), y), fill=level_colour[lv["kind"]], width=LEVEL_WIDTH)
+    for ln in dr.lines:
+        d.line((X(ln["from_bar"]), Y(ln["p0"]), X(ln["to_bar"]), Y(ln["p1"])), fill=pal.text, width=WAVE_WIDTH)
+    taken: list[Box] = list(candles)
+    lh = LABEL_PX + 2 * PAD
+    for lab in dr.labels:                              # the count: above a high / below a low, never on a candle
+        w = label_f.getlength(lab["text"]) + 2 * PAD
+        x = min(max(px0 + 2, X(lab["bar"]) - w / 2), px0 + pw - w - 2)
+        high = lab["at"] == "high"
+        under = [c for c in candles if c.x < x + w and x < c.x + c.w] + [Box(x, Y(lab["price"]), w, 0)]
+        y = min(c.y for c in under) - lh - 4 if high else max(c.y + c.h for c in under) + 4
+        spot = _free(Box(x, y, w, lh), taken, py0 + 2, py0 + ph - 2, lh / 2, 6, -1 if high else 1)
+        if spot is None:
+            continue
+        taken.append(spot)
+        d.rounded_rectangle((spot.x, spot.y, spot.x + spot.w, spot.y + spot.h), radius=4, fill=pal.background, outline=pal.text)
+        d.text((spot.x + PAD, spot.y + lh / 2), lab["text"], font=label_f, fill=pal.text, anchor="lm")
+    gutter: list[Box] = []                             # level and area labels right of the candles
+    gx = px0 + pw + 10
+    items = [(level_lines(lv), Y(lv["price"]), level_colour[lv["kind"]]) for lv in dr.levels]
+    items += [(area_lines(a), (Y(a["high"]) + Y(a["low"])) / 2, pal.buyer if a["side"] == "buyer" else pal.seller)
+              for a in dr.areas]
+    sh = 2 * SMALL_PX + 3 * PAD                        # two lines: the name, then the price(s)
+    for text, y, colour in items:
+        w = max(small_f.getlength(t) for t in text) + 2 * PAD
+        if gx + w > PNG_W - 4:
+            continue
+        spot = _free(Box(gx, y - sh / 2, w, sh), gutter, py0 + 2, py0 + ph - 2, sh / 2, 6)
+        if spot is None:
+            continue
+        gutter.append(spot)
+        d.line((px0 + pw, y, spot.x, spot.y + sh / 2), fill=colour, width=1)
+        d.text((spot.x + PAD, spot.y + PAD), text[0], font=small_f, fill=colour, anchor="la")
+        d.text((spot.x + PAD, spot.y + 2 * PAD + SMALL_PX), text[1], font=small_f, fill=colour, anchor="la")
+    _axes(d, dr, pal, small_f, X, Y, lo, hi, gx, gutter, py0, ph, str(getattr(fr, "tf", "")))
+    return _png(img)
+
+
+def _axes(d: Any, dr: Drawing, pal: Any, font: Any, X: Any, Y: Any, lo: float, hi: float, gx: float, gutter: list,
+          py0: float, ph: float, tf: str) -> None:
+    from app.study.chart import nice_step
+    step = nice_step(hi - lo)
+    tick = math.ceil(lo / step) * step
+    sh = SMALL_PX + 2 * PAD
+    while tick <= hi:                                  # price ticks only where no level / area label sits
+        box = Box(gx, Y(tick) - sh / 2, font.getlength(_price(tick)) + 2 * PAD, sh)
+        if box.y >= py0 and box.y + box.h <= py0 + ph and not any(box.hits(g) for g in gutter):
+            d.text((gx + PAD, Y(tick)), _price(tick), font=font, fill=pal.text_muted, anchor="lm")
+        tick += step
+    n = len(dr.bars)
+    for k in range(4):
+        i = round(k * (n - 1) / 3) if n > 1 else 0
+        when = dr.bars[i].start.astimezone(_IST) if dr.bars[i].start.tzinfo else dr.bars[i].start.replace(tzinfo=UTC)
+        text = when.strftime("%d %b %Y") if tf == "1d" else when.strftime("%d %b %H:%M")
+        d.text((X(i), py0 + ph + 8), text, font=font, fill=pal.text_muted, anchor="la" if k == 0 else "ra" if k == 3 else "ma")
+
+
+def _png(img: Any) -> bytes:
+    buf = io.BytesIO()
+    img.save(buf, format="PNG", compress_level=9, optimize=False)
+    return buf.getvalue()
+
+
+__all__ = ["LIVE_STATES", "NOTHING", "live_area", "live_areas", "nearest", "levels", "count_labels", "count_lines", "drawing",
+           "Drawing", "area_text", "level_text", "render"]

@@ -13,9 +13,10 @@ engine-sourced position keeps his own exit settings.
   not be used (declined, unreadable) is not an outage - it keeps the existing failed-read message.
 - The outage state (`STATE_KEY`, one row of the vision live store) lasts until a read succeeds: one alert when it starts,
   one "AI read is back" line when it ends.
-- `engine_full`: the engine read of the vision timeframes, rendered with the engine chart renderer, saved as the current
-  plan (source engine) with its drawing as the plan layer; one Telegram album + one note in structure words + the plan
-  buttons.
+- `engine_full`: the engine read of the vision timeframes, saved as the current plan (source engine) with its drawing as
+  the plan layer; one Telegram album + one note in structure words + the plan buttons. The charts and the plan layer
+  show one drawing (`engine_chart`, owner 15 Dec): the reading of record's count and wave lines, the LIVE areas only and
+  the invalidation / deciding levels; the note names the live areas the read timeframe's chart draws.
 - `engine_check`: the entry check during the outage - the engine's own signal on the last closed bar of its signal
   timeframe on the plan's side is the TRADE_NOW; it goes through the vision auto-trade's own gates (auto.on_check with
   source engine: PAPER only, the method fit's hedged net-credit structure, every execute_structure gate). Numbers, lots and
@@ -243,14 +244,8 @@ def bars_shown(P: Any, tf: str) -> int:
 
 
 def _bar_index(bars: Sequence[Any], at: datetime) -> int | None:
-    """The bar a point belongs to: the bar closing at `at`, else the bar holding it."""
-    for i, b in enumerate(bars):
-        if b.end == at:
-            return i
-    for i, b in enumerate(bars):
-        if b.start <= at < b.end:
-            return i
-    return None
+    from app.amw_vision.engine_chart import bar_index
+    return bar_index(bars, at)
 
 
 def _when(x: Any) -> datetime | None:
@@ -262,50 +257,41 @@ def _when(x: Any) -> datetime | None:
 
 def layer_item(fr: EngineFrame, n: int) -> dict:
     """One timeframe's drawing in the stored vision layer shape (chart_layer.draw_of reads it): bar start times with high /
-    low, the count labels at their bars, the wave lines (not extended), the demand / supply areas, the reading's levels."""
-    bars = list(fr.bars)[-n:]
-    item: dict = {"bars": [[b.start.isoformat(), b.high, b.low] for b in bars], "labels": [], "lines": [], "zones": [],
-                  "levels": [], "own_only": True}         # timeframes are never merged: no higher-timeframe labels on it
-    r = fr.reading or {}
-    for x in r.get("labels") or []:
-        t, price = _when(x.get("at")), _f(x.get("price"))
-        i = _bar_index(bars, t) if t is not None else None
-        if i is None or price is None:
-            continue
-        low = abs(price - bars[i].low) <= abs(price - bars[i].high)
-        item["labels"].append({"bar": i, "text": str(x.get("label") or "")[:8], "price": price, "at": "low" if low else "high",
-                               "degree": "larger" if x.get("degree") == 0 else "current"})
-    for d in fr.drawables:
-        pts = [(_when(p.get("at")), _f(p.get("price"))) for p in d.get("points") or []]
-        idx = [(_bar_index(bars, t), p) for t, p in pts if t is not None and p is not None]
-        idx = [(i, p) for i, p in idx if i is not None]
-        concept, kind = d.get("concept"), d.get("kind")
-        if concept in ("zone_demand", "zone_supply") and len(idx) >= 1 and len(pts) >= 2:
-            prices = [p for _, p in pts if p is not None]
-            demand = concept == "zone_demand"
-            item["zones"].append({"kind": "demand" if demand else "supply", "proximal": max(prices) if demand else min(prices),
-                                  "distal": min(prices) if demand else max(prices), "from_bar": idx[0][0]})
-        elif concept == "wave" and kind in ("polyline", "line") and len(idx) >= 2:
-            for (i0, p0), (i1, p1) in zip(idx, idx[1:]):
-                if i1 > i0:
-                    item["lines"].append({"from_bar": i0, "to_bar": i1, "p0": p0, "p1": p1, "kind": "wave",
-                                          "family": "elliott", "extend": False})
-    for kind, v in (("invalidation", r.get("invalidation")), ("deciding", r.get("deciding_level"))):
-        if _f(v) is not None:
-            item["levels"].append({"kind": kind, "price": float(v)})
-    item["levels"] += [{"kind": "projection", "price": float(v)} for v in r.get("next") or [] if _f(v) is not None]
-    return item
+    low and the same drawing as the Telegram chart (`engine_chart.drawing`: the reading of record's count labels at their
+    bars and its wave lines (not extended), the live areas only, the invalidation and deciding levels)."""
+    from app.amw_vision.engine_chart import drawing
+    dr = drawing(list(fr.bars)[-n:], fr.drawables, fr.reading)
+    return {"bars": [[b.start.isoformat(), b.high, b.low] for b in dr.bars], "own_only": True,   # timeframes never merged
+            "labels": [dict(x) for x in dr.labels],
+            "lines": [{**x, "kind": "wave", "family": "elliott", "extend": False} for x in dr.lines],
+            "zones": [{"kind": "demand" if a["side"] == "buyer" else "supply",
+                       "proximal": a["high"] if a["side"] == "buyer" else a["low"],
+                       "distal": a["low"] if a["side"] == "buyer" else a["high"],
+                       "from_bar": (_bar_index(dr.bars, a["at"]) if a["at"] is not None else None) or 0}
+                      for a in dr.areas],
+            "levels": [dict(x) for x in dr.levels]}
 
 
 def chart_png(fr: EngineFrame, n: int, title: str) -> bytes | None:
-    from app.amw_a1.vision import render
-    bars = [{"t": b.start.isoformat(), "open": b.open, "high": b.high, "low": b.low, "close": b.close} for b in list(fr.bars)[-n:]]
-    return render(bars, fr.drawables, tf=fr.tf, title=title) if bars else None
+    from app.amw_vision.engine_chart import render
+    return render(fr, n, title, TF_WORDS.get(fr.tf, fr.tf)) if fr.bars else None
 
 
 def _n(x: Any) -> str:
     from app.amw_vision.watcher import _num
     return _num(float(x))
+
+
+def live_area_line(fr: EngineFrame | None) -> str | None:
+    """The live areas the chart of the read timeframe draws, named as on the chart (information only): the buyer area
+    nearest below and the seller area nearest above the last close; None when there is none."""
+    from app.amw_vision.engine_chart import area_text, live_areas, nearest
+    if fr is None or not fr.bars:
+        return None
+    below, above = nearest(live_areas(fr.drawables), fr.bars[-1].close)
+    got = [f"{area_text(a)} ({where})" for a, where in ((below, "nearest below"), (above, "nearest above")) if a is not None]
+    words = TF_WORDS.get(fr.tf, fr.tf)
+    return f"Live areas on the {words} chart (information only): " + " · ".join(got) if got else None
 
 
 def note_text(obj: Mapping[str, Any], frames: Sequence[EngineFrame], *, label: str, kind: str | None) -> str:
@@ -334,6 +320,9 @@ def note_text(obj: Mapping[str, Any], frames: Sequence[EngineFrame], *, label: s
     dec = (obj.get("q") or {}).get("deciding")
     if dec is not None:
         lines.append(f"Deciding level: {_n(dec)}")
+    near = live_area_line(next((f for f in frames if f.tf == tf), None))
+    if near:
+        lines.append(near)
     others = [f"{TF_WORDS.get(f.tf, f.tf)} {(f.reading or {}).get('trend') or 'no count'}" for f in frames if f.tf != tf]
     if others:
         lines.append("Other timeframes: " + " · ".join(others))

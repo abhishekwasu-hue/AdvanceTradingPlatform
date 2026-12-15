@@ -74,10 +74,11 @@ def _frames(*, signal_side=None, reading=READING):
     out = []
     for tf, minutes in (("1d", 1440), ("1h", 60), ("15m", 15), ("5m", 5)):
         bars = _bars(30, minutes)
-        r = dict(reading, labels=[{"at": bars[10].end.isoformat(), "price": bars[10].high, "label": "3", "degree": 1}])
+        r = dict(reading, labels=[{"at": bars[5].end.isoformat(), "price": bars[5].low, "label": "2", "degree": 1},
+                                  {"at": bars[10].end.isoformat(), "price": bars[10].high, "label": "3", "degree": 1}])
         draw = [{"concept": "wave", "kind": "polyline", "timeframe": tf, "style": "solid", "label": None, "light_from": None,
                  "points": [{"at": bars[5].end.isoformat(), "price": 104.0}, {"at": bars[10].end.isoformat(), "price": 111.0}]},
-                {"concept": "zone_demand", "kind": "box", "timeframe": tf, "style": "solid", "label": None, "light_from": None,
+                {"concept": "zone_demand", "kind": "box", "timeframe": tf, "style": "solid", "label": "Demand fresh RBR", "light_from": None,
                  "points": [{"at": bars[3].end.isoformat(), "price": 110.0}, {"at": bars[-1].end.isoformat(), "price": 100.0}]}]
         sig = (NS(side=signal_side, bar_end=bars[-1].end, timeframe=tf),) if signal_side and tf == "5m" else ()
         out.append(FB.EngineFrame(tf=tf, bars=bars, as_of=bars[-1].end, drawables=draw, reading=r, signals=sig))
@@ -164,8 +165,8 @@ def test_credit_out_draws_the_engine_read_sends_one_tagged_album_and_alerts_once
     assert answer["source"] == "engine" and answer["tag"] == "ENGINE READ (AI unavailable)"
     assert answer["areas"] == [{"plan": 0, "side": "buyer", "low": 100.0, "high": 110.0}] and answer["invalidation"] == 90.0
     assert set(lay["tfs"]) == {"1d", "1h", "15m", "5m"}
-    assert [x["text"] for x in draw["labels"]] == ["3"] and draw["lines"] and not draw["lines"][0]["extend"]
-    assert {z["kind"] for z in draw["zones"]} == {"demand"} and {lv["kind"] for lv in draw["levels"]} == {"invalid", "decides", "t1", "t2"}
+    assert [x["text"] for x in draw["labels"]] == ["2", "3"] and len(draw["lines"]) == 1 and not draw["lines"][0]["extend"]
+    assert {z["kind"] for z in draw["zones"]} == {"demand"} and {lv["kind"] for lv in draw["levels"]} == {"invalid", "decides"}
     # Telegram: ONE alert for the outage, then per read one tagged album (4 charts) + one note with the plan buttons
     notes = _notes(P)
     assert sum(n.startswith("AI read not available") for n in notes) == 1

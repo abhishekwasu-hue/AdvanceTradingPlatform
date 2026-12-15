@@ -41,7 +41,8 @@ def test_owner_settings_only_stored_values():
                             "exits.target_kind": "points", "exits.target_value": 80, "options.spread_width": 100},
                            {"premium_stop_pct": 30})
     assert out["lots"] == 2
-    assert "points 40" in out["stop_loss_rule"] and "premium stop 30%" in out["stop_loss_rule"]
+    # owner order EXIT-ONLY: the bot's premium stop % is no exit any more - not named (was "premium stop 30%")
+    assert "points 40" in out["stop_loss_rule"] and "premium stop" not in out["stop_loss_rule"]
     assert "target points 80" in out["exit_rules"]
     assert out["risk_reward"] is None            # AiAlgoDesk has no R:R setting: "not given", never invented
     assert out["spread_width"] == 100

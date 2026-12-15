@@ -183,8 +183,7 @@ export function cleanForSave(d: TradingDefaults): TradingDefaults {
       out.target_credit_pct = d.target_credit_pct;
       out.stop_credit_pct = DEBIT_STRUCTURES.includes(d.option_strategy) && (d.stop_credit_pct ?? 0) > 100 ? null : d.stop_credit_pct;
     } else {
-      out.option_position = d.option_position;
-      out.premium_stop_pct = d.premium_stop_pct;
+      out.option_position = d.option_position;   // owner order EXIT-ONLY: no premium stop % carried (no premium floor)
     }
   }
   const e = d.exit_rules;
@@ -287,11 +286,7 @@ export function botWithDefaults<T extends DeploymentCreateRequest>(base: T, d: T
         if (side && side !== base.option_position) {
           out.option_position = side; applied.push(side === "WRITE" ? "option writing" : "option buying"); changed = true;
         }
-        if (d.premium_stop_pct !== null) {
-          out.premium_stop_pct = d.premium_stop_pct;
-          applied.push(`premium ${out.option_position === "WRITE" ? "ceiling" : "stop"} ${d.premium_stop_pct}%`);
-          changed = true;
-        }
+        // Owner order EXIT-ONLY: a saved "premium stop %" default is never applied (no premium floor / ceiling)
       }
       if (d.strike_rule !== null && d.strike_rule !== "ATM") {
         out.strike_rule = d.strike_rule;
@@ -428,7 +423,6 @@ export function formPrefill(d: TradingDefaults | null | undefined, approvalAllow
   if (d.expiry_rule !== null) p.expiryRule = d.expiry_rule;
   if (d.strike_rule !== null) p.strikeRule = d.strike_rule;
   if (d.strike_offset !== null && d.strike_offset >= 1) p.strikeOffset = d.strike_offset;
-  if (d.premium_stop_pct !== null) p.premiumStop = String(d.premium_stop_pct);
   if (d.max_lots !== null) p.maxLots = String(d.max_lots);
   if (d.spread_width !== null) p.spreadWidth = d.spread_width;
   if (d.target_credit_pct !== null) p.targetCredit = String(d.target_credit_pct);

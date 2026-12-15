@@ -51,9 +51,9 @@ def test_an_option_single_leg_paper_entry_and_its_own_stop_exit(job):
     assert t1["errors"] == [] and t1["errors_by_dep"]["A"] is None
     (entry,) = _trades(t1, "A")
     assert entry["symbol"] == "NIFTY 24500 CE 17 NOV 26" and entry["kind"] == "OPTION" and entry["mode"] == "PAPER"
-    assert entry["quantity"] == 75 and entry["entry"] == 100 and entry["stop"] == 70   # his 1 lot; his own 30% premium stop
+    assert entry["quantity"] == 75 and entry["entry"] == 100 and entry["stop"] == 0    # his 1 lot; EXIT-ONLY: premium_stop_pct makes no stop
     (closed,) = _trades(t2, "A")
-    assert closed["exit_reason"] == "Premium floor" and closed["exit_price"] == 60
+    assert closed["stop"] == 70 and closed["exit_reason"] == "Stop Loss" and closed["exit_price"] == 60   # his typed stop
 
 
 def test_a_two_leg_structure_places_the_hedge_first_and_squares_off_at_his_time(job):
@@ -73,7 +73,7 @@ def test_a_banned_symbol_refuses_the_entry_and_its_open_position_still_exits(job
     assert "F&O ban period" in t2["errors_by_dep"]["D"] and "exits allowed" in t2["errors_by_dep"]["D"]
     assert _trades(t2, "D") == [] and t2["placed"] == 0
     (c,) = _trades(t2, "C")
-    assert c["exit_reason"] == "Premium floor" and c["exit_price"] == 10                        # the exit ran with the ban on
+    assert c["exit_reason"] == "Stop Loss" and c["exit_price"] == 10                            # his typed stop: the exit ran with the ban on
 
 
 def test_expiry_settlement_on_paper_reads_the_expiry_day_close_only(job):

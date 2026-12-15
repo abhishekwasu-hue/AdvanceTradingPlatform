@@ -231,10 +231,9 @@ async def contract_rules(session: Any, user: Any, bot: Mapping[str, Any]) -> tup
     offset = offset if isinstance(offset, int) and not isinstance(offset, bool) and offset >= 0 else mine.strike_offset
     if strike != "ATM" and not offset:
         return None, option_defaults.needs_setting("strike_offset")
-    stop_pct = bot.get("premium_stop_pct")
-    stop_pct = float(stop_pct) if isinstance(stop_pct, (int, float)) and not isinstance(stop_pct, bool) and 0 < stop_pct < 100 else None
+    # Owner order EXIT-ONLY: the bot's "premium stop %" makes no premium floor / ceiling (the stored value is ignored)
     return ContractRules(kind=InstrumentKind.OPTION, position=OptionPosition(position), expiry_rule=ExpiryRule(expiry),
-                         strike_rule=StrikeRule(strike), strike_offset=int(offset or 0), premium_stop_pct=stop_pct, max_lots=lots), None
+                         strike_rule=StrikeRule(strike), strike_offset=int(offset or 0), premium_stop_pct=None, max_lots=lots), None
 
 
 def order_signal(internal: Mapping[str, Any], text: str | None) -> Any:
@@ -356,8 +355,9 @@ async def chart_exits(session: Any, owner: Any, payload: Mapping[str, Any]) -> d
 
 
 def _premium_stop(bot: Mapping[str, Any]) -> float | None:
-    pct = bot.get("premium_stop_pct")
-    return float(pct) if isinstance(pct, (int, float)) and not isinstance(pct, bool) and 0 < pct < 100 else None
+    """Owner order EXIT-ONLY: no premium floor / ceiling of any kind - the bot's stored "premium stop %" is ignored."""
+    del bot
+    return None
 
 
 VISION_SIDE = {"up": "LONG", "down": "SHORT"}

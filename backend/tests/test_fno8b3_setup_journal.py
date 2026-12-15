@@ -121,7 +121,7 @@ def test_setup_legs_carry_their_role_and_his_own_lots_and_stop_and_the_read_plac
     assert item["lots"] is None and item["stop_pct"] is None                  # nothing set: nothing made up
     _run(settings())
     [item] = _strikes(t, signal, spot=120.5)["items"]
-    assert item["lots"] == 2 and item["stop_pct"] == 40.0
+    assert item["lots"] == 2 and item["stop_pct"] is None        # owner order EXIT-ONLY: no sold-leg stop from the bot's % (was 40)
     assert _count(OrderRecord, t["tenant_id"]) == 0 and _count(TradeRecord, t["tenant_id"]) == 0
 
 

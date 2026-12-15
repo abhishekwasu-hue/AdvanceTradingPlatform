@@ -39,11 +39,13 @@ interface Setup {
   ticks?: { ltp: number; at: string }[];
   time?: string;
   timeframe?: string;
+  pause?: boolean;   // time moves only with page.clock.runFor (a slow runner cannot pass the 10 s by itself)
 }
 
 async function open(page: Page, theme: "light" | "dark", setup: Setup = {}) {
-  const { path = "/charts/NIFTY%2050", candles = "ok", ticks, time = "2026-10-19T11:00:00+05:30", timeframe = "15min" } = setup;
+  const { path = "/charts/NIFTY%2050", candles = "ok", ticks, time = "2026-10-19T11:00:00+05:30", timeframe = "15min", pause = false } = setup;
   await page.clock.install({ time: new Date(time) });
+  if (pause) await page.clock.pauseAt(new Date(Date.parse(time) + 1));
   await page.addInitScript(([t, tf]) => {
     try {
       localStorage.setItem("atp_appearance", JSON.stringify({ theme: t }));
@@ -109,7 +111,7 @@ test.describe("LIVE-CHART 1440", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
   test("Terminal: a candle read with no answer shows the reason with Try again after 10 s, never Loading for ever", async ({ page }) => {
-    const s = await open(page, "dark", { path: "/terminal", candles: "hang" });
+    const s = await open(page, "dark", { path: "/terminal", candles: "hang", pause: true });
     const chart = terminalChart(page);
     await expect(chart).toBeVisible();
     await expect.poll(() => s.held.length).toBeGreaterThan(0);            // the docked chart is running: it asked

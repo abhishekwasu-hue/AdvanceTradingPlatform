@@ -58,15 +58,19 @@ def test_bought_option_exits_on_underlying_levels_at_contract_price():
     assert check_contract_exit(t, 210.0, 24615.0) == ("Target 1 (underlying)", 210.0)
     assert check_contract_exit(t, 260.0, 24720.0) == ("Target 2 (underlying)", 260.0)
     assert check_contract_exit(t, 130.0, 24550.0) is None
-    # Premium floor fires regardless of the underlying, including with no underlying quote.
-    assert check_contract_exit(t, 83.5, 24550.0) == ("Premium floor", 83.5)
-    assert check_contract_exit(t, 80.0, None) == ("Premium floor", 80.0)
+    # EXIT-ONLY: a premium stop he typed (no premium_stop_pct behind it) fires regardless of the underlying, also with no
+    # underlying quote - reason "Stop Loss"; a floor derived from a "premium stop %" setting is no exit at all.
+    assert check_contract_exit(t, 83.5, 24550.0) == ("Stop Loss", 83.5)
+    assert check_contract_exit(t, 80.0, None) == ("Stop Loss", 80.0)
     assert check_contract_exit(t, 130.0, None) is None
+    floor = _rec(premium_stop_pct=30.0)
+    assert check_contract_exit(floor, 80.0, 24550.0) is None and check_contract_exit(floor, 80.0, None) is None
 
 
 def test_written_option_exits_on_ceiling_or_underlying_levels():
     t = _rec(direction="SHORT", stop_loss=150.0)   # sold PE on a LONG signal
-    assert check_contract_exit(t, 151.0, 24550.0) == ("Premium ceiling", 151.0)
+    assert check_contract_exit(t, 151.0, 24550.0) == ("Stop Loss", 151.0)       # EXIT-ONLY: his typed stop, not a ceiling
+    assert check_contract_exit(_rec(direction="SHORT", stop_loss=150.0, premium_stop_pct=50.0), 151.0, 24550.0) is None
     assert check_contract_exit(t, 140.0, 24450.0) == ("Stop Loss (underlying)", 140.0)
     assert check_contract_exit(t, 40.0, 24615.0) == ("Target 1 (underlying)", 40.0)
     assert check_contract_exit(t, 90.0, 24550.0) is None
@@ -133,7 +137,8 @@ def test_monitor_quotes_underlying_and_contract_for_option_trades():
 
 def test_monitor_falls_back_to_premium_check_when_underlying_quote_fails():
     user = _user("fx-monitor-fallback@example.com")
-    ce = _option(user)
+    ce = _option(user, premium_stop_pct=None)            # EXIT-ONLY: a stop he typed (84), not a floor from a setting
+    floor = _option(user, symbol="NIFTY 24600 CE 01 OCT 26")   # premium_stop_pct 30 -> the old floor, no exit now
     calls = {"underlying": 0}
 
     async def lookup(symbol, exchange):
@@ -146,8 +151,9 @@ def test_monitor_falls_back_to_premium_check_when_underlying_quote_fails():
         async with _session_factory() as session:
             return await monitor_open_positions(session, user.tenant_id, lookup)
     outcomes = {o.trade_id: o for o in _run(go())}
-    assert calls["underlying"] == 1
-    assert outcomes[ce].closed and outcomes[ce].exit_reason == "Premium floor" and outcomes[ce].exit_price == 80.0
+    assert calls["underlying"] >= 1
+    assert outcomes[ce].closed and outcomes[ce].exit_reason == "Stop Loss" and outcomes[ce].exit_price == 80.0
+    assert floor not in outcomes or not outcomes[floor].closed
 
 
 def test_live_option_exit_places_sell_on_nfo_after_cancelling_the_floor_stop():

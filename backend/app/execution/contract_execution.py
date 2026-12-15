@@ -5,10 +5,10 @@ resolved that to "buy NIFTY 24500 CE 01 OCT 26" (F2). Everything downstream - ri
 broker, live router, order trail - works on a `Signal`, so this module builds the *order signal*
 on the contract:
 
-* **bought option**: entry = current premium, stop = premium floor (`premium_stop_pct` below),
-  direction LONG. Risk per unit is therefore the premium at risk, and the risk engine sizes
+* **bought option**: entry = current premium, stop 0 ("no stop" - owner order EXIT-ONLY: no premium floor of any
+  kind), direction LONG. Risk per unit is therefore the whole premium, and the risk engine sizes
   lots off it exactly as it sizes shares off a stop distance.
-* **written option**: entry = premium received, stop = premium ceiling above, direction SHORT
+* **written option**: entry = premium received, stop 0 ("no stop": no premium ceiling), direction SHORT
   (P&L falls as the premium rises). Sizing is additionally capped by `max_lots` (default one
   lot) and, LIVE, by the broker's margin requirement per lot against available margin.
 * **future**: entry = the future's price; stop and targets are the underlying's distances
@@ -98,7 +98,8 @@ def build_order_plan(signal: Signal, contract: ResolvedContract, rules: Contract
     meta = {
         "instrument_kind": contract.kind.value, "exchange": contract.exchange, "instrument_key": contract.instrument_key,
         "lot_size": contract.lot_size, "expiry": contract.expiry, "option_position": contract.position.value if contract.position else None,
-        "premium_stop_pct": rules.premium_stop_pct if contract.kind == InstrumentKind.OPTION else None,
+        # Owner order EXIT-ONLY: a "premium stop %" setting no longer makes a premium floor / ceiling - never on the trade
+        "premium_stop_pct": None,
         "underlying_symbol": contract.underlying_symbol, "underlying_direction": signal.direction.value,
         # strategy templates section 5: a single option whose stop is the premium stop only carries no underlying stop
         "underlying_stop_loss": signal.stop_loss if (contract.kind != InstrumentKind.OPTION or rules.underlying_stop) else None,
@@ -121,26 +122,22 @@ def build_order_plan(signal: Signal, contract: ResolvedContract, rules: Contract
         })
         return OrderPlan(order_signal, spec, max_quantity, meta, notes)
 
-    # DEF-0 D3 (owner, 28 Oct): the premium stop is the trader's own setting - none set, no premium exit (no built-in
-    # 30 / 50%). A bought option then risks its premium (floor 0: the level the risk check sizes against, never hit
-    # before expiry); a written one exits on its underlying levels and the trader's own exits only - its stop is 0
-    # ("no stop": no premium check, no broker stop).
-    pct = rules.premium_stop_pct / 100.0 if rules.premium_stop_pct is not None else None
+    # Owner order EXIT-ONLY: no premium floor / ceiling of any kind, not even from a "premium stop %" setting
+    # (`rules.premium_stop_pct` is ignored). A bought option risks its premium (stop 0: the level the risk check sizes
+    # against, never hit before expiry); a written one exits on its underlying levels and the trader's own exits only -
+    # its stop is 0 ("no stop": no premium check, no broker stop).
     if contract.position == OptionPosition.WRITE:
-        ceiling = round(ltp * (1 + pct), 2) if pct is not None else 0.0      # 0 = no stop (app/trading/exit_logic.py)
-        level = f"ceiling {ceiling} (+{pct:.0%})" if pct is not None else "no premium stop set"
         order_signal = signal.model_copy(update={
             "symbol": contract.tradingsymbol, "direction": SignalDirection.SHORT, "entry": ltp,
-            "stop_loss": ceiling, "target1": None, "target2": None,
-            "reasons": list(signal.reasons) + [f"Premium received {ltp}; {level}; exits on {contract.underlying_symbol} levels"],
+            "stop_loss": 0.0, "target1": None, "target2": None,      # 0 = no stop (app/trading/exit_logic.py)
+            "reasons": list(signal.reasons) + [f"Premium received {ltp}; no premium stop; exits on {contract.underlying_symbol} levels"],
         })
     else:
-        floor = round(ltp * (1 - pct), 2) if pct is not None else 0.0
-        level = f"floor {floor} (-{pct:.0%})" if pct is not None else "no premium stop set (the premium paid is the most it can lose)"
         order_signal = signal.model_copy(update={
             "symbol": contract.tradingsymbol, "direction": SignalDirection.LONG, "entry": ltp,
-            "stop_loss": floor, "target1": None, "target2": None,
-            "reasons": list(signal.reasons) + [f"Premium paid {ltp}; {level}; exits on {contract.underlying_symbol} levels"],
+            "stop_loss": 0.0, "target1": None, "target2": None,
+            "reasons": list(signal.reasons) + [f"Premium paid {ltp}; no premium stop (the premium paid is the most it can lose); "
+                                               f"exits on {contract.underlying_symbol} levels"],
         })
     return OrderPlan(order_signal, spec, max_quantity, meta, notes)
 

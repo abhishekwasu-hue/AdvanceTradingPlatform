@@ -186,7 +186,7 @@ def test_a_management_failure_leaves_the_contracts_own_exits_in_place():
     (closed, row, asked), _, _ = _contract_case(m, kind="OPTION", symbol="NIFTY26N2024500CE", direction="LONG", stop=70.0,
                                                 underlying_direction="LONG", underlying_stop=24_400.0, strat=strat)
     assert closed == 0 and row.exit_time is None and row.underlying_stop_loss == pytest.approx(24_400.0) and asked == []
-    assert check_contract_exit(row, 64.0, 24_399.0) == ("Premium floor", 64.0)
+    assert check_contract_exit(row, 64.0, 24_399.0) == ("Stop Loss", 64.0)      # owner order EXIT-ONLY: was "Premium floor"
     assert check_contract_exit(row, 90.0, 24_399.0) == ("Stop Loss (underlying)", 90.0)
 
 

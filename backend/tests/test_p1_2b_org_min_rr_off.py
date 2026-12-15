@@ -75,8 +75,14 @@ def _engine(cfg: RiskConfig) -> List[bool]:
 
 def _options(cfg: RiskConfig) -> List[bool]:
     ocfg = options_engine.OptionBacktestConfig(option_strategy=OptionStrategy.SINGLE, option_position=OptionPosition.BUY,
-                                               implied_volatility=0.14, max_lots=1, premium_stop_pct=30.0)  # DEF-0: old 30% explicit
-    return _taken(options_engine.run_option_backtest(_Scripted(), _frame(), "NIFTY 50", "1min", cfg, ocfg))
+                                               implied_volatility=0.14, max_lots=1)  # EXIT-ONLY: no premium stop % (was 30%)
+    return _taken(options_engine.run_option_backtest(_Scripted(), _frame(), "NIFTY 50", "1min", _whole_premium(cfg), ocfg))
+
+
+def _whole_premium(cfg: RiskConfig) -> RiskConfig:
+    """Owner order EXIT-ONLY: a bought option without a premium stop risks its whole premium, so one lot needs a larger risk
+    per trade than the old 30% floor did; the entry decision under test (the R:R filter) does not depend on it."""
+    return cfg.model_copy(update={"capital": 5_000_000})
 
 
 def _live(cfg: RiskConfig) -> List[bool]:
@@ -224,12 +230,12 @@ def _all_paths(strategy_factory, cfg: RiskConfig) -> Dict[str, List[bool]]:
     sigs = _signals(strategy_factory())
     router = OrderRouter(mode=ExecutionMode.PAPER, risk_config=cfg, product="MIS", order_style="MARKET")
     ocfg = options_engine.OptionBacktestConfig(option_strategy=OptionStrategy.SINGLE, option_position=OptionPosition.BUY,
-                                               implied_volatility=0.14, max_lots=1, premium_stop_pct=30.0)  # DEF-0: old 30% explicit
+                                               implied_volatility=0.14, max_lots=1)  # EXIT-ONLY: no premium stop % (was 30%)
     return {
         "scanner": [s.is_tradeable for s in sigs],
         "live": [s.is_tradeable and router.risk_manager.validate_and_size(s, TradingDayState(), requested_quantity=1).approved for s in sigs],
         "backtest": _taken(underlying_engine.run_backtest(strategy_factory(), _frame(), "NIFTY 50", "1min", cfg)),
-        "options": _taken(options_engine.run_option_backtest(strategy_factory(), _frame(), "NIFTY 50", "1min", cfg, ocfg)),
+        "options": _taken(options_engine.run_option_backtest(strategy_factory(), _frame(), "NIFTY 50", "1min", _whole_premium(cfg), ocfg)),
     }
 
 
@@ -282,11 +288,11 @@ def _custom_paths(factory, cfg: RiskConfig) -> Dict[str, bool]:
     sig = factory().analyze({"1min": _frame()}, "NIFTY 50")
     router = OrderRouter(mode=ExecutionMode.PAPER, risk_config=cfg, product="MIS", order_style="MARKET")
     ocfg = options_engine.OptionBacktestConfig(option_strategy=OptionStrategy.SINGLE, option_position=OptionPosition.BUY,
-                                               implied_volatility=0.14, max_lots=1, premium_stop_pct=30.0)  # DEF-0: old 30% explicit
+                                               implied_volatility=0.14, max_lots=1)  # EXIT-ONLY: no premium stop % (was 30%)
     return {"scanner": sig.is_tradeable,
             "live": sig.is_tradeable and router.risk_manager.validate_and_size(sig, TradingDayState(), requested_quantity=1).approved,
             "backtest": underlying_engine.run_backtest(factory(), _frame(), "NIFTY 50", "1min", cfg).total_trades > 0,
-            "options": len(options_engine.run_option_backtest(factory(), _frame(), "NIFTY 50", "1min", cfg, ocfg).trades) > 0}
+            "options": len(options_engine.run_option_backtest(factory(), _frame(), "NIFTY 50", "1min", _whole_premium(cfg), ocfg).trades) > 0}
 
 
 def test_custom_config_has_no_built_in_minimum_and_reads_a_stored_1_2_as_unset():

@@ -109,7 +109,7 @@ async function open(page: Page, theme: "light" | "dark", opts: { partial?: boole
     const url = new URL(request.url());
     if (url.pathname.endsWith("/settings")) {
       // M68 PR-2 (TS1-023): no neutral start any more - this user saved his own width and lots (Trade settings)
-      return route.fulfill({ json: { source: null, width_steps: 2, lots: 1, stop_pct: 50,
+      return route.fulfill({ json: { source: null, width_steps: 2, lots: 1, stop_pct: null,
         note: "From your Trade settings: wings 2 strikes apart, 1 lot, a sold leg's stop-loss 50% above its price. Edit any leg." } });
     }
     const body = request.postDataJSON() as { legs: Leg[] };
@@ -213,7 +213,7 @@ test.describe("Basket panel v2 flows", () => {
     // registered after open(): the latest route wins, so the settings read fails until Retry
     await page.route(/\/api(?:\/v1)?\/paper\/fno\/basket\/settings/, (route) => (fail
       ? route.fulfill({ status: 500, json: { detail: "down" } })
-      : route.fulfill({ json: { source: null, width_steps: 2, lots: 1, stop_pct: 50, note: "From your Trade settings: wings 2 strikes apart, 1 lot." } })));
+      : route.fulfill({ json: { source: null, width_steps: 2, lots: 1, stop_pct: null, note: "From your Trade settings: wings 2 strikes apart, 1 lot." } })));
     await page.locator("[data-strip='basket']").click();
     const panel = page.locator("[data-basket-panel]");
     await expect(panel.locator("[data-basket='settings-note']")).toHaveText(/Could not load your settings\./);
@@ -235,7 +235,8 @@ test.describe("Basket panel v2 flows", () => {
     // (27 Oct) today's - not on the next one the chain opened on.
     await expect(panel.locator("[data-leg='1'] [data-leg-label]")).toHaveText("NIFTY 27 OCT 24300 PE");
     await expect(panel.locator("[data-leg='2'] [data-leg-label]")).toHaveText("NIFTY 27 OCT 24500 PE");
-    await expect(panel.locator("[data-leg='2'] [data-leg-stop]")).toHaveValue("255");
+    // Owner order EXIT-ONLY: no stop-loss is prefilled on the sold leg (no "premium stop %" floor / ceiling) - his own only
+    await expect(panel.locator("[data-leg='2'] [data-leg-stop]")).toHaveValue("");
     await expect(panel.locator("[data-figure='max-loss']")).toContainText("−₹11,400.00");
     await expect(panel.locator("[data-figure='breakevens']")).toContainText("24,452");
     await panel.locator("[data-leg='1'] [data-leg-more]").tap();
@@ -281,7 +282,7 @@ test.describe("Basket panel v2 flows", () => {
     expect(put?.url).toContain("version=0");
     const saved = Object.values((put?.body as { items: Record<string, { name: string; legs: { side: string; stop_loss?: number }[] }> }).items)[0];
     expect(saved.name).toBe("Bull put 24500");
-    expect(saved.legs.map((l) => [l.side, l.stop_loss ?? null])).toEqual([["BUY", null], ["SELL", 255]]);
+    expect(saved.legs.map((l) => [l.side, l.stop_loss ?? null])).toEqual([["BUY", null], ["SELL", null]]);   // EXIT-ONLY: no prefilled stop
     await panel.locator("[data-tool='clear']").tap();
     await page.getByRole("dialog", { name: "Remove every leg from the basket?" }).locator("[data-confirm]").tap();   // UI-28 U3.3: in-app
     await expect(panel.locator("[data-leg]")).toHaveCount(0);

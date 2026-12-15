@@ -26,7 +26,7 @@ import { LiveBadge } from "../ui/PaperBadge";
 import { basket as defaultBasket, useBasket, type BasketLeg, type BasketStore, type NewLeg } from "./basket";
 import {
   MAX_SAVED, STATUS_WORD, STRATEGIES, STRATEGY_TEXT, basketAsk, basketProblems, builderHandoff, legLabel, legLotsOf, legsOf, loadBaskets, lotsProblems, nameProblem,
-  needsStop, newSavedId, payoffSentence, readyStrategy, remainingLegs, resultHeadline, saveBaskets, savedOf, stopFor, strikeStep, writeHandoff,
+  needsStop, newSavedId, payoffSentence, readyStrategy, remainingLegs, resultHeadline, saveBaskets, savedOf, strikeStep, writeHandoff,
   type SavedState, type StrategyName,
 } from "./basketModel";
 import { PracticeFrame } from "./OrderTicketV2";
@@ -286,8 +286,8 @@ export default function BasketPanelV2({ open, onClose, chain, store = defaultBas
     const row = leg.expiry === live?.expiry ? rows.find((r) => r.strike === strike) : undefined;
     const quote = row ? (leg.right === "CE" ? row.call : row.put) : null;
     const price = quote?.ltp && quote.ltp > 0 ? quote.ltp : leg.price;
-    store.update(id, { strike, label: null, price, iv: quote?.iv ?? leg.iv ?? null,
-      stopLoss: leg.side === "SELL" && settings ? stopFor(price, settings.stop_pct) ?? leg.stopLoss : leg.stopLoss });
+    // Owner order EXIT-ONLY: a leg's stop-loss is only the one he typed - never prefilled from a bot's premium stop %
+    store.update(id, { strike, label: null, price, iv: quote?.iv ?? leg.iv ?? null, stopLoss: leg.stopLoss });
   }
 
   /** Owner 1 Dec: each leg picks its own expiry; the price comes from that expiry's chain (else his own price stays). */
@@ -303,8 +303,7 @@ export default function BasketPanelV2({ open, onClose, chain, store = defaultBas
     const row = leg.right === "FUT" ? undefined : chainRows.find((r) => r.strike === leg.strike);
     const quote = row ? (leg.right === "CE" ? row.call : row.put) : null;
     const price = quote?.ltp && quote.ltp > 0 ? quote.ltp : null;
-    store.update(id, { expiry, label: null, price, iv: quote?.iv ?? null,
-      stopLoss: leg.side === "SELL" && settings && price !== null ? stopFor(price, settings.stop_pct) ?? leg.stopLoss : leg.stopLoss });
+    store.update(id, { expiry, label: null, price, iv: quote?.iv ?? null, stopLoss: leg.stopLoss });   // EXIT-ONLY: his typed stop only
     if (price === null) setNote({ tone: "warn", text: `No price for ${legLabel({ ...leg, expiry, label: null })} yet: enter the price, or pick the strike on that expiry's chain.` });
   }
 

@@ -100,14 +100,19 @@ def _option_config(base: OptionBacktestConfig, **changes) -> OptionBacktestConfi
 # ============================================================================================ default = before, byte for byte
 # Computed on the base branch (origin/claude/cp6-15-loss-streak, before this change) with the same code as `_run_pins`:
 # the BacktestResult of each default template run, hashed (the run's fingerprint excluded).
+# Owner order EXIT-ONLY re-recorded the six ":single" pins: the 30% premium stop no longer makes a premium floor (the
+# bought option sizes on its whole premium and exits on its underlying levels). Before: B1 357b6d34134653af, B3
+# 16f14eb3787306b9, C1 73a266bd4c7e54fe, D1 879841e3f9236913, D2 0386963396500afe, E3 4de168a943f8d179.
+# Pins are recorded on the CI interpreter (Python 3.11 with requirements.lock); another Python / numpy can differ in the
+# last float bits. EXIT-ONLY: the "single" pins changed because the premium stop % of SINGLE is no longer an exit.
 BASE_PINS = {
-    "B1:5:single": "357b6d34134653af", "B1:5:spread": "8821754b9ca89451", "B1:5:underlying": "f37e71fa6091642c",
-    "B3:8:single": "16f14eb3787306b9", "B3:8:spread": "50f4c523717c48ec", "B3:8:underlying": "2898863d5f5c86f6",
-    "C1:6:single": "73a266bd4c7e54fe", "C1:6:spread": "9c5e80cb0d004c27", "C1:6:underlying": "9f39bd369f8038b4",
-    "D1:3:single": "879841e3f9236913", "D1:3:spread": "966852aa6cf20fe5", "D1:3:underlying": "c3bfb9a9497f1e87",
-    "D2:4:single": "0386963396500afe", "D2:4:spread": "ee043b4ffdcbf1b6", "D2:4:underlying": "6b0aed77ef2ff901",
+    "B1:5:single": "31a7bca883518e6d", "B1:5:spread": "8821754b9ca89451", "B1:5:underlying": "f37e71fa6091642c",
+    "B3:8:single": "15a8674c56f3c836", "B3:8:spread": "50f4c523717c48ec", "B3:8:underlying": "2898863d5f5c86f6",
+    "C1:6:single": "2ef330427b352f88", "C1:6:spread": "9c5e80cb0d004c27", "C1:6:underlying": "9f39bd369f8038b4",
+    "D1:3:single": "39e6157dae8db5f3", "D1:3:spread": "966852aa6cf20fe5", "D1:3:underlying": "c3bfb9a9497f1e87",
+    "D2:4:single": "a4de1510b534f4c4", "D2:4:spread": "ee043b4ffdcbf1b6", "D2:4:underlying": "6b0aed77ef2ff901",
     "D5:9:single": "ff17ea9d05ee5c5b", "D5:9:spread": "c354f54ab0c73e14", "D5:9:underlying": "2a25ffe3c1d4d26d",
-    "E3:7:single": "4de168a943f8d179", "E3:7:spread": "afa8859718b00294", "E3:7:underlying": "9633ed416e99a8e9",
+    "E3:7:single": "2a3dd91e8ba8acda", "E3:7:spread": "afa8859718b00294", "E3:7:underlying": "9633ed416e99a8e9",
 }
 # P1-2b: the pins were recorded with the then built-in minimum reward:risk 1.2; it is stated here so they stay comparable.
 # DEF-0: the pins were recorded under the old platform risk limits too - set explicitly (tests/def0_legacy.py).
@@ -471,7 +476,8 @@ def test_the_live_order_plan_and_the_contract_rules_follow_the_stop_source():
     assert build_order_plan(sig, contract, rules, 120.0).meta["underlying_stop_loss"] is None
     assert build_order_plan(sig, contract, ContractRules.from_deployment(Dep()), 120.0).meta["underlying_stop_loss"] == 23900.0
     for plan in (build_order_plan(sig, contract, rules, 120.0),):
-        assert plan.meta["underlying_target1"] == 24200.0 and plan.order_signal.stop_loss == pytest.approx(84.0)   # the premium floor
+        # owner order EXIT-ONLY: the 30% no longer makes a premium floor (was 84.0) - stop 0 ("no stop")
+        assert plan.meta["underlying_target1"] == 24200.0 and plan.order_signal.stop_loss == 0.0
 
 
 def test_an_underlying_target_exits_without_an_underlying_stop():
@@ -487,7 +493,8 @@ def test_an_underlying_target_exits_without_an_underlying_stop():
         underlying_direction, underlying_stop_loss, underlying_target1, underlying_target2 = "LONG", None, 24200.0, None
     assert check_contract_exit(Trade(), 130.0, 24210.0) == ("Target 1 (underlying)", 130.0)
     assert check_contract_exit(Trade(), 130.0, 23000.0) is None                     # the premium stop alone guards it
-    assert check_contract_exit(Trade(), 80.0, 23000.0) == ("Premium floor", 80.0)
+    # owner order EXIT-ONLY: a stop the user typed exits as "Stop Loss" (was "Premium floor")
+    assert check_contract_exit(Trade(), 80.0, 23000.0) == ("Stop Loss", 80.0)
 
 
 # ================================================================================================== the signal text (11l)

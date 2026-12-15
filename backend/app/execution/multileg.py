@@ -450,14 +450,11 @@ def _leg_meta(leg, *, structure: ResolvedStructure, lot: int, signal: Signal, gr
 
 
 def leg_stop(fill_price: float, role: str, *, debit: bool, stop_credit_pct: Optional[float]) -> float:
-    """Per-leg levels are informational: the group exit is what closes the position (legs are never judged one by one).
-    DEF-0 D3: derived from the trader's own structure stop only; with none set a leg carries no level (0 = none)."""
-    if stop_credit_pct is None:
-        return 0.0
-    if role == "SHORT" and not debit:
-        return round(fill_price * (1 + stop_credit_pct / 100.0), 2)
-    if role == "LONG" and debit:
-        return round(fill_price * (1 - min(stop_credit_pct, 100.0) / 100.0), 2)
+    """Owner order EXIT-ONLY: a leg of a structure never carries a premium stop of its own - always 0 ("no stop"). The
+    structure is closed by the user's own group stop / target (`stop_credit_pct` / `target_credit_pct` in group_meta,
+    judged on the whole group by position_monitor.structure_exit_reason), never leg by leg. The arguments stay for the
+    callers."""
+    del fill_price, role, debit, stop_credit_pct
     return 0.0
 
 

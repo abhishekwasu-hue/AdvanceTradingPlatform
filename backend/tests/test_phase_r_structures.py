@@ -191,8 +191,9 @@ def test_paper_long_straddle_sized_off_the_debit():
     meta = json.loads(trades[0].group_meta)
     assert meta["debit"] is True and meta["net_credit"] == -230.0 and meta["lots"] == 2 and meta["stop_value"] == 115.0
     assert any("Net debit 230/unit" in r for r in result.reasons)
-    # Per-leg informational stop for a bought leg is the debit stop %, never zero.
-    assert all(tr.stop_loss > 0 for tr in trades)
+    # Owner order EXIT-ONLY: a structure leg never carries its own stop (was the debit stop %, > 0); the structure's own
+    # stop (meta stop_value above) closes it as a whole.
+    assert all(tr.stop_loss == 0 for tr in trades)
 
 
 @pytest.mark.parametrize("field,value", [("stop_loss", float("nan")), ("target1", float("inf"))])

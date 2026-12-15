@@ -218,12 +218,12 @@ def test_single_options_mirror_the_live_exits_and_expiry_settles_at_intrinsic():
     trade = result.trades[0]
     assert trade.exit_reason == "Target 1 (underlying)" and trade.direction == SignalDirection.LONG and trade.pnl > 0
     assert result.options["structures"][0]["legs"][0]["right"] == "CE"
-    # Written CE on a SHORT signal in the same rally: the premium ceiling fires before the underlying stop.
+    # Written CE on a SHORT signal in the same rally: EXIT-ONLY - premium_stop_pct makes no ceiling, so the underlying stop closes it.
     cfg = OptionBacktestConfig(option_strategy=OptionStrategy.SINGLE, option_position=OptionPosition.WRITE, implied_volatility=0.14,
                                premium_stop_pct=50.0, max_lots=1)   # DEF-0: the old built-in 50% ceiling and one-lot cap, set explicitly
     result = run_option_backtest(_OneShot(SignalDirection.SHORT), _frame(24500, 24800), "NIFTY 50", "1min", RISK, cfg)
     trade = result.trades[0]
-    assert trade.exit_reason.startswith("Premium ceiling") and trade.direction == SignalDirection.SHORT and trade.pnl < 0
+    assert trade.exit_reason == "Stop Loss (underlying)" and trade.direction == SignalDirection.SHORT and trade.pnl < 0
     assert result.options["structures"][0]["lots"] == 1   # his own max_lots of one
     # Expiry day, flat market, not intraday: a sold straddle rides to settlement at intrinsic value.
     cfg = OptionBacktestConfig(option_strategy=OptionStrategy.SHORT_STRADDLE, implied_volatility=0.14, intraday=False, max_lots=1, target_credit_pct=95,

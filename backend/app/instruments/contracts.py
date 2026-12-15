@@ -61,7 +61,7 @@ class ContractRules:
             expiry_rule=ExpiryRule(dep.expiry_rule) if dep.expiry_rule else ExpiryRule.NEAREST,
             strike_rule=StrikeRule(dep.strike_rule) if dep.strike_rule else StrikeRule.ATM,
             strike_offset=dep.strike_offset or 0,
-            premium_stop_pct=dep.premium_stop_pct,              # DEF-0 D3: None = no premium stop (no built-in 30 / 50%)
+            premium_stop_pct=None,          # owner order EXIT-ONLY: a stored "premium stop %" makes no premium floor / ceiling
             max_lots=dep.max_lots,
             strike_filters=StrikeFilters.from_json(getattr(dep, "strike_filters", None)),
             ratio_shorts=getattr(dep, "ratio_shorts", None),
@@ -250,6 +250,5 @@ def describe_rules(rules: ContractRules) -> str:
     if rules.kind == InstrumentKind.FUTURE:
         return f"future, {expiry_words(rules.expiry_rule)} expiry"
     strike = rules.strike_rule.value if rules.strike_rule == StrikeRule.ATM else f"{rules.strike_rule.value}{rules.strike_offset}"
-    stop = f", premium stop {rules.premium_stop_pct:g}%" if rules.premium_stop_pct else ""
     filters = f", filters: {rules.strike_filters.describe()}" if rules.strike_filters.active else ""
-    return f"{(rules.position or OptionPosition.BUY).value.lower()} option, {expiry_words(rules.expiry_rule)} expiry, {strike}{stop}{filters}"
+    return f"{(rules.position or OptionPosition.BUY).value.lower()} option, {expiry_words(rules.expiry_rule)} expiry, {strike}{filters}"

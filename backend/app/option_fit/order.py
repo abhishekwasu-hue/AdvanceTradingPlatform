@@ -122,8 +122,10 @@ async def resolve(session: Any, symbol: str, row: Mapping[str, Any], *, directio
 
 
 def single_rules(contract: ResolvedContract, *, max_lots: int | None, premium_stop_pct: float | None) -> ContractRules:
-    """The single-option path's rules for a one-leg structure: its side, the bot's lots / premium stop (his own)."""
-    return ContractRules(kind=InstrumentKind.OPTION, position=contract.position, max_lots=max_lots, premium_stop_pct=premium_stop_pct)
+    """The single-option path's rules for a one-leg structure: its side and the bot's lots. Owner order EXIT-ONLY:
+    `premium_stop_pct` is accepted for the callers and ignored - no premium floor / ceiling of any kind."""
+    del premium_stop_pct
+    return ContractRules(kind=InstrumentKind.OPTION, position=contract.position, max_lots=max_lots, premium_stop_pct=None)
 
 
 def structure_rules(*, max_lots: int | None) -> ContractRules:

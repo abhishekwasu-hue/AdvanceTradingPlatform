@@ -5,9 +5,9 @@
    first leg goes out.
 2. A LIVE position he closed in his broker app is booked closed by reconciliation when the broker's book proves it (the
    closing fill), at that fill's price; without the proof it stays flagged for a person, as before.
-3. A basket's bought (hedge) leg is never closed alone by an automatic exit while a sold leg of the basket is open: the
-   one-tick "no stop" stand-in never fires on it, his own rule on it closes the whole basket (shorts first); the stop
-   guard never invents a broker stop for a position without a stop of his own.
+3. A basket's bought (hedge) leg: the one-tick "no stop" stand-in never fires on it; owner order EXIT-ONLY (it replaces
+   the old whole-basket rule): his own rule on it closes that leg only; the stop guard never invents a broker stop for a
+   position without a stop of his own.
 """
 import asyncio
 import random
@@ -220,17 +220,15 @@ def test_a_basket_hedge_at_one_tick_is_not_closed_alone(condor):  # noqa: F811 -
     assert all(tr.exit_time is None for tr in _trades(t["tenant_id"]))      # before: both hedges closed on the stand-in
 
 
-def test_his_own_rule_on_a_basket_hedge_closes_the_whole_basket_shorts_first(condor):  # noqa: F811 - the fixture
+def test_his_own_rule_on_a_basket_hedge_closes_that_leg_only(condor):  # noqa: F811 - the fixture
     t, _, legs = _basket(condor, "own")
     sym = {k: v[2] for k, v in legs.items()}
     _set(t["tenant_id"], sym["long_put"], stop_loss=30.0)              # his own premium stop on one hedge
     _sweep(t["tenant_id"], {sym["long_put"]: 25.0, sym["long_call"]: 40.0, sym["short_put"]: 80.0, sym["short_call"]: 80.0})
-    rows = _trades(t["tenant_id"])
-    assert all(tr.exit_time is not None for tr in rows)
-    shorts = [tr.exit_time for tr in rows if tr.leg_role == "SHORT"]
-    longs = [tr.exit_time for tr in rows if tr.leg_role == "LONG"]
-    assert max(shorts) <= min(longs)
-    assert all("whole basket" in (tr.exit_reason or "") for tr in rows)
+    rows = {tr.symbol: tr for tr in _trades(t["tenant_id"])}
+    # Owner order EXIT-ONLY: no whole-basket rule - his stop closes that one leg, the rest of the basket stays open.
+    assert rows[sym["long_put"]].exit_time is not None and rows[sym["long_put"]].exit_reason == "Stop Loss"
+    assert all(rows[sym[k]].exit_time is None for k in ("long_call", "short_put", "short_call"))
 
 
 def test_a_sold_legs_own_stop_still_closes_that_leg_only(condor):  # noqa: F811 - the fixture

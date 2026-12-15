@@ -38,8 +38,11 @@ RISK = RiskConfig(capital=1_000_000, risk_per_trade_pct=1.0)
 PRE_M68_CHARGES = PaperCharges(brokerage_per_order=20.0, slippage_pct=0.02)   # M68 PR-7: the recorded goldens ran at the former ₹20 / 0.02 % - a trader who saved them
 OPTION_GOLDEN = {   # the option engine before C2c (claude/n7-c2b), default models
     "bull_put": "sha256:c8505a512499dbe96d1fc5f60d48aca84bfd4921d098b4fce1fe91989100a361",
-    "single_buy": "sha256:5b18c602f61681c3121dcf790b6de436052075aa941da9ddfefac3dc34560c16",
-    "single_write": "sha256:3dd57ca665392b83a8480a24350e4a123d7fb7447ebe894ff483ee664ad7696e",
+    # Owner order EXIT-ONLY re-recorded the two single-option goldens: the premium stop % (30 / 50) no longer makes a premium
+    # floor / ceiling - the bought one sizes on its whole premium (1 lot, was 5; same "Target 1 (underlying)" exit), the
+    # written one exits on its underlying stop (was "Premium ceiling (128.82)"). Before: 5b18c602... / 3dd57ca6...
+    "single_buy": "sha256:80e3818b0226eef4a05edf1ebd715f9fb4b9a9acfa0d8babe0f52cad36711810",
+    "single_write": "sha256:dc011b0c05bc08e78b93ab247d639f29046f1af103ea7f2de482636cf39d846e",
     "butterfly": "sha256:05b3db7b2fa8e58800f13dd38133be39cd8cf667c56d50cde1a65782e2814149",
 }
 CASES = {   # DEF-0: the old built-in exit levels (credit 50 / 100, debit 50 / 50, premium 30 bought / 50 written and one lot

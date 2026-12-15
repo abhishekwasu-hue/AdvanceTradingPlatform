@@ -188,11 +188,7 @@ export function DefaultsFormV2({ form, onChange, approvalAllowed, busy, note, on
               <NumberBox id={id("lots")} value={form.max_lots} onChange={(v) => set("max_lots", v)} />
             </Field>
           )}
-          {options && !structure && (
-            <Field id={id("premium")} label={form.option_position === "WRITE" ? "Premium ceiling %" : "Premium stop %"} hint="5 to 95.">
-              <NumberBox id={id("premium")} value={form.premium_stop_pct} onChange={(v) => set("premium_stop_pct", v)} decimal />
-            </Field>
-          )}
+          {/* Owner order EXIT-ONLY: no "Premium stop / ceiling %" default (no premium floor / ceiling of any kind) */}
           {options && structure && WIDTH_STRUCTURES.includes(structure) && (
             <Field id={id("width")} label={widthLabel} hint="1 or more.">
               <NumberBox id={id("width")} value={form.spread_width} onChange={(v) => set("spread_width", v)} />

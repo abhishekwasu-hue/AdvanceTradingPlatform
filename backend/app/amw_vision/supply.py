@@ -98,8 +98,8 @@ def owner_settings(trade: Mapping[str, Any], bot: Mapping[str, Any], method: Map
         return None if v in (None, "") else v
 
     lots = bot.get("lots") if bot.get("lots") not in (None, "", 0) else g("position_size.lots")
-    stop = _join([f"{g('exits.stop_loss_kind')} {g('exits.stop_loss_value')}" if g("exits.stop_loss_kind") else "",
-                  f"premium stop {bot['premium_stop_pct']}%" if bot.get("premium_stop_pct") not in (None, "") else ""])
+    # Owner order EXIT-ONLY: the bot's "premium stop %" is no exit any more - not named here
+    stop = _join([f"{g('exits.stop_loss_kind')} {g('exits.stop_loss_value')}" if g("exits.stop_loss_kind") else ""])
     exits = _join([f"target {g('exits.target_kind')} {g('exits.target_value')}" if g("exits.target_kind") else "",
                    f"trailing {g('exits.trailing_kind')} {g('exits.trailing_value')}" if g("exits.trailing_kind") else "",
                    f"break-even at {g('exits.break_even_at_r')}R" if g("exits.break_even_at_r") else "",

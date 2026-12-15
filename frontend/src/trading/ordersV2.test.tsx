@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import routesSource from "../routes.ts?raw";
 import { PAGE_COMPONENTS_V2 } from "../shell/pagesV2";
-import { orderFillRows, orderTiles } from "./model";
+import { exitPnl, orderAction, orderFillRows, orderTiles } from "./model";
 import ordersSource from "./OrdersV2.tsx?raw";
 import { OrderRowV2, OrdersRangeV2 } from "./OrdersV2";
 import {
@@ -40,8 +40,48 @@ describe("Orders fills", () => {
     const t = text(html);
     expect(t).toContain("DEMO B");
     expect(t).toContain("Exit");
-    expect(t).toContain("at 90.00");
+    expect(t).toContain("Rate 90.00");
     expect(html).not.toContain("<table");
+  });
+
+  it("owner 15 Dec: the broker's side - a Long's entry and a Short's exit BUY, a Short's entry and a Long's exit SELL", () => {
+    expect(orderAction("Entry", "Long")).toBe("BUY");
+    expect(orderAction("Exit", "Short")).toBe("BUY");
+    expect(orderAction("Entry", "Short")).toBe("SELL");
+    expect(orderAction("Exit", "Long")).toBe("SELL");
+    const long = trade({ id: 3, direction: "LONG", exit_time: "2026-10-09T06:00:00Z", exit_price: 110, pnl: -250.5 });
+    expect(orderFillRows([long, closed]).map((r) => [r.key, r.action])).toEqual(
+      [["3-exit", "SELL"], ["2-exit", "BUY"], ["3-entry", "BUY"], ["2-entry", "SELL"]]);
+  });
+
+  it("owner 15 Dec: an Exit shows price difference x quantity by side, before charges; an Entry none", () => {
+    expect(exitPnl("SHORT", 100, 80, 150)).toBe(3_000);          // his example: short 100 -> 80 = +20 x quantity
+    expect(exitPnl("SHORT", 100, 120, 150)).toBe(-3_000);
+    expect(exitPnl("LONG", 100, 90, 75)).toBe(-750);             // a long that falls is a loss
+    expect(exitPnl("LONG", 100, 110.5, 75)).toBe(787.5);
+    const short = trade({ id: 4, direction: "SHORT", entry_price: 100, exit_time: "2026-10-09T06:00:00Z", exit_price: 80, quantity: 150, pnl: 2_940, charges: 60 });
+    const fall = trade({ id: 5, direction: "LONG", entry_price: 100, exit_time: "2026-10-09T06:00:00Z", exit_price: 90, quantity: 75, pnl: -790, charges: 40 });
+    const rows = orderFillRows([short, fall]);
+    expect(rows.find((r) => r.key === "4-exit")?.pnl).toBe(3_000);          // gross, not the stored net 2,940
+    expect(rows.find((r) => r.key === "5-exit")?.pnl).toBe(-750);
+    expect(rows.filter((r) => r.kind === "Entry").every((r) => r.pnl === null)).toBe(true);
+  });
+
+  it("a row reads like a broker's order: BUY green / SELL red, Filled, the rate, and P&L green up / red down on exits only", () => {
+    const [exit, entry] = orderFillRows([closed]);
+    const up = renderToStaticMarkup(<ul><OrderRowV2 row={exit} /></ul>);
+    expect(text(up)).toMatch(/BUY .*Exit .*DEMO B/);
+    expect(up).toMatch(/data-chip="order-side"[^>]*class="[^"]*text-up|class="[^"]*text-up[^"]*"[^>]*>BUY/);
+    expect(text(up)).toContain("Filled");
+    expect(up).toContain("data-fill-pnl");
+    expect(up).toContain('data-signed="up"');
+    const down = renderToStaticMarkup(<ul><OrderRowV2 row={{ ...exit, pnl: -420 }} /></ul>);
+    expect(down).toContain('data-signed="down"');
+    const sell = renderToStaticMarkup(<ul><OrderRowV2 row={entry} /></ul>);
+    expect(text(sell)).toContain("SELL");
+    expect(sell).toMatch(/text-down[^"]*"[^>]*>SELL|data-chip="order-side"[^>]*class="[^"]*text-down/);
+    expect(sell).not.toContain("data-fill-pnl");
+    expect(text(sell)).not.toContain("P&L");
   });
 });
 

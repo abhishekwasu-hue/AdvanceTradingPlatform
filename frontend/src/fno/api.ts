@@ -325,6 +325,8 @@ export interface BasketResult {
   filled_trade_ids?: number[];
   /** SX: the strategy exit set on the filled legs (absent: none was asked for). */
   exits?: StrategyExitResult;
+  /** SX-MULTI (owner 16 Dec): the other measures' exits on the same legs (the first to fire exits all legs). */
+  more_exits?: StrategyExitResult[];
 }
 
 /** SX: "Exits for this strategy" as the execute request carries it (backend fno_routes.StrategyExitsBody). */
@@ -352,7 +354,7 @@ export const basketApi = {
   settings: (underlying: string) => request<BasketSettings>(`/paper/fno/basket/settings?${q({ underlying })}`),
   // LIVE-2: `mode` is his own choice for the whole basket (not sent = PAPER); the server reads the one switch again.
   preview: (ask: BasketAsk & { mode?: OrderMode }) => request<BasketPreview>("/paper/fno/basket/preview", post(ask)),
-  execute: (ask: BasketAsk & { basket_ref: string; mode?: OrderMode; exits?: StrategyExitsAsk | null; accepted_warnings?: string[] }) => request<BasketResult>("/paper/fno/basket/execute", post(ask)),
+  execute: (ask: BasketAsk & { basket_ref: string; mode?: OrderMode; exits?: StrategyExitsAsk | null; more_exits?: StrategyExitsAsk[]; accepted_warnings?: string[] }) => request<BasketResult>("/paper/fno/basket/execute", post(ask)),
   liveStatus: () => request<LiveStatus>("/paper/fno/live-status"),
   brokerLink: (ask: BasketAsk) => request<BasketBrokerLink>("/paper/fno/basket/broker-link", post(ask)),
   closeFilled: (trade_ids: number[]) => request<CloseFilledResult>("/paper/fno/basket/close-filled", post({ trade_ids })),

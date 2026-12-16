@@ -569,6 +569,13 @@ class ChainAnalyticsPrefs(_Prefs):
     unusual_vol_oi: float | None = Field(default=None, gt=0, le=1000, allow_inf_nan=False)
 
 
+class StrategyExitLevelPrefs(_Prefs):
+    """SX-MULTI (owner 16 Dec): one more measure's own starting stop-loss / target (no trailing: that sits on `measure`)."""
+    measure: Literal["MTM_INR", "PREMIUM_PCT", "SPOT"]
+    sl_value: Optional[float] = Field(default=None, gt=0, lt=1e7, allow_inf_nan=False)
+    target_value: Optional[float] = Field(default=None, gt=0, lt=1e7, allow_inf_nan=False)
+
+
 class StrategyExitPrefs(_Prefs):
     """`strategy_exits` (SX1, owner 24 Oct): the user's own starting values for "Exits for this strategy" on the basket
     ticket / spread builder. Every field is empty by default: nothing is pre-filled until he saves his own. Read by the
@@ -581,6 +588,7 @@ class StrategyExitPrefs(_Prefs):
     trail_lock: Optional[float] = Field(default=None, ge=0, lt=1e7, allow_inf_nan=False)
     trail_step: Optional[float] = Field(default=None, gt=0, lt=1e7, allow_inf_nan=False)
     trail_by: Optional[float] = Field(default=None, gt=0, lt=1e7, allow_inf_nan=False)
+    more: Optional[List[StrategyExitLevelPrefs]] = Field(default=None, max_length=2)   # SX-MULTI: the other measures
 
 
 class TradeSettingsPrefs(_Prefs):

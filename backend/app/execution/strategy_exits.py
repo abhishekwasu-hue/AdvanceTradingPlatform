@@ -21,7 +21,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Dict, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -46,9 +46,10 @@ class StrategyExitAsk:
     trail: Optional[Dict[str, float]] = None
 
 
-def client_ref(basket_ref: str) -> str:
-    """One strategy exit per basket run: a repeated execute never sets two."""
-    return f"sx:{basket_ref}"
+def client_ref(basket_ref: str, n: int = 0) -> str:
+    """One strategy exit per basket run and measure: a repeated execute never sets two. SX-MULTI (owner 16 Dec): the
+    second and third measure of the same basket get their own reference (`n` 1, 2); the first keeps the old one."""
+    return f"sx:{basket_ref}" if n == 0 else f"sx:{basket_ref}:{n}"
 
 
 def premium_inr(trades: Sequence[TradeRecord]) -> float:
@@ -79,8 +80,17 @@ def spot_of(trades: Sequence[TradeRecord]) -> Tuple[Optional[str], Optional[str]
     return spot_instrument(names.pop())
 
 
+async def arm_all(session: AsyncSession, user_id: int, basket_ref: str, trade_ids: Sequence[int],
+                  asks: Sequence[StrategyExitAsk], price_lookup: Any, now: Optional[datetime] = None) -> List[Dict[str, Any]]:
+    """SX-MULTI (owner 16 Dec, "multi-level security"): one strategy exit per measure the user filled (the spot level, the
+    combined ₹ and % of the net premium together), each its own combined exit on the same filled legs. The first to fire
+    closes every leg; the others then find every leg closed and end by themselves (the trigger engine: "Every leg is
+    already closed"). Each is set or told on its own; one that cannot be set never undoes the entry or the others."""
+    return [await arm(session, user_id, basket_ref, trade_ids, ask, price_lookup, now, n=i) for i, ask in enumerate(asks)]
+
+
 async def arm(session: AsyncSession, user_id: int, basket_ref: str, trade_ids: Sequence[int], ask: StrategyExitAsk,
-              price_lookup: Any, now: Optional[datetime] = None) -> Dict[str, Any]:
+              price_lookup: Any, now: Optional[datetime] = None, n: int = 0) -> Dict[str, Any]:
     """After the basket ran: the strategy exit over the legs that filled (SX3). Never raises - the entry stands either
     way; the answer says ARMED (with the exit's words) or NOT_SET (with the reason, also sent as a notice)."""
     ids = sorted({int(i) for i in trade_ids if i})
@@ -106,7 +116,7 @@ async def arm(session: AsyncSession, user_id: int, basket_ref: str, trade_ids: S
         spot_symbol = spot_exchange = None
         if measure == gx.SPOT:
             spot_symbol, spot_exchange = spot_of(trades)
-        group_ask = gx.GroupExitAsk(client_ref=client_ref(basket_ref), trade_ids=ids, measure=measure, sl_value=sl,
+        group_ask = gx.GroupExitAsk(client_ref=client_ref(basket_ref, n), trade_ids=ids, measure=measure, sl_value=sl,
                                     target_value=target, spot_symbol=spot_symbol, spot_exchange=spot_exchange,
                                     scope="GROUP", origin=ORIGIN, basket_ref=basket_ref, trail_kind=ask.trail_kind,
                                     trail=trail, check_mode=gx.TOUCH)   # M68 PR-3: a strategy exit has no candle check (its only mode)
@@ -149,4 +159,4 @@ async def _tell(session: AsyncSession, user_id: int, reason: str) -> None:
 
 
 __all__ = ["PREMIUM_PCT", "MEASURES", "ORIGIN", "StrategyExitAsk", "client_ref", "premium_inr", "in_rupees", "spot_of",
-           "arm"]
+           "arm", "arm_all"]

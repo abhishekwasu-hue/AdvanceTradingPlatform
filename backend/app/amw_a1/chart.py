@@ -49,6 +49,7 @@ TIMEFRAMES: tuple[str, ...] = ("1m", "3m", "5m", "15m", "30m", "1h", "1d")
 RSI_LIMITS = (2, 200)
 CACHE_SECONDS = 15 * 60
 CACHE_SIZE = 256
+GAP_CACHE_SECONDS = 60                               # a read made on bars with gaps is kept briefly: the gaps may fill
 MAX_DRAWABLES = 400
 
 # Short plain reasons (labels, never developer text).
@@ -332,7 +333,7 @@ async def layer(session: AsyncSession, user: User, symbol: str, exchange: str, t
         note = " ".join(x for x in (note, f"{NEEDS}: {missing}.") if x)
     out = answer(on=True, tf=tf, as_of=as_of, rsi=rsi, timeframes=timeframes, drawables=drawables, note=note,
                  drawn=drawn_on(result, timeframes), reading=reading)
-    _CACHE[key] = (time.monotonic() + CACHE_SECONDS, out)
+    _CACHE[key] = (time.monotonic() + (GAP_CACHE_SECONDS if gaps else CACHE_SECONDS), out)
     _CACHE.move_to_end(key)
     while len(_CACHE) > CACHE_SIZE:
         _CACHE.popitem(last=False)

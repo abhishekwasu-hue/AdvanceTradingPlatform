@@ -178,7 +178,7 @@ describe("LIVE-CHART (4): a plan not read today is never shown as today's", () =
 
 // --- order "terminal waves": the read's own drawing ----------------------------------------------------------------------------
 import { readingShapes } from "./amwReading";
-import { EXTEND_BARS, clearTagLines, degreeOf, visionPlan, visionTimeframe, type VisionDraw, type VisionPalette } from "./visionPlanLayer";
+import { EXTEND_BARS, clearTagLines, degreeOf, nearestZones, visionPlan, visionTimeframe, type VisionDraw, type VisionPalette } from "./visionPlanLayer";
 
 const VP = { ...PALETTE, larger: "rgb(255, 213, 79)", current: "rgb(206, 147, 216)", forming: "rgb(129, 212, 250)",
              structure: "rgb(220, 220, 220)", trade_stop: "rgb(250, 140, 0)", trade_entry: "rgb(0, 150, 250)" } as unknown as VisionPalette;
@@ -240,6 +240,19 @@ describe("Vision plan layer: the read's drawing (terminal waves)", () => {
     const plan = visionPlan(z, CANDLES, VP)!;
     expect(plan.rects.map((r) => [r.low, r.high])).toEqual([[1020, 1030], [1100, 1110]]);
     expect(plan.labels.filter((l) => l.kind === "edge").map((l) => l.text)).toEqual(["D 1,020-1,030", "S 1,100-1,110"]);
+  });
+
+  it("owner 16 Dec (TD1.3 / PAR-D3): only the nearest demand below and the nearest supply above are drawn; areas stay", () => {
+    // the owner's chart shape: last 25,664; three overlapping supply zones above, four demand zones below
+    const Z = (kind: "demand" | "supply" | "plan_area", lo: number, hi: number) =>
+      ({ kind, proximal: kind === "supply" ? lo : hi, distal: kind === "supply" ? hi : lo, from_time: null, role: kind === "plan_area" ? "demand" as const : kind });
+    const zones = [Z("supply", 25952, 25995), Z("supply", 25925, 25958), Z("supply", 25915, 25932), Z("demand", 25864, 25901),
+                   Z("demand", 25571, 25606), Z("demand", 25352, 25402), Z("demand", 25107, 25131), Z("plan_area", 25300, 25320)];
+    expect(nearestZones(zones, 25664).map((z) => [z.kind, Math.min(z.proximal, z.distal)]))
+      .toEqual([["supply", 25915], ["demand", 25571], ["plan_area", 25300]]);
+    expect(nearestZones(zones, NaN)).toHaveLength(zones.length);
+    const holding = Z("demand", 25650, 25680);
+    expect(nearestZones([...zones, holding], 25664).filter((z) => z.kind === "demand")).toEqual([holding]);
   });
 
   it("a refined entry zone (REZ) is tagged with its proximal-distal and coloured by its side", () => {

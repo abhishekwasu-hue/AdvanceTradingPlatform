@@ -196,11 +196,14 @@ export function zoneLtpDraw() {
   return {
     tf: "5m", last_time: bars[n - 1].timestamp, labels: [], lines: [], levels: [],
     zones: [z("demand", close + 20, close + 35), z("demand", close + 60, close + 75), z("demand", close + 90, close + 105),
-            z("demand", close - 70, close - 55), z("supply", close + 50, close + 62), z("supply", close - 110, close - 95)],
+            z("demand", close - 70, close - 55), z("supply", close + 50, close + 62), z("supply", close - 110, close - 95),
+            // owner 16 Dec: overlapping supply above and more demand below - only the nearest of each side is drawn
+            z("supply", close + 58, close + 80), z("supply", close + 75, close + 98), z("demand", close - 160, close - 140),
+            z("demand", close - 260, close - 245)],
   };
 }
 
-test("ZONE-LTP 1440 dark: no demand zone above the last price, no supply zone below it", async ({ page }) => {
+test("ZONE-LTP 1440 dark: no demand zone above the last price, no supply zone below it, the nearest of each side only", async ({ page }) => {
   await open(page, { width: 1440, theme: "dark", reply: { ...PLAN, areas: [], next: [], plan_inval: [], draw: zoneLtpDraw() } });
   await expect(page.getByTestId("vision-plan-strip")).toContainText("Not reviewed");
   await noOverflow(page);

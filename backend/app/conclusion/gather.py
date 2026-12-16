@@ -76,6 +76,18 @@ async def _chart(session: AsyncSession, user: User, symbol: str, tf: str) -> dic
     return "busy"
 
 
+async def _amw(session: AsyncSession, user: User, symbol: str, tf: str, now: datetime) -> dict[str, Any] | str:
+    """CON-AMW (owner 16 Dec): the AMW A1 read of the same chart (app/amw_a1/chart.layer - the last closed bar, cached per
+    bar, never an error); "off" when the AMW A1 bot is off or the engine is absent (the panel hides the section)."""
+    from app.amw_a1 import chart as amw
+    from app.option_chain import routes as oc
+    exchange = await oc._exchange(session, user.tenant_id, oc._underlying(symbol))  # noqa: SLF001 - the banner route's own rule
+    ans = await amw.layer(session, user, symbol, exchange, tf, now)
+    if not ans.get("on") and ans.get("reason") in (amw.OFF, amw.ABSENT):
+        return "off"
+    return ans
+
+
 async def _oi(session: AsyncSession, user: User, symbol: str, now: datetime | None = None) -> dict[str, Any] | None | str:
     """Today's OI banner; when today has no stored slot (market closed, a holiday, before the first slot) the LAST
     session's banner, marked `last_session` with its date - never presented as today's."""
@@ -193,6 +205,16 @@ async def conclusion(session: AsyncSession, user: User, symbol: str, expiry: str
                 out.append({**sec, "key": f"chart-{extra}", "title": f"Chart {extra}"})
                 if (r := S.chart_reading(more, extra)) is not None:
                     readings.append(r)
+    amw = await _safe(session, "amw", _amw(session, user, symbol, tf, now))
+    if amw == "off":
+        out.append(S.off("amw", "AMW A1", S.SOURCE_AMW))
+    elif not isinstance(amw, dict):
+        out.append(S.na("amw", "AMW A1", S.SOURCE_AMW, "The AMW A1 reading is not available right now."))
+    else:
+        close = chart.get("close") if isinstance(chart, dict) else None
+        out.append(S.amw_section(amw, symbol, tf, float(close) if isinstance(close, (int, float)) else None))
+        if (r := S.amw_reading(amw, tf)) is not None:
+            readings.append(r)
     if oi == "off":
         out.append(S.off("oi", "OI", S.SOURCE_OI))
     elif not isinstance(oi, dict):

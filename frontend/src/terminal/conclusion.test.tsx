@@ -191,3 +191,27 @@ describe("OPT-FIT P2: the Option structures section", () => {
     expect(renderToStaticMarkup(<ConclusionViewV2 data={BODY} state="ok" />)).not.toContain("data-structures");
   });
 });
+
+describe("CON-AMW (owner 16 Dec): the AMW A1 read in the Conclusion, its areas marked on the ladder", () => {
+  const amw = {
+    key: "amw", title: "AMW A1 5-minute", status: "ok" as const, source: "AMW A1 reading (closed bars)", as_of: null, note: null,
+    lines: [{ text: "5-minute trend down.", tone: "down" as const, kind: "signal" as const, source: "AMW A1 reading (closed bars)", as_of: null }],
+    view: {
+      tf_words: "AMW A1 5-minute", direction: "down" as const, weak: false, structure_words: "trend down", event: null, event_direction: null,
+      price: 25900, price_text: "25,900", trend: { words: "Wave C forming (zigzag)", direction: "down" as const },
+      areas: [{ side: "seller" as const, acts_as: "seller" as const, low: 25960, high: 25990, range: "25,960–25,990", state: "",
+        state_short: "", state_words: "the reading's area", timeframe: "5-minute", where: "above" as const, next: true, commitment: false }],
+    },
+  };
+  it("shows the ladder with the area highlighted and a chip-sized source label", () => {
+    const data = { ...BODY, sections: [amw], readings: [{ source: "amw", label: "AMW A1 5-minute", tf: "5m", direction: "down" as const, as_of: null }] } as Conclusion;
+    const html = renderToStaticMarkup(<ConclusionViewV2 data={data} state="ok" />);
+    expect(html).toContain('data-section="amw"');
+    expect(html).toMatch(/data-area="seller"[^>]*data-next="true"/);
+    expect(html).toContain("25,960–25,990");
+    expect(html).toContain("Wave C forming (zigzag)");
+    expect(html).toContain('data-chip-source="amw"');
+    expect(chipLabel(data.readings[0])).toBe("AMW 5m");
+    for (const w of ["buy", "sell", "target", "stop-loss", "entry"]) expect(html.toLowerCase()).not.toContain(` ${w} `);
+  });
+});

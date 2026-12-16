@@ -170,6 +170,7 @@ export function toneOf(d: Direction | "sideways" | Tone): { text: string; tint: 
 export function chipLabel(r: Reading): string {
   if (r.source === "chart") return r.tf ?? "Chart";
   if (r.source === "signals") return "Strategy";
+  if (r.source === "amw") return r.tf ? `AMW ${r.tf}` : "AMW"; // CON-AMW: chip-sized (the section title carries "AMW A1")
   return r.label;
 }
 

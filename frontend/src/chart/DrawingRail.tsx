@@ -64,7 +64,7 @@ function MagnetSwitch({ on, onChange, className }: { on: boolean; onChange: (on:
 
 /** "More": the other drawing kinds, as a small menu next to its button. */
 function MoreTools({ active, disabled, onPick }: { active: DrawingKind | null; disabled: boolean; onPick: (kind: DrawingKind) => void }) {
-  return <ToolMenu name="More drawing tools" hint="More drawing tools: Fib retracement, Fib extension, Parallel channel, Vertical line" icon={Ellipsis} tools={MORE_TOOLS} on={isMoreTool(active)} active={active} disabled={disabled} onPick={onPick} />;
+  return <ToolMenu name="More drawing tools" hint={`More drawing tools: ${MORE_TOOLS.map((t) => t.label).join(", ")}`} icon={Ellipsis} tools={MORE_TOOLS} on={isMoreTool(active)} active={active} disabled={disabled} onPick={onPick} />;
 }
 
 /** CH-EW (owner 8 Dec): "Elliott waves" - impulse, correction, triangle and the combinations, and the Magnet switch. */

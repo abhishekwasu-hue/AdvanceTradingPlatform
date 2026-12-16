@@ -173,6 +173,20 @@ export default function BasketPanelV2({ open, onClose, chain, store = defaultBas
   const rows = useMemo(() => live?.rows ?? [], [live]);
   const atm = live?.summary.atm_strike ?? null;
   const pick = around ?? atm;
+  // BSK-STRIKE (owner 16 Dec): each leg's own strike list and price come from that leg's expiry chain (read once per expiry).
+  const [otherRows, setOtherRows] = useState<Record<string, LiveChain["rows"]>>({});
+  const legExpiries = useMemo(() => [...new Set(legs.map((l) => l.expiry))].sort().join(","), [legs]);
+  useEffect(() => {
+    if (!open || !chain.loadChain) return undefined;
+    let alive = true;
+    for (const e of legExpiries ? legExpiries.split(",") : []) {
+      if (e === live?.expiry || otherRows[e]) continue;
+      // intentional: an unread expiry falls back to the shown chain's strikes, and a strike without a price asks for it (moveStrike)
+      chain.loadChain(e).then((c) => { if (alive) setOtherRows((m) => ({ ...m, [e]: c.rows })); }).catch(() => undefined);
+    }
+    return () => { alive = false; };
+  }, [open, legExpiries, live?.expiry, chain, otherRows]);
+  const rowsFor = (expiry: string): LiveChain["rows"] => (expiry === live?.expiry ? rows : otherRows[expiry] ?? []);
   // 8b slice 4: the risk line's other parts - the events up to the latest leg's expiry and each leg's liquidity on the
   // chain on screen (information only; the margin part is set beside each step's own margin figure below).
   const lastExpiry = legs.reduce<string | null>((m, l) => (m === null || l.expiry > m ? l.expiry : m), null);
@@ -283,11 +297,13 @@ export default function BasketPanelV2({ open, onClose, chain, store = defaultBas
   function moveStrike(id: string, strike: number) {
     const leg = legs.find((l) => l.id === id);
     if (!leg || leg.right === "FUT") return;                   // a future has no strike to move
-    const row = leg.expiry === live?.expiry ? rows.find((r) => r.strike === strike) : undefined;
+    const row = rowsFor(leg.expiry).find((r) => r.strike === strike);
     const quote = row ? (leg.right === "CE" ? row.call : row.put) : null;
-    const price = quote?.ltp && quote.ltp > 0 ? quote.ltp : leg.price;
+    // BSK-STRIKE: the new strike's own price; never the old strike's price carried over (then he enters it)
+    const price = quote?.ltp && quote.ltp > 0 ? quote.ltp : null;
     // Owner order EXIT-ONLY: a leg's stop-loss is only the one he typed - never prefilled from a bot's premium stop %
-    store.update(id, { strike, label: null, price, iv: quote?.iv ?? leg.iv ?? null, stopLoss: leg.stopLoss });
+    store.update(id, { strike, label: null, price, iv: quote?.iv ?? null, stopLoss: leg.stopLoss });
+    if (price === null) setNote({ tone: "warn", text: `No price for ${legLabel({ ...leg, strike, label: null })} yet: enter the price.` });
   }
 
   /** Owner 1 Dec: each leg picks its own expiry; the price comes from that expiry's chain (else his own price stays). */
@@ -296,7 +312,8 @@ export default function BasketPanelV2({ open, onClose, chain, store = defaultBas
     if (!leg || leg.expiry === expiry) return;
     let chainRows: LiveChain["rows"];
     try {
-      chainRows = expiry === live?.expiry ? rows : chain.loadChain ? (await chain.loadChain(expiry)).rows : [];
+      chainRows = expiry === live?.expiry ? rows : otherRows[expiry] ?? (chain.loadChain ? (await chain.loadChain(expiry)).rows : []);
+      if (expiry !== live?.expiry && chainRows.length) setOtherRows((m) => (m[expiry] ? m : { ...m, [expiry]: chainRows }));
     } catch {
       chainRows = [];
     }
@@ -462,7 +479,7 @@ export default function BasketPanelV2({ open, onClose, chain, store = defaultBas
           {step.kind === "edit" && (
             <BasketBody legs={legs} numbers={numbers} problems={problems} settings={settings} settingsFailed={settingsFailed} rows={rows} pick={pick} atm={atm} spot={spot}
               product={product} note={note} tool={tool} saved={saved} saveName={saveName} idPrefix={idPrefix} on={handlers} budget={budget} checks={checks} strategies={strategies}
-              expiries={chain.expiries}
+              expiries={chain.expiries} strikesFor={(e) => strikesOf(rowsFor(e).length ? rowsFor(e) : rows)}
               mode={modeOn ? { node: <OrderModeChoice mode={mode} onMode={setMode} live={liveState} testId="basket-mode"
                 brokerApp={legs.length > 0 && !lotsProblems(legs).length ? (
                   <BrokerAppAction info={brokerInfo} testId="basket" facts={facts} prefill={async () => (await kiteLink()).form} />
@@ -585,9 +602,11 @@ export function whatIfLegs(legs: readonly BasketLeg[], numbers: BasketNumbers): 
   return w && w.ok ? [...w.open_legs, ...chartLegs(legs, numbers)] : chartLegs(legs, numbers);
 }
 
-export function BasketBody({ legs, numbers, problems, settings, settingsFailed = false, rows, pick, atm, spot, product, note, tool, saved, saveName, idPrefix, on, budget, compare, checks, exits, whatif, mode, strategies = STRATEGIES, expiries = [] }: {
+export function BasketBody({ legs, numbers, problems, settings, settingsFailed = false, rows, pick, atm, spot, product, note, tool, saved, saveName, idPrefix, on, budget, compare, checks, exits, whatif, mode, strategies = STRATEGIES, expiries = [], strikesFor }: {
   /** Owner 1 Dec: the expiries a leg can pick (the chain's list). */
   expiries?: readonly ChainExpiry[];
+  /** BSK-STRIKE: the strikes a leg on that expiry can pick (absent: the chain's own rows). */
+  strikesFor?: (expiry: string) => number[];
   /** The ready strategies offered (default: the usual list). */
   strategies?: readonly StrategyName[];
   legs: readonly BasketLeg[]; numbers: BasketNumbers | null; problems: string[]; settings: BasketSettings | null; rows: LiveChain["rows"];
@@ -664,7 +683,8 @@ export function BasketBody({ legs, numbers, problems, settings, settingsFailed =
           )}
           <ol className="space-y-space-2" data-basket="legs">
             {legs.map((l, i) => (
-              <LegRow key={l.id} leg={l} n={i + 1} lotSize={numbers?.lot_sizes[i] ?? null} idPrefix={`${idPrefix}-${i}`} on={on} expiries={expiries} />
+              <LegRow key={l.id} leg={l} n={i + 1} lotSize={numbers?.lot_sizes[i] ?? null} idPrefix={`${idPrefix}-${i}`} on={on} expiries={expiries}
+                strikes={strikesFor ? strikesFor(l.expiry) : strikesOf(rows)} />
             ))}
           </ol>
         </section>
@@ -829,8 +849,20 @@ export function expiryWord(date: string): string {
   return Number.isNaN(d.getTime()) ? date : d.toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
 }
 
-function LegRow({ leg: l, n, lotSize, idPrefix, on, expiries = [] }: { leg: BasketLeg; n: number; lotSize: number | null; idPrefix: string; on: BodyHandlers;
-  expiries?: readonly ChainExpiry[] }) {
+/** BSK-STRIKE: the chain's strikes, low to high, without repeats. Pure. */
+export function strikesOf(rows: LiveChain["rows"]): number[] {
+  return [...new Set(rows.map((r) => r.strike).filter((k) => Number.isFinite(k) && k > 0))].sort((a, b) => a - b);
+}
+
+/** BSK-STRIKE: the next strike down (-1) or up (+1) in the list from this one, or null at the end. Pure. */
+export function nextStrike(strikes: readonly number[], strike: number | null, way: -1 | 1): number | null {
+  if (strike === null || !strikes.length) return null;
+  if (way > 0) return strikes.find((k) => k > strike) ?? null;
+  return [...strikes].reverse().find((k) => k < strike) ?? null;
+}
+
+function LegRow({ leg: l, n, lotSize, idPrefix, on, expiries = [], strikes = [] }: { leg: BasketLeg; n: number; lotSize: number | null; idPrefix: string; on: BodyHandlers;
+  expiries?: readonly ChainExpiry[]; strikes?: readonly number[] }) {
   const buy = l.side === "BUY";
   const choices = expiries.some((e) => e.date === l.expiry) ? expiries : [{ date: l.expiry, kind: "weekly" as const }, ...expiries];
   return (
@@ -850,6 +882,27 @@ function LegRow({ leg: l, n, lotSize, idPrefix, on, expiries = [] }: { leg: Bask
         className="flex h-11 w-11 items-center justify-center rounded-control text-fg-muted hover:bg-surface-2 hover:text-fg">
         <X size={16} aria-hidden />
       </button>
+      {l.right !== "FUT" && (
+        <div className="col-span-3 flex items-center gap-space-2 text-t12 text-fg-muted" data-leg-strike-row>
+          <span aria-hidden>Strike</span>
+          {(() => {
+            const down = nextStrike(strikes, l.strike, -1);
+            const up = nextStrike(strikes, l.strike, 1);
+            const list = strikes.includes(l.strike) ? strikes : [...strikes, l.strike].sort((a, b) => a - b);
+            return (
+              <>
+                <button type="button" aria-label={`One strike lower on leg ${n}`} disabled={down === null} onClick={() => down !== null && on.onStrike(l.id, down)}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control border border-border text-fg disabled:opacity-40" data-leg-strike-down><Minus size={14} aria-hidden /></button>
+                <Combobox id={`${idPrefix}-strike`} label={`Strike of leg ${n}`} value={String(l.strike)} className="min-w-0 flex-1" searchable
+                  dataAttrs={{ "data-leg-strike": "true" }} onChange={(v) => on.onStrike(l.id, Number(v))}
+                  options={list.map((k) => ({ value: String(k), label: `${formatNumber(k, k % 1 ? 1 : 0)} ${l.right}` }))} />
+                <button type="button" aria-label={`One strike higher on leg ${n}`} disabled={up === null} onClick={() => up !== null && on.onStrike(l.id, up)}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control border border-border text-fg disabled:opacity-40" data-leg-strike-up><Plus size={14} aria-hidden /></button>
+              </>
+            );
+          })()}
+        </div>
+      )}
       {on.onExpiry && choices.length > 1 && (
         <div className="col-span-3 flex items-center gap-space-2 text-t12 text-fg-muted">
           <span aria-hidden>Expiry</span>

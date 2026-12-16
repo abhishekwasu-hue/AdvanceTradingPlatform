@@ -519,7 +519,20 @@ class ExecuteBody(BasketBody):
     basket_ref: str = Field(pattern=r"^[A-Za-z0-9-]{8,48}$", description="the panel's own id: a second tap never places twice")
     mode: Literal["PAPER", "LIVE"] = "PAPER"     # LIVE-2: his own choice for the whole basket; never LIVE by default
     exits: Optional[StrategyExitsBody] = None
+    # SX-MULTI (owner 16 Dec): the other measures he filled too (spot, ₹, % together; the first to fire exits all legs)
+    more_exits: Optional[List[StrategyExitsBody]] = Field(default=None, max_length=2)
     accepted_warnings: list[str] | None = Field(default=None, max_length=40)   # M76 MP-5: as OrderBody; journaled per filled leg
+
+
+    @model_validator(mode="after")
+    def _one_exit_per_measure(self) -> "ExecuteBody":
+        more = self.more_exits or []
+        if more and self.exits is None:
+            raise ValueError("more_exits needs exits")
+        measures = [e.measure for e in ([self.exits] if self.exits else []) + more]
+        if len(set(measures)) != len(measures):
+            raise ValueError("one strategy exit per measure")
+        return self
 
 
 class EvaluateBody(BasketBody):
@@ -629,9 +642,11 @@ async def basket_execute(body: ExecuteBody, user: User = Depends(require_trader)
     exits = None
     if body.exits is not None:
         from app.execution.strategy_exits import StrategyExitAsk
-        kind, spec = body.exits.trailing.as_tuple() if body.exits.trailing is not None else ("NONE", None)
-        exits = StrategyExitAsk(measure=body.exits.measure, sl_value=body.exits.sl_value,
-                                target_value=body.exits.target_value, trail_kind=kind, trail=spec)
+        def ask_of(e: StrategyExitsBody) -> StrategyExitAsk:
+            kind, spec = e.trailing.as_tuple() if e.trailing is not None else ("NONE", None)
+            return StrategyExitAsk(measure=e.measure, sl_value=e.sl_value, target_value=e.target_value, trail_kind=kind,
+                                   trail=spec)
+        exits = [ask_of(body.exits), *(ask_of(e) for e in body.more_exits or [])]     # SX-MULTI: one per measure
     pressed = datetime.now(UTC).isoformat()            # M76 MP-5: the moment Place was pressed
     # LIVE-2: LIVE only when he picked it - the one switch first (nothing is built while it is off), then his own broker
     # session behind the order chokepoint, as on the ticket. PAPER never gets a broker.

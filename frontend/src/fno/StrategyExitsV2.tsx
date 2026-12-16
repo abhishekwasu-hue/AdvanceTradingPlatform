@@ -4,14 +4,24 @@ import { FIELD, LABEL } from "../trading/PartsV2";
 import { OptionCards } from "../ui/OptionCards";
 import { Signed } from "../ui/Signed";
 import {
-  STRATEGY_MEASURES, STRATEGY_TRAILS, exitErrors, hasExits, trailFields, unitOf, type SentencePart, type StrategyExitForm,
+  STRATEGY_MEASURES, STRATEGY_TRAILS, exitErrors, filledMeasures, hasExits, trailFields, trailMeasure, unitOf, withLevels,
+  type SentencePart, type StrategyExitForm, type StrategyMeasure,
 } from "./strategyExits";
+
+/** The two boxes' labels of one measure. */
+function boxLabels(m: StrategyMeasure): [string, string] {
+  if (m === "SPOT") return ["Stop-loss (spot level)", "Target (spot level)"];
+  const u = unitOf(m);
+  return [`Stop-loss, a loss of (${u})`, `Target, a profit of (${u})`];
+}
 
 /**
  * SX1 / SX2 (owner, 24 Oct): "Exits for this strategy" on the basket ticket, before Review - an overall stop-loss and
- * target (combined ₹, % of the net premium or the spot level) and an optional trailing. Empty boxes unless the user saved
- * his own defaults (then marked "from your defaults"); it can be left empty. No state here (the panel holds the form);
- * nothing is sent until the basket is placed, and the exit is set only on the legs that fill.
+ * target and an optional trailing. SX-MULTI (owner 16 Dec, "multi-level security"): the spot level, the combined ₹ and
+ * the % of the net premium side by side - any, two or all three; each becomes its own exit on the same legs and the first
+ * one reached exits all legs. Empty boxes unless the user saved his own defaults (then marked "from your defaults"); it
+ * can be left empty. No state here (the panel holds the form); nothing is sent until the basket is placed, and the exits
+ * are set only on the legs that fill.
  */
 export function StrategyExitsV2({ form, onChange, onSaveDefaults, saveNote }: {
   form: StrategyExitForm;
@@ -21,37 +31,55 @@ export function StrategyExitsV2({ form, onChange, onSaveDefaults, saveNote }: {
   onSaveDefaults?: () => void;
   saveNote?: string | null;
 }) {
-  const unit = form.measure ? unitOf(form.measure) : null;       // M68 PR-3: no measure chosen yet - no unit
   const set = (patch: Partial<StrategyExitForm>) => onChange({ ...patch, fromDefaults: false });
   const errors = exitErrors(form);
-  const fields = form.measure ? trailFields(form.trailKind, form.measure) : [];
-  const level = form.measure === "SPOT";
+  const filled = filledMeasures(form);
+  const tm = trailMeasure(form);
+  const fields = tm ? trailFields(form.trailKind, tm) : [];
+  // SXM-Q1: the trailing moves one stop - asked only when it is not plain (two or more filled, or none yet)
+  const askWhich = form.trailKind !== "NONE" && filled.length !== 1;
+  const which = STRATEGY_MEASURES.filter((m) => !filled.length || filled.includes(m.key));
   return (
     <section aria-label="Exits for this strategy" className="space-y-space-2 rounded-control border border-subtle p-space-3" data-basket="strategy-exits">
       <div className="flex items-center justify-between gap-space-2">
         <h3 className="flex items-center gap-space-1 text-t14 font-semibold text-fg"><ShieldCheck size={16} aria-hidden />Exits for this strategy</h3>
         {form.fromDefaults && <span className="text-t12 text-fg-muted" data-exits-from-defaults>{FROM_DEFAULTS}</span>}
       </div>
-      <p className="text-t12 text-fg-muted">Optional.</p>
+      <p className="text-t12 text-fg-muted">Optional. Set one or all three: the first one reached exits all legs.</p>
 
-      <OptionCards name="strategy-exit-measure" legend="What the exit watches" options={STRATEGY_MEASURES} value={form.measure}
-        dataAttr="data-exits-measure" onChange={(measure) => set({ measure })} />
-
-      <div className="grid grid-cols-1 gap-space-3 sm:grid-cols-2">
-        <label className="block">
-          <span className={LABEL}>{level ? "Overall stop-loss (spot level)" : unit ? `Overall stop-loss, a loss of (${unit})` : "Overall stop-loss"}</span>
-          <input className={FIELD} inputMode="decimal" value={form.sl} onChange={(e) => set({ sl: e.target.value })} data-exits-sl autoComplete="off" />
-        </label>
-        <label className="block">
-          <span className={LABEL}>{level ? "Overall target (spot level)" : unit ? `Overall target, a profit of (${unit})` : "Overall target"}</span>
-          <input className={FIELD} inputMode="decimal" value={form.target} onChange={(e) => set({ target: e.target.value })} data-exits-target autoComplete="off" />
-        </label>
+      <div className="space-y-space-2" data-exits-levels>
+        {STRATEGY_MEASURES.map((m) => {
+          const [slLabel, targetLabel] = boxLabels(m.key);
+          const lv = form.levels[m.key];
+          return (
+            <fieldset key={m.key} className="rounded-control border border-subtle p-space-2" data-exits-measure-row={m.key}
+              data-filled={filled.includes(m.key) ? "true" : undefined}>
+              <legend className="px-space-1 text-t13 font-semibold text-fg">{m.label} <span className="font-normal text-fg-muted">· {m.hint}</span></legend>
+              <div className="grid grid-cols-2 items-end gap-space-2">
+                <label className="block min-w-0">
+                  <span className={LABEL}>{slLabel}</span>
+                  <input className={FIELD} inputMode="decimal" value={lv.sl} data-exits-sl={m.key} autoComplete="off"
+                    onChange={(e) => set({ levels: withLevels(form, m.key, { sl: e.target.value }).levels })} />
+                </label>
+                <label className="block min-w-0">
+                  <span className={LABEL}>{targetLabel}</span>
+                  <input className={FIELD} inputMode="decimal" value={lv.target} data-exits-target={m.key} autoComplete="off"
+                    onChange={(e) => set({ levels: withLevels(form, m.key, { target: e.target.value }).levels })} />
+                </label>
+              </div>
+            </fieldset>
+          );
+        })}
       </div>
 
       {/* F4: the same option cards as the combined exit sheet (UX-5: no browser-default select). */}
       <div className="space-y-space-1" data-exits-trail={form.trailKind}>
         <OptionCards name="strategy-exit-trail" legend="Trailing (optional)" options={STRATEGY_TRAILS} value={form.trailKind}
           dataAttr="data-exits-trail-kind" onChange={(trailKind) => set({ trailKind, after: "", lock: "", step: "", by: "" })} />
+        {askWhich && (
+          <OptionCards name="strategy-exit-measure" legend="The trailing moves the stop on" options={which} value={form.measure}
+            dataAttr="data-exits-measure" onChange={(measure) => set({ measure })} />
+        )}
         {fields.length > 0 && (
           <div className="grid grid-cols-1 gap-space-3 sm:grid-cols-2">
             {fields.map((f) => (

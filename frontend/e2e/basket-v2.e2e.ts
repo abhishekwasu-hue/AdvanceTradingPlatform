@@ -177,6 +177,48 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
   });
 }
 
+// SX-MULTI (owner 16 Dec, "multi-level security"): the spot level, the combined ₹ and % of the net premium together; each
+// becomes its own exit on the same legs, the first one reached exits all legs. Baselines `basket-exits-v2-390-<theme>.png`.
+test.describe("Basket strategy exits v2 at 390", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+  for (const theme of THEMES) {
+    test(`all three stops together; one trailing on the stop he picks (${theme})`, async ({ page }) => {
+      const seen = await open(page, theme);
+      const panel = await bullPut(page);
+      const exits = panel.locator("[data-basket='strategy-exits']");
+      await exits.locator("[data-exits-sl='SPOT']").fill("24300");
+      await exits.locator("[data-exits-sl='MTM_INR']").fill("5000");
+      await exits.locator("[data-exits-target='MTM_INR']").fill("3000");
+      await exits.locator("[data-exits-sl='PREMIUM_PCT']").fill("100");
+      await exits.locator("[data-exits-trail-kind='BREAK_EVEN']").tap();
+      await expect(exits.locator("[data-exits-errors]")).toContainText("Choose which stop the trailing moves.");
+      await exits.locator("[data-exits-measure='MTM_INR']").tap();
+      await exits.locator("[data-exits-trail-field='after']").fill("1500");
+      await expect(exits.locator("[data-exits-errors]")).toHaveCount(0);
+      await exits.locator("[data-exits-measure-row='SPOT']").evaluate((el) => el.scrollIntoView({ block: "start" }));
+      await page.mouse.move(0, 0);
+      await expect(exits).toHaveScreenshot(`basket-exits-v2-390-${theme}.png`, { animations: "disabled", maxDiffPixelRatio: 0.02, timeout: 15_000 });
+      // phone: nothing in the section overflows its width; every box and option is a full touch target
+      expect(await exits.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      for (const h of await exits.locator("input[inputmode], [data-exits-measure], [data-exits-trail-kind]").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))) {
+        expect(h).toBeGreaterThanOrEqual(44);
+      }
+
+      await panel.locator("[data-basket='product'] [data-option='NRML']").tap();
+      await panel.locator("[data-basket='execute']").tap();
+      await expect(panel.locator("[data-basket='confirm']")).toContainText("Exit all 2 legs at the first of: NIFTY spot reaches 24,300.00 (stop-loss)");
+      await panel.locator("[data-basket='place']").tap();
+      await expect(panel.locator("[data-basket='result']")).toBeVisible();
+      const sent = seen.posts.filter((p) => p.url.endsWith("/basket/execute")).at(-1)?.body as Record<string, unknown>;
+      expect(sent.exits).toEqual({ measure: "SPOT", sl_value: 24300, target_value: null });
+      expect(sent.more_exits).toEqual([
+        { measure: "MTM_INR", sl_value: 5000, target_value: 3000, trailing: { kind: "BREAK_EVEN", after: 1500 } },
+        { measure: "PREMIUM_PCT", sl_value: 100, target_value: null },
+      ]);
+    });
+  }
+});
+
 // 8b-j (F&O 8b slice 2): two baskets side by side - his basket and a ready strategy from his settings - information only.
 // Baselines `fno8b2-basket-compare-v2-<360|390|1440>-<theme>.png` (the panel scrolled to the Compare section).
 for (const [width, height] of [[1440, 900], [390, 844], [360, 800]] as const) {

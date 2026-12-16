@@ -7,7 +7,8 @@ import panelSource from "./BasketPanelV2.tsx?raw";
 import sectionSource from "./StrategyExitsV2.tsx?raw";
 import sheetSource from "./CombinedExitV2.tsx?raw";
 import {
-  defaultsOfForm, emptyForm, exitErrors, exitSentence, exitWords, exitsAsk, hasExits, isSpread, prefillForm, readExitDefaults, trailFields,
+  defaultsOfForm, emptyForm, exitErrors, exitSentence, exitWords, exitsAsk, exitsAsks, hasExits, isSpread, prefillForm, readExitDefaults, trailFields,
+  withLevels,
   type ExitLeg, type StrategyExitForm,
 } from "./strategyExits";
 import { chipText, trailErrors, trailOf, trailWords, type CombinedExit, type CombinedForm } from "./combinedExit";
@@ -17,15 +18,20 @@ import { chipText, trailErrors, trailOf, trailWords, type CombinedExit, type Com
 const noop = () => undefined;
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/&quot;/g, "\"").replace(/&amp;/g, "&").replace(/\s+/g, " ");
 const SPREAD: ExitLeg[] = [{ side: "SELL", underlying: "NIFTY" }, { side: "BUY", underlying: "NIFTY" }];
-// M68 PR-3: the section picks no measure any more; these tests run as a user who chose the spot level for the spread.
-const form = (over: Partial<StrategyExitForm> = {}): StrategyExitForm => ({ ...emptyForm(SPREAD), measure: "SPOT", ...over });
+// These tests type one measure's boxes (the spot level unless `measure` names another); SX-MULTI tests fill several.
+type Typed = Partial<StrategyExitForm> & { sl?: string; target?: string };
+const form = ({ sl = "", target = "", ...over }: Typed = {}): StrategyExitForm => {
+  const base: StrategyExitForm = { ...emptyForm(SPREAD), measure: "SPOT", ...over };
+  return withLevels(base, base.measure || "SPOT", { sl, target });
+};
 
 describe("SX1: the section starts empty or from the user's own defaults", () => {
   it("M68 PR-3 (TS1-031): no measure is pre-chosen, for a spread or anything else; no number is invented", () => {
     expect(isSpread(SPREAD)).toBe(true);
-    expect(emptyForm(SPREAD)).toMatchObject({ measure: "", sl: "", target: "", trailKind: "NONE", fromDefaults: false });
+    expect(emptyForm(SPREAD)).toMatchObject({ measure: "", trailKind: "NONE", fromDefaults: false });
+    expect(Object.values(emptyForm(SPREAD).levels).every((l) => l.sl === "" && l.target === "")).toBe(true);
     expect(emptyForm([{ side: "BUY", underlying: "NIFTY" }]).measure).toBe("");
-    expect(exitErrors({ ...emptyForm(SPREAD), sl: "100" })).toContain("Choose what the strategy exit watches.");
+    expect(exitErrors({ ...emptyForm(SPREAD), trailKind: "BREAK_EVEN", after: "10" })).toContain("Choose what the strategy exit watches.");
     expect(prefillForm(null, SPREAD)).toEqual(emptyForm(SPREAD));
     expect(hasExits(emptyForm(SPREAD))).toBe(false);
     expect(exitsAsk(emptyForm(SPREAD))).toBeNull();                       // empty: no strategy exit at all
@@ -37,7 +43,8 @@ describe("SX1: the section starts empty or from the user's own defaults", () => 
     expect(readExitDefaults({ measure: "LIVE", sl_value: -5 })).toBeNull();
     const d = readExitDefaults({ measure: "PREMIUM_PCT", sl_value: 100, target_value: 50, trail_kind: "BREAK_EVEN", trail_after: 25 });
     const f = prefillForm(d, SPREAD);
-    expect(f).toMatchObject({ measure: "PREMIUM_PCT", sl: "100", target: "50", trailKind: "BREAK_EVEN", after: "25", fromDefaults: true });
+    expect(f).toMatchObject({ measure: "PREMIUM_PCT", trailKind: "BREAK_EVEN", after: "25", fromDefaults: true });
+    expect(f.levels.PREMIUM_PCT).toEqual({ sl: "100", target: "50" });
     expect(defaultsOfForm(f)).toEqual({ measure: "PREMIUM_PCT", sl_value: 100, target_value: 50, trail_kind: "BREAK_EVEN", trail_after: 25,
       trail_lock: null, trail_step: null, trail_by: null });
     const html = renderToStaticMarkup(<StrategyExitsV2 form={f} onChange={noop} legCount={2} />);
@@ -47,8 +54,8 @@ describe("SX1: the section starts empty or from the user's own defaults", () => 
 
   it("renders before Review with the three measures, empty boxes and the trailing choices", () => {
     const html = text(renderToStaticMarkup(<StrategyExitsV2 form={form()} onChange={noop} legCount={2} />));
-    for (const w of ["Exits for this strategy", "Spot level", "Combined ₹ profit / loss", "% of net premium", "Overall stop-loss (spot level)",
-      "Overall target (spot level)", "Lock and trail", "Trail to break-even", "Optional."]) expect(html).toContain(w);
+    for (const w of ["Exits for this strategy", "Spot level", "Combined ₹ profit / loss", "% of net premium", "Stop-loss (spot level)",
+      "Target (spot level)", "Stop-loss, a loss of (₹)", "Target, a profit of (%)", "the first one reached exits all legs", "Lock and trail", "Trail to break-even", "Optional."]) expect(html).toContain(w);
     expect(renderToStaticMarkup(<StrategyExitsV2 form={form()} onChange={noop} legCount={2} />)).not.toMatch(/value="\d/);
     expect(panelSource.indexOf("{legs.length > 0 && exits}")).toBeLessThan(panelSource.indexOf('data-basket="execute"'));
     for (const banned of [/\bbuy\b/i, /\bsell\b/i, /text-\[/, /#[0-9a-f]{6}/i]) expect(sectionSource).not.toMatch(banned);
@@ -123,6 +130,56 @@ describe("SX5: the Review screen and the result say it in plain words", () => {
       measure: "MTM_INR", stop_now: -5000, target_value: 3000 } }} onRemaining={noop} onEdit={noop} onClear={noop} onClose={noop} />);
     expect(text(money)).toContain("Strategy exit set on the filled legs: stop at ▼ −₹5,000 , target ▲ +₹3,000 . Change or remove it on Positions.");
     expect(text(renderToStaticMarkup(<ResultView result={base} onRemaining={noop} onEdit={noop} onClear={noop} onClose={noop} />))).not.toContain("Strategy exit");
+  });
+});
+
+describe("SX-MULTI (owner 16 Dec): all three measures together, the first one reached exits all legs", () => {
+  const three = () => withLevels(withLevels(form({ sl: "24300", target: "23700" }), "MTM_INR", { sl: "5000" }), "PREMIUM_PCT", { sl: "100" });
+
+  it("each measure filled is its own exit; one trailing on the stop he picks", () => {
+    const f = { ...three(), measure: "" as const };
+    expect(exitsAsks(f)).toEqual([
+      { measure: "SPOT", sl_value: 24300, target_value: 23700 },
+      { measure: "MTM_INR", sl_value: 5000, target_value: null },
+      { measure: "PREMIUM_PCT", sl_value: 100, target_value: null },
+    ]);
+    expect(exitErrors(f)).toEqual([]);
+    const trail = { ...f, trailKind: "BREAK_EVEN" as const, after: "1500" };
+    expect(exitErrors(trail)).toEqual(["Choose which stop the trailing moves."]);           // two or more filled: asked
+    expect(exitsAsks({ ...trail, measure: "MTM_INR" })[1]).toEqual({ measure: "MTM_INR", sl_value: 5000, target_value: null,
+      trailing: { kind: "BREAK_EVEN", after: 1500 } });
+    expect(exitsAsks({ ...trail, measure: "MTM_INR" }).filter((a) => a.trailing)).toHaveLength(1);
+    const one = withLevels(emptyForm(SPREAD), "MTM_INR", { sl: "5000" });                    // one filled: it is the one
+    expect(exitsAsks({ ...one, trailKind: "BREAK_EVEN", after: "1500" })).toEqual([{ measure: "MTM_INR", sl_value: 5000, target_value: null,
+      trailing: { kind: "BREAK_EVEN", after: 1500 } }]);
+    expect(exitErrors(withLevels(f, "MTM_INR", { sl: "-5" }))).toEqual(["The overall stop-loss (combined ₹) must be a number above zero."]);
+  });
+
+  it("the Review sentence names every level, joined as the first of", () => {
+    expect(exitWords({ ...three(), measure: "MTM_INR", trailKind: "BREAK_EVEN", after: "1500" }, 2, "NIFTY")).toBe(
+      "Exit all 2 legs at the first of: NIFTY spot reaches 24,300.00 (stop-loss) or NIFTY spot reaches 23,700.00 (target) or loss reaches −₹5,000 "
+      + "or loss reaches −100% of the net premium; trailing (on the combined ₹ stop): once the gain reaches ₹1,500, the stop moves to break-even. "
+      + "The stop only moves your way. Sold legs exit first, then the hedges.");
+  });
+
+  it("saves and pre-fills all three as his own defaults", () => {
+    const d = defaultsOfForm({ ...three(), measure: "" });
+    expect(d).toMatchObject({ measure: "SPOT", sl_value: 24300, target_value: 23700,
+      more: [{ measure: "MTM_INR", sl_value: 5000, target_value: null }, { measure: "PREMIUM_PCT", sl_value: 100, target_value: null }] });
+    const back = prefillForm(readExitDefaults(JSON.parse(JSON.stringify(d))), SPREAD);
+    expect(back.levels).toEqual(three().levels);
+    expect(readExitDefaults({ measure: "SPOT", sl_value: 1, more: [{ measure: "SPOT", sl_value: 2 }, { measure: "X" }] })?.more).toBeUndefined();
+  });
+
+  it("the section shows the three rows side by side; the result shows each exit", () => {
+    const html = renderToStaticMarkup(<StrategyExitsV2 form={three()} onChange={noop} legCount={2} />);
+    for (const m of ["SPOT", "MTM_INR", "PREMIUM_PCT"]) expect(html).toContain(`data-exits-measure-row="${m}"`);
+    expect(html.match(/data-filled="true"/g)).toHaveLength(3);
+    const base: BasketResult = { mode: "PAPER", status: "PLACED", reasons: [], legs: [], placed: 2, next_steps: [] };
+    const out = text(renderToStaticMarkup(<ResultView result={{ ...base, exits: { status: "ARMED", id: 1, words: "If NIFTY spot reaches 24,300, these 2 legs exit.", legs: 2 },
+      more_exits: [{ status: "NOT_SET", reason: "No live price" }] }} onRemaining={noop} onEdit={noop} onClear={noop} onClose={noop} />));
+    expect(out).toContain("Strategy exit set on the filled legs: If NIFTY spot reaches 24,300, these 2 legs exit.");
+    expect(out).toContain("Strategy exit not set: No live price. The other strategy exits stand.");
   });
 });
 

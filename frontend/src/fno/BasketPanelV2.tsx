@@ -45,7 +45,7 @@ import { useTradeSettings } from "../settings/tradeSettings";
 import { IncompleteV2, SmartConfirmV2 } from "./SmartExecutionV2";
 import { ExitSentenceV2, StrategyExitsV2 } from "./StrategyExitsV2";
 import {
-  defaultsOfForm, exitErrors, exitSentence, exitsAsk, prefillForm, saveExitDefaults, useExitDefaults, type StrategyExitForm,
+  defaultsOfForm, exitErrors, exitSentence, exitsAsks, prefillForm, saveExitDefaults, useExitDefaults, type StrategyExitForm,
 } from "./strategyExits";
 import { PRODUCT_UNSET_TEXT, basketBlockedBy, moneyText, newClientRef, sideWord } from "./ticketModel";
 import { Combobox } from "../ui/Combobox";
@@ -346,8 +346,10 @@ export default function BasketPanelV2({ open, onClose, chain, store = defaultBas
     setBusy(true);
     try {
       // SX3: the strategy exit goes with the first run only (the remaining legs keep their own stops).
-      const exits = step.remaining ? null : exitsAsk(exitForm);
-      const result = await api.execute(withAccepted({ ...basketAsk(step.legs, spot, product), basket_ref: ref.current, ...modeAsk, ...(exits ? { exits } : {}) },
+      // SX-MULTI (owner 16 Dec): one exit per measure he filled; the first goes as `exits`, the others as `more_exits`.
+      const [exits, ...more] = step.remaining ? [] : exitsAsks(exitForm);
+      const result = await api.execute(withAccepted({ ...basketAsk(step.legs, spot, product), basket_ref: ref.current, ...modeAsk,
+        ...(exits ? { exits } : {}), ...(more.length ? { more_exits: more } : {}) },
         warnOn ? lines : []));
       setStep({ kind: "done", result, legs: step.legs });
       if (result.placed > 0) onPlaced?.(result);
@@ -1005,13 +1007,13 @@ export function ResultView({ result: r, onRemaining, onEdit, onClear, onClose, a
           {resultHeadline(r)}
         </p>
         {r.reasons.length > 0 && <ul className="space-y-space-1 text-t13 text-warn">{r.reasons.map((x) => <li key={x}>{x}</li>)}</ul>}
-        {r.exits && (
-          <p className={cx("rounded-control px-space-3 py-space-2 text-t13", r.exits.status === "ARMED" ? "bg-surface-2 text-fg" : "bg-warn-tint text-warn")}
-            data-basket="result-exits" data-exits-status={r.exits.status}>
-            {r.exits.status === "ARMED" ? <ExitResultV2 exits={r.exits} />
-              : `Strategy exit not set: ${r.exits.reason}. The legs keep their own stops.`}
+        {[r.exits, ...(r.more_exits ?? [])].map((x, i, all) => x && (
+          <p key={i} className={cx("rounded-control px-space-3 py-space-2 text-t13", x.status === "ARMED" ? "bg-surface-2 text-fg" : "bg-warn-tint text-warn")}
+            data-basket="result-exits" data-exits-status={x.status}>
+            {x.status === "ARMED" ? <ExitResultV2 exits={x} />
+              : `Strategy exit not set: ${x.reason}. ${all.some((y, j) => j !== i && y?.status === "ARMED") ? "The other strategy exits stand." : "The legs keep their own stops."}`}
           </p>
-        )}
+        ))}
         <ol className="space-y-space-2">
           {r.legs.map((l) => (
             <li key={l.seq} className="rounded-control border border-subtle px-space-3 py-space-2" data-result-leg={l.seq} data-leg-status={l.status}>

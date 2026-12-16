@@ -24,7 +24,7 @@ from app.execution import trigger_engine
 from app.trading import position_monitor as pm
 from tests.test_auth_api import _session_factory
 from tests.test_cx_group_exits import NOW, _arm, _get, _no_live_exits_left, _org, _pass, _spread, closes  # noqa: F401
-from tests.test_fno2_basket import _condor_legs, _org_tenant, _post, _prices, condor  # noqa: F401 - the fixture
+from tests.test_fno2_basket import _condor_legs, _org_tenant, _post, _prices, client, condor  # noqa: F401 - the fixture
 
 
 def _run(coro):
@@ -260,3 +260,48 @@ def test_an_exit_that_cannot_be_set_never_undoes_the_entry_and_is_told(condor): 
         async with _session_factory() as session:
             return list(await session.scalars(select(NotificationRecord.title).where(NotificationRecord.tenant_id == t["tenant_id"])))
     assert "Strategy exit not set" in _run(told())
+
+
+# --- SX-MULTI (owner 16 Dec): every measure together, the first to fire exits all legs ----------------------------------
+
+def test_two_strategy_exits_on_the_same_legs_the_first_to_fire_closes_once_and_the_other_ends(closes):  # noqa: F811
+    t = _org()
+    short, hedge = _spread(t, "SXM")
+    near = _arm(t, [short, hedge], origin="SX", scope="GROUP", basket_ref="sx-multi", measure=gx.MTM_INR, sl_value=1000.0)
+    far = _arm(t, [short, hedge], origin="SX", scope="GROUP", basket_ref="sx-multi", measure=gx.MTM_INR, sl_value=3000.0)
+    _pass(t, {"SXMSHORT": 120.0, "SXMHEDGE": 40.0})                                 # -1000: the nearer stop is reached
+    assert _get(GroupExitRecord, near.id).status == gx.DONE and closes == [short, hedge]
+    for i in range(3):                                                              # a gap far past the other stop
+        _pass(t, {"SXMSHORT": 200.0, "SXMHEDGE": 40.0}, now=NOW + timedelta(seconds=5 + i))
+    assert _get(GroupExitRecord, far.id).status == gx.DONE and closes == [short, hedge]   # nothing closed twice
+
+
+def test_an_entry_with_all_three_measures_sets_one_exit_each_on_the_same_legs(condor, monkeypatch):  # noqa: F811
+    expiry, base, legs = condor
+    _prices(monkeypatch, {**{sym: p for _, (_, _, sym, p) in legs.items()}, "NIFTY 50": base})
+    t = _org_tenant("sx-multi")
+    ref = uuid.uuid4().hex
+    body = {"legs": _condor_legs(expiry, legs), "basket_ref": ref,
+            "exits": {"measure": "SPOT", "sl_value": base + 300, "target_value": base - 300},
+            "more_exits": [{"measure": "MTM_INR", "sl_value": 5000},
+                           {"measure": "PREMIUM_PCT", "sl_value": 100, "trailing": {"kind": "BREAK_EVEN", "after": 50}}]}
+    out = _post(t, "execute", body)
+    assert out["placed"] == 4 and out["exits"]["status"] == "ARMED"
+    assert [x["status"] for x in out["more_exits"]] == ["ARMED", "ARMED"]
+    assert _post(t, "execute", body)["more_exits"][1]["id"] == out["more_exits"][1]["id"]     # a repeated tap sets none more
+    rows = sorted(_exits_of(t["tenant_id"]), key=lambda r: r.id)
+    assert [r.client_ref for r in rows] == [f"sx:{ref}", f"sx:{ref}:1", f"sx:{ref}:2"]
+    assert [r.measure for r in rows] == [gx.SPOT, gx.MTM_INR, gx.MTM_INR] and rows[2].trail_kind == gx.BREAK_EVEN
+    ids = sorted(tr.id for tr in _trades(t["tenant_id"]))
+    assert all(sorted(gx.trade_ids(r)) == ids for r in rows)                                # the same legs, each
+
+
+def test_one_exit_per_measure_and_more_needs_the_first(condor):  # noqa: F811 - the fixture
+    expiry, _, legs = condor
+    t = _org_tenant("sx-multi-bad")
+    two = {"legs": _condor_legs(expiry, legs), "basket_ref": uuid.uuid4().hex,
+           "exits": {"measure": "MTM_INR", "sl_value": 5000}, "more_exits": [{"measure": "MTM_INR", "sl_value": 3000}]}
+    assert client.post("/api/paper/fno/basket/execute", headers=t["headers"], json=two).status_code == 422
+    alone = {**two, "exits": None, "more_exits": [{"measure": "SPOT", "sl_value": 3000}]}
+    assert client.post("/api/paper/fno/basket/execute", headers=t["headers"], json=alone).status_code == 422
+    assert _exits_of(t["tenant_id"]) == [] and _trades(t["tenant_id"]) == []

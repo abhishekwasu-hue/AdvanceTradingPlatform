@@ -491,7 +491,7 @@ async def execute(session: AsyncSession, user: User, legs: Sequence[LegAsk], *, 
                   live: fno_ticket.LiveRoute | None = None) -> Dict[str, Any]:
     """Places every leg (PAPER, or LIVE when he picked it), hedge legs first, or nothing when the check at the live price
     refuses anything. SX: `exits` (app/execution/strategy_exits.StrategyExitAsk, the user's own "Exits for this strategy")
-    becomes one combined exit over the legs that filled; without it none is set. The answer's `exits` says which.
+    becomes one combined exit over the legs that filled (SX-MULTI: a list - one per measure, first to fire wins); without it none is set. The answer's `exits` says which.
     LIVE-2: `live` is the route's `fno_ticket.live_route` (his own broker session, or why not); a LIVE basket without an
     open route places nothing."""
     result = await _execute(session, user, legs, product=product, basket_ref=basket_ref, price_lookup=price_lookup, now=now,
@@ -499,7 +499,11 @@ async def execute(session: AsyncSession, user: User, legs: Sequence[LegAsk], *, 
     if exits is not None and result.get("status") != "REFUSED":
         from app.execution import strategy_exits
         filled = [r["trade_id"] for r in result.get("legs", []) if r.get("status") == "PLACED" and r.get("trade_id")]
-        result["exits"] = await strategy_exits.arm(session, user_id_of(user), basket_ref, filled, exits, price_lookup, now)
+        asks = list(exits) if isinstance(exits, (list, tuple)) else [exits]          # SX-MULTI: one per measure
+        armed = await strategy_exits.arm_all(session, user_id_of(user), basket_ref, filled, asks, price_lookup, now)
+        result["exits"] = armed[0]
+        if len(armed) > 1:
+            result["more_exits"] = armed[1:]
     return result
 
 

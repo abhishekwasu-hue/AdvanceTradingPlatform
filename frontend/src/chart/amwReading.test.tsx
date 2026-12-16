@@ -340,6 +340,9 @@ describe("AMW P13: what is drawn by default (TD1 / TD2)", () => {
     const hist = on("history");
     expect(hist.rects.length).toBe(1 + 7);                                                   // the area + every zone, faded
     expect(hist.labels.filter((l) => l.tier === TIER.history).every((l) => l.color.includes(`${AMW_POLICY.historyAlpha})`))).toBe(true);
+    // Owner 16 Dec (crowding): ended zones (broken / dead / swap) keep a faded box but carry no price tag - only the two
+    // 4 live zones are tagged; the 3 ended ones (broken, dead, swap) are boxes only.
+    expect(hist.labels.filter((l) => l.tier === TIER.history)).toHaveLength(4);
     expect(on("alt").labels.map((l) => l.text)).toContain("alt C?");
     const off = plan(READING, { ...DEFAULT_AMW_LAYERS, waves: false, next: false, keys: false, live: false });
     expect(off.labels).toEqual([]);

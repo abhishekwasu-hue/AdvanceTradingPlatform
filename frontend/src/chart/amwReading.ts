@@ -154,6 +154,9 @@ const SWEEP = /sweep/i;
 export interface AmwZone { side: "S" | "D"; low: number; high: number; start: string; end: string; drawable?: AmwDrawable }
 
 const isZone = (d: AmwDrawable) => (d.concept === "zone_demand" || d.concept === "zone_supply") && d.kind === "box" && d.points.length > 0;
+/** An ended zone: faded by the engine, or its label names a swap / dead / broken state. */
+export const isEndedZone = (d: AmwDrawable) => isZone(d) && (d.style === "light" || ENDED.test(d.label ?? ""));
+
 /** A live zone: fresh or tested - not faded, and its label names no swap / dead / broken state. */
 export const isLiveZone = (d: AmwDrawable) => isZone(d) && d.style !== "light" && !ENDED.test(d.label ?? "");
 
@@ -416,7 +419,9 @@ export function readingPlan(input: PlanInput): AmwPlan {
       const z = zoneOf(d), colour = faded(z.side === "S" ? palette.zone_supply : palette.zone_demand);
       const t1 = at(z.start), t2 = at(z.end);
       plan.rects.push({ t1, t2: t2 >= lastTime ? "edge" : t2, low: z.low, high: z.high, color: colour, alpha: policy.zoneAlpha * policy.historyAlpha });
-      label({ text: zoneText(z, price), tier: TIER.history, kind: "point", time: t1, price: z.high, position: "above", color: colour });
+      // Owner 16 Dec ("see how crowded it is, not one is logical"): an ended zone (dead / broken / swap, the engine's own
+      // state) keeps its faded box but no price tag - only a live zone's tag can carry a decision.
+      if (!isEndedZone(d)) label({ text: zoneText(z, price), tier: TIER.history, kind: "point", time: t1, price: z.high, position: "above", color: colour });
     }
   }
 

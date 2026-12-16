@@ -576,16 +576,16 @@ async def top_up(stored: _Stored, *, rest: RestSource | None, budgeted: Any = No
                 if behind:
                     out.gaps.append(Gap(last_end, want_end, NEWEST, "The newest bars could not be read from your broker."))
             out.rest_calls = int(getattr(adapter, "taken", 0)) - before
-    merged = {_utc(b.timestamp): b for b in stored.minutes}
+    merged = {_utc(bar.timestamp): bar for bar in stored.minutes}
     added = 0
-    for b in newest:
-        ts = _utc(b.timestamp)
+    for bar in newest:
+        ts = _utc(bar.timestamp)
         if ts not in merged:                             # the store's own bar wins where both have one
-            merged[ts] = b
+            merged[ts] = bar
             added += 1
     bars = [merged[t] for t in sorted(merged)]
-    for a, b in _holes_left(stored.minutes, newest, recent, holidays, ex):
-        out.gaps.append(await _queue(sym, interval, Gap(a, b, HOLE, HOLE_MISSING)))
+    for hole_from, hole_to in _holes_left(stored.minutes, newest, recent, holidays, ex):
+        out.gaps.append(await _queue(sym, interval, Gap(hole_from, hole_to, HOLE, HOLE_MISSING)))
     if added and rest is not None:
         source = f"lake:intraday+broker:{rest.broker}"
     out.frame = build_interval(bars, interval, now, ex)

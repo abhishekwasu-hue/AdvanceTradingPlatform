@@ -110,6 +110,23 @@ def test_a_far_live_area_is_left_out_but_the_nearest_on_each_side_always_stays()
     assert EC.nearest(EC.live_areas([far_below, farther, far_above]), BARS[-1].close)[0]["low"] == 40.0
 
 
+def test_zone_ltp_a_demand_area_above_the_last_close_or_a_supply_below_it_is_not_drawn():
+    # owner 16 Dec ("demand blocks shown above the LTP"): last close 104 - demand 105-107 and supply 98-100 are not drawn,
+    # an area holding the close (demand 103-105, supply 103.5-104.5) stays; the plan drawing follows the same rule
+    close = BARS[-1].close
+    above_d = _d("zone_demand", "box", "Demand fresh RBR", (105.0, 107.0))
+    below_s = _d("zone_supply", "box", "Supply tested DBD", (98.0, 100.0))
+    hold_d = _d("zone_demand", "box", "Demand tested RBR", (103.0, 105.0))
+    hold_s = _d("zone_supply", "box", "Supply fresh DBD", (103.5, 104.5))
+    assert close == 104.0
+    dr = EC.drawing(BARS, [above_d, below_s, hold_d, hold_s, LIVE_FRESH, LIVE_TESTED], READING)
+    assert sorted((a["side"], a["low"]) for a in dr.areas) == [("buyer", 94.0), ("buyer", 103.0), ("seller", 103.5), ("seller", 106.0)]
+    plan = [_d("zone_demand", "box", "Demand area", (105.0, 107.0)), _d("zone_supply", "box", "Supply area", (98.0, 100.0)),
+            _d("zone_demand", "box", "Demand area", (94.0, 96.0))]
+    assert [(a["side"], a["low"]) for a in EC.drawing(BARS, plan, READING, plan=True).areas] == [("buyer", 94.0)]
+    assert EC.on_own_side({"side": "buyer", "low": 105.0, "high": 107.0}, None) is True
+
+
 def test_a_larger_count_label_goes_on_the_candle_holding_its_high():
     r = {**READING, "labels": [{"at": _at(12), "price": BARS[9].high, "label": "W", "degree": 0}]}
     assert [(x["bar"], x["at"]) for x in EC.count_labels(r, BARS)] == [(9, "high")]

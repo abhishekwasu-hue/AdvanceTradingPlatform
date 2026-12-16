@@ -105,3 +105,15 @@ def test_the_gather_adds_the_section_and_hides_it_when_the_bot_is_off(monkeypatc
     assert any(r["source"] == "amw" for r in body["readings"])
     off = asyncio.run(run(amw_off))
     assert all(s.get("status") == "off" for s in off["sections"] if s["key"] == "amw")
+
+
+def test_zone_ltp_the_conclusion_never_names_a_buyer_area_above_the_price_or_a_seller_area_below_it():
+    # owner 16 Dec: price 25,705 - the buyer areas 25,733-25,764 / 25,828-25,856 are above it, so neither is offered
+    zones = [{"concept": "zone_demand", "kind": "box", "style": "solid", "label": "Demand fresh RBR",
+              "points": [{"price": lo}, {"price": hi}]} for lo, hi in ((25733, 25764), (25828, 25856), (25571, 25606))]
+    zones.append({"concept": "zone_supply", "kind": "box", "style": "solid", "label": "Supply fresh DBD",
+                  "points": [{"price": 25600}, {"price": 25650}]})
+    got = S.amw_areas({"reading": {}, "drawables": zones}, 25705.0)
+    assert got == [("buyer", 25571.0, 25606.0, "the nearest live area below")]
+    area = {"reading": {"area": {"side": "demand", "low": 25733, "high": 25764}}, "drawables": []}
+    assert S.amw_areas(area, 25705.0) == [] and S.amw_areas(area, 25750.0)[0][:3] == ("buyer", 25733.0, 25764.0)

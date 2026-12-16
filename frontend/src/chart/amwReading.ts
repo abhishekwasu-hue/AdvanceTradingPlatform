@@ -169,6 +169,14 @@ function zoneOf(d: AmwDrawable): AmwZone {
            end: times[times.length - 1], drawable: d };
 }
 
+/** ZONE-LTP (owner 16 Dec, "demand blocks shown above the LTP"): a demand area lying wholly above the last price, or a
+ * supply area wholly below it, is no longer that area and is never drawn or named as one. An area holding the price stays.
+ * Display only: the engine's areas and states are not changed. */
+export function onOwnSide(side: "S" | "D", low: number, high: number, last: number | null | undefined): boolean {
+  if (last == null || !Number.isFinite(last)) return true;
+  return side === "D" ? low <= last : high >= last;
+}
+
 /** TD1.3: the nearest live zone above and the nearest below the last price (a zone holding the price goes by its middle).
  * Owner G0 round 2 ("Default yes"): a zone beyond the count's invalidation (on its far side from the price) is not offered -
  * by the time the price reached it, the count would already be void. */
@@ -176,7 +184,7 @@ export function pickZones(drawables: readonly AmwDrawable[], last: number | null
   if (last == null || !Number.isFinite(last)) return { above: null, below: null };
   const mid = (z: AmwZone) => (z.low + z.high) / 2;
   const beyond = (z: AmwZone) => invalidation != null && Number.isFinite(invalidation) && (mid(z) - invalidation) * (last - invalidation) < 0;
-  const live = drawables.filter(isLiveZone).map(zoneOf).filter((z) => !beyond(z));
+  const live = drawables.filter(isLiveZone).map(zoneOf).filter((z) => !beyond(z) && onOwnSide(z.side, z.low, z.high, last));
   const above = live.filter((z) => mid(z) > last).sort((a, b) => Math.max(0, a.low - last) - Math.max(0, b.low - last) || a.low - b.low)[0] ?? null;
   const below = live.filter((z) => mid(z) <= last).sort((a, b) => Math.max(0, last - a.high) - Math.max(0, last - b.high) || b.high - a.high)[0] ?? null;
   return { above, below };
@@ -190,6 +198,7 @@ export function readingZones(r: AmwReading, last: number | null, start: string):
   const a = r.area;
   if (!a || !(a.low < a.high)) return { above: null, below: null };
   const z: AmwZone = { side: a.side === "supply" ? "S" : "D", low: a.low, high: a.high, start, end: start };
+  if (!onOwnSide(z.side, z.low, z.high, last)) return { above: null, below: null };      // ZONE-LTP
   return last != null && Number.isFinite(last) && (a.low + a.high) / 2 > last ? { above: z, below: null } : { above: null, below: z };
 }
 
@@ -426,7 +435,8 @@ export function readingPlan(input: PlanInput): AmwPlan {
       plan.rects.push({ t1, t2: t2 >= lastTime ? "edge" : t2, low: z.low, high: z.high, color: colour, alpha: policy.zoneAlpha * policy.historyAlpha });
       // Owner 16 Dec ("see how crowded it is, not one is logical"): an ended zone (dead / broken / swap, the engine's own
       // state) keeps its faded box but no price tag - only a live zone's tag can carry a decision.
-      if (!isEndedZone(d)) label({ text: zoneText(z, price), tier: TIER.history, kind: "point", time: t1, price: z.high, position: "above", color: colour });
+      // ZONE-LTP: a zone on the wrong side of the last price (demand above it, supply below it) is no tag either
+      if (!isEndedZone(d) && onOwnSide(z.side, z.low, z.high, candles[candles.length - 1].close)) label({ text: zoneText(z, price), tier: TIER.history, kind: "point", time: t1, price: z.high, position: "above", color: colour });
     }
   }
 

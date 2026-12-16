@@ -66,6 +66,31 @@ export function refreshDaysFor(tf: TimeframeId): number {
   return tf === "month" ? 70 : tf === "week" ? 21 : tf === "day" ? 10 : 2;
 }
 
+/** CHART-FS (owner 16 Dec, "chart data missing so auto reload"): what a refresh reads when the newest bar shown is
+ * older than the usual refresh window (a laptop asleep, a hidden tab, a paused chart). Reading only the usual newest
+ * days would leave the days between empty for good; so the refresh reaches back to the newest bar shown (one day more),
+ * and past the first load's whole window it reads that window again and replaces the chart. Calendar days, as the
+ * route counts them. Pure. */
+export function refreshWindow(tf: TimeframeId, newestMs: number | null, nowMs: number): { days: number; replace: boolean } {
+  const usual = refreshDaysFor(tf);
+  if (newestMs === null || !Number.isFinite(newestMs)) return { days: usual, replace: false };
+  const behind = Math.ceil((nowMs - newestMs) / 86_400_000) + 1;
+  if (behind <= usual) return { days: usual, replace: false };
+  const whole = historyDaysFor(tf);
+  return behind <= whole ? { days: behind, replace: false } : { days: whole, replace: true };
+}
+
+/** CHART-FS: the `before` date of an older page. The route answers whole days ending the day BEFORE `before`; the first
+ * load's window starts at a clock time, so the oldest shown day can be part-loaded - an intraday page therefore ends
+ * WITH the oldest shown day (its missing early bars come in; the bars already shown are filtered out). Pure. */
+export function olderBefore(oldest: OHLCVBar, tf: TimeframeId): string {
+  const day = istDate(oldest);
+  if (DAILY_OR_LONGER.has(tf)) return day;
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
 /** A refresh's bars to merge: for week / month the first one may be cut by the window's start, so it is left out. */
 export function refreshBars<T extends OHLCVBar>(bars: T[], tf: TimeframeId): T[] {
   return tf === "week" || tf === "month" ? bars.slice(1) : bars;
@@ -177,7 +202,9 @@ export class CandleFeed {
   private inFlight = false;
 
   constructor(private readonly fetchDays: (days: number) => Promise<CandlesResponse>, private readonly symbol: string,
-              private readonly timeframe: TimeframeId, private readonly on: FeedEvents, private readonly waitMs = CANDLE_WAIT_MS) {}
+              private readonly timeframe: TimeframeId, private readonly on: FeedEvents, private readonly waitMs = CANDLE_WAIT_MS,
+              /** CHART-FS: the newest shown bar's time (ms) - a refresh far behind it reads back to it (`refreshWindow`). */
+              private readonly newest: () => number | null = () => null, private readonly now: () => number = Date.now) {}
 
   async tick(): Promise<void> {
     if (this.stopped || this.inFlight) return;
@@ -193,7 +220,8 @@ export class CandleFeed {
       this.on.error(CANDLE_WAIT_TEXT);
     }, this.waitMs) : null;
     try {
-      const r = await this.fetchDays(first ? historyDaysFor(this.timeframe) : refreshDaysFor(this.timeframe));
+      const win = first ? { days: historyDaysFor(this.timeframe), replace: true } : refreshWindow(this.timeframe, this.newest(), this.now());
+      const r = await this.fetchDays(win.days);
       if (this.stopped || (first && this.loaded)) return;          // a newer read already showed the history
       const entry: CandleEntry | undefined = r.symbols[this.symbol];
       if (!entry || entry.error) throw entry?.error === "budget used" ? new Error("budget used") : new SymbolReadError(entry?.error ?? null);
@@ -204,7 +232,7 @@ export class CandleFeed {
         this.on.error(null);
         return;
       }
-      if (first) this.on.replace(entry.bars, entry.volume_source ?? null);
+      if (first || (win.replace && entry.bars.length > 0)) this.on.replace(entry.bars, entry.volume_source ?? null);
       else this.on.merge(refreshBars(entry.bars, this.timeframe), entry.volume_source ?? null);
       this.on.note?.(newestGapLine(entry.gaps));
       this.loaded = true;
@@ -290,6 +318,9 @@ export function useChartCandles({ enabled, symbol, exchange, timeframe, refreshM
       error: setError,
       empty: setEmpty,
       note: setNote,
+    }, CANDLE_WAIT_MS, () => {
+      const last = candlesRef.current[candlesRef.current.length - 1];
+      return last ? Date.parse(last.timestamp) : null;
     });
     const g = new FeedGate(() => void feed.tick(), pausedRef.current);
     gate.current = g;
@@ -308,7 +339,7 @@ export function useChartCandles({ enabled, symbol, exchange, timeframe, refreshM
     if (ticket === null) return;
     const oldest = Date.parse(bars[0].timestamp);
     setLoadingOlder(true);
-    fetchRef.current([sym], timeframe, olderPageDaysFor(timeframe), exchange, undefined, istDate(bars[0]),
+    fetchRef.current([sym], timeframe, olderPageDaysFor(timeframe), exchange, undefined, olderBefore(bars[0], timeframe),
                      { forming: false, volume_from_future: true }, stopRef.current?.signal)
       .then((r) => {
         const entry = r.symbols[sym];

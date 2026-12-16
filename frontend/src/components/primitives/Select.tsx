@@ -2,6 +2,7 @@ import * as RS from "@radix-ui/react-select";
 import { Check, ChevronDown } from "lucide-react";
 import { useId, type ReactNode } from "react";
 import { cx } from "./cx";
+import { portalHost } from "./portalHost";
 import { fieldClass, type FieldProps } from "./Input";
 
 export interface SelectOption { value: string; label: ReactNode; disabled?: boolean }
@@ -21,7 +22,7 @@ export function Select({ value, onChange, options, placeholder = "Select…", la
           <RS.Value placeholder={<span className="text-fg-muted">{placeholder}</span>} />
           <RS.Icon><ChevronDown size={14} className="text-fg-muted" /></RS.Icon>
         </RS.Trigger>
-        <RS.Portal>
+        <RS.Portal container={portalHost()}>
           <RS.Content position="popper" sideOffset={4}
             className="z-50 max-h-72 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-md border border-border bg-surface-1 shadow-card">
             <RS.Viewport className="p-1">

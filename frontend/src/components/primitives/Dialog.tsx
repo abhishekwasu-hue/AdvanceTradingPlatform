@@ -2,6 +2,7 @@ import * as RD from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
 import { cx } from "./cx";
+import { portalHost } from "./portalHost";
 
 interface Base {
   open: boolean; onOpenChange: (open: boolean) => void; title: ReactNode; description?: ReactNode; children?: ReactNode; footer?: ReactNode; wide?: boolean;
@@ -25,7 +26,7 @@ function Shell({ side, open, onOpenChange, title, description, children, footer,
         : "left-1/2 top-1/2 max-h-[90vh] w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-xl border";   // a tall form scrolls inside; the footer stays on screen
   return (
     <RD.Root open={open} onOpenChange={onOpenChange}>
-      <RD.Portal>
+      <RD.Portal container={portalHost()}>
         <RD.Overlay className="fixed inset-0 z-40 bg-black/50" />
         <RD.Content onCloseAutoFocus={onCloseAutoFocus} className={cx("fixed z-50 flex flex-col border-border bg-surface-1 text-fg shadow-card focus:outline-none", panel)}>
           <div className="flex items-start gap-3 border-b border-border px-5 py-4">

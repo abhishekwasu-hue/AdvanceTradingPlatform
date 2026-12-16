@@ -476,3 +476,4 @@
 | 2026-12-16 | CON-AMW (owner): the AMW A1 read becomes a Conclusion source and its plan areas are highlighted there; wording per CLAUDE.md 3 (areas as ranges, structure words; OPEN_QUESTIONS CON-Q1). |
 | 2026-12-16 | AMW-SELFREVIEW (owner): "code reviewer, not AI reviewer" - the coded engine self-review is the ordered reviewer; the AI reviewer (part C) is dropped (not built) unless the owner orders it again. |
 | 2026-12-16 | AMW (owner): engine work first, to perfection; then the AI reviewer (part C) is built. Order: open AMW engine items -> AI reviewer. |
+| 2026-12-16 | REV-DRAW (owner, REV-Q1 + REV-Q2 defaults): count-based engine drawings (alternate count, Fibonacci, channels, triangle) come from the reviewed read; zone history and divergence unchanged. "Review: FIX" only when a fix changes something drawn; text-only fixes read "Review: PASS (note reworded)". |

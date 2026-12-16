@@ -35,11 +35,13 @@ FRAME_COLS = ["open", "high", "low", "close", "volume"]
 OLDER = "older"        # history before the store's first bar of the window: reported and queued, never fetched per run
 NEWEST = "newest"      # bars after the store's last bar that were not read (no own session / budget used / daily file)
 COLD = "cold"          # the store holds nothing of the window for this reader
+HOLE = "hole"          # 1-minute bars missing BETWEEN stored bars (whole sessions or part of one) that could not be read
 
 CONNECT_FOR_INTRADAY = "Connect your broker for intraday bars."
 NEWEST_DAILY = "The exchange's daily file for the newest session is not stored yet."
 NEWEST_BUDGET = "The newest bars wait for the broker's limit - run again shortly."
 NOT_STORED = "History for this symbol is not stored yet."
+HOLE_MISSING = "Part of the stored history is missing."
 
 
 class UnknownInterval(ValueError):
@@ -67,7 +69,7 @@ def empty_frame() -> pd.DataFrame:
 class Gap:
     start: datetime
     end: datetime
-    kind: str                  # OLDER | NEWEST | COLD
+    kind: str                  # OLDER | NEWEST | COLD | HOLE
     reason: str = ""
     queued: bool = False       # handed to the gap-fill queue (PL-1c `request_gap_fill`) when it exists
 
@@ -116,6 +118,6 @@ class BarsResult:
         return list(dict.fromkeys(g.reason for g in self.gaps if g.reason))
 
 
-__all__ = ["FLAG", "VENDOR_SOURCE", "DAILY", "WEEKLY", "INTRADAY_MINUTES", "OLDER", "NEWEST", "COLD", "CONNECT_FOR_INTRADAY",
+__all__ = ["FLAG", "VENDOR_SOURCE", "DAILY", "WEEKLY", "INTRADAY_MINUTES", "OLDER", "NEWEST", "COLD", "HOLE", "HOLE_MISSING", "CONNECT_FOR_INTRADAY",
            "NEWEST_DAILY", "NEWEST_BUDGET", "NOT_STORED", "UnknownInterval", "canonical", "is_eod", "empty_frame", "Gap",
            "RestSource", "BarsResult"]

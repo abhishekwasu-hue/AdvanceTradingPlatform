@@ -165,6 +165,15 @@ def nearest(areas: Sequence[Mapping[str, Any]], close: float | None) -> tuple[di
     return (max(below, key=lambda a: a["high"], default=None), min(above, key=lambda a: a["low"], default=None))
 
 
+def on_own_side(a: Mapping[str, Any], close: float | None) -> bool:
+    """ZONE-LTP (owner 16 Dec, "demand blocks shown above the LTP"): a buyer area lying wholly above the last close, or a
+    seller area wholly below it, is no longer that area and is not drawn. An area holding the close stays. Presentation
+    only: the engine's areas and states are not changed."""
+    if close is None:
+        return True
+    return a["low"] <= close if a["side"] == "buyer" else a["high"] >= close
+
+
 def levels(reading: Mapping[str, Any] | None) -> list[dict]:
     r = reading or {}
     return [{"kind": k, "price": float(v)} for k, v in (("invalidation", r.get("invalidation")),
@@ -235,7 +244,8 @@ def drawing(bars: Sequence[Any], drawables: Sequence[Mapping[str, Any]], reading
     hi = max([b.high for b in bars] + [x["price"] for x in lv])
     every = live_areas(drawables)
     keep = [a for a in nearest(every, bars[-1].close) if a is not None]
-    areas = [a for a in every if any(a is k for k in keep) or (a["high"] >= lo and a["low"] <= hi)]
+    areas = [a for a in every if (any(a is k for k in keep) or (a["high"] >= lo and a["low"] <= hi))
+             and on_own_side(a, bars[-1].close)]
     if areas:
         lo, hi = min([lo] + [a["low"] for a in areas]), max([hi] + [a["high"] for a in areas])
     return Drawing(bars, labels, count_lines(labels), sorted(areas, key=lambda a: -a["high"]), lv, lo, hi)
@@ -247,6 +257,7 @@ def _plan_drawing(bars: list, drawables: Sequence[Mapping[str, Any]], reading: M
     areas = sorted(plan_areas(drawables), key=lambda a: -a["high"])
     if not bars:
         return Drawing(bars, [], [], areas, lv, 0.0, 0.0)
+    areas = [a for a in areas if on_own_side(a, bars[-1].close)]
     labels = count_labels(plan_reading(drawables, reading), bars)
     prices = [b.low for b in bars] + [b.high for b in bars] + [x["price"] for x in lv]
     prices += [a["low"] for a in areas] + [a["high"] for a in areas]
@@ -419,6 +430,6 @@ def _png(img: Any) -> bytes:
     return buf.getvalue()
 
 
-__all__ = ["LIVE_STATES", "NOTHING", "live_area", "live_areas", "nearest", "levels", "count_labels", "count_lines", "drawing",
+__all__ = ["LIVE_STATES", "on_own_side", "NOTHING", "live_area", "live_areas", "nearest", "levels", "count_labels", "count_lines", "drawing",
            "Drawing", "area_text", "level_text", "render", "clip_index", "plan_area", "plan_areas", "plan_levels",
            "plan_reading", "area_name"]

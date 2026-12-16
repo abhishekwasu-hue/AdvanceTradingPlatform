@@ -233,13 +233,23 @@ def amw_live_zones(drawables: Sequence[Mapping[str, Any]] | None) -> list[tuple[
     return out
 
 
+def on_own_side(side: str, lo: float, hi: float, price: float | None) -> bool:
+    """ZONE-LTP (owner 16 Dec, "demand blocks shown above the LTP"): a buyer area lying wholly above the last price, or a
+    seller area wholly below it, is no longer that area and is never named as one. An area holding the price stays."""
+    if price is None:
+        return True
+    return lo <= price if side == "buyer" else hi >= price
+
+
 def amw_areas(ans: Mapping[str, Any], price: float | None) -> list[tuple[str, float, float, str]]:
-    """(side, lo, hi, why): the reading's action area, else the nearest live zone on each side of the price."""
+    """(side, lo, hi, why): the reading's action area, else the nearest live zone on each side of the price; an area on
+    the wrong side of the price (ZONE-LTP) is never offered."""
     r = ans.get("reading") or {}
     a = r.get("area") or {}
     lo, hi = _num_or_none(a.get("low")), _num_or_none(a.get("high"))
     if lo is not None and hi is not None and lo < hi:
-        return [(AREA_SIDE.get(str(a.get("side") or "").lower(), "buyer"), lo, hi, "the reading's area")]
+        side = AREA_SIDE.get(str(a.get("side") or "").lower(), "buyer")
+        return [(side, lo, hi, "the reading's area")] if on_own_side(side, lo, hi, price) else []
     if price is None:
         return []
     inv = _num_or_none(r.get("invalidation"))
@@ -247,7 +257,8 @@ def amw_areas(ans: Mapping[str, Any], price: float | None) -> list[tuple[str, fl
     def mid(z: tuple[str, float, float]) -> float:
         return (z[1] + z[2]) / 2
 
-    live = [z for z in amw_live_zones(ans.get("drawables")) if inv is None or (mid(z) - inv) * (price - inv) >= 0]
+    live = [z for z in amw_live_zones(ans.get("drawables")) if (inv is None or (mid(z) - inv) * (price - inv) >= 0)
+            and on_own_side(*z, price)]
     above = sorted((z for z in live if mid(z) > price), key=lambda z: (max(0.0, z[1] - price), z[1]))
     below = sorted((z for z in live if mid(z) <= price), key=lambda z: (max(0.0, price - z[2]), -z[2]))
     return ([(*above[0], "the nearest live area above")] if above else []) + ([(*below[0], "the nearest live area below")] if below else [])

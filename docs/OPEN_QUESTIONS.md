@@ -358,3 +358,9 @@ Closed by the owner (DECISIONS 2026-12-10 "Internal names stay ATP"): only the d
 | AMW-DIAG-Q6 | Drawn output: after the fix the engine draws the largest structure (ambiguous: forming / complete ending) and the owner's current-degree ending diagonal is only in the weighted list. Should the chart draw two degrees (largest + current structure)? | Yes: draw the largest (ambiguous) AND the current structure (best reading starting inside the largest's last wave), each at its own degree; weights are not tuned to force it | AMW-DIAG | answered 15 Dec: yes (owner) |
 | AMW-DIAG-Q7 | "Two degrees" cannot be drawn as asked: the owner's ending diagonal (from the wave-2 low) is not a smaller degree inside the largest - it is a different reading of the same pivots (the largest's waves 2-5), and the engine weighs it below other endings (its wave 4 fails the 0.5 x wave-3 Fibonacci guide). Which count should the chart draw? | Keep the engine's own top reading drawn with the double three as alternate; the owner's diagonal stays in the weighted reading list with its levels; no weight tuned to one chart | AMW-DIAG | open |
 | ZONE-1C-Q1 | One-candle zone: span the origin candle's full high-low (wicks included), or its body only? | full high-low (wicks included) | AMW A1 engine | open |
+
+## SX-MULTI (owner 16 Dec)
+
+| ID | Question | Default | Where | Status |
+|---|---|---|---|---|
+| SXM-Q1 | The trailing with three stops at once: trail one of them, or each? | One trailing, set once, on the measure he picks under it (the only filled one is picked by itself); the other stops stay fixed | frontend/src/fno/strategyExits.ts | open (default) |

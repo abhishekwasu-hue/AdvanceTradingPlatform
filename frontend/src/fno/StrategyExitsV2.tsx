@@ -45,7 +45,7 @@ export function StrategyExitsV2({ form, onChange, onSaveDefaults, saveNote }: {
         <h3 className="flex items-center gap-space-1 text-t14 font-semibold text-fg"><ShieldCheck size={16} aria-hidden />Exits for this strategy</h3>
         {form.fromDefaults && <span className="text-t12 text-fg-muted" data-exits-from-defaults>{FROM_DEFAULTS}</span>}
       </div>
-      <p className="text-t12 text-fg-muted">Optional. Set one or all three: the first one reached exits all legs.</p>
+      <p className="text-t12 text-fg-muted">Optional. The first one reached exits all legs.</p>
 
       <div className="space-y-space-2" data-exits-levels>
         {STRATEGY_MEASURES.map((m) => {

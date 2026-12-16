@@ -55,7 +55,7 @@ describe("SX1: the section starts empty or from the user's own defaults", () => 
   it("renders before Review with the three measures, empty boxes and the trailing choices", () => {
     const html = text(renderToStaticMarkup(<StrategyExitsV2 form={form()} onChange={noop} legCount={2} />));
     for (const w of ["Exits for this strategy", "Spot level", "Combined ₹ profit / loss", "% of net premium", "Stop-loss (spot level)",
-      "Target (spot level)", "Stop-loss, a loss of (₹)", "Target, a profit of (%)", "the first one reached exits all legs", "Lock and trail", "Trail to break-even", "Optional."]) expect(html).toContain(w);
+      "Target (spot level)", "Stop-loss, a loss of (₹)", "Target, a profit of (%)", "first one reached exits all legs", "Lock and trail", "Trail to break-even", "Optional."]) expect(html).toContain(w);
     expect(renderToStaticMarkup(<StrategyExitsV2 form={form()} onChange={noop} legCount={2} />)).not.toMatch(/value="\d/);
     expect(panelSource.indexOf("{legs.length > 0 && exits}")).toBeLessThan(panelSource.indexOf('data-basket="execute"'));
     for (const banned of [/\bbuy\b/i, /\bsell\b/i, /text-\[/, /#[0-9a-f]{6}/i]) expect(sectionSource).not.toMatch(banned);

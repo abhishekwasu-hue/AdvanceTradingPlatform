@@ -1,4 +1,4 @@
-import { CandlestickChart, ChevronRight, Layers, ListChecks, RefreshCw, ShieldCheck, Sparkles, TriangleAlert, Wallet, Zap } from "lucide-react";
+import { CandlestickChart, ChevronRight, Layers, ListChecks, RefreshCw, ShieldCheck, Sparkles, TriangleAlert, Wallet, Waves, Zap } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cx } from "../components/primitives/cx";
 import { writeHandoff } from "../fno/basketModel";
@@ -102,7 +102,7 @@ export function SummaryV2({ busy, result, failed, onAsk }: { busy: boolean; resu
 
 const SOURCE_ICON: Record<string, ReactNode> = {
   chart: <CandlestickChart size={14} aria-hidden />, oi: <Layers size={14} aria-hidden />, signals: <Zap size={14} aria-hidden />,
-  positions: <Wallet size={14} aria-hidden />, orders: <ListChecks size={14} aria-hidden />,
+  positions: <Wallet size={14} aria-hidden />, orders: <ListChecks size={14} aria-hidden />, amw: <Waves size={14} aria-hidden />,
 };
 
 /** The panel's content (no state: the tests render it). */

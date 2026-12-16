@@ -2128,6 +2128,45 @@ test.describe("v2 terminal Conclusion: the Chart glance (owner 2 Dec)", () => {
   }
 });
 
+// --- CON-AMW (owner 16 Dec): the AMW A1 read as its own Conclusion section, its area marked on the same ladder -----------
+const AMW_SHOTS = process.env.AMW_CON_SHOTS;
+const AMW_SECTION = {
+  key: "amw", title: "AMW A1 5-minute", status: "ok", source: "AMW A1 reading (closed bars)", as_of: null, note: null,
+  lines: [{ text: "5-minute trend down.", tone: "down", kind: "signal", source: "AMW A1 reading (closed bars)", as_of: null },
+    { text: "Wave C forming (zigzag).", tone: "down", kind: "signal", source: "AMW A1 reading (closed bars)", as_of: null },
+    { text: "Seller area: 25,960–25,990 (the reading's area).", tone: "down", kind: "signal", source: "AMW A1 reading (closed bars)", as_of: null }],
+  view: { tf_words: "AMW A1 5-minute", direction: "down", weak: false, structure_words: "trend down", event: null, event_direction: null,
+    price: 25900, price_text: "25,900", trend: { words: "Wave C forming (zigzag)", direction: "down" },
+    areas: [glanceArea("seller", 25960, 25990, "25,960–25,990", "above", { next: true, state_words: "the reading's area" })] },
+};
+const amwBody = () => ({
+  ...CONCLUSION, fingerprint: "amw-con",
+  sections: [...CONCLUSION.sections.slice(0, 1), AMW_SECTION, ...CONCLUSION.sections.slice(1)],
+  readings: [...CONCLUSION.readings, { source: "amw", label: "AMW A1 5-minute", tf: "5m", direction: "down", as_of: null }],
+});
+
+test.describe("v2 terminal Conclusion: the AMW A1 section (CON-AMW)", () => {
+  for (const theme of THEMES) {
+    test(`390 ${theme}: trend, wave and the reading's area marked on the ladder; chip AMW 5m`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await open(page, theme, { features: CON_ON, routes: async (p: Page) => {
+        await p.route(/\/api(?:\/v1)?\/terminal\/conclusion\?/, (r) => r.fulfill({ json: amwBody() }));
+      } });
+      await page.locator("[data-tab='conclusion']").click();
+      const body = page.locator("[data-panel-body='conclusion']");
+      await expect(body.locator("[data-chip-source='amw']")).toContainText("AMW 5m");
+      const amw = body.locator("details[data-section='amw']");
+      await amw.locator("summary").click();
+      const glance = amw.locator("[data-chart-glance]");
+      await expect(glance.locator("[data-structure='down']")).toContainText("AMW A1 5-minute: Trend down");
+      await expect(glance.locator("[data-next]")).toHaveCount(1);
+      await expect(glance).toContainText("25,960–25,990");
+      await expectPhoneLayout(page);
+      if (AMW_SHOTS) await amw.screenshot({ path: `${AMW_SHOTS}/amw-con-390-${theme}.png` });
+    });
+  }
+});
+
 // --- BOT-VISION V2 (owner 2 Dec): the Vision button on each bot draws its own logic on its own chart ----------------------
 const BOT_VISION_SHOTS = process.env.BOT_VISION_SHOTS;
 const NOTE_FOOT = "AI on your own key (anthropic claude-haiku-5-5). Comment only - it never places, closes, blocks or changes an order.";

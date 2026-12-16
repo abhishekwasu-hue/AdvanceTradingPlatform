@@ -200,6 +200,117 @@ def chart_reading(read: Mapping[str, Any], tf: str) -> dict[str, Any] | None:
     return {"source": "chart", "label": f"{_tf_words(tf)} structure", "tf": tf, "direction": direction, "as_of": read.get("as_of")}
 
 
+# --- AMW A1 (CON-AMW, owner 16 Dec) ------------------------------------------------------------------------------------
+# The AMW A1 engine's read of the same chart (app/amw_a1/chart.layer: the last CLOSED bar, the chart's own timeframe only)
+# as its own section. The areas are the ones the chart layer shows (frontend/src/chart/amwReading.ts): the reading's own
+# action area when the read has one (owner G0 round 3 fix 4), else the nearest live zone above and below the last price
+# (none beyond the count's invalidation, TD1.3 / G0 round 2). Areas are price ranges in structure words; single prices
+# (the invalidation, the deciding level) are not shown and nothing is decided here (CLAUDE.md 3, CON-Q1).
+
+SOURCE_AMW = "AMW A1 reading (closed bars)"
+AMW_ENDED = re.compile(r"swap|dead|broken", re.IGNORECASE)
+AMW_ZONE_SIDE = {"zone_demand": "buyer", "zone_supply": "seller"}
+AMW_WAVE_STATE = {"forming": "{} forming", "complete": "after {}", "complete_or_extending": "{} complete or extending"}
+
+
+def _num_or_none(value: Any) -> float | None:
+    try:
+        return None if value is None else float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def amw_live_zones(drawables: Sequence[Mapping[str, Any]] | None) -> list[tuple[str, float, float]]:
+    """The live zones of the drawing (fresh or tested: not faded, no swap / dead / broken in the label), as (side, lo, hi)."""
+    out: list[tuple[str, float, float]] = []
+    for d in drawables or []:
+        side = AMW_ZONE_SIDE.get(str(d.get("concept") or ""))
+        prices = [p for p in (_num_or_none((pt or {}).get("price")) for pt in d.get("points") or []) if p is not None]
+        if side is None or d.get("kind") != "box" or not prices or d.get("style") == "light" or AMW_ENDED.search(str(d.get("label") or "")):
+            continue
+        if min(prices) < max(prices):
+            out.append((side, min(prices), max(prices)))
+    return out
+
+
+def amw_areas(ans: Mapping[str, Any], price: float | None) -> list[tuple[str, float, float, str]]:
+    """(side, lo, hi, why): the reading's action area, else the nearest live zone on each side of the price."""
+    r = ans.get("reading") or {}
+    a = r.get("area") or {}
+    lo, hi = _num_or_none(a.get("low")), _num_or_none(a.get("high"))
+    if lo is not None and hi is not None and lo < hi:
+        return [(AREA_SIDE.get(str(a.get("side") or "").lower(), "buyer"), lo, hi, "the reading's area")]
+    if price is None:
+        return []
+    inv = _num_or_none(r.get("invalidation"))
+
+    def mid(z: tuple[str, float, float]) -> float:
+        return (z[1] + z[2]) / 2
+
+    live = [z for z in amw_live_zones(ans.get("drawables")) if inv is None or (mid(z) - inv) * (price - inv) >= 0]
+    above = sorted((z for z in live if mid(z) > price), key=lambda z: (max(0.0, z[1] - price), z[1]))
+    below = sorted((z for z in live if mid(z) <= price), key=lambda z: (max(0.0, price - z[2]), -z[2]))
+    return ([(*above[0], "the nearest live area above")] if above else []) + ([(*below[0], "the nearest live area below")] if below else [])
+
+
+def amw_wave_words(r: Mapping[str, Any] | None) -> str | None:
+    w = (r or {}).get("wave") or {}
+    label = w.get("label")
+    if not label:
+        return None
+    text = "Wave " + AMW_WAVE_STATE.get(str(w.get("state") or ""), "{}").format(label)
+    return f"{text} ({w['pattern']})" if w.get("pattern") else text
+
+
+def amw_section(ans: Mapping[str, Any], symbol: str, tf: str, price: float | None) -> Section:
+    """From app/amw_a1/chart.layer: the trend, the wave and the areas (ranges), with the same ladder as the Chart section
+    so the areas stand out (owner 16 Dec: "the levels must be highlighted")."""
+    as_of = ans.get("as_of")
+    title = f"AMW A1 {_tf_words(tf)}"
+    r = ans.get("reading")
+    if not r and not ans.get("drawables"):
+        return na("amw", title, SOURCE_AMW, str(ans.get("reason") or "No AMW A1 reading for this chart yet."))
+    trend = str((r or {}).get("trend") or "")
+    direction = trend if trend in ("up", "down") else "none"
+    trend_words = f"trend {trend}" if direction != "none" else "no count yet"
+    # The line carries no "A1" (a digit outside a timeframe name fails the signal language); the title names the method.
+    out: list[Line] = [line(f"{_tf_words(tf)} {trend_words}.", tone=_tone(direction), kind="signal", source=SOURCE_AMW, as_of=as_of)]
+    wave = amw_wave_words(r)
+    if wave:
+        out.append(line(wave + ".", tone=_tone(direction), kind="signal", source=SOURCE_AMW, as_of=as_of))
+    areas = amw_areas(ans, price)
+    for side, lo, hi, why in areas:
+        out.append(line(f"{L.area_label(side, lo, hi)} ({why}).", tone="up" if side == "buyer" else "down", kind="signal",
+                        source=SOURCE_AMW, as_of=as_of))
+    pending = (r or {}).get("pending")
+    if isinstance(pending, str) and pending.strip():
+        out.append(line(pending.strip().rstrip(".") + ".", kind="signal", source=SOURCE_AMW, as_of=as_of))
+    sec = section("amw", title, SOURCE_AMW, as_of=as_of, lines=signal_lines(out, symbol), note=ans.get("note"))
+    own = [symbol] if symbol else []
+    ladder: list[dict[str, Any]] = []
+    for side, lo, hi, why in areas:
+        text = L.area_label(side, lo, hi)
+        if L.check(text, "signal_own", own_symbols=own):
+            continue
+        where = None if price is None else "above" if lo > price else "below" if hi < price else "inside"
+        ladder.append({"side": side, "acts_as": side, "low": lo, "high": hi, "range": text.split(": ", 1)[1], "state": "",
+                       "state_short": "", "state_words": why, "timeframe": _tf_words(tf), "where": where,
+                       "next": where in ("above", "below"), "commitment": False})
+    ladder.sort(key=lambda a: (a["high"], a["low"]), reverse=True)
+    wave_ok = wave is not None and not L.check(wave, "signal_own", own_symbols=own)
+    sec["view"] = {"tf_words": title, "direction": direction, "weak": False, "structure_words": trend_words, "event": None,
+                   "event_direction": None, "price": price, "price_text": None if price is None else L.group_in(price),
+                   "areas": ladder, "trend": {"words": wave, "direction": direction} if wave_ok else None}
+    return sec
+
+
+def amw_reading(ans: Mapping[str, Any], tf: str) -> dict[str, Any] | None:
+    trend = str((ans.get("reading") or {}).get("trend") or "")
+    if trend not in ("up", "down"):
+        return None
+    return {"source": "amw", "label": f"AMW A1 {_tf_words(tf)}", "tf": tf, "direction": trend, "as_of": ans.get("as_of")}
+
+
 # --- OI --------------------------------------------------------------------------------------------------------------
 
 def _figure(value: Any) -> str | None:

@@ -121,14 +121,15 @@ export const TIER = { inner: -2, provisional: -1, extra: 0, history: 0, sweep: 1
   core: 4, degree0: 5 } as const;
 /** Owner G0 round 6 fix 2: the key high / low tags go before the degree-1 tier on every screen - the new move's labels
  * (degree 1) are part of the count and stay on the chart while it fits. */
-export const DROP_ORDER: readonly number[] = [TIER.inner, TIER.provisional, TIER.history, TIER.sweep, TIER.structure, TIER.key,
-  TIER.lines, TIER.degree1];
+export const DROP_ORDER: readonly number[] = [TIER.history, TIER.sweep, TIER.structure, TIER.key, TIER.lines,
+  TIER.provisional, TIER.inner, TIER.degree1];
 /** Owner G0 round 5 fix 4 (Q104): a phone keeps the degree-1 tier - the key high / low tags and the other secondary
  * text go first; a pattern stays whole or out (R9). */
-export const PHONE_DROP_ORDER: readonly number[] = [TIER.inner, TIER.provisional, TIER.history, TIER.sweep, TIER.structure,
-  TIER.key, TIER.lines];
-// AMW-MAP: under the budget the inner (sub-wave) labels go first, the provisional labels ("1?") next, the count's own
-// labels last; the S/R and trend-line tags (TIER.lines) after the key high / low tags - their lines stay drawn.
+export const PHONE_DROP_ORDER: readonly number[] = [TIER.history, TIER.sweep, TIER.structure, TIER.key, TIER.lines,
+  TIER.provisional, TIER.inner];
+// AMW-MAP (owner 16 Dec: "ABC correction mark kelele nahi" - the inner waves are the point of MAP-Q1): under the budget
+// the text tags go first (history, sweeps, structure, key high / low, then the S/R and trend-line tags - their lines
+// stay drawn), then the provisional labels ("1?"), then the inner (sub-wave) labels, the count's own labels last.
 
 // --- TD2: the layer toggles (persisted per user in the chart prefs, `amw_layers`) ---------------------------------------
 

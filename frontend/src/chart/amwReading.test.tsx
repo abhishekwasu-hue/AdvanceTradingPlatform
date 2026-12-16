@@ -278,7 +278,7 @@ describe("AMW P13: zones, strip and words", () => {
   it("owner G0 round 5 fix 4: a phone keeps the degree-1 tier; key high / low tags go first", () => {
     const items = [TIER.history, TIER.sweep, TIER.structure, TIER.key, TIER.degree1, TIER.degree1, TIER.core, TIER.degree0]
       .map((tier) => ({ tier }));
-    expect(PHONE_DROP_ORDER).toEqual([TIER.inner, TIER.provisional, TIER.history, TIER.sweep, TIER.structure, TIER.key, TIER.lines]);
+    expect(PHONE_DROP_ORDER).toEqual([TIER.history, TIER.sweep, TIER.structure, TIER.key, TIER.lines, TIER.provisional, TIER.inner]);
     expect(withinBudget(items, 2, PHONE_DROP_ORDER).map((i) => i.tier)).toEqual([TIER.degree1, TIER.degree1, TIER.core, TIER.degree0]);
     // desktop (round 6 fix 2): the key tags go before degree 1 too; over budget degree 1 follows
     expect(withinBudget(items, 4).map((i) => i.tier)).toEqual([TIER.degree1, TIER.degree1, TIER.core, TIER.degree0]);
@@ -387,7 +387,7 @@ describe("AMW P13: the declutter (TD3)", () => {
 
   it("drops whole tiers in order: zone history, sweeps, structure, key tags, degree-1; degree 0 and the core never", () => {
     const items = [TIER.history, TIER.sweep, TIER.structure, TIER.degree1, TIER.core, TIER.degree0].map((tier) => ({ tier }));
-    expect(DROP_ORDER).toEqual([TIER.inner, TIER.provisional, TIER.history, TIER.sweep, TIER.structure, TIER.key, TIER.lines, TIER.degree1]);
+    expect(DROP_ORDER).toEqual([TIER.history, TIER.sweep, TIER.structure, TIER.key, TIER.lines, TIER.provisional, TIER.inner, TIER.degree1]);
     expect(withinBudget(items, 6).map((i) => i.tier)).toEqual(items.map((i) => i.tier));
     expect(withinBudget(items, 5).map((i) => i.tier)).toEqual([TIER.sweep, TIER.structure, TIER.degree1, TIER.core, TIER.degree0]);
     expect(withinBudget(items, 3).map((i) => i.tier)).toEqual([TIER.degree1, TIER.core, TIER.degree0]);
@@ -584,8 +584,12 @@ describe("AMW-MAP: inner / provisional labels, support / resistance, trend lines
     expect(off).toContain("A");
     expect(off).toContain("i");                                                    // the forming leg's degree-1 stays
     const items = [TIER.inner, TIER.provisional, TIER.degree1, TIER.degree0].map((tier) => ({ tier }));
-    expect(withinBudget(items, 3).map((i) => i.tier)).toEqual([TIER.provisional, TIER.degree1, TIER.degree0]);
+    expect(withinBudget(items, 3).map((i) => i.tier)).toEqual([TIER.inner, TIER.degree1, TIER.degree0]);
     expect(withinBudget(items, 2).map((i) => i.tier)).toEqual([TIER.degree1, TIER.degree0]);
+    // the text tags (key high / low, S/R and trend-line tags) go before the inner waves on every screen
+    const tags = [TIER.key, TIER.lines, TIER.inner, TIER.inner, TIER.degree0].map((tier) => ({ tier }));
+    expect(withinBudget(tags, 3).map((i) => i.tier)).toEqual([TIER.inner, TIER.inner, TIER.degree0]);
+    expect(withinBudget(tags, 3, PHONE_DROP_ORDER).map((i) => i.tier)).toEqual([TIER.inner, TIER.inner, TIER.degree0]);
   });
 
   it("a provisional label keeps its text, dimmer, with a dashed line into it", () => {

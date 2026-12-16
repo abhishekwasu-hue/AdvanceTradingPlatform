@@ -6,7 +6,7 @@ import { enterChoice, listKeyFor, readRecent, recentKeyFor, rememberSymbol, with
 import pageSource from "./ChartsPageV2.tsx?raw";
 import { DEFAULT_VIEW, cleanView, drawingNote, marketChip, toolbarMarketChip, offeredTimeframes, readLastSymbol, readView, saveLastSymbol, saveView, sessionFamily, volumeLabelFor } from "./chartsPage";
 import { isOn, menuGroups, onCount, toggle, type IndicatorState } from "./indicatorsModel";
-import { CandleFeed, OLDER_RETRY_MS, OlderGuard, candleErrorText, refreshBars, refreshDaysFor, type FeedEvents } from "./useChartCandles";
+import { CandleFeed, OLDER_RETRY_MS, OlderGuard, candleErrorText, olderBefore, refreshBars, refreshDaysFor, refreshWindow, type FeedEvents } from "./useChartCandles";
 import { fullscreenKey, isTyping } from "./useFullscreen";
 
 vi.mock("lightweight-charts", () => import("./lightweightFake.fixture"));
@@ -301,6 +301,38 @@ describe("UI2-4b2 review: the first load is retried whole, late answers are drop
     expect(log).toEqual(["loading:true"]);
     await feed.tick();
     expect(log).toEqual(["loading:true"]);
+  });
+
+  it("CHART-FS (owner 16 Dec): a chart left behind reads back to its newest bar; past the first load's window it is read again whole", async () => {
+    const day = 86_400_000;
+    const now = Date.parse("2026-12-16T06:00:00Z");
+    expect(refreshWindow("5min", now - 60_000, now)).toEqual({ days: 2, replace: false });          // live: the usual window
+    expect(refreshWindow("5min", null, now)).toEqual({ days: 2, replace: false });
+    expect(refreshWindow("5min", now - 4.2 * day, now)).toEqual({ days: 6, replace: false });      // asleep 4 days: no hole
+    expect(refreshWindow("5min", now - 30 * day, now)).toEqual({ days: 10, replace: true });       // past the whole window
+    expect(refreshWindow("day", now - 5 * day, now)).toEqual({ days: 10, replace: false });
+    let newest: number | null = null;
+    const asked: number[] = [];
+    const { log, on } = events();
+    const feed = new CandleFeed(async (days) => { asked.push(days); return answer(3); }, "NIFTY 50", "5min", on, 0, () => newest, () => now);
+    await feed.tick();                                     // first load
+    newest = now - 5.5 * day;
+    await feed.tick();                                     // woke up 5.5 days later: reads 7 days, merged
+    newest = now - 40 * day;
+    await feed.tick();                                     // far behind: the whole window again, replacing
+    expect(asked).toEqual([10, 7, 10]);
+    expect(log.filter((l) => l.startsWith("replace") || l.startsWith("merge"))).toEqual(["replace:3", "merge:3", "replace:3"]);
+  });
+
+  it("CHART-FS: an embedded chart in full screen shows the open drawing rail, as the Charts page does", () => {
+    expect(pageSource).toContain("{embed && !fs.on\n                ? <CollapsibleDrawingRail");
+  });
+
+  it("CHART-FS: an intraday older page ends with the oldest shown day (its part-loaded early bars come in)", () => {
+    const bar = (ts: string) => ({ timestamp: ts, open: 1, high: 1, low: 1, close: 1, volume: 0 });
+    expect(olderBefore(bar("2026-12-06T08:00:00Z"), "5min")).toBe("2026-12-07");     // IST 6 Dec 13:30
+    expect(olderBefore(bar("2026-12-31T20:00:00Z"), "15min")).toBe("2027-01-02");    // IST 1 Jan 01:30 -> 2 Jan
+    expect(olderBefore(bar("2026-12-06T08:00:00Z"), "day")).toBe("2026-12-06");      // daily and longer: as before
   });
 
   it("one read at a time: a tick while one is out does nothing", async () => {

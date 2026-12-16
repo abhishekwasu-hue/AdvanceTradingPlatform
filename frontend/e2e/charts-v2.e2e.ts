@@ -241,6 +241,31 @@ test.describe("v2 Charts 1440 desktop", () => {
     expect(older()).toBe(1);
   });
 
+  test("CHART-FS (owner 16 Dec): in the browser's own full screen the screenshot panel opens on top and the drawing rail is there", async ({ page }) => {
+    await open(page, "dark");
+    await chartReady(page);
+    const root = page.locator("[data-page='charts-v2']");
+    await page.getByRole("button", { name: "Full screen", exact: true }).click();
+    await expect(root).toHaveAttribute("data-fullscreen", "on");
+    const native = await page.evaluate(() => document.fullscreenElement?.getAttribute("data-page") ?? null);
+    if (process.env.CHART_FS_SHOTS) {                     // the proof: the screenshot panel opened in full screen
+      await page.getByRole("button", { name: "Screenshot", exact: true }).click();
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: `${process.env.CHART_FS_SHOTS}/${process.env.CHART_FS_TAG ?? "after"}-fullscreen.png`, animations: "disabled" });
+      await page.keyboard.press("Escape");
+      await expect(root).toHaveAttribute("data-fullscreen", "on");
+    }
+    await expect(page.getByRole("button", { name: "More drawing tools" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "More drawing tools" })).toHaveAttribute("title", /Fib retracement, Fib extension, Parallel channel, Vertical line/);
+    await page.getByRole("button", { name: "Screenshot", exact: true }).click();
+    const panel = page.getByRole("dialog", { name: "Chart screenshot" });
+    await expect(panel).toBeVisible();
+    // inside the full-screen element, where the browser shows it (outside it nothing is painted)
+    if (native) expect(await panel.evaluate((el) => !!document.fullscreenElement?.contains(el))).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+  });
+
   test("full screen: the button and F enter, Escape leaves; F in the symbol field types an F", async ({ page }) => {
     await open(page, "light");
     await chartReady(page);

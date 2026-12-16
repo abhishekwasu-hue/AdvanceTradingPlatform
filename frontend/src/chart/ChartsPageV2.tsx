@@ -465,8 +465,9 @@ export default function ChartsPageV2({ embed }: Partial<PageProps> & { embed?: C
             <div data-tour={embed ? undefined : "charts-chart"} className={cx("relative flex min-h-0", (fs.on || embed) && "flex-1")}>
               {/* SFC P3: a marker's "why" floats here, over the price pane's top (clear of the price axis) */}
               <div ref={setWhySlot} data-strategy-why-slot className="pointer-events-none absolute left-space-3 top-space-12 z-20 max-w-[min(30rem,calc(100%-6.5rem))] md:left-space-12" />
-              {/* embedded (a Terminal panel): the foldable rail every chart window has (owner 14 Nov), the same tools */}
-              {embed
+              {/* embedded (a Terminal panel): the foldable rail every chart window has (owner 14 Nov), the same tools;
+                  in full screen the open rail, as on the Charts page (CHART-FS, owner 16 Dec) */}
+              {embed && !fs.on
                 ? <CollapsibleDrawingRail tools={tools} symbol={symbol} hidden={view.drawings_hidden} onHidden={(h) => setView({ drawings_hidden: h })} />
                 : <DrawingRail tools={tools} symbol={symbol} hidden={view.drawings_hidden} onHidden={(h) => setView({ drawings_hidden: h })} />}
               <ChartV2 candles={data.candles} timeframe={timeframe} symbol={symbol} exchange={exchange} chartType={view.type}

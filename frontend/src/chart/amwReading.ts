@@ -48,6 +48,8 @@ export interface AmwReading {
   move?: { direction: string | null; wave: string | null; pattern: string | null; timeframe: string | null; legs: string[] } | null;
   /** Owner G0 round 6 fix 2: the new move's pivots on this chart (current degree), drawn whole or not at all. */
   move_points?: { at: string; price: number; label: string }[];
+  /** AMW-SELFREVIEW: the engine's own review of this reading ("Review: PASS" / "Review: FIX - ..."). */
+  review_note?: string | null;
 }
 
 export function isAmwReading(x: unknown): x is AmwReading {
@@ -212,6 +214,14 @@ export function waveText(w: AmwReading["wave"]): string | null {
 
 const NEXT_NOTE = { passed: "Next: every projection passed", none: "Next: none from this count" } as const;
 
+/** AMW-SELFREVIEW: the engine's review line in user words - "Review: PASS" or "Review: FIX (n fixed)" (no item ids). */
+export function reviewWords(note: string | null | undefined): string | null {
+  if (note === "Review: PASS") return note;
+  if (!note?.startsWith("Review: FIX")) return null;
+  const items = (note.split(" - ").slice(1).join(" - ")).split(";").filter((x) => x.trim());
+  return items.length ? `Review: FIX (${items.length} fixed)` : "Review: FIX";
+}
+
 /** AMW-PARITY: a pending text that already holds the plan's own status word (READY / WAIT / NO TRADE, e.g. "Trend: EW up;
  * WAIT: no area"). */
 export const PLAN_WORD = /\b(READY|WAIT|NO[ _]TRADE)\s*:/;
@@ -267,6 +277,8 @@ export function stripOf(r: AmwReading, zones: { above: AmwZone | null; below: Am
     const of = [tfWords(r.context.timeframe), r.context.pattern].filter(Boolean).join(" ");
     details.push(`Context: ${r.context.leg ? `leg ${r.context.leg}` : ""}${r.context.leg && of ? " of " : ""}${of}`);
   }
+  const review = reviewWords(r.review_note);                         // AMW-SELFREVIEW: the engine's own review line
+  if (review) parts.push(review);
   return { text: parts.join(" · "), chip, details };
 }
 

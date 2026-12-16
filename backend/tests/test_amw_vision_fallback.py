@@ -600,3 +600,18 @@ def test_engine_frames_reads_each_vision_timeframe_the_engine_counts_on_without_
     assert all(f.plan for f in frames)
     monkeypatch.setattr(loader, "load", lambda: None)
     assert _run(FB.engine_frames(None, NS(id=1, tenant_id=1), T0))[1] == "the AMW A1 engine is not installed"
+
+
+def test_the_engine_note_carries_the_engine_review_line_of_the_read_of_record():
+    """AMW-SELFREVIEW: the read of record's own review line is in the note in user words (no item ids), after the plan
+    status; none without it."""
+    obj = FB.engine_answer({"status": "NONE", "trend": "up", "pending": "WAIT: no area",
+                            "review_note": "Review: FIX - R9 trend note 1D; R9 trend note 15m"},
+                           tf="15m", as_of=T0, last=100.0)
+    lines = FB.note_text(obj, [], label="", kind="no_credit").splitlines()
+    assert "Review: FIX (2 fixed)" in lines and not any("R9" in x for x in lines)
+    assert lines.index("Review: FIX (2 fixed)") > lines.index("Plan (15 min): WAIT")
+    assert [FB.review_words(x) for x in ("Review: PASS", "Review: FIX", "Review: not run", None)] == \
+        ["Review: PASS", "Review: FIX", None, None]
+    plain = FB.engine_answer({"status": "NONE", "trend": "up"}, tf="15m", as_of=T0, last=100.0)
+    assert not any(x.startswith("Review:") for x in FB.note_text(plain, [], label="", kind="no_credit").splitlines())

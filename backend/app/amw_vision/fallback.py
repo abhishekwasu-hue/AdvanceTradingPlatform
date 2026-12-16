@@ -239,7 +239,8 @@ def engine_answer(reading: Mapping[str, Any] | None, *, tf: str, as_of: datetime
                       "Q4_status": "READY" if trade_now else "WAIT"})
     return {"source": ENGINE, "engine": {"timeframe": tf, "as_of": as_of.isoformat() if as_of else None,
                                          "status": r.get("status"), "trend": r.get("trend"),
-                                         "pending": r.get("pending") if isinstance(r.get("pending"), str) else None},
+                                         "pending": r.get("pending") if isinstance(r.get("pending"), str) else None,
+                                         "review": r.get("review_note") if isinstance(r.get("review_note"), str) else None},
             "q": {"plans": plans, "plan_invalidation": _f(r.get("invalidation")), "deciding": _f(r.get("deciding_level"))},
             "decision": {"action": "TRADE_NOW" if trade_now and plans else "WAIT", "plan_ref": "0"},
             "readings": [{"direction": r.get("trend")}] if r.get("trend") else [],
@@ -297,6 +298,18 @@ def chart_png(fr: EngineFrame, n: int, title: str) -> bytes | None:
 def _n(x: Any) -> str:
     from app.amw_vision.watcher import _num
     return _num(float(x))
+
+
+def review_words(note: Any) -> str | None:
+    """AMW-SELFREVIEW: the engine's review line in user words - "Review: PASS" or "Review: FIX (n fixed)"; the engine's
+    item ids stay out of the user's text. None when the reading carries no review line."""
+    text = str(note or "")
+    if text == "Review: PASS":
+        return text
+    if text.startswith("Review: FIX"):
+        items = [x for x in text.partition(" - ")[2].split(";") if x.strip()]
+        return f"Review: FIX ({len(items)} fixed)" if items else "Review: FIX"
+    return None
 
 
 def plan_words(pending: Any) -> tuple[str, list[str]] | None:
@@ -362,6 +375,8 @@ def note_text(obj: Mapping[str, Any], frames: Sequence[EngineFrame], *, label: s
     if eng.get("trend"):
         lines.append(f"Trend: {eng['trend']}")
     lines += plan_status_lines(obj)
+    if review_words(eng.get("review")):               # AMW-SELFREVIEW: the engine's own review of the read of record
+        lines.append(review_words(eng.get("review")))
     q = obj.get("q") or {}
     if own is not None and own.plan:                   # PAR-D1: the levels as the plan chart draws them (the engine's own)
         from app.amw_vision.engine_chart import plan_levels

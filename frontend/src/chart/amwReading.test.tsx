@@ -156,6 +156,14 @@ describe("AMW P13: zones, strip and words", () => {
     expect(stripOf(READING, { above: null, below: null }, price).text).toContain("WAIT: close beyond the deciding level");
   });
 
+  it("AMW-SELFREVIEW: the engine's own review line ends the strip in user words (no item ids); none without it", () => {
+    const fix = "Review: FIX - R9 trend note 1D; R9 trend note 1H";
+    const s = stripOf({ ...READING, review_note: fix }, { above: null, below: null }, price).text;
+    expect(s.endsWith(" · Review: FIX (2 fixed)")).toBe(true);
+    expect(s).not.toContain("R9");
+    expect(stripOf({ ...READING, review_note: "Review: PASS" }, { above: null, below: null }, price).text).toContain(" · Review: PASS");
+    expect(stripOf(READING, { above: null, below: null }, price).text).not.toContain("Review:");
+  });
   it("owner G0 round 2b: 'WAIT: zone visit' only with a zone shown; no next level says why", () => {
     const visit = { ...READING, pending: "zone visit" };
     expect(stripOf(visit, { above: null, below: null }, price).text).not.toContain("WAIT");

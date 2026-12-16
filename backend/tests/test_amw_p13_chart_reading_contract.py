@@ -148,3 +148,16 @@ def test_the_plan_pending_text_with_its_missing_steps_fits():
     assert _reading(pending="x" * c.MAX_PENDING_CHARS).pending
     with pytest.raises(c.ContractViolation):
         _reading(pending="x" * (c.MAX_PENDING_CHARS + 1))
+
+
+def test_the_engine_review_line_is_a_short_review_text():
+    """AMW-SELFREVIEW: the engine's own review line ("Review: PASS" / "Review: FIX - ...") is accepted up to
+    MAX_REVIEW_NOTE_CHARS; longer, empty or another text is refused; a reading without it stays valid."""
+    assert _reading().review_note is None
+    assert _reading(review_note="Review: PASS").review_note == "Review: PASS"
+    fix = "Review: FIX - R4 pending deciding level aligned"
+    assert _reading(review_note=fix).review_note == fix
+    assert _reading(review_note="Review: " + "x" * (c.MAX_REVIEW_NOTE_CHARS - 8)).review_note
+    for bad in ("Review: " + "x" * (c.MAX_REVIEW_NOTE_CHARS - 7), "", "PASS"):
+        with pytest.raises(c.ContractViolation):
+            _reading(review_note=bad)

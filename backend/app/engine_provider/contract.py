@@ -361,11 +361,16 @@ class CountLabel:
     price: float
     label: str
     degree: int
+    # REV-DRAW (owner 16 Dec): a degree-1 label on the same bar as a degree-0 label is written beside that label (its
+    # text); the engine's self-review sets it so neither label is dropped. None: drawn on its own.
+    beside: str | None = None
 
     def __post_init__(self) -> None:
         _aware(self.at, "CountLabel.at")
         _price(self.price, "CountLabel.price")
         _short(self.label, "CountLabel.label")
+        if self.beside is not None:
+            _short(self.beside, "CountLabel.beside")
         if isinstance(self.degree, bool) or self.degree not in COUNT_DEGREES:
             raise ContractViolation(f"CountLabel.degree must be one of {COUNT_DEGREES}")
 

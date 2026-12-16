@@ -304,7 +304,7 @@ def review_words(note: Any) -> str | None:
     """AMW-SELFREVIEW: the engine's review line in user words - "Review: PASS" or "Review: FIX (n fixed)"; the engine's
     item ids stay out of the user's text. None when the reading carries no review line."""
     text = str(note or "")
-    if text == "Review: PASS":
+    if text in ("Review: PASS", "Review: PASS (note reworded)"):    # REV-Q2: a fix that only reworded a note
         return text
     if text.startswith("Review: FIX"):
         items = [x for x in text.partition(" - ")[2].split(";") if x.strip()]

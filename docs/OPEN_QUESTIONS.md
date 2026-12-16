@@ -365,3 +365,10 @@ Closed by the owner (DECISIONS 2026-12-10 "Internal names stay ATP"): only the d
 |---|---|---|---|---|
 | SXM-Q1 | The trailing with three stops at once: trail one of them, or each? | One trailing, set once, on the measure he picks under it (the only filled one is picked by itself); the other stops stay fixed | frontend/src/fno/strategyExits.ts | open (default) |
 | CON-Q1 | The owner asked that the Conclusion show "the levels where entry / exit is to be done"; CLAUDE.md 3 forbids buy / sell / stop-loss words and single prices in signal text | His own Conclusion shows the AMW areas as price ranges with structure words (plan area, invalidation area, trigger state); no buy / sell / entry / exit words | frontend/src/terminal/ConclusionPanelV2.tsx | open (default) |
+
+## AMW-MAP: engine marking and the label -> trade map (owner question 16 Dec; discuss-then-build)
+| ID | Question | Default (provisional) | Source | Status |
+|---|---|---|---|---|
+| MAP-Q1 | Inner waves: today only the forming leg's own sub-count is drawn (G0 R1, round 2b one count per degree); W's / X's / Y's own a-b-c are checked (R15) but not drawn. Draw them for every leg? | Yes, behind an "Inner waves" layer toggle, on by default; phone keeps the label budget | ew_chart_reading R1 / R15 / one_count | open |
+| MAP-Q2 | After a last wave marked "?" (complete or extending, R5), the move after its extreme is not counted until the correction is confirmed complete (R16). Label it provisionally? | Yes: provisional labels with "?" from the extreme, the confirmed count unchanged, the deciding level kept | ew_chart_reading R5 / R11 / R16 | open |
+| MAP-Q3 | The chart does not say which wave gives which trade. Show a "Trade map" (trend -> current wave -> next expected wave -> side -> area range -> weakening -> commitment candle -> READY / WAIT with the missing steps) on the chart and in the Conclusion, in structure words | Yes, built from the engine's existing plan (ew_plan P1-P7), no new rule | ew_plan, amw_a1 plan_signals | open |

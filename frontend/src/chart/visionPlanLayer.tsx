@@ -6,7 +6,7 @@ import { BAND_LABEL_FONT_PX, overlaps, type Converters, type Rect, type Shape } 
 import { cx } from "../components/primitives/cx";
 import { formatDateIST, formatTimeIST } from "../ui/format";
 import { readAmwPalette, type AmwPalette } from "./amwLayer";
-import { AMW_POLICY, TIER, levelText, readingShapes, type AmwPlan, type PlanLabel, type PlanLine, type PlanRect } from "./amwReading";
+import { AMW_POLICY, TIER, levelText, onOwnSide, readingShapes, type AmwPlan, type PlanLabel, type PlanLine, type PlanRect } from "./amwReading";
 import { withAlpha } from "./chartTheme";
 import type { ChartBar, TimeframeId } from "./timeframes";
 
@@ -272,6 +272,7 @@ export function visionPlan(d: VisionDraw | null | undefined, candles: readonly B
     return lo - 1;
   };
   const last = bars.length - 1;
+  const lastClose = candles.length ? Number((candles[candles.length - 1] as Partial<ChartBar>).close ?? NaN) : NaN;
   const step = bars.length > 1 ? bars[last].t - bars[last - 1].t : 60;
   const labels: PlanLabel[] = [];
   for (const l of d.labels ?? []) {
@@ -289,6 +290,8 @@ export function visionPlan(d: VisionDraw | null | undefined, candles: readonly B
   for (const z of d.zones ?? []) {
     const low = Math.min(z.proximal, z.distal), high = Math.max(z.proximal, z.distal);
     const role = z.kind === "demand" || z.kind === "supply" ? z.kind : z.role;
+    // ZONE-LTP: a demand area wholly above the last close, or a supply area wholly below it, is not drawn
+    if ((role === "demand" || role === "supply") && !onOwnSide(role === "demand" ? "D" : "S", low, high, lastClose)) continue;
     const color = role === "supply" ? palette.zone_supply : role === "demand" ? palette.zone_demand : palette.key;
     const i = z.from_time ? at(secs(z.from_time)) : 0;
     rects.push({ t1: bars[Math.max(0, i)].t, t2: "edge", low, high, color, alpha: AMW_POLICY.zoneAlpha });
@@ -316,7 +319,6 @@ export function visionPlan(d: VisionDraw | null | undefined, candles: readonly B
     labels.push({ text: classicTag(ln, atLast, price) ?? `Line ${price(atLast)}`, tier: TIER.core, kind: "edge", time: 0, price: atLast,
                   position: "above", color, scale: 1, bold: false });
   }
-  const lastClose = candles.length ? Number((candles[candles.length - 1] as Partial<ChartBar>).close ?? NaN) : NaN;
   for (const lv of d.levels ?? []) {
     const up = Number.isFinite(lastClose) ? lv.price >= lastClose : true;
     const color = lv.kind === "sl" || lv.kind === "invalid" ? palette.invalid : lv.kind === "decides" ? palette.trade_stop

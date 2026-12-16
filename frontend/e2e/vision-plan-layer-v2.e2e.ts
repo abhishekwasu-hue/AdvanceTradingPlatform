@@ -185,3 +185,24 @@ for (const [width, theme] of [[1440, "dark"], [390, "light"]] as const) {
     await shot(page, `draw-terminal-${width}-${theme}`, true);
   });
 }
+
+/** ZONE-LTP (owner 16 Dec, "demand blocks shown above the LTP"): the read's demand zones that lie wholly above the last
+ * close (and its supply zones wholly below it) are not drawn; the ones on their own side stay. VP_SHOTS: the proof image. */
+export function zoneLtpDraw() {
+  const bars = madeUpBars("5min");
+  const n = bars.length, close = bars[n - 1].close, from = bars[n - 60].timestamp;
+  const z = (kind: "demand" | "supply", lo: number, hi: number) =>
+    ({ kind, proximal: kind === "demand" ? hi : lo, distal: kind === "demand" ? lo : hi, from_time: from, role: kind });
+  return {
+    tf: "5m", last_time: bars[n - 1].timestamp, labels: [], lines: [], levels: [],
+    zones: [z("demand", close + 20, close + 35), z("demand", close + 60, close + 75), z("demand", close + 90, close + 105),
+            z("demand", close - 70, close - 55), z("supply", close + 50, close + 62), z("supply", close - 110, close - 95)],
+  };
+}
+
+test("ZONE-LTP 1440 dark: no demand zone above the last price, no supply zone below it", async ({ page }) => {
+  await open(page, { width: 1440, theme: "dark", reply: { ...PLAN, areas: [], next: [], plan_inval: [], draw: zoneLtpDraw() } });
+  await expect(page.getByTestId("vision-plan-strip")).toContainText("Not reviewed");
+  await noOverflow(page);
+  await shot(page, "zoneltp-charts-1440-dark");
+});

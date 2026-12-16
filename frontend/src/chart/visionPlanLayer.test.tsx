@@ -229,6 +229,19 @@ describe("Vision plan layer: the read's drawing (terminal waves)", () => {
     expect(tags).toEqual(["D 1,020-1,030", "Area 1,005-1,012", "Line 1,090", "SL 1,000", "T1 1,150", "Decides 1,080", "Exp. open ~1,105"]);
   });
 
+  it("ZONE-LTP (owner 16 Dec): a demand zone above the last close or a supply zone below it is not drawn", () => {
+    // last close 1,105: demand 1,110-1,120 sits above it and supply 1,050-1,060 below it - neither is drawn nor tagged
+    const z: VisionDraw = { ...DRAW, levels: [], lines: [], zones: [
+      { kind: "demand", proximal: 1120, distal: 1110, from_time: iso(3), role: "demand" },
+      { kind: "supply", proximal: 1050, distal: 1060, from_time: iso(3), role: "supply" },
+      { kind: "rez", proximal: 1130, distal: 1125, from_time: null, role: "demand" },
+      { kind: "demand", proximal: 1030, distal: 1020, from_time: iso(3), role: "demand" },
+      { kind: "supply", proximal: 1100, distal: 1110, from_time: iso(3), role: "supply" }] };
+    const plan = visionPlan(z, CANDLES, VP)!;
+    expect(plan.rects.map((r) => [r.low, r.high])).toEqual([[1020, 1030], [1100, 1110]]);
+    expect(plan.labels.filter((l) => l.kind === "edge").map((l) => l.text)).toEqual(["D 1,020-1,030", "S 1,100-1,110"]);
+  });
+
   it("a refined entry zone (REZ) is tagged with its proximal-distal and coloured by its side", () => {
     const rez: VisionDraw = { ...DRAW, zones: [{ kind: "rez", proximal: 1030, distal: 1022, from_time: iso(3), role: "demand" },
                                                { kind: "rez", proximal: 1100, distal: 1108, from_time: null, role: "supply" }] };

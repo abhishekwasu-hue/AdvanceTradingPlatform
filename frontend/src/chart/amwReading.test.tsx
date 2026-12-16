@@ -4,7 +4,7 @@ import { overlaps, type Converters, type Rect, type Shape } from "../charting/ge
 import { AmwBar, DEFAULT_AMW_SHOW, amwLayerData, amwReadingLayer, amwStatus, amwStrip, readAmwPalette, snapper, type AmwDrawable,
          type AmwReply, type AmwState } from "./amwLayer";
 import { AMW_POLICY, AMW_READING_TOGGLES, DEFAULT_AMW_LAYERS, DROP_ORDER, PHONE_DROP_ORDER, TIER, clampRect, cleanAmwLayers, defaultZoom, labelBudget,
-         levelText, PLAN_WORD, pickZones, placeLabels, readingPlan, readingZones, readingShapes, stripOf, waveText, withinBudget, type AmwReading,
+         levelText, onOwnSide, PLAN_WORD, pickZones, placeLabels, readingPlan, readingZones, readingShapes, stripOf, waveText, withinBudget, type AmwReading,
          type PlanLabel } from "./amwReading";
 
 /** AMW P13 (TD1-TD3): the AMW A1 reading drawn as the approved layout. Made-up bars and a hand-made reading only. */
@@ -88,6 +88,18 @@ describe("AMW P13: zones, strip and words", () => {
     expect(below?.drawable!.label).toBe("Demand fresh");
     expect(pickZones(DRAWABLES, null)).toEqual({ above: null, below: null });
     expect(pickZones(DRAWABLES.filter((d) => !/fresh|tested/i.test(d.label ?? "")), LAST)).toEqual({ above: null, below: null });
+  });
+
+  it("ZONE-LTP (owner 16 Dec): a demand zone above the last price or a supply zone below it is never offered", () => {
+    const wrong = [box("zone_demand", 12, LAST + 3, LAST + 5, { label: "Demand fresh" }),        // demand above the price
+                   box("zone_supply", 12, LAST - 5, LAST - 3, { label: "Supply fresh" })];       // supply below the price
+    expect(pickZones(wrong, LAST)).toEqual({ above: null, below: null });
+    const holding = box("zone_demand", 12, LAST - 2, LAST + 6, { label: "Demand tested" });      // holds the price: stays
+    expect(pickZones([...wrong, holding], LAST).above?.drawable).toBe(holding);
+    expect(readingZones({ ...READING, trend: "up", area: { side: "demand", low: LAST + 3, high: LAST + 5 } }, LAST, E(100)))
+      .toEqual({ above: null, below: null });
+    expect([onOwnSide("D", 10, 12, 11), onOwnSide("D", 10, 12, 9), onOwnSide("S", 10, 12, 13), onOwnSide("S", 10, 12, 11), onOwnSide("D", 10, 12, null)])
+      .toEqual([true, false, false, true, true]);
   });
 
   it("owner G0 round 2: a zone beyond the invalidation is not offered (the count would be void there)", () => {

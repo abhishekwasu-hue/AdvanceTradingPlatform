@@ -364,3 +364,4 @@ Closed by the owner (DECISIONS 2026-12-10 "Internal names stay ATP"): only the d
 | ID | Question | Default | Where | Status |
 |---|---|---|---|---|
 | SXM-Q1 | The trailing with three stops at once: trail one of them, or each? | One trailing, set once, on the measure he picks under it (the only filled one is picked by itself); the other stops stay fixed | frontend/src/fno/strategyExits.ts | open (default) |
+| CON-Q1 | The owner asked that the Conclusion show "the levels where entry / exit is to be done"; CLAUDE.md 3 forbids buy / sell / stop-loss words and single prices in signal text | His own Conclusion shows the AMW areas as price ranges with structure words (plan area, invalidation area, trigger state); no buy / sell / entry / exit words | frontend/src/terminal/ConclusionPanelV2.tsx | open (default) |

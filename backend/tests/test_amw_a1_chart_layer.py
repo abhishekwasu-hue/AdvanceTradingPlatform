@@ -454,3 +454,15 @@ def test_the_engine_review_line_goes_to_the_chart_when_it_passes_the_word_check(
     r = c.ChartReading(timeframe="1h", status="PRIMARY", trend="up", review_note="Review: PASS")
     assert AC.reading_json(r)["review_note"] == "Review: PASS"
     assert AC.reading_json(READING_1H)["review_note"] is None
+
+
+def test_rev_draw_a_label_written_beside_another_reaches_the_chart():
+    """REV-DRAW (owner 16 Dec): the self-review's "beside" (a degree-1 label written beside the degree-0 label on its bar)
+    travels in the contract and the reading's JSON; a plain label carries no such key; an empty one is refused."""
+    r = c.ChartReading(timeframe="15m", status="PRIMARY", trend="up",
+                       labels=(c.CountLabel(T0, 90.0, "C?", 0), c.CountLabel(T0, 90.0, "(v)", 1, beside="C?")))
+    labels = AC.reading_json(r)["labels"]
+    assert labels[0] == {"at": labels[0]["at"], "price": 90.0, "label": "C?", "degree": 0}
+    assert labels[1]["beside"] == "C?"
+    with pytest.raises(c.ContractViolation):
+        c.CountLabel(T0, 90.0, "(v)", 1, beside=" ")

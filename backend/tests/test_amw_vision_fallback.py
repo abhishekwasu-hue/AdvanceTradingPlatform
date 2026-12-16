@@ -613,5 +613,7 @@ def test_the_engine_note_carries_the_engine_review_line_of_the_read_of_record():
     assert lines.index("Review: FIX (2 fixed)") > lines.index("Plan (15 min): WAIT")
     assert [FB.review_words(x) for x in ("Review: PASS", "Review: FIX", "Review: not run", None)] == \
         ["Review: PASS", "Review: FIX", None, None]
+    # REV-DRAW (owner 16 Dec, REV-Q2): a review whose only fix reworded a note says so
+    assert FB.review_words("Review: PASS (note reworded)") == "Review: PASS (note reworded)"
     plain = FB.engine_answer({"status": "NONE", "trend": "up"}, tf="15m", as_of=T0, last=100.0)
     assert not any(x.startswith("Review:") for x in FB.note_text(plain, [], label="", kind="no_credit").splitlines())

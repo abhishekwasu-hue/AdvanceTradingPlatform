@@ -192,7 +192,8 @@ def reading_json(r: Any) -> dict[str, Any]:
     context = ({"timeframe": r.context_timeframe, "pattern": _text(r.context_pattern), "leg": _text(r.context_leg)}
                if r.context_timeframe or r.context_pattern or r.context_leg else None)
     return {"status": r.status, "trend": r.trend, "larger": larger, "wave": wave,
-            "labels": [{"at": _iso(x.at), "price": float(x.price), "label": x.label, "degree": x.degree}
+            "labels": [{"at": _iso(x.at), "price": float(x.price), "label": x.label, "degree": x.degree,
+                        **({"beside": x.beside} if _text(getattr(x, "beside", None)) else {})}
                        for x in r.labels if _text(x.label)],
             "invalidation": _num(r.invalidation), "next": [float(v) for v in r.next_levels],
             "deciding_level": _num(r.deciding_level), "alternate": alternate, "reasons": list(r.reasons),

@@ -18,7 +18,9 @@ import type { ChartBar } from "./timeframes";
 
 // --- the answer's reading (backend app/amw_a1/chart.py `reading_json`) ------------------------------------------------
 
-export interface AmwCountLabel { at: string; price: number; label: string; degree: number }
+export interface AmwCountLabel { at: string; price: number; label: string; degree: number;
+  /** REV-DRAW (owner 16 Dec): a degree-1 label on a degree-0 label's bar is written beside that label (its text). */
+  beside?: string | null }
 export interface AmwKeyPoint { at: string; price: number }
 export interface AmwReading {
   status: "PRIMARY" | "AMBIGUOUS" | "NONE" | "UNVERIFIED";
@@ -219,7 +221,7 @@ const NEXT_NOTE = { passed: "Next: every projection passed", none: "Next: none f
 
 /** AMW-SELFREVIEW: the engine's review line in user words - "Review: PASS" or "Review: FIX (n fixed)" (no item ids). */
 export function reviewWords(note: string | null | undefined): string | null {
-  if (note === "Review: PASS") return note;
+  if (note === "Review: PASS" || note === "Review: PASS (note reworded)") return note;   // REV-Q2: a fix that only reworded a note
   if (!note?.startsWith("Review: FIX")) return null;
   const items = (note.split(" - ").slice(1).join(" - ")).split(";").filter((x) => x.trim());
   return items.length ? `Review: FIX (${items.length} fixed)` : "Review: FIX";
@@ -345,7 +347,10 @@ export function readingPlan(input: PlanInput): AmwPlan {
     // owner G0 round 4 fix 3: a degree-1 pattern is drawn whole or not at all - none of it when a leg lies before the
     // chart's first loaded bar (that leg's label could not be shown)
     const cut = r.labels.some((l) => l.degree === 1 && Date.parse(l.at) / 1000 < times[0]);
-    const pts = all.filter((l) => !(cut && l.degree === 1)).sort((a, b) => a.t - b.t);
+    // REV-DRAW: a degree-1 label the engine wrote beside a degree-0 label on the same bar joins that label's text, so
+    // neither is dropped for want of room ("C? (v)")
+    const joined = besideJoined(all.filter((l) => !(cut && l.degree === 1)));
+    const pts = joined.sort((a, b) => a.t - b.t);
     const big = pts.filter((l) => l.degree === 0);
     big.forEach((l, i) => { if (i > 0) plan.lines.push({ t1: big[i - 1].t, p1: big[i - 1].price, t2: l.t, p2: l.price, color: palette.wave, width: 1, dash: "solid" }); });
     pts.forEach((l, i) => {
@@ -468,6 +473,19 @@ export function readingPlan(input: PlanInput): AmwPlan {
 // --- TD3: the declutter (pane pixels; run at every paint) --------------------------------------------------------------------
 
 export interface PlacedLabel { label: PlanLabel; rect: Rect; size: number; leader: { x1: number; y1: number; x2: number; y2: number } | null }
+
+/** REV-DRAW (owner 16 Dec): the labels with each degree-1 label that is `beside` a degree-0 label on the same bar written
+ * into that label ("C? (v)"); a `beside` with no such label stays a label of its own. Pure. */
+export function besideJoined<L extends { t: number; label: string; degree: number; beside?: string | null }>(labels: readonly L[]): L[] {
+  const parentOf = (l: L) => (l.degree === 1 && l.beside
+    ? labels.find((p) => p.degree === 0 && p.t === l.t && p.label === l.beside) : undefined);
+  const extra = new Map<L, string[]>();
+  for (const l of labels) {
+    const p = parentOf(l);
+    if (p) extra.set(p, [...(extra.get(p) ?? []), l.label]);
+  }
+  return labels.filter((l) => !parentOf(l)).map((l) => (extra.has(l) ? { ...l, label: [l.label, ...extra.get(l)!].join(" ") } : l));
+}
 
 /** TD3.1: how many labels fit the plot width. */
 export function labelBudget(width: number, policy: AmwPolicy = AMW_POLICY): number {

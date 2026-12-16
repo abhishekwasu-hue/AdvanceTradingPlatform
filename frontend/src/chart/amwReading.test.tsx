@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { overlaps, type Converters, type Rect, type Shape } from "../charting/geometry";
 import { AmwBar, DEFAULT_AMW_SHOW, amwLayerData, amwReadingLayer, amwStatus, amwStrip, readAmwPalette, snapper, type AmwDrawable,
          type AmwReply, type AmwState } from "./amwLayer";
-import { AMW_POLICY, AMW_READING_TOGGLES, DEFAULT_AMW_LAYERS, DROP_ORDER, PHONE_DROP_ORDER, TIER, clampRect, cleanAmwLayers, defaultZoom, labelBudget,
-         levelText, PLAN_WORD, pickZones, placeLabels, readingPlan, readingZones, readingShapes, stripOf, waveText, withinBudget, type AmwReading,
+import { AMW_POLICY, AMW_READING_TOGGLES, reviewWords, DEFAULT_AMW_LAYERS, DROP_ORDER, PHONE_DROP_ORDER, TIER, clampRect, cleanAmwLayers, defaultZoom, labelBudget,
+         besideJoined, levelText, PLAN_WORD, pickZones, placeLabels, readingPlan, readingZones, readingShapes, stripOf, waveText, withinBudget, type AmwReading,
          type PlanLabel } from "./amwReading";
 
 /** AMW P13 (TD1-TD3): the AMW A1 reading drawn as the approved layout. Made-up bars and a hand-made reading only. */
@@ -492,5 +492,28 @@ describe("AMW P13: the bar", () => {
   it("a reading with labels is not 'Nothing drawn yet' even without drawables", () => {
     expect(amwStatus(st({ reply: { ...REPLY, drawables: [] } }))).toBeNull();
     expect(amwStatus(st({ reply: { ...REPLY, drawables: [], reading: null } }))).toBe("Nothing drawn yet");
+  });
+});
+
+describe("REV-DRAW: a label written beside another", () => {
+  it("joins a degree-1 label into the degree-0 label it sits beside on the same bar; others stay their own", () => {
+    const ls = [{ t: 1, label: "C?", degree: 0 }, { t: 1, label: "(v)", degree: 1, beside: "C?" },
+                { t: 2, label: "iv", degree: 1, beside: "B" }, { t: 3, label: "B", degree: 0 }];
+    expect(besideJoined(ls).map((l) => l.label)).toEqual(["C? (v)", "iv", "B"]);
+    expect(besideJoined(ls.slice(0, 1))).toEqual(ls.slice(0, 1));
+  });
+  it("the chart shows the joined text once, not two labels on one bar", () => {
+    const labels = [...READING.labels, { at: E(100), price: px(100), label: "v", degree: 1, beside: "C" }];
+    const shown = plan({ ...READING, labels }).labels.map((l) => l.text);
+    expect(shown.some((t) => t.startsWith("C") && t.endsWith(" v"))).toBe(true);
+    expect(shown).not.toContain("v");
+  });
+});
+
+describe("REV-Q2: the review line", () => {
+  it("a review whose only fix reworded a note reads PASS with that word; a drawn fix still counts", () => {
+    expect(reviewWords("Review: PASS (note reworded)")).toBe("Review: PASS (note reworded)");
+    expect(reviewWords("Review: FIX - R2 label (v) 15m; R9 labels (v) / C? 5m")).toBe("Review: FIX (2 fixed)");
+    expect(reviewWords("Review: not run")).toBeNull();
   });
 });

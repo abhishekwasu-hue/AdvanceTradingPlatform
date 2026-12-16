@@ -292,6 +292,7 @@ export function withMap() {
   for (let n = 1; n < deg0.length; n++) {                     // a b c inside each completed leg; c sits beside the leg's end
     const i0 = idx(deg0[n - 1].at), i1 = idx(deg0[n].at);
     if (i0 < 0 || i1 - i0 < 6) continue;
+    if (n < deg0.length - 1) { inner.push({ ...deg0[n], label: "c", degree: 1, kind: "inner", beside: deg0[n].label }); continue; }
     const up = deg0[n].price > deg0[n - 1].price;
     const ia = i0 + Math.round((i1 - i0) * 0.4), ib = i0 + Math.round((i1 - i0) * 0.65);
     inner.push({ at: close(bars[ia].timestamp), price: up ? bars[ia].high : bars[ia].low, label: "a", degree: 1, kind: "inner" },
@@ -303,14 +304,10 @@ export function withMap() {
   const after = bars.slice(iC + 1);
   const turn = after.length > 3 ? after.reduce((a, b) => (b.high > a.high ? b : a)) : null;
   const provisional = turn ? [{ at: close(turn.timestamp), price: turn.high, label: "1?", degree: 0, kind: "provisional" }] : [];
-  const hi = [...bars.slice(-120)].map((b, k) => ({ b, k })).sort((a, b) => b.b.high - a.b.high);
-  const h1 = hi[0], h2 = hi.find((x) => Math.abs(x.k - h1.k) > 20)!;
-  const [p, q] = h1.k < h2.k ? [h1, h2] : [h2, h1];
-  const lo = bars.slice(-120).reduce((a, b) => (b.low < a.low ? b : a));
-  const slope = (q.b.high - p.b.high) / (q.k - p.k);
-  const loK = bars.slice(-120).indexOf(lo);
-  const off = bars.length - 120;
-  const point = (k: number, price: number) => ({ at: close(bars[off + k].timestamp), price: Math.round(price * 100) / 100 });
+  // a down line through the A and C highs (with the (0) high near it: 3 touches); a channel's lower line through B, parallel
+  const [, A, B, C] = deg0;
+  const slope = (C.price - A.price) / (idx(C.at) - idx(A.at));
+  const shifted = (pt: { at: string; price: number }, k: number) => ({ at: close(bars[idx(pt.at) + k].timestamp), price: Math.round((pt.price + k * slope) * 100) / 100 });
   const tl = (kind: string, a: { at: string; price: number }, b: { at: string; price: number }, touches: number, valid: boolean) =>
     ({ kind, at1: a.at, price1: a.price, at2: b.at, price2: b.price, touches, valid });
   return {
@@ -320,8 +317,7 @@ export function withMap() {
       labels: [...r.labels, ...inner, ...provisional],
       sr_levels: [{ kind: "support", price: Math.round(Math.min(...tail.map((b) => b.low))), touches: 3 },
                   { kind: "resistance", price: Math.round(Math.max(...tail.map((b) => b.high))), touches: 2 }],
-      trend_lines: [tl("down", point(p.k, p.b.high), point(q.k, q.b.high), 3, true),
-                    tl("channel_lower", point(loK, lo.low), point(loK + 20, lo.low + 20 * slope), 1, false)],
+      trend_lines: [tl("down", A, C, 3, true), tl("channel_lower", B, shifted(B, 10), 1, false)],
       trade_map: [
         { step: "Trend", ok: true, text: "Trend down on 1 hour and 5 min" },
         { step: "Wave", ok: true, text: "Wave C forming (zigzag)" },
@@ -359,5 +355,11 @@ for (const [width, theme] of [[390, "dark"], [1280, "dark"]] as const) {
     await page.getByTestId("amw-map").locator("summary").click();
     await expect(page.getByTestId("amw-map")).toContainText("Waiting for a commitment candle");
     await proof(page, `amw-map-after-${width}-map-open`);
+    // the inner (sub-wave) labels go first under the label budget: with the other price tags off they show
+    for (const label of ["Key highs / lows", "Live zones", "Next levels", "Support / resistance", "Trend lines"]) {
+      await bar.getByRole("button", { name: label, exact: true }).click();
+    }
+    await page.getByTestId("amw-map").locator("summary").click();
+    await proof(page, `amw-map-after-${width}-inner`);
   });
 }

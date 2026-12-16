@@ -19,7 +19,8 @@ CHART_DEFAULTS = {"theme": "app", "grid": False, "candle_colors": None, "indicat
                   "sd_overlay": {"style": None, "timeframes": None, "presets": {}, "show_violated": False, "kind": "base", "swap": False},
                   "timeframe_favourites": ["5min", "15min", "60min", "day"],
                   # AMW P13 (TD2): the AMW A1 reading's layers - the four approved ones on, the rest off
-                  "amw_layers": {"waves": True, "keys": True, "live": True, "next": True, "structure": False, "history": False,
+                  "amw_layers": {"waves": True, "inner": True, "keys": True, "live": True, "next": True, "sr": True, "lines": True,
+                                 "structure": False, "history": False,
                                  "sweeps": False, "alt": False, "fib": False, "channels": False, "triangle": False, "setups": False,
                                  "trade": False}}
 

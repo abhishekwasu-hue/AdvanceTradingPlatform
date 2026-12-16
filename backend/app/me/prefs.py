@@ -141,11 +141,15 @@ class SdOverlayPrefs(_Prefs):
 
 class AmwLayerPrefs(_Prefs):
     """`chart.amw_layers` (AMW P13, TD2): which parts of the AMW A1 chart reading are drawn - Waves, Key highs / lows, Live
-    zones and Next levels on; Structure labels, Zone history, Sweeps and the extra layers off (frontend amwReading.ts)."""
+    zones, Next levels and (AMW-MAP) Inner waves, Support / resistance, Trend lines on; Structure labels, Zone history,
+    Sweeps and the extra layers off (frontend amwReading.ts)."""
     waves: bool = True
+    inner: bool = True          # AMW-MAP: the inner (sub-wave) labels, support / resistance and the trend lines - on
     keys: bool = True
     live: bool = True
     next: bool = True
+    sr: bool = True
+    lines: bool = True
     structure: bool = False
     history: bool = False
     sweeps: bool = False

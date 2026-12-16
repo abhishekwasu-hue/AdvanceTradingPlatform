@@ -342,6 +342,16 @@ MAX_PENDING_CHARS = 240
 MAX_REVIEW_NOTE_CHARS = 160      # AMW-SELFREVIEW: "Review: PASS" / "Review: FIX - <what was fixed>"
 MAX_MOVE_LEGS = 5                          # G0 round 5 fix 2: the new move's legs named in Details
 MAX_MOVE_POINTS = 6                        # G0 round 6 fix 2: the new move's pivots drawn on the chart
+# AMW-MAP (owner: "S/R and trend lines must be drawn"; "which label, which step" must be clear): the count's inner
+# (sub-wave) and provisional labels, the support / resistance levels, the trend lines and the step-by-step trade map.
+LABEL_KINDS = ("inner", "provisional")     # None: an ordinary count label
+SR_KINDS = ("support", "resistance")
+TREND_LINE_KINDS = ("up", "down", "channel_upper", "channel_lower")
+TRADE_STEPS = ("Trend", "Wave", "Side", "Area", "Weakening", "Commitment", "Decision")
+MAX_SR_LEVELS = 3
+MAX_TREND_LINES = 4
+MAX_TRADE_STEPS = len(TRADE_STEPS)
+MAX_TRADE_STEP_CHARS = 120
 
 
 def _price(value: Any, what: str) -> None:
@@ -364,9 +374,14 @@ class CountLabel:
     # REV-DRAW (owner 16 Dec): a degree-1 label on the same bar as a degree-0 label is written beside that label (its
     # text); the engine's self-review sets it so neither label is dropped. None: drawn on its own.
     beside: str | None = None
+    # AMW-MAP: None | "inner" (a sub-wave label of a completed leg) | "provisional" (e.g. "1?" after a last wave that may
+    # be complete or still extending) - LABEL_KINDS.
+    kind: str | None = None
 
     def __post_init__(self) -> None:
         _aware(self.at, "CountLabel.at")
+        if self.kind is not None and self.kind not in LABEL_KINDS:
+            raise ContractViolation(f"CountLabel.kind must be one of {LABEL_KINDS} or None")
         _price(self.price, "CountLabel.price")
         _short(self.label, "CountLabel.label")
         if self.beside is not None:
@@ -384,6 +399,68 @@ class KeyPoint:
     def __post_init__(self) -> None:
         _aware(self.at, "KeyPoint.at")
         _price(self.price, "KeyPoint.price")
+
+
+def _count(value: Any, what: str, least: int) -> None:
+    if isinstance(value, bool) or not isinstance(value, int) or value < least:
+        raise ContractViolation(f"{what} must be a whole number of at least {least}")
+
+
+@dataclass(frozen=True)
+class SRLevel:
+    """AMW-MAP: one support / resistance level (SR_KINDS) at a price, and how many times price touched it (>= 1)."""
+    kind: str
+    price: float
+    touches: int
+
+    def __post_init__(self) -> None:
+        if self.kind not in SR_KINDS:
+            raise ContractViolation(f"SRLevel.kind must be one of {SR_KINDS}")
+        _price(self.price, "SRLevel.price")
+        _count(self.touches, "SRLevel.touches", 1)
+
+
+@dataclass(frozen=True)
+class TrendLine:
+    """AMW-MAP: one trend line (TREND_LINE_KINDS) through two points (bar time, price), drawn extended to the right edge.
+    touches: how many pivots it touches (>= 1; a channel's parallel line may have one). valid: the engine's word (3+
+    touches) - a valid line is drawn solid, a tentative one dashed."""
+    kind: str
+    at1: datetime
+    price1: float
+    at2: datetime
+    price2: float
+    touches: int
+    valid: bool
+
+    def __post_init__(self) -> None:
+        if self.kind not in TREND_LINE_KINDS:
+            raise ContractViolation(f"TrendLine.kind must be one of {TREND_LINE_KINDS}")
+        _aware(self.at1, "TrendLine.at1")
+        _aware(self.at2, "TrendLine.at2")
+        if not self.at1 < self.at2:
+            raise ContractViolation("TrendLine.at1 must be before at2")
+        _price(self.price1, "TrendLine.price1")
+        _price(self.price2, "TrendLine.price2")
+        _count(self.touches, "TrendLine.touches", 1)
+        if not isinstance(self.valid, bool):
+            raise ContractViolation("TrendLine.valid must be true or false")
+
+
+@dataclass(frozen=True)
+class TradeStep:
+    """AMW-MAP: one step of the trade map (TRADE_STEPS, in that order): met (True), not met (False) or not decided yet
+    (None), with one line of structure words."""
+    step: str
+    ok: bool | None
+    text: str
+
+    def __post_init__(self) -> None:
+        if self.step not in TRADE_STEPS:
+            raise ContractViolation(f"TradeStep.step must be one of {TRADE_STEPS}")
+        if self.ok is not None and not isinstance(self.ok, bool):
+            raise ContractViolation("TradeStep.ok must be true, false or None")
+        _short(self.text, "TradeStep.text", MAX_TRADE_STEP_CHARS)
 
 
 @dataclass(frozen=True)
@@ -406,6 +483,8 @@ class ChartReading:
     `invalidation` is the plan's (the correction's end) and this is the corrective count's own (Details only).
     review_note: AMW-SELFREVIEW - the engine's own review of this reading in one line ("Review: PASS" /
     "Review: FIX - <what it fixed>"); information only.
+    sr_levels / trend_lines / trade_map: AMW-MAP - at most MAX_SR_LEVELS support / resistance levels, MAX_TREND_LINES
+    trend lines and MAX_TRADE_STEPS steps of the trade map (Trend -> Decision).
     move_*: G0 round 5 fix 2 - the move counted from that correction's end: its direction, forming wave ("4",
     "B", "1 (or A)"), pattern (None for bare legs), the timeframe it was counted on and one note per leg with PR / TR.
     """
@@ -447,9 +526,20 @@ class ChartReading:
     move_legs: tuple[str, ...] = ()
     move_points: tuple[CountLabel, ...] = ()
     review_note: str | None = None
+    sr_levels: tuple[SRLevel, ...] = ()
+    trend_lines: tuple[TrendLine, ...] = ()
+    trade_map: tuple[TradeStep, ...] = ()
 
     def __post_init__(self) -> None:
         _short(self.timeframe, "ChartReading.timeframe", 4)
+        for name, cls, cap in (("sr_levels", SRLevel, MAX_SR_LEVELS), ("trend_lines", TrendLine, MAX_TREND_LINES),
+                               ("trade_map", TradeStep, MAX_TRADE_STEPS)):
+            items = getattr(self, name)
+            if len(items) > cap or not all(isinstance(x, cls) for x in items):
+                raise ContractViolation(f"ChartReading.{name} holds at most {cap} {cls.__name__} values")
+        steps = [x.step for x in self.trade_map]
+        if len(set(steps)) != len(steps):
+            raise ContractViolation("ChartReading.trade_map names each step once")
         if self.move_direction is not None and self.move_direction not in LARGER_DIRECTIONS:
             raise ContractViolation(f"ChartReading.move_direction must be one of {LARGER_DIRECTIONS} or None")
         if (self.move_direction is None) != (self.move_wave is None):

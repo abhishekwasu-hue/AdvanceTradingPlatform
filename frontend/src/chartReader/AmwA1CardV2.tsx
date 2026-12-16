@@ -52,7 +52,8 @@ export function rowOf(tf: string, reply: AmwReply, index: boolean): AmwRow {
   const strip = stripOf(reading, readingZones(reading, null, reading.labels[0]?.at ?? ""), (p) => levelText(p, index));
   const disagree = reading.reasons.includes("trend_disagree");   // G0 round 7 F4
   const details = disagree ? ["Larger wave structure and price structure differ", ...strip.details] : strip.details;
-  return { tf, kind: "read", strip: { text: guardText(strip.text), chip: strip.chip, details: details.map(guardText) },
+  return { tf, kind: "read", strip: { text: guardText(strip.text), chip: strip.chip, details: details.map(guardText),
+                                         map: strip.map ? guardText(strip.map) : null, mapSteps: strip.mapSteps.map(guardText) },
            status: reading.status, trend: reading.trend, note: reply.note ? guardText(reply.note) : null };
 }
 

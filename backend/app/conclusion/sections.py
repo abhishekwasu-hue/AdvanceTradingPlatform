@@ -273,6 +273,22 @@ def amw_wave_words(r: Mapping[str, Any] | None) -> str | None:
     return f"{text} ({w['pattern']})" if w.get("pattern") else text
 
 
+AMW_STEP_STATES = {True: "yes", False: "no"}     # AMW-MAP: a trade-map step's state in words (None: no word)
+
+
+def amw_trade_map(r: Mapping[str, Any] | None) -> list[str]:
+    """AMW-MAP: one plain line per trade-map step, in the engine's order ("Area (yes): buyer area under the wave 4 low.");
+    a step without text is left out."""
+    out: list[str] = []
+    for s in (r or {}).get("trade_map") or ():
+        text, step = s.get("text"), s.get("step")
+        if not (isinstance(text, str) and text.strip() and isinstance(step, str) and step):
+            continue
+        state = AMW_STEP_STATES.get(s.get("ok"))
+        out.append(f"{step}{f' ({state})' if state else ''}: {text.strip().rstrip('.')}.")
+    return out
+
+
 def amw_section(ans: Mapping[str, Any], symbol: str, tf: str, price: float | None) -> Section:
     """From app/amw_a1/chart.layer: the trend, the wave and the areas (ranges), with the same ladder as the Chart section
     so the areas stand out (owner 16 Dec: "the levels must be highlighted")."""
@@ -296,6 +312,7 @@ def amw_section(ans: Mapping[str, Any], symbol: str, tf: str, price: float | Non
     pending = (r or {}).get("pending")
     if isinstance(pending, str) and pending.strip():
         out.append(line(pending.strip().rstrip(".") + ".", kind="signal", source=SOURCE_AMW, as_of=as_of))
+    out.extend(line(t, kind="signal", source=SOURCE_AMW, as_of=as_of) for t in amw_trade_map(r))
     sec = section("amw", title, SOURCE_AMW, as_of=as_of, lines=signal_lines(out, symbol), note=ans.get("note"))
     own = [symbol] if symbol else []
     ladder: list[dict[str, Any]] = []

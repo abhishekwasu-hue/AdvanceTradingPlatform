@@ -161,3 +161,44 @@ def test_the_engine_review_line_is_a_short_review_text():
     for bad in ("Review: " + "x" * (c.MAX_REVIEW_NOTE_CHARS - 7), "", "PASS"):
         with pytest.raises(c.ContractViolation):
             _reading(review_note=bad)
+
+
+# --- AMW-MAP: inner / provisional labels, support / resistance, trend lines, the trade map ---------------------------
+
+def _line(**kw):
+    return c.TrendLine(**{"kind": "up", "at1": T0, "price1": 90.0, "at2": T0 + timedelta(hours=1), "price2": 95.0,
+                          "touches": 3, "valid": True, **kw})
+
+
+def test_amw_map_label_kind_is_none_inner_or_provisional():
+    assert _label().kind is None
+    assert _label(kind="inner").kind == "inner" and _label(label="1?", kind="provisional").kind == "provisional"
+    with pytest.raises(c.ContractViolation):
+        _label(kind="sub")
+
+
+def test_amw_map_sr_levels_trend_lines_and_trade_map_are_accepted_and_frozen():
+    r = _reading(sr_levels=(c.SRLevel("support", 95.0, 3), c.SRLevel("resistance", 110.0, 1)),
+                 trend_lines=(_line(), _line(kind="channel_upper", touches=1, valid=False)),
+                 trade_map=tuple(c.TradeStep(s, None, f"{s} read") for s in c.TRADE_STEPS))
+    assert len(r.sr_levels) == 2 and len(r.trend_lines) == 2 and len(r.trade_map) == c.MAX_TRADE_STEPS
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        r.sr_levels[0].price = 1.0  # type: ignore[misc]
+    assert _reading().sr_levels == () and _reading().trend_lines == () and _reading().trade_map == ()
+
+
+@pytest.mark.parametrize("bad", [
+    lambda: c.SRLevel("floor", 95.0, 1), lambda: c.SRLevel("support", float("nan"), 1),
+    lambda: c.SRLevel("support", 95.0, 0), lambda: c.SRLevel("support", 95.0, True),
+    lambda: _line(kind="side"), lambda: _line(at1=T0.replace(tzinfo=None)), lambda: _line(at2=T0),
+    lambda: _line(touches=0), lambda: _line(valid=1), lambda: _line(price2=float("inf")),
+    lambda: c.TradeStep("Entry", True, "x"), lambda: c.TradeStep("Trend", 1, "x"),
+    lambda: c.TradeStep("Trend", True, ""), lambda: c.TradeStep("Trend", True, "x" * (c.MAX_TRADE_STEP_CHARS + 1)),
+    lambda: _reading(sr_levels=(c.SRLevel("support", 95.0, 1),) * (c.MAX_SR_LEVELS + 1)),
+    lambda: _reading(trend_lines=(_line(),) * (c.MAX_TREND_LINES + 1)),
+    lambda: _reading(trend_lines=(c.SRLevel("support", 95.0, 1),)),
+    lambda: _reading(trade_map=(c.TradeStep("Trend", True, "up"), c.TradeStep("Trend", False, "down"))),
+])
+def test_amw_map_bad_values_are_refused(bad):
+    with pytest.raises(c.ContractViolation):
+        bad()

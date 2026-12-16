@@ -181,6 +181,7 @@ export default function BasketPanelV2({ open, onClose, chain, store = defaultBas
     let alive = true;
     for (const e of legExpiries ? legExpiries.split(",") : []) {
       if (e === live?.expiry || otherRows[e]) continue;
+      // intentional: an unread expiry falls back to the shown chain's strikes, and a strike without a price asks for it (moveStrike)
       chain.loadChain(e).then((c) => { if (alive) setOtherRows((m) => ({ ...m, [e]: c.rows })); }).catch(() => undefined);
     }
     return () => { alive = false; };

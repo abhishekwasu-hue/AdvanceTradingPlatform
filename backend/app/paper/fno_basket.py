@@ -234,7 +234,7 @@ async def _room(session: AsyncSession, user: User, count: int) -> Optional[str]:
 async def preview(session: AsyncSession, user: User, legs: Sequence[LegAsk], *, product: str | None, spot: float | None,
                   price_lookup: Optional[fno_ticket.PriceLookup], live_only: bool = False, now: Optional[datetime] = None,
                   with_smart: bool = True, origin: str = fno_ticket.ORIGIN_AUTOMATIC, mode: str = fno_ticket.MODE,
-                  basket_ref: str | None = None) -> Dict[str, Any]:
+                  basket_ref: str | None = None, approval_action_id: int | None = None) -> Dict[str, Any]:
     """The confirm step: each leg as the ticket sees it (placement order), the basket's own checks, and the totals at
     the prices it would fill at. Reads only. `origin` comes from the route (TT-2: "manual" only on the basket routes).
     LIVE-2: `mode` LIVE checks every leg as a LIVE ticket order (the switch, his own broker session); the one switch's
@@ -247,7 +247,7 @@ async def preview(session: AsyncSession, user: User, legs: Sequence[LegAsk], *, 
         # A LIVE leg needs its order reference (the ticket's rule); the confirm step's stands in until Execute sends its own.
         ref = f"{basket_ref or 'confirm'}-{seq}" if live else None
         view = await fno_ticket.assess(session, user, _ask(leg, product, ref, mode), price_lookup=price_lookup, live_only=live_only, now=now,
-                                       origin=origin, margin_reader=fno_ticket.read_broker_margin)
+                                       origin=origin, approval_action_id=approval_action_id, margin_reader=fno_ticket.read_broker_margin)
         rows.append({"seq": seq, "leg": i, "role": "hedge" if leg.side == "BUY" else "short", **view})
     refusals: List[str] = []
     if live:
@@ -394,7 +394,8 @@ async def live_margin_refusal(session: AsyncSession, user: User, rows: Sequence[
 async def execute_smart(session: AsyncSession, user: User, legs: Sequence[LegAsk], *, product: str | None, basket_ref: str,
                         price_lookup: Optional[fno_ticket.PriceLookup], now: Optional[datetime] = None,
                         origin: str = fno_ticket.ORIGIN_AUTOMATIC, mode: str = fno_ticket.MODE,
-                        live: fno_ticket.LiveRoute | None = None, margin_checked: bool = False) -> dict[str, Any]:
+                        live: fno_ticket.LiveRoute | None = None, margin_checked: bool = False,
+                        approval_action_id: int | None = None) -> dict[str, Any]:
     """Execute basket through the smart-execution engine: hedges first, and the first leg that does not fill stops the
     run (TM-11: no SELL before every hedge is filled) with the INCOMPLETE state and its two choices."""
     from app.execution import smart_execution
@@ -405,7 +406,7 @@ async def execute_smart(session: AsyncSession, user: User, legs: Sequence[LegAsk
     async def place(index: int, seq: int):
         result = await fno_ticket.place(session, holder["user"], _ask(legs[index], product, f"{basket_ref}-{seq}", mode), price_lookup=price_lookup,
                                         now=now, origin=origin, margin_reader=fno_ticket.read_broker_margin, **_route(live),
-                                        margin_checked=margin_checked)
+                                        margin_checked=margin_checked, approval_action_id=approval_action_id)
         holder["user"] = await session.get(User, user_id) or holder["user"]    # a rollback in the pipeline expires it
         results[index] = result
         return result.get("status") == "PLACED", list(result.get("reasons") or []), result
@@ -488,14 +489,14 @@ async def _group(session: AsyncSession, user: User, basket_ref: str, rows: Seque
 async def execute(session: AsyncSession, user: User, legs: Sequence[LegAsk], *, product: str | None, basket_ref: str,
                   price_lookup: Optional[fno_ticket.PriceLookup], now: Optional[datetime] = None,
                   origin: str = fno_ticket.ORIGIN_AUTOMATIC, exits: Optional[Any] = None, mode: str = fno_ticket.MODE,
-                  live: fno_ticket.LiveRoute | None = None) -> Dict[str, Any]:
+                  live: fno_ticket.LiveRoute | None = None, approval_action_id: int | None = None) -> Dict[str, Any]:
     """Places every leg (PAPER, or LIVE when he picked it), hedge legs first, or nothing when the check at the live price
     refuses anything. SX: `exits` (app/execution/strategy_exits.StrategyExitAsk, the user's own "Exits for this strategy")
     becomes one combined exit over the legs that filled (SX-MULTI: a list - one per measure, first to fire wins); without it none is set. The answer's `exits` says which.
     LIVE-2: `live` is the route's `fno_ticket.live_route` (his own broker session, or why not); a LIVE basket without an
     open route places nothing."""
     result = await _execute(session, user, legs, product=product, basket_ref=basket_ref, price_lookup=price_lookup, now=now,
-                            origin=origin, mode=mode, live=live)
+                            origin=origin, mode=mode, live=live, approval_action_id=approval_action_id)
     if exits is not None and result.get("status") != "REFUSED":
         from app.execution import strategy_exits
         filled = [r["trade_id"] for r in result.get("legs", []) if r.get("status") == "PLACED" and r.get("trade_id")]
@@ -517,7 +518,7 @@ def user_id_of(user: User) -> int:
 async def _execute(session: AsyncSession, user: User, legs: Sequence[LegAsk], *, product: str | None, basket_ref: str,
                    price_lookup: Optional[fno_ticket.PriceLookup], now: Optional[datetime] = None,
                    origin: str = fno_ticket.ORIGIN_AUTOMATIC, mode: str = fno_ticket.MODE,
-                   live: fno_ticket.LiveRoute | None = None) -> Dict[str, Any]:
+                   live: fno_ticket.LiveRoute | None = None, approval_action_id: int | None = None) -> Dict[str, Any]:
     now = now or datetime.now(timezone.utc)
     mode = (mode or fno_ticket.MODE).upper()
     is_live = mode == fno_ticket.LIVE
@@ -530,7 +531,7 @@ async def _execute(session: AsyncSession, user: User, legs: Sequence[LegAsk], *,
                 "next_steps": ["Nothing was placed. Place it as PAPER, or try LIVE again once it is open."]}
     smart = await fno_ticket.smart_on(session, user.tenant_id)
     check = await preview(session, user, legs, product=product, spot=None, price_lookup=price_lookup, live_only=True, now=now,
-                          with_smart=False, origin=origin, mode=mode, basket_ref=basket_ref)
+                          with_smart=False, origin=origin, mode=mode, basket_ref=basket_ref, approval_action_id=approval_action_id)
     await session.commit()
     if not check["can_execute"]:
         reasons = list(check["refusals"]) + [f"{r['label']}: {(r['errors'] + r['refusals'] + ['it cannot be placed now'])[0]}"
@@ -550,7 +551,8 @@ async def _execute(session: AsyncSession, user: User, legs: Sequence[LegAsk], *,
                     "next_steps": ["Nothing was placed. Add funds at your broker or reduce the lots, then try again."]}
     if smart:
         result = await execute_smart(session, user, legs, product=product, basket_ref=basket_ref, price_lookup=price_lookup, now=now,
-                                     origin=origin, mode=mode, live=live, margin_checked=margin_checked)
+                                     origin=origin, mode=mode, live=live, margin_checked=margin_checked,
+                                     approval_action_id=approval_action_id)
         await _group(session, user, basket_ref, result["legs"])
         return result
     rows: List[Dict[str, Any]] = []
@@ -567,7 +569,7 @@ async def _execute(session: AsyncSession, user: User, legs: Sequence[LegAsk], *,
             continue
         result = await fno_ticket.place(session, user, _ask(leg, product, f"{basket_ref}-{seq}", mode), price_lookup=price_lookup, now=now,
                                         origin=origin, margin_reader=fno_ticket.read_broker_margin, **_route(live),
-                                        margin_checked=margin_checked)
+                                        margin_checked=margin_checked, approval_action_id=approval_action_id)
         user = await session.get(User, user_id) or user        # a rollback inside the pipeline (a repeated tap) expires it
         status = result.get("status", "FAILED")
         if status != "PLACED" and leg.side == "BUY":

@@ -24,6 +24,14 @@
   pass, a second worker or a restart while TRIGGERED finishes what is left and never places twice. Results per order are
   kept on the row; the plan is DONE when every order is settled.
 * Broker GTT (W-10, M75Q-1): not here; flag `broker_gtt` (OFF). PAPER plans always use this engine.
+* BSK-TRIG (owner 17 Dec, DECISIONS BSK-Q1..Q3): an index LTP trigger - CROSS_ABOVE / CROSS_BELOW (a move through his
+  level after arming; armed while already beyond = waits for price to come back and cross) or GT / LT (the first fresh
+  tick where it holds, also at once) - judged ONLY on a fresh live tick of the trigger index (never the cycle's REST
+  price); a stale feed sends one "trigger feed delayed" note per stale episode. Its action may be a saved BASKET: on fire
+  the server runs the SAME `fno_basket.execute` the basket's Place runs (whole-basket check at the live price, hedges
+  first, smart execution, combined exits, every entry guard), basket reference `plan-<id>`, PAPER only in this build. The
+  trigger index and the basket's legs are independent: a NIFTY trigger may fire SENSEX legs (each leg keeps its own
+  underlying and exchange).
 
 Worker-only for firing (`run`, called by the trigger engine's entry pass while the flag `trigger_plans` is on). The API
 (app/execution/trigger_plan_routes.py) only creates, lists, edits, pauses and cancels his own plans. The AI never writes a
@@ -50,6 +58,15 @@ from app.trading.trigger_rules import ABOVE, BELOW, CLOSE, TOUCH
 logger = logging.getLogger(__name__)
 
 FLAG = "trigger_plans"
+CROSS_ABOVE, CROSS_BELOW, GT, LT = "CROSS_ABOVE", "CROSS_BELOW", "GT", "LT"     # BSK-TRIG: the index LTP kinds
+LTP_KINDS = (CROSS_ABOVE, CROSS_BELOW, GT, LT)
+BASKET = "BASKET"
+PAPER, LIVE = "PAPER", "LIVE"
+LIVE_NOT_YET = "LIVE for basket triggers opens after your PAPER review"
+FEED_DELAYED_TITLE = "Trigger feed delayed"
+FEED_DELAY_SECONDS = 30                            # no fresh tick this long while the market is open = delayed (operational)
+INDEX_TRIGGERS = ("NIFTY", "BANKNIFTY", "SENSEX")                   # the trigger index (F&O underlying names), never the legs
+INDEX_ONLY = "An index trigger watches NIFTY 50, NIFTY BANK or SENSEX."
 PRICE = "PRICE"                                   # W-8's price condition (W-9's kinds: app/execution/plan_conditions.py)
 ARMED, PAUSED, TRIGGERED, DONE, EXPIRED, CANCELLED = "ARMED", "PAUSED", "TRIGGERED", "DONE", "EXPIRED", "CANCELLED"
 WATCHED = (ARMED, TRIGGERED)                      # the rows the engine visits
@@ -112,6 +129,8 @@ class PlanOrder:
 
 def condition_errors(c: Condition) -> list[str]:
     from app.execution import plan_conditions as PC
+    if c.kind in LTP_KINDS:
+        return ([] if c.level > 0 else ["Set the index level the trigger watches."]) + _window_errors(c)
     if c.kind not in PC.KINDS:
         return ["Choose what the plan watches."]
     if c.kind != PC.PRICE:
@@ -208,6 +227,26 @@ def results_of(row: TriggerPlanRecord) -> dict[str, dict[str, Any]]:
     return json.loads(row.results_json or "{}")
 
 
+def action_of(row: TriggerPlanRecord) -> dict[str, Any] | None:
+    """BSK-TRIG: the plan's BASKET action ({type, basket_name, legs, product, exits}) or None (its own orders)."""
+    raw = getattr(row, "action_json", None)
+    return json.loads(raw) if raw else None
+
+
+def action_errors(action: dict[str, Any]) -> list[str]:
+    errors: list[str] = []
+    if action.get("type") != BASKET:
+        errors.append("Choose the basket the trigger executes.")
+    legs = action.get("legs") or []
+    if not legs:
+        errors.append("The basket has no legs.")
+    if len(legs) > MAX_ORDERS:
+        errors.append(f"A basket holds at most {MAX_ORDERS} legs.")
+    if action.get("product") not in PRODUCTS:
+        errors.append("Choose intraday (MIS) or carry forward (NRML) for the basket.")
+    return errors
+
+
 async def plan_approval_setting(session: AsyncSession, user: User) -> str | None:
     """His Trade settings > Automation > "When a plan triggers" (None = Not set)."""
     from app.execution import automation
@@ -215,9 +254,15 @@ async def plan_approval_setting(session: AsyncSession, user: User) -> str | None
 
 
 async def _check(session: AsyncSession, user: User, condition: Condition, orders: list[PlanOrder], approval: str | None,
-                 valid_until: datetime, now: datetime) -> str:
+                 valid_until: datetime | None, now: datetime, action: dict[str, Any] | None = None, mode: str | None = None) -> str:
     errors = condition_errors(condition)
-    if not orders:
+    if (mode or PAPER) != PAPER:
+        errors.append(LIVE_NOT_YET + ".")
+    if action is not None:
+        errors.extend(action_errors(action))
+        if orders:
+            errors.append("A trigger executes either its basket or its own orders, not both.")
+    elif not orders:
         errors.append("Add at least one order.")
     if len(orders) > MAX_ORDERS:
         errors.append(f"A plan holds at most {MAX_ORDERS} orders.")
@@ -226,7 +271,9 @@ async def _check(session: AsyncSession, user: User, condition: Condition, orders
     chosen = approval or await plan_approval_setting(session, user)
     if chosen not in APPROVALS:
         errors.append("Choose what happens when the plan triggers: place at once, or ask me first.")
-    if _utc(valid_until) <= now:
+    if valid_until is None:
+        errors.append("Set until when the plan stays armed.")
+    elif _utc(valid_until) <= now:
         errors.append("The plan's validity must end in the future.")
     if errors:
         raise PlanError(" ".join(errors))
@@ -240,18 +287,21 @@ async def by_ref(session: AsyncSession, user: User, client_ref: str) -> TriggerP
 
 
 async def create(session: AsyncSession, user: User, *, client_ref: str, name: str | None, underlying: str, watch_symbol: str,
-                 watch_exchange: str, condition: Condition, orders: list[PlanOrder], approval: str | None, valid_until: datetime,
-                 now: datetime | None = None) -> TriggerPlanRecord:
+                 watch_exchange: str, condition: Condition, orders: list[PlanOrder], approval: str | None, valid_until: datetime | None,
+                 now: datetime | None = None, action: dict[str, Any] | None = None, mode: str | None = None) -> TriggerPlanRecord:
     """Arms a new plan (or returns the one already made with this client reference - a second tap makes no second plan)."""
     now = _now(now)
     found = await by_ref(session, user, client_ref)
     if found is not None:
         return found
-    chosen = await _check(session, user, condition, orders, approval, valid_until, now)
+    chosen = await _check(session, user, condition, orders, approval, valid_until, now, action, mode)
+    if valid_until is None:                            # _check already refused a missing validity
+        raise ValueError("Set until when the plan stays armed.")
     row = TriggerPlanRecord(tenant_id=user.tenant_id, user_id=user.id, client_ref=client_ref, name=(name or None),
                             underlying=underlying, watch_symbol=watch_symbol, watch_exchange=watch_exchange.upper(),
                             condition_json=json.dumps(asdict(condition)), orders_json=json.dumps([asdict(o) for o in orders]),
-                            approval=chosen, status=ARMED, valid_until=_utc(valid_until), armed_at=now, created_at=now, updated_at=now)
+                            approval=chosen, status=ARMED, valid_until=_utc(valid_until), armed_at=now, created_at=now, updated_at=now,
+                            action_json=json.dumps(action) if action is not None else None, mode=PAPER)
     try:
         async with session.begin_nested():
             session.add(row)
@@ -264,8 +314,11 @@ async def create(session: AsyncSession, user: User, *, client_ref: str, name: st
     return row
 
 
-async def list_for_user(session: AsyncSession, user: User, *, include_final: bool = True) -> list[TriggerPlanRecord]:
+async def list_for_user(session: AsyncSession, user: User, *, include_final: bool = True,
+                        action: str | None = None) -> list[TriggerPlanRecord]:
     query = select(TriggerPlanRecord).where(TriggerPlanRecord.tenant_id == user.tenant_id, TriggerPlanRecord.user_id == user.id)
+    if action == BASKET:
+        query = query.where(TriggerPlanRecord.action_json.is_not(None))
     if not include_final:
         query = query.where(TriggerPlanRecord.status.not_in(FINAL))
     return list(await session.scalars(query.order_by(TriggerPlanRecord.id.desc()).limit(200)))
@@ -300,7 +353,8 @@ async def resume(session: AsyncSession, user: User, plan_id: int, now: datetime 
     row = await own(session, user, plan_id)
     if _utc(row.valid_until) <= now:
         raise PlanError("This plan's validity has ended: edit its validity first.")
-    if not await _move(session, row, (PAUSED,), ARMED, now, armed_at=now):
+    if not await _move(session, row, (PAUSED,), ARMED, now, armed_at=now, armed_side=None, last_price=None, last_checked_at=None,
+                       feed_note_at=None):
         raise PlanError(f"This plan is {STATUS_WORDS[row.status].lower()}: only a paused plan can be resumed.")
     return row
 
@@ -315,17 +369,23 @@ async def cancel(session: AsyncSession, user: User, plan_id: int, now: datetime 
 
 
 async def edit(session: AsyncSession, user: User, plan_id: int, *, condition: Condition, orders: list[PlanOrder], approval: str | None,
-               valid_until: datetime, name: str | None, now: datetime | None = None) -> TriggerPlanRecord:
+               valid_until: datetime | None, name: str | None, now: datetime | None = None, action: dict[str, Any] | None = None,
+               mode: str | None = None) -> TriggerPlanRecord:
     """Changes an armed or paused plan (all of it, his own values again); it is armed afresh from now."""
     now = _now(now)
     row = await own(session, user, plan_id)
     if row.status not in EDITABLE:
         raise PlanError(f"This plan is {STATUS_WORDS[row.status].lower()}: it can no longer be edited.")
-    chosen = await _check(session, user, condition, orders, approval, valid_until, now)
+    if condition.kind in LTP_KINDS and row.underlying not in INDEX_TRIGGERS:
+        raise PlanError(INDEX_ONLY)
+    chosen = await _check(session, user, condition, orders, approval, valid_until, now, action, mode)
+    if valid_until is None:                            # _check already refused a missing validity
+        raise ValueError("Set until when the plan stays armed.")
     await _gtt_down(session, row, now)                       # W-10: the old GTT goes first (never a GTT at the old level)
     if not await _move(session, row, EDITABLE, row.status, now, condition_json=json.dumps(asdict(condition)),
                        orders_json=json.dumps([asdict(o) for o in orders]), approval=chosen, valid_until=_utc(valid_until),
-                       name=name or None, armed_at=now):
+                       name=name or None, armed_at=now, action_json=json.dumps(action) if action is not None else None,
+                       mode=PAPER, armed_side=None, last_price=None, last_checked_at=None, feed_note_at=None):
         raise PlanError("This plan changed meanwhile: open it again.")
     from app.execution import broker_gtt
     if not broker_gtt.active(row):
@@ -350,6 +410,9 @@ async def _gtt_down(session: AsyncSession, row: TriggerPlanRecord, now: datetime
 def condition_words(underlying: str, c: Condition) -> str:
     """His condition in plain words for the plans list."""
     from app.execution import plan_conditions as PC
+    if c.kind in LTP_KINDS:
+        how = {CROSS_ABOVE: "crosses above", CROSS_BELOW: "crosses below", GT: "is above", LT: "is below"}[c.kind]
+        return f"{underlying} {how} {c.level:g}"
     if c.kind == PC.AREA:
         tf = PC.TF_WORDS.get(PC.read_tf(c.timeframe_minutes) or "", "his")
         return (f"{underlying} inside the {c.area_side} area {c.area_low or 0:g} - {c.area_high or 0:g} and a {tf} candle "
@@ -371,7 +434,9 @@ def view(row: TriggerPlanRecord) -> dict[str, Any]:
             "triggered_at": _utc(row.triggered_at).isoformat() if row.triggered_at else None,
             "finished_at": _utc(row.finished_at).isoformat() if row.finished_at else None,
             "trigger_price": row.trigger_price, "last_price": row.last_price, "results": results_of(row), "note": row.note,
-            "mode": "PAPER"}
+            "mode": getattr(row, "mode", None) or PAPER, "action": action_of(row), "armed_side": getattr(row, "armed_side", None),
+            "distance": (round(c.level - row.last_price, 2) if c.kind in LTP_KINDS and row.last_price is not None else None),
+            "feed_state": ("delayed" if getattr(row, "feed_note_at", None) else "live") if c.kind in LTP_KINDS else None}
 
 
 # --- the engine (worker only) --------------------------------------------------------------------------------------------
@@ -449,6 +514,85 @@ async def reached(row: TriggerPlanRecord, c: Condition, prices: PriceFn, candles
     return hit
 
 
+# --- BSK-TRIG: the index LTP trigger (fresh live ticks only) --------------------------------------------------------------
+
+Ticks = dict[str, Sequence[Any]]               # "EXCH:SYMBOL" -> [ltp, tick time], as the data hub keeps them
+
+
+def fresh_tick(ticks: Ticks | None, symbol: str, exchange: str, now: datetime) -> float | None:
+    """The trigger index's last price from a live tick no older than TRIGGER_TICK_MAX_AGE_SECONDS, else None (never the
+    cycle's REST price, never an old tick: BSK-Q3)."""
+    from app.core.config import TRIGGER_TICK_MAX_AGE_SECONDS
+    found = (ticks or {}).get(f"{exchange.strip().upper()}:{symbol.strip().upper()}")
+    if not found:
+        return None
+    try:
+        price = float(found[0])
+        at = datetime.fromisoformat(str(found[1]))
+    except (TypeError, ValueError, IndexError):
+        return None
+    at = at if at.tzinfo else at.replace(tzinfo=UTC)
+    if not price > 0 or (now - at) > timedelta(seconds=TRIGGER_TICK_MAX_AGE_SECONDS):
+        return None
+    return price
+
+
+def ltp_hit(kind: str, level: float, previous: float | None, price: float) -> bool:
+    """CROSS_*: a move through the level between two fresh ticks after arming; GT / LT: holds on this tick."""
+    if kind == GT:
+        return price > level
+    if kind == LT:
+        return price < level
+    if previous is None:
+        return False
+    if kind == CROSS_ABOVE:
+        return previous < level <= price
+    return previous > level >= price                 # CROSS_BELOW
+
+
+def market_window(now: datetime) -> bool:
+    """Operational only (the delayed note): a weekday between 09:15 and 15:30 IST."""
+    ist = now.astimezone(IST)
+    return ist.weekday() < 5 and "09:15" <= ist.strftime("%H:%M") < "15:30"
+
+
+async def ltp_reached(session: AsyncSession, row: TriggerPlanRecord, c: Condition, ticks: Ticks | None, now: datetime) -> bool | None:
+    """True: his index trigger is met on this fresh tick; False: not yet; None: no fresh tick (the plan waits; one
+    "trigger feed delayed" note per stale episode while the market is open)."""
+    price = fresh_tick(ticks, row.watch_symbol, row.watch_exchange, now)
+    if price is None:
+        since = _utc(row.last_checked_at or row.armed_at)
+        if row.feed_note_at is None and market_window(now) and (now - since).total_seconds() > FEED_DELAY_SECONDS:
+            row.feed_note_at = now
+            await _notify(session, row, f"{FEED_DELAYED_TITLE}: {_label(row)}",
+                          f"No live {row.underlying} price is coming in, so your trigger waits. It never fires on a delayed "
+                          "price; it checks again as soon as the live feed is back.", warning=True)
+        return None
+    previous = row.last_price if row.last_checked_at is not None else None
+    if row.armed_side is None:
+        row.armed_side = "above" if price >= c.level else "below"
+    row.last_price, row.last_checked_at, row.feed_note_at = price, now, None
+    hit = ltp_hit(c.kind, c.level, previous, price)
+    if hit:
+        row.trigger_price = price
+    return hit
+
+
+async def watched_symbols(session: AsyncSession, tenant_id: int) -> set[tuple[str, str]]:
+    """BSK-TRIG: every ARMED index trigger's watch symbol stays in the organisation's live stream (no browser needed)."""
+    rows = await session.execute(select(TriggerPlanRecord.watch_symbol, TriggerPlanRecord.watch_exchange, TriggerPlanRecord.condition_json)
+                                 .where(TriggerPlanRecord.tenant_id == tenant_id, TriggerPlanRecord.status == ARMED))
+    wanted: set[tuple[str, str]] = set()
+    for symbol, exchange, cond in rows:
+        try:
+            kind = json.loads(cond or "{}").get("kind")
+        except ValueError:
+            continue
+        if kind in LTP_KINDS and symbol and exchange:
+            wanted.add((symbol, exchange))
+    return wanted
+
+
 async def _notify(session: AsyncSession, row: TriggerPlanRecord, title: str, message: str, *, warning: bool = False) -> None:
     from app.core.enums import NotificationSeverity, NotificationType
     from app.notifications.service import notify
@@ -461,7 +605,7 @@ def _label(row: TriggerPlanRecord) -> str:
 
 
 async def run(session: AsyncSession, tenant_id: int, prices: PriceFn, *, candles: CandleFn | None = None,
-              now: datetime | None = None) -> dict[str, int]:
+              now: datetime | None = None, ticks: Ticks | None = None) -> dict[str, int]:
     """One pass over the organisation's plans: expire the ended ones, finish every TRIGGERED plan (a restart or an earlier
     pass left it), then fire each ARMED plan whose condition is met - once. W-10: a plan waiting at his broker's GTT is
     read from the broker instead (app/execution/broker_gtt.py; flag `broker_gtt`, OFF)."""
@@ -470,6 +614,12 @@ async def run(session: AsyncSession, tenant_id: int, prices: PriceFn, *, candles
     report = {"checked": 0, "triggered": 0, "expired": 0, "done": 0}
     if not await enabled(session, tenant_id):
         return report
+    if ticks is None:                              # BSK-TRIG: the organisation's live ticks (the worker's data hub)
+        try:
+            from app.market_data import hub
+            ticks = hub.tenant_live_ticks(tenant_id)
+        except Exception:  # noqa: BLE001 - no live ticks: index triggers wait
+            ticks = {}
     ids = list(await session.scalars(select(TriggerPlanRecord.id).where(TriggerPlanRecord.tenant_id == tenant_id,
                                                                      TriggerPlanRecord.status.in_((ARMED, PAUSED, TRIGGERED)))
                                      .order_by(TriggerPlanRecord.id)))
@@ -505,7 +655,9 @@ async def run(session: AsyncSession, tenant_id: int, prices: PriceFn, *, candles
             c = condition_of(row)
             if not in_window(c, now):
                 continue
-            if c.kind == PRICE:
+            if c.kind in LTP_KINDS:
+                hit = await ltp_reached(session, row, c, ticks, now)
+            elif c.kind == PRICE:
                 hit = await reached(row, c, prices, candles, now)
             else:
                 hit = await method_reached(session, row, c, now)
@@ -513,7 +665,7 @@ async def run(session: AsyncSession, tenant_id: int, prices: PriceFn, *, candles
                 await session.commit()          # the last reading only
                 continue
             if not await _move(session, row, (ARMED,), TRIGGERED, now, triggered_at=now, trigger_price=row.trigger_price,
-                               **({"note": row.note} if c.kind != PRICE else {})):
+                               **({"note": row.note} if c.kind not in (PRICE, *LTP_KINDS) else {})):
                 continue                        # another pass / worker won: it fires, this one does not
             await session.commit()
             report["triggered"] += 1
@@ -549,6 +701,8 @@ async def fire(session: AsyncSession, row: TriggerPlanRecord, prices: PriceFn, n
         await session.commit()
         return True
     ask_first = await needs_approval(session, row)
+    if action_of(row) is not None:
+        return await _fire_basket(session, row, user, ask_first, now)
     results = results_of(row)
     plan_orders = orders_of(row)
     for n, o in enumerate(plan_orders):
@@ -584,6 +738,132 @@ async def fire(session: AsyncSession, row: TriggerPlanRecord, prices: PriceFn, n
         await session.commit()
         return True
     return False
+
+
+def legs_of(action: dict[str, Any]) -> list[Any]:
+    """The basket's legs as the basket's own LegAsk - each with its OWN underlying (independent of the trigger index)."""
+    from app.paper import fno_basket
+    return [fno_basket.LegAsk(underlying=str(x["underlying"]), expiry=date.fromisoformat(str(x["expiry"])), strike=x.get("strike"),
+                              right=str(x["right"]), side=str(x["side"]), lots=int(x["lots"]), price=x.get("price"),
+                              stop_loss=x.get("stop_loss"), iv=x.get("iv")) for x in action.get("legs") or []]
+
+
+def exits_of(action: dict[str, Any]) -> list[Any] | None:
+    """His "Exits for this strategy" stored with the basket, as the basket route builds them (None = none)."""
+    stored = action.get("exits") or []
+    if not stored:
+        return None
+    from app.execution.strategy_exits import StrategyExitAsk
+    from app.paper.fno_routes import StrategyExitsBody
+    asks = []
+    for raw in stored:
+        e = StrategyExitsBody.model_validate(raw)
+        kind, spec = e.trailing.as_tuple() if e.trailing is not None else ("NONE", None)
+        asks.append(StrategyExitAsk(measure=e.measure, sl_value=e.sl_value, target_value=e.target_value, trail_kind=kind, trail=spec))
+    return asks
+
+
+async def run_basket(session: AsyncSession, row: TriggerPlanRecord, user: User, now: datetime, *, origin: str,
+                     approval_action_id: int | None = None) -> dict[str, Any]:
+    """The basket through the SAME `fno_basket.execute` the basket's Place runs (PAPER, BSK-Q1), basket ref `plan-<id>`."""
+    from app.ai.worker_bridge import price_lookup_for_user
+    from app.paper import fno_basket
+    action = action_of(row) or {}
+    lookup = await price_lookup_for_user(session, user)
+    res = await fno_basket.execute(session, user, legs_of(action), product=action.get("product"), basket_ref=f"plan-{row.id}",
+                                   price_lookup=lookup, now=now, origin=origin, exits=exits_of(action), mode=PAPER,
+                                   approval_action_id=approval_action_id)
+    legs = [{"label": x.get("label"), "side": x.get("side"), "lots": x.get("lots"), "status": x.get("status"),
+             "trade_id": x.get("trade_id"), "reasons": [str(r) for r in (x.get("reasons") or [])][:3]} for x in res.get("legs") or []]
+    return {"status": res.get("status"), "placed": int(res.get("placed") or 0), "legs": legs,
+            "reasons": [str(r) for r in (res.get("reasons") or [])][:5]}
+
+
+async def _fire_basket(session: AsyncSession, row: TriggerPlanRecord, user: User, ask_first: bool, now: datetime) -> bool:
+    """BSK-TRIG: the TRIGGERED plan's basket - placed once (or proposed first). A pass interrupted after the basket started
+    never runs it again (no second placement): it ends with "see Positions"."""
+    action = action_of(row) or {}
+    results = results_of(row)
+    r = dict(results.get(BASKET) or {})
+    total = len(action.get("legs") or [])
+    if not r.get("settled"):
+        if ask_first:
+            r = await _ask_basket(session, row, action, r, now)
+        elif r.get("started"):
+            r = {**r, "status": "INTERRUPTED", "settled": True,
+                 "reasons": ["The run was interrupted after it started: check Positions for what was placed."]}
+        else:
+            results[BASKET] = {"started": True}
+            row.results_json = json.dumps(results)
+            await session.commit()
+            from app.execution import approval
+            r = {**(await run_basket(session, row, user, now, origin=approval.ORIGIN_AUTOMATIC)), "started": True, "settled": True}
+            await session.refresh(row)
+        results[BASKET] = r
+        row.results_json = json.dumps(results)
+        row.updated_at = now
+        await session.commit()
+    if not r.get("settled"):
+        return False
+    placed = int(r.get("placed") or 0)
+    name = action.get("basket_name") or "basket"
+    if placed:
+        note = f"Basket {name}: {placed} of {total} leg(s) placed"
+    else:
+        why = (r.get("reasons") or [r.get("status") or "nothing placed"])[0]
+        note = f"Basket {name}: nothing placed - {why}"
+    note = note[:300]
+    if await _move(session, row, (TRIGGERED,), DONE, now, finished_at=now, note=note):
+        at = f" at {row.trigger_price:g}" if row.trigger_price else ""
+        await _notify(session, row, f"Trigger fired: {_label(row)}", f"{condition_words(row.underlying, condition_of(row))}{at}. {note}.",
+                      warning=placed < total)
+    await session.commit()
+    return True
+
+
+async def _ask_basket(session: AsyncSession, row: TriggerPlanRecord, action: dict[str, Any], r: dict[str, Any], now: datetime) -> dict[str, Any]:
+    """"Ask me first" for a basket trigger: ONE ENTRY proposal for the whole basket (keyed); his Approve runs the basket
+    (`execute_approved`). Nothing is placed here."""
+    from app.core.enums import SignalDirection, SignalGrade
+    from app.core.models import Signal
+    from app.execution import approval
+    key = f"plan:{row.id}:basket"
+    action_id = r.get("proposal_id")
+    if action_id is None:
+        legs = action.get("legs") or []
+        first = legs[0] if legs else {}
+        signal = Signal(symbol=row.watch_symbol, strategy_id=STRATEGY_ID, strategy_name="Trigger plan",
+                        direction=SignalDirection.LONG if first.get("side", "BUY") == "BUY" else SignalDirection.SHORT, timestamp=now,
+                        entry=float(row.trigger_price or row.last_price or 0) or None, grade=SignalGrade.VALID,
+                        reasons=[f"Your trigger {_label(row)}: basket {action.get('basket_name') or ''} ({len(legs)} leg(s))".replace("  ", " ")],
+                        timeframe_combo="plan")
+        try:
+            proposal = await approval.propose_entry(session, row.tenant_id, signal=signal, strategy_id=STRATEGY_ID, source=SOURCE,
+                                                    idempotency_key=key, user_id=row.user_id, exchange=row.watch_exchange, now=now)
+        except Exception as exc:  # noqa: BLE001 - a refused proposal settles the basket with why
+            return {"status": "NOT_PROPOSED", "reasons": [str(exc)[:200]], "settled": True}
+        await session.refresh(row)
+        if proposal is None:
+            proposal = (await session.execute(select(AiActionRecord).where(AiActionRecord.tenant_id == row.tenant_id,
+                                                                           AiActionRecord.idempotency_key == key))).scalar_one_or_none()
+        if proposal is None:
+            return {"status": "NOT_PROPOSED", "reasons": ["The request could not be raised"], "settled": True}
+        evidence = json.loads(proposal.evidence_json or "{}")
+        if "trigger_plan" not in evidence:
+            evidence["trigger_plan"] = {"plan_id": row.id, "order": BASKET}
+            proposal.evidence_json = json.dumps(evidence)
+        await session.commit()
+        return {"status": "PROPOSED", "proposal_id": proposal.id}
+    found = await session.get(AiActionRecord, int(action_id))
+    if found is None:
+        return {**r, "status": "NOT_PLACED", "settled": True}
+    if found.status == "EXECUTED":
+        res = json.loads(found.evidence_json or "{}").get("basket_result") or {}
+        return {**r, **res, "status": res.get("status") or "PLACED", "placed": int(res.get("placed") or (1 if found.trade_id else 0)),
+                "settled": True}
+    if found.status in ("REJECTED", "EXPIRED", "FAILED"):
+        return {**r, "status": found.status, "reasons": [str(found.result or "")[:200]], "settled": True}
+    return r
 
 
 async def _arm_target(session: AsyncSession, user: User, row: TriggerPlanRecord, o: PlanOrder, n: int, trade_id: int,
@@ -652,6 +932,17 @@ async def execute_approved(session: AsyncSession, action: AiActionRecord, owner:
     row = await session.get(TriggerPlanRecord, int(ref.get("plan_id") or 0))
     if row is None or row.tenant_id != action.tenant_id or row.user_id != owner.id:
         raise ValueError("The plan of this request is gone - nothing was placed")
+    if ref.get("order") == BASKET:
+        if action_of(row) is None:
+            raise ValueError("The plan's basket is gone - nothing was placed")
+        res = await run_basket(session, row, owner, now, origin=approval.ORIGIN_APPROVAL, approval_action_id=action.id)
+        if not res["placed"]:
+            raise ValueError("PAPER basket not placed: " + ("; ".join(res["reasons"]) or res.get("status") or "refused"))
+        evidence["basket_result"] = res
+        action.evidence_json = json.dumps(evidence)
+        first = next((x["trade_id"] for x in res["legs"] if x.get("trade_id")), None)
+        return {"status": "EXECUTED", "executed_at": now, "trade_id": first,
+                "result": f"PAPER basket from your trigger: {res['placed']} of {len(res['legs'])} leg(s) placed"}
     n = int(ref.get("order") or 0)
     plan_orders = orders_of(row)
     if not 0 <= n < len(plan_orders):

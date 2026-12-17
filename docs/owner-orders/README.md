@@ -108,6 +108,8 @@ README_HISTORY.md. INBOX.md (every instruction, verbatim) and DECISIONS.md are a
 | - | G0 round 5 NOT approved; round 6 fixes 1-5 + blind random NIFTY holdout (7 Dec) | trade-data handover/amw_ew/ATP_G0_round6_order.md | AMW-BOT | in progress |
 | - | PRIORITY: vision analyst live on Telegram first (steps 0-9; G0 round 6 + OPT-FIT P1+ frozen) | trade-data handover/amw_ew/ATP_PRIORITY_vision_live_first.md | AMW-VISION | in progress |
 | - | Holdout = 2022-01 -> 2024-12 only; lock removed from all other data (7 Dec) | Trade claude/holdout-2022-2024 + atp-private claude/holdout-2022-2024 | AMW-BOT | in progress |
+| - | AMW engine fix: diagonal readings, ambiguous largest structure, running-flat down-weight everywhere, same list as SRv2 (14 Dec) | trade-data handover/amw_ew/AMW_ENGINE_FIX_missing_diagonal.md | AMW-DIAG | Step 0 (root cause), then build (gate waived 15 Dec) |
+| - | AI credit out must not stop AMW A1: engine read on chart + Telegram (tagged), correction / upload, PAPER trading continues (15 Dec) | INBOX 2026-12-15 | AMW-FALLBACK | build |
 | - | Elliott wave drawing tools + settings + chart screenshot (8 Dec) | INBOX / DECISIONS 8 Dec | CH-EW | in progress |
 
 Other closed rows (Upstox OAuth redirect, broker field map, `users.ai_language`): README_HISTORY.md.
@@ -122,3 +124,12 @@ Other closed rows (Upstox OAuth redirect, broker field map, `users.ai_language`)
 | ATP_ORDER_AI_KEY.md | Platform AI key never for users; every user on his own AI key (14 Dec) | INBOX 14 Dec | AI-KEY | building |
 | ATP_ORDER_CAPTCHA.md | CAPTCHA on: Cloudflare Turnstile, CSP, widget, server checks (14 Dec) | INBOX 14 Dec | CAPTCHA | building |
 | ATP_ORDER_COMBINED_CLOSE_MSG.md | One close message per multi-leg position; severity by problem (14 Dec) | INBOX 14 Dec | CLOSE-MSG | building |
+| ATP_ORDER_SLIP_ZERO.md | Closed positions with their stop; zero software slippage (14 Dec) | INBOX 14 Dec | SLIP-ZERO | building (Step 0 APPROVED 14 Dec) |
+| (chat, INBOX 14 Dec) | Premium floor only for SHORT options, Rs 1 NIFTY / Rs 5 SENSEX (14 Dec) | INBOX 14 Dec | PREM-FLOOR | folded into EXIT-ONLY |
+| ATP_ORDER_EXIT_ONLY.md | A position closes only by his stop / his target / expiry at the close (14 Dec) | INBOX 14 Dec | EXIT-ONLY | building (Step 0 APPROVED 14 Dec) |
+| ATP_ORDER_ORDERS_RANGE.md | Orders tab: today by default, date range, exact counts (14 Dec) | INBOX 14 Dec | ORD-RANGE | building |
+| ATP_ORDER_LIVE_CHART.md | Chart stuck on Loading prices; live like a broker chart; stale plan chip (14 Dec) | INBOX 14 Dec | LIVE-CHART | Step 0 + building |
+| - | Engine must follow the Vision prompt (same decisions); defaults PAR-D1..D5 accepted (15 Dec) | INBOX 2026-12-15 | AMW-PARITY | build |
+| - | Engine self-review R1-R10 + auto FIX + report card; AI reviewer later (15 Dec) | INBOX 2026-12-15 | AMW-SELFREVIEW | after AMW-PARITY |
+| - | Telegram engine-read chart: one trend line + own structure per timeframe, no label off its candle, AMW-MAP layers (17 Dec) | INBOX 2026-12-17 | AMW-TG | build |
+| - | AMW engine checklist; the engine works by it (17 Dec) | INBOX 2026-12-17 | AMW-CHECK | checklist written; CHK-Q1..Q3 |

@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import IdeaPanel, { EXAMPLE_IDEA, ideaSummary } from "./IdeaPanel";
+import IdeaPanel, { EXAMPLE_IDEA, EXAMPLE_IDEA_ANY_LIST, exampleIdea, ideaSummary } from "./IdeaPanel";
 import type { IdeaResponse } from "./api";
 import contract from "./builderTexts.json";
 import { stagesFromServer } from "./importStages";
@@ -54,6 +54,17 @@ describe("A scan from your idea (handover 11j)", () => {
     expect(ideaSummary(none)).toMatch(/^No part of this idea could become a condition yet/);
     const html = renderToStaticMarkup(<IdeaPanel baseTf="1d" onOpen={() => undefined} api={API} initialResult={none} />);
     expect(html).not.toContain('data-testid="idea-open"');
+  });
+
+  it("SCR-CLEAN F9: the example follows the picked list (F&O only on an F&O list)", () => {
+    expect(exampleIdea(true)).toBe(EXAMPLE_IDEA);
+    expect(exampleIdea(false)).toBe(EXAMPLE_IDEA_ANY_LIST);
+    expect(EXAMPLE_IDEA_ANY_LIST).not.toMatch(/F&O|FnO|F and O/i);
+    const nifty = renderToStaticMarkup(<IdeaPanel baseTf="1d" onOpen={() => undefined} api={API} fnoList={false} />);
+    expect(nifty).toContain(`placeholder="${EXAMPLE_IDEA_ANY_LIST}"`);
+    expect(nifty).not.toContain("F&amp;O");
+    const fno = renderToStaticMarkup(<IdeaPanel baseTf="1d" onOpen={() => undefined} api={API} fnoList />);
+    expect(fno).toContain("F&amp;O stocks in a Daily uptrend");
   });
 
   it("the blocks open in the builder from the server's stages", () => {

@@ -23,6 +23,7 @@ Nothing here places an order.
 from __future__ import annotations
 
 from bisect import bisect_left
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from typing import Iterable, List, Optional
@@ -149,3 +150,18 @@ def screen_frame(frame: pd.DataFrame) -> pd.DataFrame:
     if not zero.any():
         return frame
     return frame.assign(volume=volume.mask(zero, np.nan))
+
+
+def near_month_daily_volume(days: Sequence[date], futures: Mapping[date, Mapping[date, float]]) -> list[float]:
+    """SCR-CLEAN F10: an index's daily volume for stored end-of-day history (screen history / fitness), by the live run's
+    rule (`replace_volume`): each session takes the volume of its near-month future's bar that session - the contract
+    with the first expiry on or after the session (the expiry day counts as the expiring contract's, `near_future`'s
+    roll rule) - and 0 where that contract has no bar (or no future is stored). `futures`: expiry -> {session: volume}.
+    Each session reads only its own bar (no look-ahead); `screen_frame` then turns every 0 into "no volume data"."""
+    expiries = sorted(futures)
+    out: list[float] = []
+    for d in days:
+        i = bisect_left(expiries, d)
+        v = futures[expiries[i]].get(d) if i < len(expiries) else None
+        out.append(float(v) if v is not None and np.isfinite(v) else 0.0)
+    return out

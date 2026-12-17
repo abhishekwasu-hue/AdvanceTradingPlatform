@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { FeaturesProvider } from "../ui/useFeatures";
 import { ScreenGallery } from "./ScreenGallery";
 import sample from "./taxonomySample.json";
 import type { Taxonomy } from "./taxonomy";
@@ -59,6 +60,26 @@ describe("ScreenGallery (U9 TX1)", () => {
     const words = text(render()).toLowerCase();
     for (const w of [" buy ", " sell ", "recommend", " target", " best ", "guarantee"]) expect(words).not.toContain(w);
     expect(/[\u0900-\u097f]/.test(words)).toBe(false);
+  });
+
+  it("SCR-CLEAN F3: with ui_v2 the chips follow the server's real state, never the stored tags", () => {
+    const [a, b] = tax.screens;
+    const served: Taxonomy = { ...tax, screens: tax.screens.map((s) =>
+      s.id === a.id ? { ...s, evidence_ready: false, fitness_available: false, has_evidence_chart: true, has_fitness: true }
+        : s.id === b.id ? { ...s, evidence_ready: true, fitness_available: true } : s) };
+    const card = (html: string, id: string) => html.split(`data-screen-id="${id}"`)[1].split("</article>")[0];
+    const at = (ui: boolean) => renderToStaticMarkup(
+      <FeaturesProvider userKey="t" value={{ ui_v2: ui }}>
+        <ScreenGallery taxonomy={served} canOpen={() => true} onOpen={() => undefined} />
+      </FeaturesProvider>);
+    const v2 = at(true);
+    expect(card(v2, a.id)).toContain("Evidence chart");
+    expect(card(v2, a.id)).toContain("Fitness");
+    expect(card(v2, b.id)).not.toContain("Evidence chart");                 // a stale stored tag shows nothing
+    expect(card(v2, b.id)).not.toContain("Fitness");
+    const old = at(false);                                                    // ui_v2 off: as before (the stored tags)
+    expect(card(old, a.id)).not.toContain("Evidence chart");
+    expect(card(old, b.id)).toContain("Evidence chart");
   });
 
   it("SCR-CLEAN: a merged screen is one card with its settings as chips; the default option is picked", () => {

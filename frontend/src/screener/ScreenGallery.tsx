@@ -24,6 +24,7 @@
 import { Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button, cx } from "../components/primitives";
+import { useUiV2 } from "../ui/useFeatures";
 import { LegendCard } from "./LegendCard";
 import type { MirrorEntry } from "./library";
 import { paramValueText, unsetText, type IntradayScanner } from "./intraday";
@@ -64,6 +65,7 @@ export function ScreenGallery({ taxonomy: served, canOpen, onOpen, initial, lege
   const taxonomy = useMemo(() => inPack(all, packs.some((p) => p.id === filter.pack) ? filter.pack : null), [all, packs, filter.pack]);
   const [detail, setDetail] = useState<{ id: string; focus: boolean } | null>(initialDetail ? { id: initialDetail, focus: false } : null);
   const shown = useMemo(() => filterScreens(taxonomy, filter), [taxonomy, filter]);
+  const live = useUiV2();
   const detailCard = detail ? cardFor(legends, detail.id) : null;
   const detailScreen = detail ? taxonomy.screens.find((s) => s.id === detail.id) : undefined;
   const showsLegends = !!legends && shown.some((s) => cardFor(legends, s.id));
@@ -134,7 +136,7 @@ export function ScreenGallery({ taxonomy: served, canOpen, onOpen, initial, lege
           <ul aria-label="Screens" className="screen-gallery-cards mt-3">
             {shown.map((s) => (
               <li key={s.id}>
-                <ScreenCard taxonomy={taxonomy} screen={s} canOpen={canOpen(s)} onOpen={(set) => onOpen(s, set)}
+                <ScreenCard live={live} taxonomy={taxonomy} screen={s} canOpen={canOpen(s)} onOpen={(set) => onOpen(s, set)}
                             onTry={onTry ? (set) => onTry(s, set) : undefined}
                             legend={cardFor(legends, s.id)} onAbout={() => setDetail({ id: s.id, focus: true })} mirror={mirrors[s.id] ?? null}
                             scanner={intraday[s.id] ?? null} sourceNote={taxonomy.source_notes?.[s.source] ?? null} foOnly={foOnly} />
@@ -186,7 +188,9 @@ function Count({ n }: { n: number }) {
   );
 }
 
-function ScreenCard({ taxonomy, screen, canOpen, onOpen, onTry, legend, onAbout, mirror, scanner, sourceNote, foOnly }: {
+function ScreenCard({ taxonomy, screen, canOpen, onOpen, onTry, legend, onAbout, mirror, scanner, sourceNote, foOnly, live }: {
+  /** SCR-CLEAN F3 (ui_v2): the chips follow the real state the server sends, not the stored (stale) tags. */
+  live: boolean;
   taxonomy: Taxonomy; screen: TaxScreen; canOpen: boolean; onOpen: (settings?: Record<string, string>) => void;
   onTry?: (settings?: Record<string, string>) => void; legend: LegendCardData | null; onAbout: () => void;
   mirror: MirrorEntry | null; scanner: IntradayScanner | null; sourceNote: string | null; foOnly: boolean;
@@ -196,6 +200,8 @@ function ScreenCard({ taxonomy, screen, canOpen, onOpen, onTry, legend, onAbout,
   const method = taxonomy.methods.find((m) => m.id === screen.method);
   const setup = taxonomy.setups.find((s) => s.id === screen.setup);
   const t = screen.tags;
+  const evidence = live ? screen.has_evidence_chart === true : screen.evidence_ready;
+  const fitness = live ? screen.has_fitness === true : screen.fitness_available;
   return (
     <article className="flex h-full flex-col rounded-panel border border-border bg-surface-1 p-3" aria-labelledby={`screen-${screen.id}`} data-screen-id={screen.id}>
       <p className="text-t12 text-fg-muted">{method?.label ?? screen.method} → {setup?.label ?? screen.setup}</p>
@@ -222,8 +228,8 @@ function ScreenCard({ taxonomy, screen, canOpen, onOpen, onTry, legend, onAbout,
         <Tag>{tagLabel(taxonomy, "direction", t.direction)}</Tag>
         {t.data_tier.map((d) => <Tag key={d} strong>{tagLabel(taxonomy, "data_tier", d)}</Tag>)}
         <Tag>{tagLabel(taxonomy, "difficulty", t.difficulty)}</Tag>
-        {screen.evidence_ready && <Tag>Evidence chart</Tag>}
-        {screen.fitness_available && <Tag>Fitness</Tag>}
+        {evidence && <Tag>Evidence chart</Tag>}
+        {fitness && <Tag>Fitness</Tag>}
       </ul>
       <div className="mt-3 flex items-center justify-between gap-2">
         <span className="text-t12 text-fg-muted">{tagLabel(taxonomy, "universe_default", t.universe_default)}</span>

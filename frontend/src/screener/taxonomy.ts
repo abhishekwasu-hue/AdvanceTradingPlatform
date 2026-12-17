@@ -29,6 +29,10 @@ export interface TaxScreen {
   tags: { timeframe_family: string[]; direction: string; data_tier: string[]; difficulty: string; universe_default: string };
   evidence_ready: boolean;
   fitness_available: boolean;
+  /** SCR-CLEAN F3: the real state, worked out by the server (flag `evidence_charts` + the screen runs); absent = false. */
+  has_evidence_chart?: boolean;
+  /** SCR-CLEAN F3: screen fitness exists (a daily screen with `screener_history`, or a fitness breakout); absent = false. */
+  has_fitness?: boolean;
   /** SCR-CLEAN: present on a merged screen only. */
   settings?: ScreenSetting[];
 }

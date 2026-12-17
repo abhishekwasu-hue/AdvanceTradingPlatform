@@ -37,7 +37,7 @@ from app.platform.controls import flag_enabled, require_flag
 from app.screener import amw_functions as amw_gate
 from app.screener import bands as band_gate
 from app.screener import chains as chain_gate
-from app.screener import compile_screen, fib_ew_gate, m99_gate, nodes, pa_gate, reasons, sd_gate, vsa_gate, watch_fetch, wyckoff_gate
+from app.screener import compile_screen, fib_ew_gate, gallery_state, m99_gate, nodes, pa_gate, reasons, sd_gate, vsa_gate, watch_fetch, wyckoff_gate
 from app.screener import fib_ew_scanners as fes  # registers the `fib_ew` template source (M99 P5)
 from app.screener import fundamentals as fundamentals_gate
 from app.screener import intraday as itd  # registers the `intraday` template source (M94 PR-2)
@@ -253,7 +253,10 @@ async def taxonomy(method: Optional[str] = None, setup: Optional[str] = None, us
     for flag in set(tx.screen_flags().values()):                  # U7 LG2: single screens behind their own flag
         on[flag] = await flag_enabled(session, flag, user.tenant_id)
     hidden_ids = [ident for ident, flag in tx.screen_flags().items() if not on[flag]]
-    return tx.payload(tax, hidden_sources=hidden, method=method, setup=setup, hidden_ids=hidden_ids)
+    out = tx.payload(tax, hidden_sources=hidden, method=method, setup=setup, hidden_ids=hidden_ids)
+    # SCR-CLEAN F3: the "Evidence chart" / "Fitness" chips follow the real state, not the stale stored tags
+    live = {f: await flag_enabled(session, f, user.tenant_id) for f in gallery_state.FLAGS}
+    return gallery_state.annotate(out, tax, live)
 
 
 async def _legend_slices(session: AsyncSession, user: User) -> List[str]:

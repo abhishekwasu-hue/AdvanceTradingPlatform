@@ -1092,6 +1092,11 @@ MY_DAY_NEAR_ROOM_LEFT_PCT = _bounded_float("MY_DAY_NEAR_ROOM_LEFT_PCT", 25.0, 0.
 TRIGGER_TICK_SECONDS = float(os.environ.get("TRIGGER_TICK_SECONDS", "1"))
 TRIGGER_TICK_MAX_AGE_SECONDS = float(os.environ.get("TRIGGER_TICK_MAX_AGE_SECONDS", "5"))
 TRIGGER_STALL_SECONDS = int(os.environ.get("TRIGGER_STALL_SECONDS", str(WORKER_CYCLE_SECONDS * 3)))
+# READY-Q2 (owner 17 Dec): the least history the AMW A1 engine read of record gets - Daily and 1 hour bars handed in
+# (operational settings, never a reading rule). The read reaches back at least this many bars into the stored history;
+# when the source holds fewer, the read goes on with what is there and says so ("daily history N bars (< 500)").
+AMW_ENGINE_DAILY_BARS = int(os.environ.get("AMW_ENGINE_DAILY_BARS", "500"))
+AMW_ENGINE_HOURLY_BARS = int(os.environ.get("AMW_ENGINE_HOURLY_BARS", "1000"))
 # - WORKER_MAX_CONSECUTIVE_FAILURES: a deployment that fails this many cycles in a row is paused (not retried forever).
 # - WORKER_LOCK_TTL_MIN_SECONDS: the worker's replica lock lives two cycles, never less than this.
 WORKER_MAX_CONSECUTIVE_FAILURES = _bounded_int("WORKER_MAX_CONSECUTIVE_FAILURES", 5, 1, 1000)

@@ -72,6 +72,10 @@ BATCH_LOCK = ("_WATCHLIST", "_BATCH")      # the single-flight lock's (exchange,
 PREV_CLOSE_SECONDS = 3600      # the previous close, per broker, symbol and IST day (the cache's longest TTL)
 # The watchlist polls every 10 s while its tab is visible (6 a minute); 30 leaves room for a list switch or a second tab.
 quotes_rate_limit = user_rate_limit("market_data_quotes", limit=30, window_seconds=60)
+# OPT-LTP (owner: "at least the LTP of the open positions must update every second"): the Terminal's positions read
+# their own prices about once a second while the live push is not carrying them (`GET /position-quotes`). Its own
+# bucket, so the watchlist's 30 a minute is untouched: 120 a minute = one tab a second plus a second tab.
+position_quotes_rate_limit = user_rate_limit("position_quotes", limit=120, window_seconds=60)
 
 Pair = Tuple[str, str]          # (exchange, symbol)
 _SYMBOL = re.compile(SYMBOL_RE)
@@ -507,3 +511,31 @@ async def quotes(body: QuotesBody, user: User = Depends(get_current_user), sessi
         as_of = min(timed) if priced and len(timed) == len(priced) else None
         result["data_tier"] = live.badge(as_of=as_of, now=now)
     return result
+
+
+@router.get("/position-quotes", dependencies=[Depends(position_quotes_rate_limit)])
+async def position_quotes(user: User = Depends(get_current_user), session: AsyncSession = Depends(get_session)) -> dict:
+    """OPT-LTP: the last price of each of the caller's OWN open positions (the scope of `/positions?mine=true`), for
+    the Terminal's positions to move about once a second while the live push does not carry them.
+
+    The symbols come from his open trades on the server (never from the request), and they are priced exactly as
+    `POST /quotes` prices a list - fresh ticks of the live feed first (free), then the quotes this credential fetched in
+    the last BATCH_CACHE_SECONDS (free), then ONE multi-quote call for the rest (single-flight per credential, a token
+    of the credential's quote budget, its rows cached for BATCH_CACHE_SECONDS). So a poll every second costs the broker
+    at most one call per credential per BATCH_CACHE_SECONDS whatever the number of tabs; a broker 429 answers
+    `slowed` (the page polls more slowly), never an error. Read-only: no order path is reached."""
+    from app.portfolio import engine
+    trades = await engine.open_trades(session, user.tenant_id, user_id=user.id)
+    items: List[QuoteItem] = []
+    seen: set = set()
+    for trade in trades:
+        try:
+            item = QuoteItem(symbol=trade.symbol, exchange=trade.exchange or "NSE")
+        except ValueError:            # a symbol the quote route cannot ask for: valued by the positions' own read
+            continue
+        if (item.exchange, item.symbol) not in seen:
+            seen.add((item.exchange, item.symbol))
+            items.append(item)
+    if not items:
+        return {"fetched_at": datetime.now(timezone.utc).isoformat(), "broker_calls": 0, "items": [], "missing": 0, "warnings": []}
+    return await quotes(QuotesBody(items=items[:MAX_ITEMS]), user=user, session=session)

@@ -780,6 +780,7 @@ ROUTE_TABLE: Dict[Tuple[str, str], str] = {
     ("GET", "/api/market-data/history"): "member",
     ("GET", "/api/market-data/ltp"): "member",
     ("POST", "/api/market-data/quotes"): S_OWN_MARKET_DATA,
+    ("GET", "/api/market-data/position-quotes"): "member",
     ("POST", "/api/market-data/option-chains"): S_OWN_MARKET_DATA,
     ("GET", "/api/market-data/sources"): "member",
     # C1: the owner's read-only probe of one chart's broker calls (counts only) - SUPER_ADMIN + two-factor.

@@ -10,6 +10,7 @@
  */
 import type { BasketLegAsk, Product, StrategyExitsAsk } from "./api";
 import { INDICES, indexOf, type IndexName } from "../live/indexLtp";
+import { formatNumber } from "../ui/format";
 
 export type TriggerKind = "CROSS_ABOVE" | "CROSS_BELOW" | "GT" | "LT";
 export type TriggerApproval = "AUTO" | "APPROVAL";
@@ -110,7 +111,7 @@ export function indexLabel(underlying: string): string {
   return indexOf(underlying)?.label ?? underlying;
 }
 
-const fmt = (n: number) => n.toLocaleString("en-IN", { maximumFractionDigits: 2 });
+const fmt = (n: number) => formatNumber(n, 2, { trim: true });
 
 /** "NIFTY 50 crosses above 25,000 -> Iron fly (SENSEX legs)": the trigger index and the legs' index, both named. */
 export function triggerLine(v: Pick<BasketTriggerView, "underlying" | "condition" | "action">): string {

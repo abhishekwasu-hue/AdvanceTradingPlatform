@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { request } from "../api/client";
 import { Chip } from "../ui/Chip";
+import { Combobox } from "../ui/Combobox";
 import { formatPrice } from "../ui/format";
 import { useLiveLtp } from "../components/chartHelpers";
 import { INDICES, indexOf, useIndexTicks, type IndexName } from "../live/indexLtp";
@@ -119,16 +120,15 @@ export function BasketTriggerV2({ legs, product, exits, basketName, fetcher = re
           </fieldset>
 
           <div className="grid grid-cols-1 gap-space-3 sm:grid-cols-2">
-            <label className="space-y-space-1">
+            <div className="space-y-space-1">
               <span className="text-t12 font-medium text-fg-muted">Condition</span>
-              <select data-testid="trigger-kind" className={FIELD} value={draft.kind ?? ""} onChange={(e) => set({ kind: (e.target.value || null) as TriggerDraft["kind"] })}>
-                <option value="">Not set</option>
-                {KINDS.map((k) => <option key={k} value={k}>{KIND_WORDS[k]}</option>)}
-              </select>
-            </label>
+              <Combobox label="Condition" value={draft.kind ?? ""} placeholder="Choose a condition"
+                options={KINDS.map((k) => ({ value: k, label: KIND_WORDS[k] }))}
+                onChange={(v) => set({ kind: (v || null) as TriggerDraft["kind"] })} dataAttrs={{ "data-testid": "trigger-kind" }} />
+            </div>
             <label className="space-y-space-1">
               <span className="text-t12 font-medium text-fg-muted">Level</span>
-              <input data-testid="trigger-level" inputMode="decimal" className={`${FIELD} font-tabular`} value={draft.level} placeholder="Not set"
+              <input data-testid="trigger-level" inputMode="decimal" className={`${FIELD} font-tabular`} value={draft.level} placeholder="Enter the index level"
                 onChange={(e) => set({ level: e.target.value })} />
             </label>
             <label className="space-y-space-1">

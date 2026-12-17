@@ -285,3 +285,12 @@ def test_ask_me_first_raises_one_proposal_and_his_approve_runs_the_basket(setup)
     row = _plan(plan["id"])
     assert row.status == "DONE" and json.loads(row.results_json)["BASKET"]["placed"] == 1
     assert len(_orders(t["user_id"], plan["id"])) == 1
+
+
+def test_result_words_are_the_fire_note():
+    from app.execution import trigger_plans as tp
+    action = {"basket_name": "Bear call", "legs": [{}, {}]}
+    assert tp.basket_words(action, {"started": True}) is None
+    assert tp.basket_words(action, {"settled": True, "placed": 2}) == "Basket Bear call: 2 of 2 leg(s) placed"
+    assert tp.basket_words(action, {"settled": True, "placed": 0, "reasons": ["Margin short"]}) == \
+        "Basket Bear call: nothing placed - Margin short"

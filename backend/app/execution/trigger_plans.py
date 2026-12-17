@@ -436,7 +436,8 @@ def view(row: TriggerPlanRecord) -> dict[str, Any]:
             "trigger_price": row.trigger_price, "last_price": row.last_price, "results": results_of(row), "note": row.note,
             "mode": getattr(row, "mode", None) or PAPER, "action": action_of(row), "armed_side": getattr(row, "armed_side", None),
             "distance": (round(c.level - row.last_price, 2) if c.kind in LTP_KINDS and row.last_price is not None else None),
-            "feed_state": ("delayed" if getattr(row, "feed_note_at", None) else "live") if c.kind in LTP_KINDS else None}
+            "feed_state": ("delayed" if getattr(row, "feed_note_at", None) else "live") if c.kind in LTP_KINDS else None,
+            "result_words": basket_words(action_of(row), results_of(row).get(BASKET))}
 
 
 # --- the engine (worker only) --------------------------------------------------------------------------------------------
@@ -779,6 +780,21 @@ async def run_basket(session: AsyncSession, row: TriggerPlanRecord, user: User, 
             "reasons": [str(r) for r in (res.get("reasons") or [])][:5]}
 
 
+def basket_words(action: dict[str, Any] | None, r: dict[str, Any] | None) -> str | None:
+    """The one result line of a settled basket run ("Basket X: 2 of 2 leg(s) placed" / "... nothing placed - why"); None
+    before it settled. The note sent on fire and the list's result line (view `result_words`) are this same text."""
+    if not r or not r.get("settled"):
+        return None
+    action = action or {}
+    total = len(action.get("legs") or [])
+    placed = int(r.get("placed") or 0)
+    name = action.get("basket_name") or "basket"
+    if placed:
+        return f"Basket {name}: {placed} of {total} leg(s) placed"[:300]
+    why = (r.get("reasons") or [r.get("status") or "nothing placed"])[0]
+    return f"Basket {name}: nothing placed - {why}"[:300]
+
+
 async def _fire_basket(session: AsyncSession, row: TriggerPlanRecord, user: User, ask_first: bool, now: datetime) -> bool:
     """BSK-TRIG: the TRIGGERED plan's basket - placed once (or proposed first). A pass interrupted after the basket started
     never runs it again (no second placement): it ends with "see Positions"."""
@@ -805,18 +821,11 @@ async def _fire_basket(session: AsyncSession, row: TriggerPlanRecord, user: User
         await session.commit()
     if not r.get("settled"):
         return False
-    placed = int(r.get("placed") or 0)
-    name = action.get("basket_name") or "basket"
-    if placed:
-        note = f"Basket {name}: {placed} of {total} leg(s) placed"
-    else:
-        why = (r.get("reasons") or [r.get("status") or "nothing placed"])[0]
-        note = f"Basket {name}: nothing placed - {why}"
-    note = note[:300]
+    note = basket_words(action, r) or ""
     if await _move(session, row, (TRIGGERED,), DONE, now, finished_at=now, note=note):
         at = f" at {row.trigger_price:g}" if row.trigger_price else ""
         await _notify(session, row, f"Trigger fired: {_label(row)}", f"{condition_words(row.underlying, condition_of(row))}{at}. {note}.",
-                      warning=placed < total)
+                      warning=int(r.get("placed") or 0) < total)
     await session.commit()
     return True
 

@@ -3,6 +3,7 @@ import { friendlyError } from "../api/errors";
 import { guardText } from "../chartAnalyze/signalLanguage";
 import { amwApi, type AmwCounts, type AmwReply } from "../chart/amwLayer";
 import { isAmwReading, levelText, readingZones, stripOf, type AmwStrip } from "../chart/amwReading";
+import { AmwChecklist, AmwPlanBLine } from "../chart/AmwChecklist";
 import { Button } from "../components/primitives";
 import { Chip } from "../ui/Chip";
 import { isIndex } from "../paperbot/model";
@@ -53,7 +54,10 @@ export function rowOf(tf: string, reply: AmwReply, index: boolean): AmwRow {
   const disagree = reading.reasons.includes("trend_disagree");   // G0 round 7 F4
   const details = disagree ? ["Larger wave structure and price structure differ", ...strip.details] : strip.details;
   return { tf, kind: "read", strip: { text: guardText(strip.text), chip: strip.chip, details: details.map(guardText),
-                                         map: strip.map ? guardText(strip.map) : null, mapSteps: strip.mapSteps.map(guardText) },
+                                         map: strip.map ? guardText(strip.map) : null, mapSteps: strip.mapSteps.map(guardText),
+                                         planB: strip.planB ? guardText(strip.planB) : null,
+                                         check: strip.check ? { summary: strip.check.summary,
+                                           items: strip.check.items.map((x) => ({ ...x, text: guardText(x.text) })) } : null },
            status: reading.status, trend: reading.trend, note: reply.note ? guardText(reply.note) : null };
 }
 
@@ -114,6 +118,8 @@ export default function AmwA1CardV2({ symbol, lake, on }: { symbol: string; lake
               {r.kind === "read" ? (
                 <>
                   <p className="mt-space-1 min-w-0 break-words font-tabular text-t14 text-fg" data-amw-strip>{r.strip.text}</p>
+                  {r.strip.planB ? <AmwPlanBLine text={r.strip.planB} className="mt-space-1" /> : null}
+                  {r.strip.check ? <AmwChecklist check={r.strip.check} className="mt-space-1" /> : null}
                   {r.strip.details.length || r.note ? (
                     <details className="mt-space-1">
                       <summary className="cursor-pointer text-t12 text-fg-muted">Details</summary>

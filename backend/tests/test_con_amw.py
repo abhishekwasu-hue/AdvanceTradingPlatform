@@ -134,3 +134,18 @@ def test_amw_map_the_trade_map_steps_are_plain_lines_in_order():
     for t in texts:
         assert not L.check(t, "signal_own", own_symbols=["NIFTY"]), t
     assert S.amw_trade_map(None) == [] and S.amw_trade_map({"trend": "up"}) == []
+
+
+def test_amw_check_plan_b_is_its_own_line_after_the_trade_map():
+    """AMW-CHECK (CHK-Q3): plan B on its own line in structure words, after the trade map; nothing without it."""
+    b = {"setup": "S6", "side": "down", "state": "WAIT", "trigger": 104.0, "invalidation": 112.0, "projections": [98.0],
+         "missing": ["weakening", "commitment candle"]}
+    r = {"trend": "up", "pending": None, "trade_map": [{"step": "Trend", "ok": True, "text": "Trend up on 5 minutes"}],
+         "plan_b": b}
+    assert S.amw_plan_b(r) == "Counter-trend (book setup): WAIT - missing weakening, commitment candle."
+    assert S.amw_plan_b({"plan_b": {**b, "state": "READY"}}) == "Counter-trend (book setup): READY."
+    assert S.amw_plan_b(None) is None and S.amw_plan_b({"plan_b": None}) is None
+    texts = [x["text"] for x in S.amw_section(_ans(r, ZONES), "NIFTY", "5m", 25900.0)["lines"]]
+    assert S.amw_plan_b(r) in texts
+    for t in texts:
+        assert not L.check(t, "signal_own", own_symbols=["NIFTY"]), t

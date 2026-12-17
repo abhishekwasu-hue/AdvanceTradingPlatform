@@ -7,6 +7,7 @@ import { cx } from "../components/primitives/cx";
 import { rsi } from "../utils/indicators";
 import { AMW_READING_TOGGLES, DEFAULT_AMW_LAYERS, defaultZoom, isAmwReading, levelText, readingPlan, readingZones, readingShapes,
          stripOf, type AmwLayers, type AmwReading, type AmwStrip } from "./amwReading";
+import { AmwChecklist, AmwPlanBLine } from "./AmwChecklist";
 import { withAlpha } from "./chartTheme";
 import type { ChartBar, TimeframeId } from "./timeframes";
 import { onCandles } from "./watchScreen";
@@ -408,6 +409,8 @@ function AmwReadingBar({ strip, note, period, counts, status, layers, onLayers }
           ) : null}
         </details>
       ) : null}
+      {strip.planB ? <AmwPlanBLine text={strip.planB} className="mt-space-1" /> : null}
+      {strip.check ? <AmwChecklist check={strip.check} className="mt-space-1" /> : null}
       {strip.details.length || period || counts || status ? (
         <details data-testid="amw-details" className="mt-space-1 text-t12 text-fg-muted">
           <summary className={cx("cursor-pointer", focus)}>Details</summary>

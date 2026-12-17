@@ -202,3 +202,39 @@ def test_amw_map_sr_levels_trend_lines_and_trade_map_are_accepted_and_frozen():
 def test_amw_map_bad_values_are_refused(bad):
     with pytest.raises(c.ContractViolation):
         bad()
+
+
+def _check(i=1, state="pass", text="Last closed bar read first"):
+    return c.ChecklistItem(f"C{i}", state, text)
+
+
+def test_amw_check_checklist_plan_b_and_sr_note_are_accepted_frozen_and_optional():
+    """AMW-CHECK (CHK-Q1..Q3): the checklist C1-C28, plan B and the S/R level's note are optional (older engines work)."""
+    plan_b = c.PlanB("S6", "up", "WAIT", trigger=101.0, invalidation=95.0, projections=(104.0, 106.0),
+                     missing=("weakening", "commitment candle"))
+    r = _reading(checklist=tuple(_check(i, c.CHECK_STATES[i % 3]) for i in range(1, c.MAX_CHECKLIST_ITEMS + 1)),
+                 plan_b=plan_b, sr_levels=(c.SRLevel("support", 95.0, 2, note="was resistance"),))
+    assert len(r.checklist) == 28 and r.plan_b.state == "WAIT" and r.sr_levels[0].note == "was resistance"
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        r.plan_b.state = "READY"  # type: ignore[misc]
+    assert _reading().checklist == () and _reading().plan_b is None and c.SRLevel("support", 95.0, 1).note is None
+    assert c.PlanB("S1", "down", "READY").projections == () and c.INTERFACE_VERSION == 1
+
+
+@pytest.mark.parametrize("bad", [
+    lambda: c.ChecklistItem("X1", "pass", "x"), lambda: c.ChecklistItem("C0", "pass", "x"),
+    lambda: c.ChecklistItem("C1", "ok", "x"), lambda: c.ChecklistItem("C1", "pass", ""),
+    lambda: c.ChecklistItem("C1", "pass", "x" * (c.MAX_CHECK_TEXT_CHARS + 1)),
+    lambda: _reading(checklist=(_check(1), _check(1))),
+    lambda: _reading(checklist=tuple(_check(i) for i in range(1, c.MAX_CHECKLIST_ITEMS + 2))),
+    lambda: _reading(checklist=(c.TradeStep("Trend", True, "up"),)),
+    lambda: _reading(plan_b={"setup": "S6"}),
+    lambda: c.PlanB("", "up", "WAIT"), lambda: c.PlanB("S6", "range", "WAIT"), lambda: c.PlanB("S6", "up", "NO TRADE"),
+    lambda: c.PlanB("S6", "up", "WAIT", trigger=float("nan")), lambda: c.PlanB("S6", "up", "WAIT", invalidation=True),
+    lambda: c.PlanB("S6", "up", "WAIT", projections=(1.0,) * (c.MAX_PLAN_B_PROJECTIONS + 1)),
+    lambda: c.PlanB("S6", "up", "WAIT", missing=("",)),
+    lambda: c.SRLevel("support", 95.0, 1, note=""), lambda: c.SRLevel("support", 95.0, 1, note="x" * 41),
+])
+def test_amw_check_bad_values_are_refused(bad):
+    with pytest.raises(c.ContractViolation):
+        bad()

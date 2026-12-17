@@ -54,6 +54,18 @@ describe("one timeframe's row", () => {
   });
 });
 
+describe("AMW-CHECK on the reader card", () => {
+  it("carries the checklist and plan B, guarded", () => {
+    const reading: AmwReading = { ...READING, checklist: [{ id: "C14", state: "fail", text: "sell here" }],
+      plan_b: { setup: "S6", side: "up", state: "READY", trigger: null, invalidation: null, projections: [], missing: [] } };
+    const row = rowOf("1h", reply({ reading }), false);
+    if (row.kind !== "read") throw new Error("no row");
+    expect(row.strip.check?.summary).toBe("Checklist: 0 of 1 pass");
+    expect(row.strip.check?.items[0].text).not.toMatch(BANNED);
+    expect(row.strip.planB).toBe("Counter-trend (book setup S6): READY");
+  });
+});
+
 describe("the card", () => {
   it("shows nothing while AMW A1 is off for the organisation (the Charts layer's rule)", () => {
     expect(renderToStaticMarkup(<AmwA1CardV2 symbol="NIFTY" lake on={false} />)).toBe("");

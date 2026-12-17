@@ -363,3 +363,48 @@ for (const [width, theme] of [[390, "dark"], [1280, "dark"]] as const) {
     await proof(page, `amw-map-after-${width}-inner`);
   });
 }
+
+/** AMW-CHECK (owner DECISIONS CHK-Q1..Q3): the AMW-MAP reading with the engine's checklist C1-C28 and plan B (the
+ * counter-trend plan from a book setup). Made-up values only. */
+export function withCheck() {
+  const base = withMap();
+  const fail: Record<string, string> = { C14: "No weakening into the area yet", C15: "No commitment candle yet" };
+  const na: Record<string, string> = { C21: "No horizon in the settings", C24: "No retest of a level yet" };
+  const checklist = Array.from({ length: 28 }, (_, i) => {
+    const id = `C${i + 1}`;
+    return fail[id] ? { id, state: "fail", text: fail[id] } : na[id] ? { id, state: "na", text: na[id] }
+      : { id, state: "pass", text: `${id} checked on the read` };
+  });
+  const r = base.reading;
+  return {
+    ...base,
+    reading: { ...r, checklist,
+      plan_b: { setup: "S6", side: "up", state: "WAIT", trigger: null, invalidation: r.invalidation, projections: [],
+                missing: ["weakening", "commitment candle"] } },
+  };
+}
+
+/** AMW-CHECK: before (the AMW-MAP answer) and after (the Checklist section and the plan B line) at a desktop and a phone
+ * width - nothing wider than the screen, the checklist collapsed with its summary visible. */
+for (const width of [390, 1280] as const) {
+  test(`AMW-CHECK ${width}: before`, async ({ page }) => {
+    await open(page, width, "dark", true, () => withMap());
+    await expect(page.getByTestId("amw-map-row")).toBeVisible();
+    await expect(page.getByTestId("amw-checklist")).toHaveCount(0);
+    await proof(page, `amw-check-before-${width}`);
+  });
+
+  test(`AMW-CHECK ${width}: after`, async ({ page }) => {
+    await open(page, width, "dark", true, () => withCheck());
+    const bar = page.getByTestId("amw-bar");
+    await expect(page.getByTestId("amw-checklist-summary")).toHaveText("Checklist: 24 of 26 pass");
+    await expect(page.getByTestId("amw-plan-b")).toContainText("Counter-trend (book setup S6): WAIT - weakening, commitment candle");
+    await expect(page.getByTestId("amw-checklist").locator("[data-check]").first()).toBeHidden();
+    await page.getByTestId("amw-checklist").locator("summary").click();
+    await expect(page.getByTestId("amw-checklist").locator("[data-check]")).toHaveCount(28);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+    expect((await bar.innerText()).toLowerCase()).not.toMatch(/\b(buy|sell|target|stop)\b/);
+    await proof(page, `amw-check-after-${width}`);
+  });
+}

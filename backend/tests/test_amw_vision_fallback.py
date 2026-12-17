@@ -617,3 +617,29 @@ def test_the_engine_note_carries_the_engine_review_line_of_the_read_of_record():
     assert FB.review_words("Review: PASS (note reworded)") == "Review: PASS (note reworded)"
     plain = FB.engine_answer({"status": "NONE", "trend": "up"}, tf="15m", as_of=T0, last=100.0)
     assert not any(x.startswith("Review:") for x in FB.note_text(plain, [], label="", kind="no_credit").splitlines())
+
+
+def test_amw_check_the_engine_note_names_only_the_failing_checklist_items_and_plan_b_on_its_own_line():
+    """AMW-CHECK (CHK-Q2..Q3): one checklist line naming only the failing items by short step name, plan B on its own
+    READY / WAIT line (never in the plan A lines, PAPER only); nothing without them; a line with a call word is dropped."""
+    reading = {"status": "PRIMARY", "trend": "up", "pending": "WAIT: weakening",
+               "checklist": [{"id": "C1", "state": "pass", "text": "x"}, {"id": "C14", "state": "fail", "text": ""},
+                             {"id": "C15", "state": "fail", "text": "y"}, {"id": "C21", "state": "na", "text": "z"}],
+               "plan_b": {"setup": "S6", "side": "down", "state": "WAIT", "trigger": 104.0, "invalidation": 112.0,
+                          "projections": [98.0], "missing": ["weakening", "commitment candle"]}}
+    obj = FB.engine_answer(reading, tf="15m", as_of=T0, last=100.0)
+    assert obj["q"]["plans"] == [] and obj["engine"]["plan_b"]["setup"] == "S6"   # plan B is never plan A
+    lines = FB.note_text(obj, [], label="", kind="no_credit").splitlines()
+    assert "Checklist: 1 of 3 pass · open: C14 weakening, C15 commitment candle" in lines
+    b = "Counter-trend (book setup S6): WAIT - missing weakening, commitment candle · Invalidation 112 · Next levels 98 · PAPER only"
+    assert b in lines and "104" not in b
+    assert FB.plan_b_line({"setup": "S2", "side": "up", "state": "READY", "missing": ["x"]}) == \
+        "Counter-trend (book setup S2): READY · PAPER only"
+    assert FB.checklist_line([{"id": "C1", "state": "pass"}]) == "Checklist: 1 of 1 pass"
+    assert FB.checklist_line(None) is None and FB.plan_b_line(None) is None and FB.plan_b_line({"state": "GO"}) is None
+    plain = FB.note_text(FB.engine_answer({"status": "NONE", "trend": "up"}, tf="15m", as_of=T0, last=100.0), [], label="",
+                         kind="no_credit")
+    assert "Checklist" not in plain and "Counter-trend" not in plain
+    dirty = FB.engine_answer({**reading, "plan_b": {**reading["plan_b"], "missing": ["sell signal"]}}, tf="15m", as_of=T0,
+                             last=100.0)
+    assert "Counter-trend" not in FB.note_text(dirty, [], label="", kind="no_credit")

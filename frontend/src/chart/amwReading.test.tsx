@@ -4,7 +4,7 @@ import { overlaps, type Converters, type Rect, type Shape } from "../charting/ge
 import { AmwBar, DEFAULT_AMW_SHOW, amwLayerData, amwReadingLayer, amwStatus, amwStrip, readAmwPalette, snapper, type AmwDrawable,
          type AmwReply, type AmwState } from "./amwLayer";
 import { AMW_POLICY, AMW_READING_TOGGLES, reviewWords, DEFAULT_AMW_LAYERS, DROP_ORDER, PHONE_DROP_ORDER, TIER, clampRect, cleanAmwLayers, defaultZoom, labelBudget,
-         besideJoined, levelText, onOwnSide, PLAN_WORD, pickZones, placeLabels, readingPlan, readingZones, readingShapes, stripOf, waveText, withinBudget, type AmwReading,
+         besideJoined, levelText, onOwnSide, PLAN_WORD, pickZones, placeLabels, readingPlan, readingZones, readingShapes, stripOf, waveText, checkOf, planBText, withinBudget, type AmwReading,
          type PlanLabel } from "./amwReading";
 
 /** AMW P13 (TD1-TD3): the AMW A1 reading drawn as the approved layout. Made-up bars and a hand-made reading only. */
@@ -612,6 +612,42 @@ describe("AMW-MAP: inner / provisional labels, support / resistance, trend lines
     expect(html).toContain('data-testid="amw-map-row"');
     expect(html).toMatch(/<details[^>]*data-testid="amw-map"/);
     expect(html).toContain("Waiting for a commitment candle");
+    expect(html.replace(/<[^>]+>/g, " ")).not.toMatch(/\b(buy|sell|target|stop[\s-]?loss|SL)\b/i);
+  });
+});
+
+describe("AMW-CHECK: the checklist and plan B", () => {
+  const CHECKED: AmwReading = {
+    ...READING,
+    checklist: [{ id: "C1", state: "pass", text: "Last closed bar read first" }, { id: "C14", state: "fail", text: "No divergence yet" },
+                { id: "C21", state: "na", text: "No horizon set" }, { id: "C15", state: "fail", text: "" }],
+    plan_b: { setup: "S6", side: "up", state: "WAIT", trigger: 1001, invalidation: 940, projections: [1010, 1020, 1030],
+              missing: ["weakening", "commitment candle"] },
+  };
+
+  it("summarises the items that apply and keeps every item; plan B is its own line without its trigger", () => {
+    const strip = stripOf(CHECKED, { above: null, below: null }, price);
+    expect(strip.check?.summary).toBe("Checklist: 1 of 3 pass");
+    expect(strip.check?.items.map((x) => x.id)).toEqual(["C1", "C14", "C21", "C15"]);
+    expect(strip.planB).toBe("Counter-trend (book setup S6): WAIT - weakening, commitment candle · Invalid 940 · Next 1,010-1,020");
+    expect(strip.text).not.toContain("Counter-trend");                                 // never mixed with plan A
+    expect(planBText({ ...CHECKED.plan_b!, state: "READY", invalidation: null, projections: [] }, price))
+      .toBe("Counter-trend (book setup S6): READY");
+    expect(checkOf([])).toBeNull();
+    const old = stripOf(READING, { above: null, below: null }, price);
+    expect([old.check, old.planB]).toEqual([null, null]);                            // an older engine: nothing shown
+  });
+
+  it("renders a collapsed Checklist with coloured states and the plan B line on the Terminal card", () => {
+    const reply = { ...REPLY, reading: CHECKED };
+    const html = renderToStaticMarkup(<AmwBar state={{ reply, loading: false, failed: false, unsupported: false, strip: amwStrip(reply, CANDLES) }}
+      show={DEFAULT_AMW_SHOW} onShow={() => undefined} layers={DEFAULT_AMW_LAYERS} onLayers={() => undefined} />);
+    expect(html).toMatch(/<details[^>]*data-testid="amw-checklist"(?![^>]*open)/);
+    expect(html).toContain("Checklist: 1 of 3 pass");
+    expect(html).toMatch(/data-check="C1" data-state="pass"[^]*?text-up[^>]*>pass</);
+    expect(html).toMatch(/data-check="C14" data-state="fail"[^]*?text-down[^>]*>fail</);
+    expect(html).toMatch(/data-check="C21" data-state="na"[^]*?text-fg-muted[^>]*>n\/a</);
+    expect(html).toContain('data-testid="amw-plan-b"');
     expect(html.replace(/<[^>]+>/g, " ")).not.toMatch(/\b(buy|sell|target|stop[\s-]?loss|SL)\b/i);
   });
 });

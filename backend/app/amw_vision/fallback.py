@@ -155,6 +155,7 @@ class EngineFrame:
     signals: tuple = ()                  # the engine's signals on this read's last closed bar (none when data problems)
     note: str | None = None
     plan: bool = False                   # read with PLAN_SETTINGS: `drawables` are the plan's drawables only
+    gaps: tuple = ()                     # AMW-CHECK engine proof: the missing-bar stretches of this read (DataGap)
 
 
 async def signal_timeframe(s: Any, tid: int) -> str:
@@ -210,7 +211,7 @@ async def engine_frames(s: Any, user: Any, now: datetime, tfs: Sequence[str] | N
         signals = () if result.data_problems else tuple(x for x in result.signals if x.timeframe == tf)
         out.append(EngineFrame(tf=tf, bars=tuple(frame.bars) if frame is not None else (), as_of=request.as_of,
                                drawables=C.drawables_of(result, tf), reading=C.reading_of(result, tf), signals=signals,
-                               note=C.gaps_reason(gaps) if gaps else None, plan=True))
+                               note=C.gaps_reason(gaps) if gaps else None, plan=True, gaps=tuple(gaps or ())))
     return out, (None if out else "the engine could not read the NIFTY bars now"), cfg.signal_timeframe
 
 
@@ -240,7 +241,10 @@ def engine_answer(reading: Mapping[str, Any] | None, *, tf: str, as_of: datetime
     return {"source": ENGINE, "engine": {"timeframe": tf, "as_of": as_of.isoformat() if as_of else None,
                                          "status": r.get("status"), "trend": r.get("trend"),
                                          "pending": r.get("pending") if isinstance(r.get("pending"), str) else None,
-                                         "review": r.get("review_note") if isinstance(r.get("review_note"), str) else None},
+                                         "review": r.get("review_note") if isinstance(r.get("review_note"), str) else None,
+                                         # AMW-CHECK: the checklist and plan B, information only (plan B never a plan here)
+                                         "checklist": [x for x in r.get("checklist") or [] if isinstance(x, Mapping)],
+                                         "plan_b": r.get("plan_b") if isinstance(r.get("plan_b"), Mapping) else None},
             "q": {"plans": plans, "plan_invalidation": _f(r.get("invalidation")), "deciding": _f(r.get("deciding_level"))},
             "decision": {"action": "TRADE_NOW" if trade_now and plans else "WAIT", "plan_ref": "0"},
             "readings": [{"direction": r.get("trend")}] if r.get("trend") else [],
@@ -400,9 +404,50 @@ def note_text(obj: Mapping[str, Any], frames: Sequence[EngineFrame], *, label: s
     others = [f"{TF_WORDS.get(f.tf, f.tf)} {(f.reading or {}).get('trend') or 'no count'}" for f in frames if f.tf != tf]
     if others:
         lines.append("Other timeframes: " + " · ".join(others))
+    lines += [x for x in (checklist_line(eng.get("checklist")), plan_b_line(eng.get("plan_b"))) if x]
     lines.append("PAPER only while the AI read is not available. Corrections are saved for the next AI read.")
     text = "\n".join(lines)
     return text if is_clean(text) else "\n".join(x for x in lines if is_clean(x))
+
+
+# AMW-CHECK (CHK-Q2): the checklist items' short step names for the one Telegram line (only failing items are named).
+CHECK_NAMES = {
+    "C1": "last closed bar", "C2": "enough bars", "C3": "top-down count", "C4": "swing readings", "C5": "correction forms",
+    "C6": "count rules", "C7": "guides", "C8": "primary count", "C9": "labels on extremes", "C10": "inner waves",
+    "C11": "trend", "C12": "area", "C13": "fresh zones", "C14": "weakening", "C15": "commitment candle",
+    "C16": "ready rule", "C17": "not at a breakout", "C18": "counter-trend plan", "C19": "invalidation",
+    "C20": "projections", "C21": "horizon", "C22": "support / resistance", "C23": "trend lines", "C24": "role reversal",
+    "C25": "Elliott channels", "C26": "self-review", "C27": "plan drawing", "C28": "bars only"}
+
+
+def checklist_line(items: Any) -> str | None:
+    """AMW-CHECK: "Checklist: N of M pass · open: C14 weakening, C15 commitment candle" (M: the items that apply), None
+    without a checklist."""
+    got = [x for x in items or () if isinstance(x, Mapping) and x.get("state") in ("pass", "fail", "na")]
+    if not got:
+        return None
+    applies = [x for x in got if x["state"] != "na"]
+    passed = sum(1 for x in applies if x["state"] == "pass")
+    failed = [f"{x.get('id')} {CHECK_NAMES.get(str(x.get('id')), '')}".strip() for x in applies if x["state"] == "fail"]
+    return f"Checklist: {passed} of {len(applies)} pass" + (f" · open: {', '.join(failed)}" if failed else "")
+
+
+def plan_b_line(b: Any) -> str | None:
+    """AMW-CHECK (CHK-Q3): plan B on its own line - "Counter-trend (book setup S6): WAIT - missing weakening, ...", with its
+    invalidation and next levels as the plan A lines show them; PAPER only. None without plan B."""
+    if not isinstance(b, Mapping) or b.get("state") not in ("READY", "WAIT"):
+        return None
+    setup = str(b.get("setup") or "").strip()
+    text = f"Counter-trend ({'book setup ' + setup if setup else 'book setup'}): {b['state']}"
+    missing = [str(x) for x in b.get("missing") or () if isinstance(x, str) and x.strip()]
+    if b["state"] == "WAIT" and missing:
+        text += " - missing " + ", ".join(missing)
+    if _f(b.get("invalidation")) is not None:
+        text += f" · Invalidation {_n(float(b['invalidation']))}"
+    nxt = [_n(float(x)) for x in b.get("projections") or () if _f(x) is not None]
+    if nxt:
+        text += " · Next levels " + " · ".join(nxt)
+    return text + " · PAPER only"
 
 
 def details_text(plan: Mapping[str, Any]) -> str:

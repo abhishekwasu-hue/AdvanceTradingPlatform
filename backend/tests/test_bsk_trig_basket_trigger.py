@@ -11,7 +11,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import delete, select, update
 
 from app.db.models import InstrumentRecord, OrderRecord, TriggerPlanRecord
 from app.execution import trigger_plans
@@ -33,8 +33,12 @@ def _ref() -> str:
     return uuid.uuid4().hex[:16]
 
 
+_MADE: list[str] = []     # the BFO rows this module adds: removed at teardown (the instrument master's count is global)
+
+
 def _sensex_contract(expiry, strike, right="CE") -> str:
     symbol = f"SENSEX{uuid.uuid4().hex[:6].upper()}{int(strike)}{right}"
+    _MADE.append(symbol)
 
     async def go():
         async with _session_factory() as session:
@@ -54,7 +58,19 @@ def setup(monkeypatch):
     strike = 30050.0
     _contract(expiry, strike)
     _price(monkeypatch, 100.0)
-    return t, expiry, strike
+    yield t, expiry, strike
+
+    async def teardown():
+        # Nothing this module arms or adds may reach later tests (the worker's stream, the instrument master's count).
+        async with _session_factory() as session:
+            await session.execute(update(TriggerPlanRecord).where(TriggerPlanRecord.tenant_id == t["tenant_id"],
+                                                                   TriggerPlanRecord.status == trigger_plans.ARMED)
+                                  .values(status="CANCELLED"))
+            if _MADE:
+                await session.execute(delete(InstrumentRecord).where(InstrumentRecord.tradingsymbol.in_(list(_MADE))))
+                _MADE.clear()
+            await session.commit()
+    _run(teardown())
 
 
 def _leg(expiry, strike, underlying="NIFTY", side="BUY", right="CE"):

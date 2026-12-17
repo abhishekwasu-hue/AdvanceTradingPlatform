@@ -765,14 +765,13 @@ def exits_of(action: dict[str, Any]) -> list[Any] | None:
 
 
 async def run_basket(session: AsyncSession, row: TriggerPlanRecord, user: User, now: datetime, *, origin: str,
-                     approval_action_id: int | None = None) -> dict[str, Any]:
-    """The basket through the SAME `fno_basket.execute` the basket's Place runs (PAPER, BSK-Q1), basket ref `plan-<id>`."""
-    from app.ai.worker_bridge import price_lookup_for_user
+                     price_lookup: Any, approval_action_id: int | None = None) -> dict[str, Any]:
+    """The basket through the SAME `fno_basket.execute` the basket's Place runs (PAPER, BSK-Q1), basket ref `plan-<id>`.
+    The caller hands the price lookup (z10c rule 0: an approval never builds a broker session itself)."""
     from app.paper import fno_basket
     action = action_of(row) or {}
-    lookup = await price_lookup_for_user(session, user)
     res = await fno_basket.execute(session, user, legs_of(action), product=action.get("product"), basket_ref=f"plan-{row.id}",
-                                   price_lookup=lookup, now=now, origin=origin, exits=exits_of(action), mode=PAPER,
+                                   price_lookup=price_lookup, now=now, origin=origin, exits=exits_of(action), mode=PAPER,
                                    approval_action_id=approval_action_id)
     legs = [{"label": x.get("label"), "side": x.get("side"), "lots": x.get("lots"), "status": x.get("status"),
              "trade_id": x.get("trade_id"), "reasons": [str(r) for r in (x.get("reasons") or [])][:3]} for x in res.get("legs") or []]
@@ -812,8 +811,11 @@ async def _fire_basket(session: AsyncSession, row: TriggerPlanRecord, user: User
             results[BASKET] = {"started": True}
             row.results_json = json.dumps(results)
             await session.commit()
+            from app.ai.worker_bridge import price_lookup_for_user
             from app.execution import approval
-            r = {**(await run_basket(session, row, user, now, origin=approval.ORIGIN_AUTOMATIC)), "started": True, "settled": True}
+            lookup = await price_lookup_for_user(session, user)
+            r = {**(await run_basket(session, row, user, now, origin=approval.ORIGIN_AUTOMATIC, price_lookup=lookup)),
+                 "started": True, "settled": True}
             await session.refresh(row)
         results[BASKET] = r
         row.results_json = json.dumps(results)
@@ -944,7 +946,8 @@ async def execute_approved(session: AsyncSession, action: AiActionRecord, owner:
     if ref.get("order") == BASKET:
         if action_of(row) is None:
             raise ValueError("The plan's basket is gone - nothing was placed")
-        res = await run_basket(session, row, owner, now, origin=approval.ORIGIN_APPROVAL, approval_action_id=action.id)
+        res = await run_basket(session, row, owner, now, origin=approval.ORIGIN_APPROVAL, price_lookup=price_lookup,
+                               approval_action_id=action.id)
         if not res["placed"]:
             raise ValueError("PAPER basket not placed: " + ("; ".join(res["reasons"]) or res.get("status") or "refused"))
         evidence["basket_result"] = res

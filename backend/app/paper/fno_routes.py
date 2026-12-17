@@ -627,7 +627,8 @@ async def basket_preview(body: PreviewBody, user: User = Depends(require_trader)
     from app.ai.worker_bridge import price_lookup_for_user
     lookup = await price_lookup_for_user(session, user)
     view = await fno_basket.preview(session, user, body.asks(), product=await _basket_product(session, user, body.product), spot=body.spot,
-                                    price_lookup=lookup, origin=MANUAL, mode=body.mode, basket_ref=body.basket_ref)
+                                    price_lookup=lookup, origin=MANUAL, mode=body.mode, basket_ref=body.basket_ref,
+                                    broker_reader=fno_basket.own_broker)   # Z10-c rule 0: his own route hands the broker read in
     await session.commit()
     return view
 

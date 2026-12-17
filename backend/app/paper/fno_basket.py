@@ -32,7 +32,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timezone
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence, Tuple
 
 from fastapi import HTTPException
 from fastapi.concurrency import run_in_threadpool
@@ -234,7 +234,8 @@ async def _room(session: AsyncSession, user: User, count: int) -> Optional[str]:
 async def preview(session: AsyncSession, user: User, legs: Sequence[LegAsk], *, product: str | None, spot: float | None,
                   price_lookup: Optional[fno_ticket.PriceLookup], live_only: bool = False, now: Optional[datetime] = None,
                   with_smart: bool = True, origin: str = fno_ticket.ORIGIN_AUTOMATIC, mode: str = fno_ticket.MODE,
-                  basket_ref: str | None = None, approval_action_id: int | None = None) -> Dict[str, Any]:
+                  basket_ref: str | None = None, approval_action_id: int | None = None,
+                  broker_reader: Optional[Callable[[AsyncSession, User], Awaitable[Any]]] = None) -> Dict[str, Any]:
     """The confirm step: each leg as the ticket sees it (placement order), the basket's own checks, and the totals at
     the prices it would fill at. Reads only. `origin` comes from the route (TT-2: "manual" only on the basket routes).
     LIVE-2: `mode` LIVE checks every leg as a LIVE ticket order (the switch, his own broker session); the one switch's
@@ -271,7 +272,7 @@ async def preview(session: AsyncSession, user: User, legs: Sequence[LegAsk], *, 
         else:
             totals_errors = list(numbers.get("errors") or [])
     can = not refusals and all(r["can_place"] for r in rows)
-    smart = await smart_view(session, user, legs, rows, product) if with_smart and await fno_ticket.smart_on(session, user.tenant_id) else None
+    smart = await smart_view(session, user, legs, rows, product, broker_reader) if with_smart and await fno_ticket.smart_on(session, user.tenant_id) else None
     return {"mode": mode, "practice": fno_ticket.LIVE_TEXT if live else fno_ticket.PRACTICE, "legs": rows, "refusals": refusals,
             "totals": totals, "totals_errors": totals_errors, "can_execute": can, "product": product, "smart": smart,
             "confirm_label": f"Place {len(rows)} {mode} orders, hedge legs first" if can else None, "as_of": now.isoformat()}
@@ -301,7 +302,8 @@ async def practice_balance(session: AsyncSession, user: User) -> float | None:
     return round(float(account.starting_capital) + sum(float(t.pnl or 0.0) for t in trades), 2)
 
 
-async def smart_view(session: AsyncSession, user: User, legs: Sequence[LegAsk], rows: Sequence[dict[str, Any]], product: str | None) -> dict[str, Any]:
+async def smart_view(session: AsyncSession, user: User, legs: Sequence[LegAsk], rows: Sequence[dict[str, Any]], product: str | None,
+                     broker_reader: Optional[Callable[[AsyncSession, User], Awaitable[Any]]] = None) -> dict[str, Any]:
     """The confirm step's smart-execution block: the legs in the order they go (hedges first, each with its slices), the
     exit order, and the margin - the broker's with the hedge benefit through his own session where the adapter has a
     basket margin call, else AiAlgoDesk's labelled estimate - with the free balance before and after."""
@@ -320,7 +322,8 @@ async def smart_view(session: AsyncSession, user: User, legs: Sequence[LegAsk], 
     if len(priced) == len(rows) and rows:
         builder = [_builder_leg(leg, int(r["contract"]["lot_size"]), float(r["fill_price"])) for r, leg in priced]
         estimate = hedge_margin(builder)
-        broker = await own_broker(session, user) if product is not None else None   # M68: no guessed product's margin
+        # M68: no guessed product's margin. Z10-c rule 0: the broker read is HANDED IN by the trader's own preview route.
+        broker = await broker_reader(session, user) if product is not None and broker_reader is not None else None
         if broker is not None and product is not None:
             broker_name = getattr(broker, "name", None)
             orders = [BrokerOrderRequest(symbol=r["contract"]["tradingsymbol"], exchange=r["contract"]["exchange"],
@@ -358,6 +361,16 @@ async def live_margin_refusal(session: AsyncSession, user: User, rows: Sequence[
     * known and NOT covered: (the plain refusal with both numbers, True) - nothing is sent;
     * the available margin cannot be read: a refusal (uncertain fails safe, as the single order's check);
     * the broker gives no basket number: (None, False) - each leg keeps its own margin check, as before."""
+    if product is None or not rows or any(not r.get("contract") or not r.get("units") for r in rows):
+        return None, False
+    broker = broker if broker is not None and hasattr(broker, "get_basket_margin") else await own_broker(session, user)
+    return await basket_margin_refusal(session, user, rows, product, broker)
+
+
+async def basket_margin_refusal(session: AsyncSession, user: User, rows: Sequence[dict[str, Any]], product: str | None,
+                                broker: Any) -> tuple[str | None, bool]:
+    """`live_margin_refusal` with the broker HANDED IN (Z10-c rule 0: the basket's execute never builds one itself; a
+    LIVE basket carries the route's own broker session). No broker with a basket margin call: (None, False)."""
     from app.brokers.models import BrokerOrderRequest
     from app.core.enums import OrderSide
     from app.core.models import RiskConfig
@@ -365,8 +378,7 @@ async def live_margin_refusal(session: AsyncSession, user: User, rows: Sequence[
     from app.risk_engine.routes import get_tenant_risk_config
     if product is None or not rows or any(not r.get("contract") or not r.get("units") for r in rows):
         return None, False
-    broker = broker if broker is not None and hasattr(broker, "get_basket_margin") else await own_broker(session, user)
-    if broker is None:
+    if broker is None or not hasattr(broker, "get_basket_margin"):
         return None, False
     orders = [BrokerOrderRequest(symbol=r["contract"]["tradingsymbol"], exchange=r["contract"]["exchange"],
                                  transaction_type=OrderSide.BUY if r["side"] == "BUY" else OrderSide.SELL,
@@ -543,7 +555,7 @@ async def _execute(session: AsyncSession, user: User, legs: Sequence[LegAsk], *,
     margin_checked = False
     if is_live:
         # Owner 1 Dec: his broker's margin for the WHOLE basket is checked before the first leg goes out.
-        short, margin_checked = await live_margin_refusal(session, user, check["legs"], product, live.broker if live is not None else None)
+        short, margin_checked = await basket_margin_refusal(session, user, check["legs"], product, live.broker if live is not None else None)
         if short is not None:
             refused = [{"seq": r["seq"], "leg": r["leg"], "label": r["label"], "side": r["side"], "lots": r["lots"], "status": "NOT_PLACED",
                         "reasons": [short], "filled": None, "order_id": None, "trade_id": None} for r in check["legs"]]

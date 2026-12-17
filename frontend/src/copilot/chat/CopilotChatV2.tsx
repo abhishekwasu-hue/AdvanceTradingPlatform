@@ -1,4 +1,5 @@
 import { SETTINGS_PATH } from "../../settings/paths";
+import { useLiveStrip } from "../../live/indexLtp";
 import { askContextLabel, type AskContext } from "../askContext";
 import { ArrowDown, KeyRound, Paperclip, SendHorizontal, Sparkles, X } from "lucide-react";
 import { IndexCell } from "../../dashboard/MarketStripV2";
@@ -566,7 +567,8 @@ export function CopilotChatV2({ context = null, starters = [], compact = false, 
   const oneKey = features.on("ui_v2") && features.on("ai_one_key");
   const [aiLabel, setAiLabel] = useState<string | null>(null);
   const [keyOpen, setKeyOpen] = useState(false);
-  const [strip] = usePolled(readNumbers, stripDelay, true);
+  const [polledStrip] = usePolled(readNumbers, stripDelay, true);
+  const strip = useLiveStrip(polledStrip);   // BSK-TRIG: NIFTY 50 / NIFTY BANK / SENSEX on live ticks, the poll as fallback
   // M59 CR-2: the attach button shows while chart analysis is on for this account; with the flag answered off, the
   // status is asked once - an admin then gets the button and the engine's owner action (CR-3), a user nothing.
   const chartOn = features.on("chart_analyze");

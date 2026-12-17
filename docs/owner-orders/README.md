@@ -131,3 +131,4 @@ Other closed rows (Upstox OAuth redirect, broker field map, `users.ai_language`)
 | ATP_ORDER_LIVE_CHART.md | Chart stuck on Loading prices; live like a broker chart; stale plan chip (14 Dec) | INBOX 14 Dec | LIVE-CHART | Step 0 + building |
 | - | Engine must follow the Vision prompt (same decisions); defaults PAR-D1..D5 accepted (15 Dec) | INBOX 2026-12-15 | AMW-PARITY | build |
 | - | Engine self-review R1-R10 + auto FIX + report card; AI reviewer later (15 Dec) | INBOX 2026-12-15 | AMW-SELFREVIEW | after AMW-PARITY |
+| - | Telegram engine-read chart: one trend line + own structure per timeframe, no label off its candle, AMW-MAP layers (17 Dec) | INBOX 2026-12-17 | AMW-TG | build |

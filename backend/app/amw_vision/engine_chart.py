@@ -325,7 +325,12 @@ def _plan_drawing(bars: list, drawables: Sequence[Mapping[str, Any]], reading: M
     if not bars:
         return Drawing(bars, [], [], areas, lv, 0.0, 0.0)
     areas = [a for a in areas if on_own_side(a, bars[-1].close)]
-    labels = count_labels(plan_reading(drawables, reading), bars)
+    own = plan_reading(drawables, reading)["labels"]
+    seen = {(_when(x["at"]), x["label"]) for x in own}
+    extra = [x for x in (reading or {}).get("labels") or [] if x.get("kind") in KIND_ORDER[1:]
+             and (_when(x.get("at")), str(x.get("label") or "").strip()) not in seen]
+    labels = count_labels({"labels": own + extra}, bars)   # MAP-Q11: the plan
+    # items carry the count only (the engine leaves the inner / "?" labels for ATP to draw from the reading)
     prices = [b.low for b in bars] + [b.high for b in bars] + [x["price"] for x in lv]
     prices += [a["low"] for a in areas] + [a["high"] for a in areas]
     return Drawing(bars, labels, count_lines(labels), areas, lv, min(prices), max(prices))

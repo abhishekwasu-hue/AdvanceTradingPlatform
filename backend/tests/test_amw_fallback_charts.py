@@ -434,3 +434,25 @@ def test_an_inner_or_provisional_label_with_no_free_spot_gives_way_to_the_count(
     assert {"A", "B", "C?"} <= set(seen["text"])                        # the count's own labels are placed first
     chips = seen["chips"]
     assert not any(a.hits(b) for i, a in enumerate(chips) for b in chips[i + 1:])
+
+
+def test_plan_drawing_adds_inner_and_provisional_from_the_reading():
+    """MAP-Q11: in plan mode the plan items carry only the count; the inner / "?" labels come from the reading."""
+    from datetime import UTC, datetime, timedelta
+
+    from app.amw_vision.engine_chart import drawing
+
+    class B:
+        def __init__(self, i, lo, hi):
+            self.start = datetime(2026, 1, 1, tzinfo=UTC) + timedelta(minutes=15 * i)
+            self.end = self.start + timedelta(minutes=15)
+            self.low, self.high, self.open, self.close = lo, hi, lo, hi
+
+    bars = [B(i, 100 + i, 110 + i) for i in range(6)]
+    at = lambda i: bars[i].end.isoformat()  # noqa: E731
+    drawables = [{"concept": "wave", "kind": "label", "label": "C", "points": [{"at": at(5), "price": 115.0}]}]
+    reading = {"labels": [{"at": at(5), "price": 115.0, "label": "C", "degree": 0},
+                          {"at": at(2), "price": 112.0, "label": "a", "degree": 1, "kind": "inner"},
+                          {"at": at(3), "price": 103.0, "label": "1?", "degree": 1, "kind": "provisional"}]}
+    dr = drawing(bars, drawables, reading, plan=True)
+    assert {(x["text"], x["kind"]) for x in dr.labels} == {("C", None), ("a", "inner"), ("1?", "provisional")}

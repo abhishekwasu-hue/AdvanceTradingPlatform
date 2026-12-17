@@ -194,7 +194,8 @@ def reading_json(r: Any) -> dict[str, Any]:
                if r.context_timeframe or r.context_pattern or r.context_leg else None)
     return {"status": r.status, "trend": r.trend, "larger": larger, "wave": wave,
             "labels": [{"at": _iso(x.at), "price": float(x.price), "label": x.label, "degree": x.degree,
-                        **({"beside": x.beside} if _text(getattr(x, "beside", None)) else {})}
+                        **({"beside": x.beside} if _text(getattr(x, "beside", None)) else {}),
+                        **({"kind": x.kind} if getattr(x, "kind", None) else {})}
                        for x in r.labels if _text(x.label)],
             "invalidation": _num(r.invalidation), "next": [float(v) for v in r.next_levels],
             "deciding_level": _num(r.deciding_level), "alternate": alternate, "reasons": list(r.reasons),
@@ -214,7 +215,15 @@ def reading_json(r: Any) -> dict[str, Any]:
             # G0 round 6 fix 2: the new move's pivots - whole or none (a label that fails the word check drops them all)
             "move_points": ([{"at": _iso(x.at), "price": float(x.price), "label": x.label} for x in r.move_points]
                             if all(_text(x.label) for x in getattr(r, "move_points", ())) else []),
-            "review_note": _text(getattr(r, "review_note", None))}     # AMW-SELFREVIEW: the engine's own review line
+            "review_note": _text(getattr(r, "review_note", None)),     # AMW-SELFREVIEW: the engine's own review line
+            # AMW-MAP: support / resistance, trend lines (two points, drawn extended right) and the trade map's steps (a
+            # step's text that fails the word check is left out; the step and its state stay)
+            "sr_levels": [{"kind": x.kind, "price": float(x.price), "touches": int(x.touches)}
+                          for x in getattr(r, "sr_levels", ())],
+            "trend_lines": [{"kind": x.kind, "at1": _iso(x.at1), "price1": float(x.price1), "at2": _iso(x.at2),
+                             "price2": float(x.price2), "touches": int(x.touches), "valid": bool(x.valid)}
+                            for x in getattr(r, "trend_lines", ())],
+            "trade_map": [{"step": x.step, "ok": x.ok, "text": _text(x.text)} for x in getattr(r, "trade_map", ())]}
 
 
 def reading_of(result: Any, tf: str) -> dict[str, Any] | None:

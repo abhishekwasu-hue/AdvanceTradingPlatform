@@ -20,7 +20,17 @@ import type { ChartBar } from "./timeframes";
 
 export interface AmwCountLabel { at: string; price: number; label: string; degree: number;
   /** REV-DRAW (owner 16 Dec): a degree-1 label on a degree-0 label's bar is written beside that label (its text). */
-  beside?: string | null }
+  beside?: string | null;
+  /** AMW-MAP: "inner" - a sub-wave label of a completed leg (degree 1); "provisional" - a degree-0 label counted after
+   * a last wave that may be complete or still extending ("1?"). Absent / null: an ordinary count label. */
+  kind?: "inner" | "provisional" | null }
+/** AMW-MAP: a support / resistance level and how many times price touched it. */
+export interface AmwSRLevel { kind: "support" | "resistance"; price: number; touches: number }
+/** AMW-MAP: a trend line through two points, drawn extended to the right edge (valid: 3+ touches - solid, else dashed). */
+export interface AmwTrendLine { kind: "up" | "down" | "channel_upper" | "channel_lower"; at1: string; price1: number; at2: string;
+  price2: number; touches: number; valid: boolean }
+/** AMW-MAP: one step of the trade map (Trend, Wave, Side, Area, Weakening, Commitment, Decision): met / not met / open. */
+export interface AmwTradeStep { step: string; ok: boolean | null; text: string | null }
 export interface AmwKeyPoint { at: string; price: number }
 export interface AmwReading {
   status: "PRIMARY" | "AMBIGUOUS" | "NONE" | "UNVERIFIED";
@@ -52,6 +62,10 @@ export interface AmwReading {
   move_points?: { at: string; price: number; label: string }[];
   /** AMW-SELFREVIEW: the engine's own review of this reading ("Review: PASS" / "Review: FIX - ..."). */
   review_note?: string | null;
+  /** AMW-MAP: at most 3 support / resistance levels, 4 trend lines and the 7 steps of the trade map. */
+  sr_levels?: AmwSRLevel[];
+  trend_lines?: AmwTrendLine[];
+  trade_map?: AmwTradeStep[];
 }
 
 export function isAmwReading(x: unknown): x is AmwReading {
@@ -92,23 +106,37 @@ export const AMW_POLICY = {
   historyAlpha: 0.45,
   degree1Alpha: 0.75,
   leaderAlpha: 0.6,
+  /** AMW-MAP: the inner (sub-wave) labels - smaller and dimmer than the forming leg's degree-1 labels; a provisional
+   * label ("1?") dimmer than a counted one. */
+  innerScale: 0.8,
+  innerAlpha: 0.55,
+  provisionalAlpha: 0.6,
+  /** AMW-MAP: a valid trend line (3+ touches) is drawn this wide; a tentative one dashed at width 1. */
+  validLineWidth: 1.5,
 } as const;
 export type AmwPolicy = typeof AMW_POLICY;
 
 /** TD3.1 drop order: the lower tier goes first; degree-0 wave labels (and the chart's own last price) never. */
-export const TIER = { extra: 0, history: 0, sweep: 1, structure: 2, degree1: 3, key: 3.5, core: 4, degree0: 5 } as const;
+export const TIER = { inner: -2, provisional: -1, extra: 0, history: 0, sweep: 1, structure: 2, degree1: 3, lines: 3.2, key: 3.5,
+  core: 4, degree0: 5 } as const;
 /** Owner G0 round 6 fix 2: the key high / low tags go before the degree-1 tier on every screen - the new move's labels
  * (degree 1) are part of the count and stay on the chart while it fits. */
-export const DROP_ORDER: readonly number[] = [TIER.history, TIER.sweep, TIER.structure, TIER.key, TIER.degree1];
+export const DROP_ORDER: readonly number[] = [TIER.history, TIER.sweep, TIER.structure, TIER.key, TIER.lines,
+  TIER.provisional, TIER.inner, TIER.degree1];
 /** Owner G0 round 5 fix 4 (Q104): a phone keeps the degree-1 tier - the key high / low tags and the other secondary
  * text go first; a pattern stays whole or out (R9). */
-export const PHONE_DROP_ORDER: readonly number[] = [TIER.history, TIER.sweep, TIER.structure, TIER.key];
+export const PHONE_DROP_ORDER: readonly number[] = [TIER.history, TIER.sweep, TIER.structure, TIER.key, TIER.lines,
+  TIER.provisional, TIER.inner];
+// AMW-MAP (owner 16 Dec: "ABC correction mark kelele nahi" - the inner waves are the point of MAP-Q1): under the budget
+// the text tags go first (history, sweeps, structure, key high / low, then the S/R and trend-line tags - their lines
+// stay drawn), then the provisional labels ("1?"), then the inner (sub-wave) labels, the count's own labels last.
 
 // --- TD2: the layer toggles (persisted per user in the chart prefs, `amw_layers`) ---------------------------------------
 
 export const AMW_READING_TOGGLES = [
-  { key: "waves", label: "Waves" }, { key: "keys", label: "Key highs / lows" }, { key: "live", label: "Live zones" },
-  { key: "next", label: "Next levels" }, { key: "structure", label: "Structure labels" }, { key: "history", label: "Zone history" },
+  { key: "waves", label: "Waves" }, { key: "inner", label: "Inner waves" }, { key: "keys", label: "Key highs / lows" },
+  { key: "live", label: "Live zones" }, { key: "next", label: "Next levels" }, { key: "sr", label: "Support / resistance" },
+  { key: "lines", label: "Trend lines" }, { key: "structure", label: "Structure labels" }, { key: "history", label: "Zone history" },
   { key: "sweeps", label: "Sweeps" }, { key: "alt", label: "Alternate count" }, { key: "fib", label: "Fibonacci" },
   { key: "channels", label: "Channels" }, { key: "triangle", label: "Triangle thrust" }, { key: "setups", label: "Setups" },
   { key: "trade", label: "Trade lines" },
@@ -116,7 +144,7 @@ export const AMW_READING_TOGGLES = [
 export type AmwLayerKey = (typeof AMW_READING_TOGGLES)[number]["key"];
 export type AmwLayers = Record<AmwLayerKey, boolean>;
 export const DEFAULT_AMW_LAYERS: AmwLayers = {
-  waves: true, keys: true, live: true, next: true, structure: false, history: false, sweeps: false,
+  waves: true, inner: true, keys: true, live: true, next: true, sr: true, lines: true, structure: false, history: false, sweeps: false,
   alt: false, fib: false, channels: false, triangle: false, setups: false, trade: false,
 };
 
@@ -217,6 +245,10 @@ export interface AmwStrip {
   chip: string | null;
   /** Details (collapsed): "Larger: down zigzag (1 hour)", "Context: leg B of 1 day zigzag". */
   details: string[];
+  /** AMW-MAP: the trade map in one line ("Trend ✅ · Wave ✅ · Area ❌ · Commitment •"), null without one. */
+  map: string | null;
+  /** AMW-MAP: each step's full text ("✅ Trend: ..."), behind the map's expand. */
+  mapSteps: string[];
 }
 
 export function waveText(w: AmwReading["wave"]): string | null {
@@ -293,15 +325,24 @@ export function stripOf(r: AmwReading, zones: { above: AmwZone | null; below: Am
   }
   const review = reviewWords(r.review_note);                         // AMW-SELFREVIEW: the engine's own review line
   if (review) parts.push(review);
-  return { text: parts.join(" · "), chip, details };
+  const steps = (r.trade_map ?? []).filter((s) => typeof s?.step === "string" && s.step);
+  const map = steps.length ? steps.map((s) => `${s.step} ${STEP_MARK[stepState(s.ok)]}`).join(" · ") : null;
+  const mapSteps = steps.filter((s) => s.text).map((s) => `${STEP_MARK[stepState(s.ok)]} ${s.step}: ${s.text}`);
+  return { text: parts.join(" · "), chip, details, map, mapSteps };
 }
+
+/** AMW-MAP: a trade-map step's mark - met, not met, not decided yet. */
+export const STEP_MARK = { yes: "\u2705", no: "\u274C", open: "\u2022" } as const;
+const stepState = (ok: boolean | null | undefined) => (ok === true ? "yes" : ok === false ? "no" : "open");
 
 // --- the plan (data coordinates; built once per answer) ---------------------------------------------------------------------
 
 export type Edge = "edge";
-export interface PlanLine { t1: number; p1: number; t2: number | Edge; p2: number; color: string; width: number; dash: "solid" | "dashed" }
-/** A horizontal line across the pane with its label at the right edge. */
-export interface PlanLevel { price: number; color: string; text: string; tier: number }
+export interface PlanLine { t1: number; p1: number; t2: number | Edge; p2: number; color: string; width: number; dash: "solid" | "dashed";
+  /** AMW-MAP: drawn on past (t2, p2) to the pane's right edge (a trend line). */
+  extend?: boolean }
+/** A horizontal line across the pane with its label at the right edge (dashed unless `dash` says otherwise). */
+export interface PlanLevel { price: number; color: string; text: string; tier: number; dash?: "solid" | "dashed" }
 export interface PlanRect { t1: number; t2: number | Edge; low: number; high: number; color: string; alpha: number }
 export interface PlanDot { time: number; price: number; color: string }
 /** A text at a point (above / below it), or at the right edge at a price (`edge`). */
@@ -352,23 +393,31 @@ export function readingPlan(input: PlanInput): AmwPlan {
 
   // TD1.1 the count: degree 0 (larger, bold, the wave colour) joined by a thin line in time order; degree 1 smaller, lighter
   if (show.waves) {
-    const all = r.labels.map((l) => ({ ...l, t: at(l.at) })).filter((l) => Number.isFinite(l.t) && Number.isFinite(l.price));
+    const inner = (l: AmwCountLabel) => l.kind === "inner";
+    const before = (l: AmwCountLabel) => Date.parse(l.at) / 1000 < times[0];
+    // AMW-MAP: the inner (sub-wave) labels of the completed legs only with "Inner waves"; each leg's set is drawn whole or
+    // not at all (none of a leg's when one of them lies before the chart's first loaded bar)
+    const outLegs = new Set(r.labels.filter((l) => inner(l) && before(l)).map((l) => legOf(r.labels, l)));
+    const all = r.labels.filter((l) => !inner(l) || (show.inner && !outLegs.has(legOf(r.labels, l))))
+      .map((l) => ({ ...l, t: at(l.at) })).filter((l) => Number.isFinite(l.t) && Number.isFinite(l.price));
     // owner G0 round 4 fix 3: a degree-1 pattern is drawn whole or not at all - none of it when a leg lies before the
     // chart's first loaded bar (that leg's label could not be shown)
-    const cut = r.labels.some((l) => l.degree === 1 && Date.parse(l.at) / 1000 < times[0]);
+    const cut = r.labels.some((l) => l.degree === 1 && !inner(l) && before(l));
     // REV-DRAW: a degree-1 label the engine wrote beside a degree-0 label on the same bar joins that label's text, so
     // neither is dropped for want of room ("C? (v)")
-    const joined = besideJoined(all.filter((l) => !(cut && l.degree === 1)));
+    const joined = besideJoined(all.filter((l) => !(cut && l.degree === 1 && !inner(l))));
     const pts = joined.sort((a, b) => a.t - b.t);
     const big = pts.filter((l) => l.degree === 0);
-    big.forEach((l, i) => { if (i > 0) plan.lines.push({ t1: big[i - 1].t, p1: big[i - 1].price, t2: l.t, p2: l.price, color: palette.wave, width: 1, dash: "solid" }); });
+    // AMW-MAP: the line into a provisional label ("1?") is dashed - that leg may still be extending
+    big.forEach((l, i) => { if (i > 0) plan.lines.push({ t1: big[i - 1].t, p1: big[i - 1].price, t2: l.t, p2: l.price, color: palette.wave, width: 1, dash: l.kind === "provisional" ? "dashed" : "solid" }); });
     pts.forEach((l, i) => {
       const prev = pts[i - 1]?.price, next = pts[i + 1]?.price;
       const guess = (prev != null && l.price >= prev) || (next != null && l.price >= next) ? "above" : "below";
-      const deg0 = l.degree === 0;
-      label({ text: l.label, tier: deg0 ? TIER.degree0 : TIER.degree1, kind: "point", time: l.t, price: l.price,
-              position: side(l.t, l.price, guess), color: deg0 ? palette.wave : withAlpha(palette.wave, policy.degree1Alpha),
-              scale: deg0 ? policy.degree0Scale : policy.degree1Scale, bold: true, pivot: pivot(l.t) });
+      const deg0 = l.degree === 0, sub = inner(l), maybe = l.kind === "provisional";
+      const alpha = sub ? policy.innerAlpha : maybe ? policy.provisionalAlpha : deg0 ? 1 : policy.degree1Alpha;
+      label({ text: l.label, tier: sub ? TIER.inner : maybe ? TIER.provisional : deg0 ? TIER.degree0 : TIER.degree1, kind: "point",
+              time: l.t, price: l.price, position: side(l.t, l.price, guess), color: alpha === 1 ? palette.wave : withAlpha(palette.wave, alpha),
+              scale: sub ? policy.innerScale : deg0 ? policy.degree0Scale : policy.degree1Scale, bold: !sub, pivot: pivot(l.t) });
     });
     // owner G0 round 6 fix 2: the new move's pivots (current degree, plain labels), the whole pattern or none of it
     const mv = (r.move_points ?? []).map((m) => ({ ...m, t: at(m.at) }));
@@ -391,6 +440,38 @@ export function readingPlan(input: PlanInput): AmwPlan {
     }
   }
   if (show.next) for (const v of r.next.slice(0, 2)) plan.levels.push({ price: v, color: palette.next, text: `Next ${price(v)}`, tier: TIER.core });
+
+  // AMW-MAP: support / resistance - a solid line across the pane, "S 25,350 (3x)" / "R 26,140 (2x)" at the right edge
+  if (show.sr) {
+    for (const v of (r.sr_levels ?? []).slice(0, 3)) {
+      if (!Number.isFinite(v.price)) continue;
+      const support = v.kind === "support";
+      plan.levels.push({ price: v.price, color: support ? palette.support : palette.resistance, dash: "solid", tier: TIER.lines,
+                         text: `${support ? "S" : "R"} ${price(v.price)} (${v.touches}x)` });
+    }
+  }
+  // AMW-MAP: trend lines and a channel's two lines - from the first point through the second, on to the right edge; valid
+  // (3+ touches) solid, tentative dashed; up / lower channel green, down / upper channel red. The tag carries the line's
+  // value at the last bar: "TL 25,700 (3)", "Channel low 25,640", "Channel high 26,120".
+  if (show.lines) {
+    const index = new Map(times.map((t, i) => [t, i]));
+    for (const l of (r.trend_lines ?? []).slice(0, 4)) {
+      const t1 = at(l.at1), t2 = at(l.at2);
+      if (!Number.isFinite(t1) || !Number.isFinite(t2) || !(t2 > t1) || !Number.isFinite(l.price1) || !Number.isFinite(l.price2)) continue;
+      const i1 = index.get(t1), i2 = index.get(t2);
+      const value = i1 != null && i2 != null && i2 > i1
+        ? l.price1 + ((l.price2 - l.price1) * (times.length - 1 - i1)) / (i2 - i1)
+        : l.price1 + ((l.price2 - l.price1) * (lastTime - t1)) / (t2 - t1);
+      const low = l.kind === "up" || l.kind === "channel_lower";
+      const colour = low ? palette.support : palette.resistance;
+      plan.lines.push({ t1, p1: l.price1, t2, p2: l.price2, color: colour, width: l.valid ? policy.validLineWidth : 1,
+                        dash: l.valid ? "solid" : "dashed", extend: true });
+      const text = l.kind === "channel_lower" ? `Channel low ${price(value)}` : l.kind === "channel_upper"
+        ? `Channel high ${price(value)}` : `TL ${price(value)} (${l.touches})`;
+      plan.labels.push({ text: text.slice(0, policy.maxLevelChars), tier: TIER.lines, kind: "edge", time: lastTime, price: value,
+                         scale: 1, bold: false, color: colour, position: low ? "below" : "above" });
+    }
+  }
 
   // TD1.2 the important highs / lows: a small dot with its price; the last BOS / CHoCH as one short line
   if (show.keys) {
@@ -478,6 +559,14 @@ export function readingPlan(input: PlanInput): AmwPlan {
       else if (text) label({ text, tier, kind: "point", time: p.t, price: p.p, position: side(p.t, p.p, "above"), color: colour, pivot: pivot(p.t) });
     }
   }
+}
+
+/** AMW-MAP: the leg an inner label belongs to - the index of the first degree-0 label at or after it (the leg's end). */
+function legOf(labels: readonly AmwCountLabel[], l: AmwCountLabel): number {
+  const t = Date.parse(l.at);
+  const ends = labels.filter((x) => x.degree === 0).map((x) => Date.parse(x.at)).sort((a, b) => a - b);
+  const i = ends.findIndex((e) => e >= t);
+  return i < 0 ? ends.length : i;
 }
 
 // --- TD3: the declutter (pane pixels; run at every paint) --------------------------------------------------------------------
@@ -640,13 +729,15 @@ export function readingShapes(plan: AmwPlan, c: Converters, policy: AmwPolicy = 
   for (const s of plan.lines) {
     const x1 = c.x(s.t1), x2 = xOf(s.t2), y1 = c.y(s.p1), y2 = c.y(s.p2);
     if (x1 == null || x2 == null || y1 == null || y2 == null) continue;
-    out.push({ type: "segment", x1, y1, x2, y2, color: s.color, width: s.width, dash: s.dash });
+    // AMW-MAP: a trend line goes on past its second point to the right edge (the same slope on screen)
+    const [xe, ye] = s.extend && x2 > x1 && c.width > x2 ? [c.width, y1 + ((y2 - y1) * (c.width - x1)) / (x2 - x1)] : [x2, y2];
+    out.push({ type: "segment", x1, y1, x2: xe, y2: ye, color: s.color, width: s.width, dash: s.dash });
   }
   const levelLabels: PlanLabel[] = [];
   for (const v of plan.levels) {
     const y = c.y(v.price);
     if (y == null || y < 0 || y > c.height) continue;
-    out.push({ type: "segment", x1: 0, y1: y, x2: c.width, y2: y, color: v.color, width: 1, dash: "dashed" });
+    out.push({ type: "segment", x1: 0, y1: y, x2: c.width, y2: y, color: v.color, width: 1, dash: v.dash ?? "dashed" });
     // two Next levels closer than one label height share one label ("Next 23,225-23,256", as the strip says): two
     // labels there would each sit on the other's line and read as struck through
     const near = v.text.startsWith("Next ") ? levelLabels.find((l) => l.text.startsWith("Next ") && !l.text.includes("-")

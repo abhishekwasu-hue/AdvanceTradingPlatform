@@ -77,10 +77,12 @@ const FALLBACK: Record<AmwConcept, string> = {
   trade_entry: "56 189 248", trade_stop: "251 146 60", trade_target: "163 230 53", divergence: "232 121 249",
 };
 /** AMW P13: the reading's own colours - the invalidation line (red), the "Next" lines (amber), the deciding level and
- * the key highs / lows (grey). */
-export const AMW_READING_COLOURS = ["invalid", "next", "key"] as const;
+ * the key highs / lows (grey); AMW-MAP: support, up trend lines and a channel's lower line (green), resistance, down
+ * trend lines and a channel's upper line (red). */
+export const AMW_READING_COLOURS = ["invalid", "next", "key", "support", "resistance"] as const;
 export type AmwReadingColour = (typeof AMW_READING_COLOURS)[number];
-const FALLBACK_READING: Record<AmwReadingColour, string> = { invalid: "248 113 113", next: "251 191 36", key: "148 163 184" };
+const FALLBACK_READING: Record<AmwReadingColour, string> = { invalid: "248 113 113", next: "251 191 36", key: "148 163 184",
+  support: "74 222 128", resistance: "248 113 113" };   // AMW-MAP
 export type AmwPalette = Record<AmwConcept | AmwReadingColour, string>;
 
 export function readAmwPalette(root: Element | null): AmwPalette {
@@ -398,6 +400,14 @@ function AmwReadingBar({ strip, note, period, counts, status, layers, onLayers }
           </details>
         ) : null}
       </div>
+      {strip.map ? (                                                    // AMW-MAP: the trade map, one line; each step's text behind it
+        <details data-testid="amw-map" className="mt-space-1 text-t12 text-fg-muted">
+          <summary className={cx("cursor-pointer", focus)}><span data-testid="amw-map-row" className="text-fg">{strip.map}</span></summary>
+          {strip.mapSteps.length ? (
+            <ul className="mt-space-1 flex flex-col gap-space-1">{strip.mapSteps.map((t) => <li key={t}>{t}</li>)}</ul>
+          ) : null}
+        </details>
+      ) : null}
       {strip.details.length || period || counts || status ? (
         <details data-testid="amw-details" className="mt-space-1 text-t12 text-fg-muted">
           <summary className={cx("cursor-pointer", focus)}>Details</summary>

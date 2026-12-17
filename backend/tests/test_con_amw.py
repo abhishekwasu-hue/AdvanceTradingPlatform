@@ -117,3 +117,20 @@ def test_zone_ltp_the_conclusion_never_names_a_buyer_area_above_the_price_or_a_s
     assert got == [("buyer", 25571.0, 25606.0, "the nearest live area below")]
     area = {"reading": {"area": {"side": "demand", "low": 25733, "high": 25764}}, "drawables": []}
     assert S.amw_areas(area, 25705.0) == [] and S.amw_areas(area, 25750.0)[0][:3] == ("buyer", 25733.0, 25764.0)
+
+
+def test_amw_map_the_trade_map_steps_are_plain_lines_in_order():
+    """AMW-MAP: one line per trade-map step with its state in words; a step without text (failed the word check) is left
+    out, and a line that fails the signal language is never shown."""
+    r = {"trend": "up", "pending": None, "trade_map": [
+        {"step": "Trend", "ok": True, "text": "Trend up on 5 minutes"},
+        {"step": "Area", "ok": False, "text": "No buyer area under the wave low yet."},
+        {"step": "Commitment", "ok": None, "text": "Waiting for a commitment candle"},
+        {"step": "Decision", "ok": None, "text": None}]}
+    assert S.amw_trade_map(r) == ["Trend (yes): Trend up on 5 minutes.", "Area (no): No buyer area under the wave low yet.",
+                                  "Commitment: Waiting for a commitment candle."]
+    texts = [x["text"] for x in S.amw_section(_ans(r, ZONES), "NIFTY", "5m", 25900.0)["lines"]]
+    assert all(t in texts for t in S.amw_trade_map(r)[1:])
+    for t in texts:
+        assert not L.check(t, "signal_own", own_symbols=["NIFTY"]), t
+    assert S.amw_trade_map(None) == [] and S.amw_trade_map({"trend": "up"}) == []

@@ -3235,13 +3235,19 @@ class TradingWorker:
 
     async def _armed_symbols(self, session: AsyncSession, tenant_id: int) -> set:
         """SLIP-ZERO 2a: every contract an armed combined exit / stop is judged or closed on stays in the organisation's
-        stream (position priority) while it is armed or exiting - also its spot level and a stop's trigger symbol."""
-        from app.execution import trigger_engine
+        stream (position priority) while it is armed or exiting - also its spot level and a stop's trigger symbol.
+        BSK-TRIG: every armed index trigger's index too (it fires on live ticks only, with no browser open)."""
+        from app.execution import trigger_engine, trigger_plans
+        wanted: set = set()
         try:
-            return set(await trigger_engine.armed_symbols(session, tenant_id))
+            wanted |= set(await trigger_engine.armed_symbols(session, tenant_id))
         except Exception as exc:  # noqa: BLE001 - the subscription is an optimisation; the tick pass reads quotes anyway
             logger.warning("Tenant %s: armed exit symbols not read: %s", tenant_id, exc)
-            return set()
+        try:
+            wanted |= set(await trigger_plans.watched_symbols(session, tenant_id))
+        except Exception as exc:  # noqa: BLE001 - as above; an index trigger without a stream waits (never a delayed price)
+            logger.warning("Tenant %s: trigger plan symbols not read: %s", tenant_id, exc)
+        return wanted
 
     async def _alert_unwatched(self, session: AsyncSession, tenant_id: int, why: str) -> None:
         """SLIP-ZERO 2a: the organisation's stream cannot start while an exit is armed - its owner is told (cooldown)."""

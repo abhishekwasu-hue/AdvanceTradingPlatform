@@ -73,6 +73,9 @@ GATED: Dict[str, str] = {
     # M96-Q1: the ticket sends LIVE only to the broker its order route hands in (LIVE-2: the basket's and Reverse's
     # routes too); trigger plans and an approved proposal call it without one (the AI never places, ADR-0006).
     "app.paper.fno_ticket.place": "broker",
+    # BSK-TRIG: the basket sends LIVE only on the route's own LIVE session (`live`); a trigger plan's basket (worker or his
+    # Approve) runs it without one - PAPER (BSK-Q1), and the AI never places (ADR-0006).
+    "app.paper.fno_basket.execute": "live",
 }
 # Where a broker adapter comes from: everything that builds one goes through these.
 ADAPTER_FACTORIES = frozenset({"app.brokers.registry.get_broker_adapter", "app.brokers.token_lifecycle.build_adapter"})

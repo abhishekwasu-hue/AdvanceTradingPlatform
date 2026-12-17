@@ -4430,6 +4430,11 @@ class TriggerPlanRecord(Base):
     note: Mapped[str | None] = mapped_column(String(300), nullable=True)
     created_at: Mapped[datetime] = mapped_column(_TZ_DATETIME, nullable=False, default=_utcnow)
     updated_at: Mapped[datetime] = mapped_column(_TZ_DATETIME, nullable=False, default=_utcnow)
+    # BSK-TRIG (owner 17 Dec): a saved basket fired on an index LTP trigger (NULL action = the plan's own orders)
+    action_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    mode: Mapped[str | None] = mapped_column(String(8), nullable=True)            # PAPER (NULL = PAPER)
+    armed_side: Mapped[str | None] = mapped_column(String(8), nullable=True)      # above | below at arming
+    feed_note_at: Mapped[datetime | None] = mapped_column(_TZ_DATETIME, nullable=True)   # "trigger feed delayed" sent
 
 
 # --- Runner S3 (docs/design/USER_RUNNER.md section 4; flag `user_runner`, OFF): the AiAlgoDesk side of the user's own runner ---

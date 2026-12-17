@@ -23,9 +23,12 @@ import {
   type Layout, type PanelId, type PanelPlace, type PhoneTab, type TerminalPrefs,
 } from "./layoutModel";
 import {
-  ChainPanelV2, ChartPanelV2, OrderPanelV2, OrdersPanelV2, BotsPanelV2, PayoffPanelV2, PositionsPanelV2, useTerminalTicket, type Read,
+  ChainPanelV2, ChartPanelV2, OrderPanelV2, OrdersPanelV2, BotsPanelV2, PayoffPanelV2, useTerminalTicket, type Read,
 } from "./PanelsV2";
 import { PhoneTabsV2 } from "./PhoneTabsV2";
+import { useMarketStatus } from "../chart/useMarketStatus";
+import { useRegisterPositionKeys } from "./positionPrices";
+import { LivePositionsPanelV2 } from "./LivePositionsPanelV2";
 import { LayoutToolsV2, MENU_SUMMARY } from "./LayoutToolsV2";
 import { chartLiveOf, useTerminalSpot } from "./spot";
 import { SpreadBuilderV2 } from "./SpreadBuilderV2";
@@ -158,6 +161,9 @@ export default function TerminalClassicV2({ terminal = defaultTerminalApi }: Pag
   // REV-H4: the same scope as his positions (his own trades), so the price and the P&L are his own.
   const loadExposure = useCallback(() => api.portfolioExposure(true, true), []);
   const [exposureL, reloadExposure] = usePolled(loadExposure, () => LIST_MS, signedIn && positionsShown);
+  // OPT-LTP: his open positions' keys on the live store, their prices on the positions panel (positionPrices.ts).
+  useRegisterPositionKeys(dataOf(positionsL) ?? null, signedIn && features.on("data_hub"));
+  const market = useMarketStatus();
   const loadChain = useCallback(() => api.optionChainLive(underlying), [underlying]);
   const [chainL] = usePolled<LiveChain>(loadChain, () => CHAIN_MS, signedIn && chainWanted);
   const live = dataOf(chainL) ?? null;
@@ -199,7 +205,8 @@ export default function TerminalClassicV2({ terminal = defaultTerminalApi }: Pag
       }
       case "chain": return <ChainPanelV2 underlying={underlying} read={asRead(chainL)} trading={trading} rows={narrow ? 5 : 6} spot={spot} compact={narrow} />;
       case "order": return <OrderPanelV2 ticket={ticket} state={ticketState} onClear={() => setTicket(null)} />;
-      case "positions": return <PositionsPanelV2 read={asRead(positionsL)} exposure={dataOf(exposureL) ?? null} canTrade={canTrade} exitNowOn={exitNowOn}
+      case "positions": return <LivePositionsPanelV2 read={asRead(positionsL)} exposure={dataOf(exposureL) ?? null} canTrade={canTrade} exitNowOn={exitNowOn}
+        hub={features.on("data_hub")} fast={signedIn && market.status?.sessions?.NSE?.is_open === true}
         fnoOn={features.on("paper_account")} combined={combined} onChanged={afterOrder} />;
       case "orders": return <OrdersPanelV2 read={asRead(ordersL)} terminal={terminal} />;
       case "basket": return <SpreadBuilderV2 underlying={underlying} legs={legs} spot={spot?.ltp ?? null} product={savedProduct} onOpen={trading.openBasket} />;

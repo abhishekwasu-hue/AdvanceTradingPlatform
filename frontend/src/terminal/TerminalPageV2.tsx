@@ -37,7 +37,7 @@ import {
   saveOver, sizePanel, switchTo, PINNED_PANELS, withConclusion, withoutConclusion, withoutWatchlist, type Layout, type PanelId, type PanelPlace, type PhoneTab, type SizeResult, type TerminalPrefs,
 } from "./layoutModel";
 import {
-  ChartPanelV2, OrderPanelV2, OrdersPanelV2, BotsPanelV2, PayoffPanelV2, PositionsPanelV2, useTerminalTicket, type Read,
+  ChartPanelV2, OrderPanelV2, OrdersPanelV2, BotsPanelV2, PayoffPanelV2, useTerminalTicket, type Read,
 } from "./PanelsV2";
 import { OI_SLOT_MS, strategyTimeframes, tfMs, useStepClose, type BotLike } from "./conclusion";
 import { ConclusionPanelV2 } from "./ConclusionPanelV2";
@@ -54,6 +54,8 @@ import { StatusBarV2 } from "./StatusBarV2";
 import { useCombinedExits } from "../fno/CombinedExitV2";
 import { TerminalGridV2, screenRows } from "./TerminalGridV2";
 import { readMask, writeMask } from "./statusModel";
+import { useRegisterPositionKeys } from "./positionPrices";
+import { LivePositionsPanelV2 } from "./LivePositionsPanelV2";
 
 /**
  * Trading Terminal T1 (docs/owner-orders/ATP_SESSION_TRADING_TERMINAL.md T1; review TT-15..TT-19): the chart, the option
@@ -185,6 +187,10 @@ function TerminalNowV2({ terminal = defaultTerminalApi }: PageProps & { terminal
   // REV-H4: the same scope as his positions (his own trades), so the price and the P&L are his own.
   const loadExposure = useCallback(() => api.portfolioExposure(true, true), []);
   const [exposureL, reloadExposure] = usePolled(loadExposure, () => LIST_MS, signedIn && positionsShown);
+  // OPT-LTP (owner: "at least the LTP of the open positions must update every second"): his open positions' keys are
+  // registered with the live store whatever panel is shown, so their ticks reach the positions panel (positionPrices.ts).
+  const hubOn = features.on("data_hub");
+  useRegisterPositionKeys(dataOf(positionsL) ?? null, signedIn && hubOn);
   // TERM-2 step 1: the chain of the ONE active symbol + expiry (the chain page's own read: on an expiry day the next
   // expiry, per the user's chain setting). The context bar's PCR / DTE come from it, so it is read whenever signed in.
   const market = useMarketStatus();
@@ -292,7 +298,8 @@ function TerminalNowV2({ terminal = defaultTerminalApi }: PageProps & { terminal
         embedded omitFacts={narrow ? CONTEXT_BAR_FACTS : undefined} /></div>;
       case "order": return <OrderPanelV2 ticket={ticket} state={ticketState} onClear={() => setTicket(null)} paperBadge={false} />;
       case "positions": {
-        const list = <PositionsPanelV2 read={asRead(positionsL)} exposure={dataOf(exposureL) ?? null} canTrade={canTrade} exitNowOn={exitNowOn}
+        const list = <LivePositionsPanelV2 read={asRead(positionsL)} exposure={dataOf(exposureL) ?? null} canTrade={canTrade} exitNowOn={exitNowOn}
+          hub={hubOn} fast={signedIn && market.status?.sessions?.NSE?.is_open === true}
           fnoOn={features.on("paper_account")} combined={combined} onChanged={afterOrder}
           roll={rollOn ? { onRoll: setRollAsk } : undefined} areas={areaById.size ? areaById : undefined} />;
         // TERM-2 step 3: on the desktop grid the one bottom panel - Positions · Orders · Alerts; a phone has its own tabs.

@@ -24,13 +24,22 @@ is drawn from the engine's plan drawables only - its count labels (wave "label" 
 zone box, shown with the item's own label, e.g. "Demand area" or "REZ") and its two levels (wave "level" items "Invalid" /
 "Decides"); the engine already left out structure tags, dead / swap zones, guides and levels outside the plan's relevance.
 A point before the first shown bar is clipped to that bar (an area or a level never vanishes because it starts earlier).
+
+AMW-TG (owner decisions MAP-Q10 / MAP-Q11): a count label is drawn only on a shown candle that holds its price (that
+candle's high or low); one no candle holds is left out, never moved to a price where no candle is. The AMW-MAP layers of
+the reading are drawn with the Terminal's meaning: support / resistance levels as horizontal lines (only those within the
+shown bars' low / high span - a far level never stretches the chart) with a gutter tag; the valid trend lines as straight
+lines through their two points, extended to the last bar (as the Terminal extends them to the right edge), clipped to the
+shown bars and the chart's price span; the inner (sub-wave) labels smaller and lighter, the provisional ("?") labels
+lighter. The count's own labels are placed first, then the inner, then the provisional ones (the Terminal's drop order),
+each by the same no-overlap rule - a label with no free spot is left out.
 """
 from __future__ import annotations
 
 import io
 import math
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 
@@ -45,6 +54,10 @@ NOTHING = "the engine has no drawing on this timeframe"
 PNG_W, PNG_H, HEAD_H, AXIS_H, GUTTER_W = 1080, 1350, 110, 52, 290   # portrait: fills a phone screen
 TITLE_PX, LINE_PX, LABEL_PX, SMALL_PX = 34, 28, 30, 26
 PAD, LEVEL_WIDTH, WAVE_WIDTH = 6, 3, 3
+INNER_PX, SR_WIDTH, TREND_WIDTH = 22, 2, 2
+SR_WORDS = {"support": "Support", "resistance": "Resistance"}
+LOW_LINES = ("up", "channel_lower")               # the Terminal's support-coloured trend lines; the others: resistance
+KIND_ORDER = (None, "inner", "provisional")       # label placement order: the count first (the Terminal's DROP_ORDER)
 _IST = timezone(timedelta(hours=5, minutes=30))
 
 
@@ -133,9 +146,9 @@ def plan_levels(drawables: Sequence[Mapping[str, Any]]) -> list[dict]:
 
 
 def plan_reading(drawables: Sequence[Mapping[str, Any]], reading: Mapping[str, Any] | None) -> dict:
-    """The plan drawables' count labels in the reading's label shape; each keeps the reading's degree where the reading
-    has the same label at the same time and price (else the current degree)."""
-    known = {(str(x.get("at")), _f(x.get("price")), str(x.get("label") or "").strip()): x.get("degree")
+    """The plan drawables' count labels in the reading's label shape; each keeps the reading's degree and kind (inner /
+    provisional) where the reading has the same label at the same time and price (else the current degree, no kind)."""
+    known = {(str(x.get("at")), _f(x.get("price")), str(x.get("label") or "").strip()): (x.get("degree"), x.get("kind"))
              for x in (reading or {}).get("labels") or []}
     out = []
     for d in drawables or []:
@@ -145,9 +158,9 @@ def plan_reading(drawables: Sequence[Mapping[str, Any]], reading: Mapping[str, A
         at, price, text = _when(pts[0].get("at")), _f(pts[0].get("price")), str(d.get("label") or "").strip()
         if at is None or price is None or not text:
             continue
-        degree = next((g for (t, p, x), g in known.items() if _when(t) == at and p is not None and _same(p, price)
-                       and x == text), 1)
-        out.append({"at": at.isoformat(), "price": price, "label": text, "degree": degree})
+        degree, kind = next((g for (t, p, x), g in known.items() if _when(t) == at and p is not None and _same(p, price)
+                             and x == text), (1, None))
+        out.append({"at": at.isoformat(), "price": price, "label": text, "degree": degree, "kind": kind})
     return {"labels": out}
 
 
@@ -185,32 +198,79 @@ def _same(a: float, b: float) -> bool:
 
 
 def count_labels(reading: Mapping[str, Any] | None, bars: Sequence[Any]) -> list[dict]:
-    """The reading of record's count labels on these bars: {bar, text, price, at high|low, degree}, in time order. A
+    """The reading of record's count labels on these bars: {bar, text, price, at high|low, degree, kind}, in time order. A
     label of a larger bar (the count's own time is that bar's close) goes on the candle of this chart that holds the same
-    high / low, searched back from that close to the previous label's candle; the candle holding the time when none does."""
+    high / low, searched back from that close to the previous drawn label's candle. MAP-Q10: a label no shown candle
+    holds is left out (never drawn at a price where no candle is). kind: None (the count), "inner", "provisional"."""
     got = []
     for x in (reading or {}).get("labels") or []:
         t, price, text = _when(x.get("at")), _f(x.get("price")), str(x.get("label") or "").strip()
         i = bar_index(bars, t) if t is not None else None
         if i is not None and price is not None and text:
-            got.append((i, price, text, x.get("degree")))
+            kind = x.get("kind") if x.get("kind") in KIND_ORDER else None
+            got.append((i, price, text, x.get("degree"), kind))
     out: list[dict] = []
-    for i, price, text, degree in sorted(got, key=lambda g: g[0]):
+    for i, price, text, degree, kind in sorted(got, key=lambda g: g[0]):
         low = abs(price - bars[i].low) <= abs(price - bars[i].high)
-        stop = out[-1]["bar"] if out else -1
-        hit = next((k for k in range(i, stop, -1) if _same(bars[k].low if low else bars[k].high, price)), i)
+        first = out[-1]["bar"] if out else 0         # back to the previous drawn label's candle (a pivot both share)
+        hit = next((k for k in range(i, first - 1, -1) if _same(bars[k].low if low else bars[k].high, price)), None)
+        if hit is None:
+            continue
         out.append({"bar": hit, "text": text[:8], "price": price, "at": "low" if low else "high",
-                    "degree": "larger" if degree == 0 else "current"})
+                    "degree": "larger" if degree == 0 else "current", "kind": kind})
     return out
 
 
 def count_lines(labels: Sequence[Mapping[str, Any]]) -> list[dict]:
-    """The count's wave lines: its own swings joined in order (one degree with the next of the same degree)."""
+    """The count's wave lines: its own drawn swings joined in order (one degree with the next of the same degree); the
+    inner (sub-wave) labels are not joined (as on the Terminal)."""
     out = []
+    labels = [x for x in labels if x.get("kind") != "inner"]
     for deg in dict.fromkeys(x["degree"] for x in labels):
         same = [x for x in labels if x["degree"] == deg]
         out += [{"from_bar": a["bar"], "to_bar": b["bar"], "p0": a["price"], "p1": b["price"]}
                 for a, b in zip(same, same[1:]) if b["bar"] > a["bar"]]
+    return out
+
+
+def sr_levels(reading: Mapping[str, Any] | None, bars: Sequence[Any]) -> list[dict]:
+    """MAP-Q11: the reading's support / resistance levels ({kind, price}) that lie within the shown bars' low / high span
+    (a far level is not drawn, so it never stretches the chart)."""
+    if not bars:
+        return []
+    lo, hi = min(b.low for b in bars), max(b.high for b in bars)
+    out = []
+    for x in (reading or {}).get("sr_levels") or []:
+        price = _f(x.get("price")) if isinstance(x, Mapping) else None
+        if price is not None and x.get("kind") in SR_WORDS and price is not None and lo <= price <= hi:
+            out.append({"kind": x["kind"], "price": price})
+    return out
+
+
+def trend_lines(reading: Mapping[str, Any] | None, bars: Sequence[Any], history: Sequence[Any] | None = None) -> list[dict]:
+    """MAP-Q11: the reading's VALID trend lines on the shown bars: {kind, side, from_bar, to_bar, p0, p1} - through its two
+    points (bar positions on the frame's bars, `history`: every bar read, the shown bars being its last ones), from its
+    first point (clipped to the first shown bar) extended to the last shown bar, as the Terminal extends it to the right
+    edge. A line whose points are not on the frame's bars, or whose second point is not after the first, is not drawn."""
+    if not bars:
+        return []
+    every = list(history) if history else list(bars)
+    off = len(every) - len(bars)
+    last = len(bars) - 1
+    out = []
+    for x in (reading or {}).get("trend_lines") or []:
+        if not isinstance(x, Mapping) or not x.get("valid"):
+            continue
+        t1, t2, p1, p2 = _when(x.get("at1")), _when(x.get("at2")), _f(x.get("price1")), _f(x.get("price2"))
+        if t1 is None or t2 is None or p1 is None or p2 is None:
+            continue
+        i1, i2 = bar_index(every, t1), bar_index(every, t2)
+        if i1 is None or i2 is None or i2 <= i1 or i1 - off > last:
+            continue
+        j1, slope = i1 - off, (p2 - p1) / (i2 - i1)   # the line on bar positions (the Terminal's own geometry)
+        start = max(j1, 0)
+        out.append({"kind": x.get("kind"), "side": "buyer" if x.get("kind") in LOW_LINES else "seller",
+                    "from_bar": start, "to_bar": last, "p0": p1 + slope * (start - j1), "p1": p1 + slope * (last - j1)})
     return out
 
 
@@ -224,18 +284,25 @@ class Drawing:
     levels: list
     lo: float
     hi: float
+    sr: list = field(default_factory=list)          # MAP-Q11: support / resistance within the shown bars' span
+    trends: list = field(default_factory=list)      # MAP-Q11: the valid trend lines
 
     @property
     def empty(self) -> bool:
-        return not (self.labels or self.areas or self.levels)
+        return not (self.labels or self.areas or self.levels or self.sr or self.trends)
 
 
 def drawing(bars: Sequence[Any], drawables: Sequence[Mapping[str, Any]], reading: Mapping[str, Any] | None,
-            plan: bool = False) -> Drawing:
-    """What is drawn on these shown bars (see the module text). `plan`: the frame was read with the plan drawables."""
+            plan: bool = False, history: Sequence[Any] | None = None) -> Drawing:
+    """What is drawn on these shown bars (see the module text). `plan`: the frame was read with the plan drawables.
+    `history`: every bar of the frame (the shown bars are its last ones), for the trend lines' points."""
     bars = list(bars)
-    if plan:
-        return _plan_drawing(bars, drawables, reading)
+    dr = _plan_drawing(bars, drawables, reading) if plan else _live_drawing(bars, drawables, reading)
+    dr.sr, dr.trends = sr_levels(reading, bars), trend_lines(reading, bars, history)
+    return dr
+
+
+def _live_drawing(bars: list, drawables: Sequence[Mapping[str, Any]], reading: Mapping[str, Any] | None) -> Drawing:
     labels = count_labels(reading, bars)
     lv = levels(reading)
     if not bars:
@@ -320,10 +387,10 @@ def render(fr: Any, n: int, title: str, tf_words: str) -> bytes:
     from app.study import fonts
     from app.study.palette import palette
     pal = palette()
-    dr = drawing(list(fr.bars)[-n:], fr.drawables, fr.reading, bool(getattr(fr, "plan", False)))
+    dr = drawing(list(fr.bars)[-n:], fr.drawables, fr.reading, bool(getattr(fr, "plan", False)), history=list(fr.bars))
     img = Image.new("RGB", (PNG_W, PNG_H), pal.background)
     d = ImageDraw.Draw(img, "RGBA")
-    title_f, line_f, label_f, small_f = (fonts.regular(px) for px in (TITLE_PX, LINE_PX, LABEL_PX, SMALL_PX))
+    title_f, line_f, label_f, small_f, inner_f = (fonts.regular(px) for px in (TITLE_PX, LINE_PX, LABEL_PX, SMALL_PX, INNER_PX))
     d.text((16, 12), title, font=title_f, fill=pal.text)
     if dr.empty:
         d.text((16, 12 + TITLE_PX + 14), f"{tf_words}: {NOTHING}.", font=line_f, fill=pal.text_muted)
@@ -364,12 +431,22 @@ def render(fr: Any, n: int, title: str, tf_words: str) -> bytes:
         start = X(lv["from_bar"]) - slot / 2 if lv.get("from_bar") is not None else px0
         for x in range(int(start), int(px0 + pw), 18):
             d.line((x, y, min(x + 10, px0 + pw), y), fill=level_colour[lv["kind"]], width=LEVEL_WIDTH)
+    side_colour = {"support": pal.buyer, "resistance": pal.seller, "buyer": pal.buyer, "seller": pal.seller}
+    for v in dr.sr:                                    # MAP-Q11: support / resistance across the chart (the Terminal: solid)
+        d.line((px0, Y(v["price"]), px0 + pw, Y(v["price"])), fill=side_colour[v["kind"]], width=SR_WIDTH)
+    for tl in dr.trends:                               # MAP-Q11: a valid trend line, clipped to the chart's price span
+        seg = _clip(tl["from_bar"], tl["p0"], tl["to_bar"], tl["p1"], lo, hi)
+        if seg is not None:
+            d.line((X(seg[0]), Y(seg[1]), X(seg[2]), Y(seg[3])), fill=side_colour[tl["side"]], width=TREND_WIDTH)
     for ln in dr.lines:
         d.line((X(ln["from_bar"]), Y(ln["p0"]), X(ln["to_bar"]), Y(ln["p1"])), fill=pal.text, width=WAVE_WIDTH)
     taken: list[Box] = list(candles)
-    lh = LABEL_PX + 2 * PAD
-    for lab in dr.labels:                              # the count: above a high / below a low, never on a candle
-        w = label_f.getlength(lab["text"]) + 2 * PAD
+    order = sorted(dr.labels, key=lambda lab: KIND_ORDER.index(lab.get("kind")))   # the count first, then inner, then "?"
+    for lab in order:                                  # above a high / below a low, never on a candle or another label
+        inner = lab.get("kind") == "inner"
+        font, colour = (inner_f, pal.text_muted) if inner else (label_f, pal.text if lab.get("kind") is None else pal.text_muted)
+        lh = (INNER_PX if inner else LABEL_PX) + 2 * PAD
+        w = font.getlength(lab["text"]) + 2 * PAD
         x = min(max(px0 + 2, X(lab["bar"]) - w / 2), px0 + pw - w - 2)
         high = lab["at"] == "high"
         under = [c for c in candles if c.x < x + w and x < c.x + c.w] + [Box(x, Y(lab["price"]), w, 0)]
@@ -378,13 +455,15 @@ def render(fr: Any, n: int, title: str, tf_words: str) -> bytes:
         if spot is None:
             continue
         taken.append(spot)
-        d.rounded_rectangle((spot.x, spot.y, spot.x + spot.w, spot.y + spot.h), radius=4, fill=pal.background, outline=pal.text)
-        d.text((spot.x + PAD, spot.y + lh / 2), lab["text"], font=label_f, fill=pal.text, anchor="lm")
+        d.rounded_rectangle((spot.x, spot.y, spot.x + spot.w, spot.y + spot.h), radius=4, fill=pal.background,
+                            outline=pal.border if inner else colour)
+        d.text((spot.x + PAD, spot.y + lh / 2), lab["text"], font=font, fill=colour, anchor="lm")
     gutter: list[Box] = []                             # level and area labels right of the candles
     gx = px0 + pw + 10
     items = [(level_lines(lv), Y(lv["price"]), level_colour[lv["kind"]]) for lv in dr.levels]
     items += [(area_lines(a), (Y(a["high"]) + Y(a["low"])) / 2, pal.buyer if a["side"] == "buyer" else pal.seller)
               for a in dr.areas]
+    items += [((SR_WORDS[v["kind"]], _price(v["price"])), Y(v["price"]), side_colour[v["kind"]]) for v in dr.sr]
     for text, y, colour in items:                      # the name, then the price(s)
         w = max(small_f.getlength(t) for t in text) + 2 * PAD
         if gx + w > PNG_W - 4 and " - " in text[-1]:   # a wide range goes on two lines (low -, high), never left out
@@ -403,6 +482,22 @@ def render(fr: Any, n: int, title: str, tf_words: str) -> bytes:
             d.text((spot.x + PAD, spot.y + PAD + k * (SMALL_PX + PAD)), t, font=small_f, fill=colour, anchor="la")
     _axes(d, dr, pal, small_f, X, Y, lo, hi, gx, gutter, py0, ph, str(getattr(fr, "tf", "")))
     return _png(img)
+
+
+def _clip(i0: float, p0: float, i1: float, p1: float, lo: float, hi: float) -> tuple[float, float, float, float] | None:
+    """The part of the straight line (i0, p0) - (i1, p1) inside the price span [lo, hi]; None when none of it is."""
+    if i1 <= i0:
+        return None
+    if p1 == p0:
+        return (i0, p0, i1, p1) if lo <= p0 <= hi else None
+
+    def where(p: float) -> float:                      # the bar position where the line is at price p
+        return i0 + (p - p0) * (i1 - i0) / (p1 - p0)
+    e0, e1 = sorted((where(lo), where(hi)))
+    a, b = max(i0, e0), min(i1, e1)
+    if b <= a:
+        return None
+    return a, p0 + (p1 - p0) * (a - i0) / (i1 - i0), b, p0 + (p1 - p0) * (b - i0) / (i1 - i0)
 
 
 def _axes(d: Any, dr: Drawing, pal: Any, font: Any, X: Any, Y: Any, lo: float, hi: float, gx: float, gutter: list,
@@ -432,4 +527,4 @@ def _png(img: Any) -> bytes:
 
 __all__ = ["LIVE_STATES", "on_own_side", "NOTHING", "live_area", "live_areas", "nearest", "levels", "count_labels", "count_lines", "drawing",
            "Drawing", "area_text", "level_text", "render", "clip_index", "plan_area", "plan_areas", "plan_levels",
-           "plan_reading", "area_name"]
+           "plan_reading", "area_name", "sr_levels", "trend_lines"]

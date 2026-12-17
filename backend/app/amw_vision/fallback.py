@@ -211,7 +211,7 @@ async def engine_frames(s: Any, user: Any, now: datetime, tfs: Sequence[str] | N
         signals = () if result.data_problems else tuple(x for x in result.signals if x.timeframe == tf)
         out.append(EngineFrame(tf=tf, bars=tuple(frame.bars) if frame is not None else (), as_of=request.as_of,
                                drawables=C.drawables_of(result, tf), reading=C.reading_of(result, tf), signals=signals,
-                               note=C.gaps_reason(gaps) if gaps else None, plan=True, gaps=tuple(gaps or ())))
+                               note="; ".join(x for x in (C.gaps_reason(gaps) if gaps else None, C.history_note(request)) if x) or None, plan=True, gaps=tuple(gaps or ())))
     return out, (None if out else "the engine could not read the NIFTY bars now"), cfg.signal_timeframe
 
 

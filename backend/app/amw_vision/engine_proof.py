@@ -65,7 +65,7 @@ def write(out: Path, frames: Sequence[Any], problem: str | None, sig_tf: str, P:
         summary["timeframes"][f.tf] = {"bars": len(f.bars), "gaps": len(f.gaps), "chart": bool(png),
                                        "status": r.get("status"), "trend": r.get("trend"), "area": r.get("area"),
                                        "checklist": FB.checklist_line(r.get("checklist")),
-                                       "plan_b": FB.plan_b_line(r.get("plan_b"))}
+                                       "plan_b": FB.plan_b_line(r.get("plan_b")), "note": f.note}
     main = next((f for f in frames if f.tf == FB.PLAN_TF), None)
     if main is None:
         summary["note"] = f"no {FB.PLAN_TF} reading: the live fallback would say the engine read could not run"

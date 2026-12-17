@@ -272,20 +272,66 @@ async def build(session: AsyncSession, user: User, cfg: Any, watch: Any, timefra
     from app.engine_provider import sources as S
     from app.market_lake import own_bars
     from app.workers import engine_runner as R
-    first = (now.astimezone(F.IST) - timedelta(days=max(cfg.daily_days, cfg.intraday_days) + R.DUE_LOOKBACK_DAYS + 7)).date()
+    tfs = list(timeframes)
+    back = max([cfg.daily_days, cfg.intraday_days] + [cfg.window_days(t)[1] for t in tfs if t in (*F.MINUTES, F.DAILY)]
+               + [min_history_days(t) for t in tfs])
+    first = (now.astimezone(F.IST) - timedelta(days=back + R.DUE_LOOKBACK_DAYS + 7)).date()
     cal = await S.load_calendar(session, watch.exchange, first, now.astimezone(F.IST).date() + timedelta(days=1))
     due = R.due_bar(cal, tf, now, cfg.delay_seconds)
     if due is None:
         return None, ()
-    starts = R.window_starts(cal, timeframes, due, cfg)
+    # READY-Q2 (owner 17 Dec): the same window as the runner (`engine_runner._attempt`): the gaps of the `days` window
+    # block, the frame reaches back into the stored history (`history_days`) and at least the engine's minimum bars
+    # (AMW_ENGINE_DAILY_BARS / AMW_ENGINE_HOURLY_BARS); before, the chart read got only the `days` window (273 Daily bars).
+    required = R.window_starts(cal, tfs, due, cfg)
+    starts = R.history_starts(cal, tfs, due, cfg)
+    day = due.astimezone(F.IST).date()
+    for t in tfs:
+        if min_history_days(t):
+            starts[t] = min(starts[t], F.session_open(cal, day - timedelta(days=min_history_days(t))))
+    deep = {t: required[t] for t in tfs if starts[t] < required[t]}
     scope = await own_bars.scope_for(session, user, watch.key)
     extra: dict[str, Any] = {"store": await R.store_read(session, user, watch)} if await R.store_on(session, user.tenant_id) else {}
-    data, _notes = await S.collect(session, key=watch.key, exchange=watch.exchange, timeframes=list(timeframes), starts=starts, now=due,
+    if deep:
+        extra["required"] = deep
+    data, _notes = await S.collect(session, key=watch.key, exchange=watch.exchange, timeframes=tfs, starts=starts, now=due,
                                    cal=cal, scope=scope, broker=None, broker_symbol=watch.broker_symbol, **extra)
-    built = F.build_request(data, list(timeframes), tf, due, starts, cal, settings=cfg.engine_settings)
+    built = F.build_request(data, tfs, tf, due, starts, cal, settings=cfg.engine_settings, required=deep or None)
     if built.request is None:
         return None, tuple(built.gaps)
     return built.request, tuple(built.gaps)
+
+
+def min_bars(timeframe: str) -> int:
+    """READY-Q2: the least bars of `timeframe` the engine read gets (0 = no minimum)."""
+    from app.core import config
+    return {"1d": config.AMW_ENGINE_DAILY_BARS, "1h": config.AMW_ENGINE_HOURLY_BARS}.get(timeframe, 0)
+
+
+def min_history_days(timeframe: str) -> int:
+    """Calendar days back that hold `min_bars(timeframe)` closed bars: 5 sessions a week, 7 one-hour bars a session
+    (09:15-15:30), plus a tenth for holidays."""
+    bars = min_bars(timeframe)
+    if bars <= 0:
+        return 0
+    sessions = bars if timeframe == "1d" else -(-bars // 7)
+    return int(sessions * 7 / 5 * 1.1) + 1
+
+
+def history_note(request: Any) -> str | None:
+    """READY-Q2: "daily history N bars (< 500)" for each timeframe the read got fewer than its minimum bars of; None
+    when every one is complete. A note only: the read goes on with what is there."""
+    words = {"1d": "daily", "1h": "1 hour"}
+    out = []
+    for t, name in words.items():
+        frame = (getattr(request, "frames", None) or {}).get(t)
+        need = min_bars(t)
+        if frame is None or need <= 0:
+            continue
+        n = len(getattr(frame, "bars", ()) or ())
+        if n < need:
+            out.append(f"{name} history {n} bars (< {need})")
+    return "; ".join(out) or None
 
 
 def gap_words(gap: Any) -> str:
@@ -336,6 +382,7 @@ async def layer(session: AsyncSession, user: User, symbol: str, exchange: str, t
     if request is None:                                  # no closed bar to read at all: the count cannot start
         return answer(on=True, tf=tf, reason=gaps_reason(gaps, NEEDS) if gaps else NO_BARS, rsi=rsi, timeframes=timeframes)
     note = gaps_reason(gaps) if gaps else None           # owner 5 Dec: missing bars never stop the count - a note beside it
+    note = "; ".join(x for x in (note, history_note(request)) if x) or None   # READY-Q2: a short history is said
     as_of = _iso(request.as_of)
     key = (user.tenant_id, user.id, watch.key, tf, as_of, json.dumps(settings, sort_keys=True, default=str))
     hit = _CACHE.get(key)

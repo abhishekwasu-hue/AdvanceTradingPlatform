@@ -15,7 +15,7 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.concurrency import run_in_threadpool
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -84,7 +84,8 @@ class OptionBacktestBody(BaseModel):
     target_credit_pct: Optional[float] = Field(default=None, ge=5, le=95)
     stop_credit_pct: Optional[float] = Field(default=None, ge=10, le=500)
     underlying_breach_exit: bool = False
-    premium_stop_pct: Optional[float] = Field(default=None, ge=5, le=95)
+    # Owner order EXIT-ONLY (as the deployment request): accepted for older clients and ignored - no premium floor / ceiling
+    premium_stop_pct: Optional[float] = None
     custom_legs: Optional[List[CustomLegBody]] = Field(default=None, max_length=MAX_CUSTOM_LEGS)
     max_lots: int | None = Field(default=None, ge=1)               # M68 PR-4 (TS1-046): no AiAlgoDesk ceiling
     # Conventions: None = the exchange's current one for the underlying.
@@ -106,6 +107,12 @@ class OptionBacktestBody(BaseModel):
     hold_for_days: bool = False       # M55 T1: a credit structure held for days (no square-off at the close)
     # M68 PR-5 (TS1-041): the user's own "Hold written straddles and strangles overnight" (Risk limits), as the bot reads it
     hold_written_overnight: bool = False
+
+    @field_validator("premium_stop_pct", mode="before")
+    @classmethod
+    def _ignored_premium_stop(cls, value: Any) -> None:
+        del value
+        return None
 
     def to_config(self, holidays=()) -> OptionBacktestConfig:
         # Read after `own_options`: every choice the structure uses is the user's own; a field it does not use (the

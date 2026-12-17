@@ -93,6 +93,9 @@ def test_system_prompt_carries_context_rules_and_schema():
     assert "R3. Option selling must be defined-risk" in prompt and "count as ONE correlated bucket" in prompt and "30 minutes after a stop-out" in prompt
     assert '"deployment"' in prompt and "SHORT_STRADDLE" in prompt and "CALL_RATIO_SPREAD" in prompt and '"next_step"' in prompt
     assert "size = capital x risk% / stop distance per unit" in prompt and "never straight to full size" in prompt
+    # Owner order EXIT-ONLY: no AI-suggested credit stop / target; his own stated values only
+    assert "stop_credit_pct 100-200" not in prompt and "target_credit_pct 50-70" not in prompt
+    assert "fill them only with values the user stated, else null" in prompt
 
 
 def test_parse_suggestion_keeps_good_values_and_drops_bad_ones():

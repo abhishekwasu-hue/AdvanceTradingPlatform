@@ -88,6 +88,8 @@ FORBIDDEN_PREFIXES: tuple[str, ...] = (
     "app.main",             # the server's web app
     "app.billing",          # plans / payments are server features
     "app.market_lake",      # the server's data lake and its jobs
+    "app.amw_a1.vision",    # AMW-FALLBACK: the server's AMW chart images (Pillow); the vision read and its engine fallback run on the server
+    "app.amw_vision.engine_chart",  # AMW-FALLBACK charts: the engine read's chart images (Pillow), server only like the above
 )
 
 # (importer, forbidden module imported, "top" | "lazy") -> why it is tolerated today and what ends it.

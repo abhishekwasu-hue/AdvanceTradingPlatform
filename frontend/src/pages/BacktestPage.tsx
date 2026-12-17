@@ -131,7 +131,6 @@ export default function BacktestPage() {
   const [targetCredit, setTargetCredit] = useState("");
   const [stopCredit, setStopCredit] = useState("");
   const [underlyingExit, setUnderlyingExit] = useState(false);   // DEF-0: off unless the trader turns it on
-  const [premiumStop, setPremiumStop] = useState("");
   const [maxLots, setMaxLots] = useState("");
   const [customLegs, setCustomLegs] = useState<LegDraft[]>([]);      // M68 PR-4 (TS1-038): starts empty
   const updateLeg = (i: number, patch: Partial<LegDraft>) => setCustomLegs((cur) => cur.map((l, j) => (j === i ? { ...l, ...patch } : l)));
@@ -172,7 +171,7 @@ export default function BacktestPage() {
     else if (strikeOffset >= 1 && OTM_OFFSET_STRUCTURES.includes(structure)) cfg.strike_offset = strikeOffset;
     if (spreadWidth >= 1 && WIDTH_STRUCTURES.includes(structure)) cfg.spread_width = spreadWidth;
     if (ratioShorts >= 1 && RATIO_STRUCTURES.includes(structure)) cfg.ratio_shorts = ratioShorts;
-    if (structure === "SINGLE") { if (position) cfg.option_position = position; if (premiumStop) cfg.premium_stop_pct = Number(premiumStop); }
+    if (structure === "SINGLE") { if (position) cfg.option_position = position; }   // EXIT-ONLY: no premium floor / ceiling %
     else { if (targetCredit) cfg.target_credit_pct = Number(targetCredit); if (stopCredit) cfg.stop_credit_pct = Number(stopCredit); if (underlyingExit) cfg.underlying_breach_exit = true; }
     if (structure === "CUSTOM") cfg.custom_legs = completeLegs(customLegs);
     if (maxLots) cfg.max_lots = Number(maxLots);
@@ -562,12 +561,8 @@ export default function BacktestPage() {
                     <input id="bt-ratio" type="number" min={1} placeholder="Not set" className="w-full rounded bg-surface-2 border border-border px-2 py-1.5 text-sm" value={ratioShorts || ""} onChange={(e) => setRatioShorts(Number(e.target.value) || 0)} />
                   </div>
                 )}
-                {structure === "SINGLE" ? (
-                  <div>
-                    <label className="block text-xs text-fg-muted mb-1">Premium {position === "BUY" ? "floor" : "ceiling"} %</label>
-                    <input type="number" min={5} max={95} placeholder={position === "BUY" ? "30" : "50"} className="w-full rounded bg-surface-2 border border-border px-2 py-1.5 text-sm" value={premiumStop} onChange={(e) => setPremiumStop(e.target.value)} />
-                  </div>
-                ) : (
+                {/* Owner order EXIT-ONLY: no "Premium floor / ceiling %" field on a single option */}
+                {structure === "SINGLE" ? null : (
                   <div>
                     <label className="block text-xs text-fg-muted mb-1">Target / stop (% of {PAYOFF_STRUCTURES.includes(structure) ? "max profit / risk" : DEBIT_STRUCTURES.includes(structure) ? "debit" : "credit"})</label>
                     <div className="flex gap-2">

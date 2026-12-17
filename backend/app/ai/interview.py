@@ -565,10 +565,11 @@ def contract_plan(a: InterviewAnswers, bias: str, last_price: Optional[float] = 
                     f"तुम्ही option selling निवडले. इथे ते नेहमी hedge असलेला {structure.replace('_', ' ').lower()} असतो (विकत घेतलेला wing जास्तीत जास्त "
                     "तोटा मर्यादित ठेवतो); तरीही एका वाईट दिवसात काही आठवड्यांचा premium जाऊ शकतो. Option buying मध्ये तोटा भरलेल्या premium इतकाच असतो - "
                     "तसे हवे असल्यास उत्तर \"Option buy\" करा."))
-    return ({"instrument_kind": "OPTION", "option_strategy": structure, "expiry_rule": "NEAREST", "spread_width": 2,
-             "target_credit_pct": 50.0, "stop_credit_pct": 150.0}, notes,
-            tr(lang, f"{structure.replace('_', ' ').title()} on {underlying}, take profit at 50% of the credit, stop at 150%",
-               f"{underlying} वर {structure.replace('_', ' ').title()}, credit च्या 50% वर नफा, 150% वर stop"))
+    # Owner order EXIT-ONLY: no prefilled target / stop on the credit - his own combined stop / target only (set on the
+    # deployment form), never a number the interview chose for him.
+    return ({"instrument_kind": "OPTION", "option_strategy": structure, "expiry_rule": "NEAREST", "spread_width": 2}, notes,
+            tr(lang, f"{structure.replace('_', ' ').title()} on {underlying}",
+               f"{underlying} वर {structure.replace('_', ' ').title()}"))
 
 
 # M68 PR-8 (TS1-077): the contract values the plan picked for the trader (not his answers): shown as suggestions, and a

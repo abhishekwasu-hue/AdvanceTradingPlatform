@@ -188,7 +188,7 @@ for (const [width, theme] of [[390, "dark"], [1440, "light"]] as const) {
     await expect(page.getByTestId("amw-strip")).toContainText("Invalid ");
     await expect(page.getByTestId("amw-chip")).toHaveCount(0);
     await expect(bar.locator("[data-amw-toggle]")).toHaveCount(0);
-    await expect(bar.locator("[data-amw-layer]")).toHaveCount(13);
+    await expect(bar.locator("[data-amw-layer]")).toHaveCount(16);
     for (const [label, on] of [["Waves", "true"], ["Key highs / lows", "true"], ["Live zones", "true"], ["Next levels", "true"],
       ["Structure labels", "false"], ["Zone history", "false"], ["Sweeps", "false"]] as const) {
       await expect(bar.getByRole("button", { name: label, exact: true })).toHaveAttribute("aria-pressed", on);
@@ -277,5 +277,89 @@ for (const [width, theme] of [[390, "dark"], [1440, "light"]] as const) {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
     await terminalProof(page, `terminal-amw-after-${width}-${theme}`);
+  });
+}
+
+/** AMW-MAP: the same made-up reading with the inner (sub-wave) labels of each completed leg, a provisional label after the
+ * last wave, support / resistance, a trend line and a channel's lower line, and the trade map. Made-up values only. */
+export function withMap() {
+  const base = withReading();
+  const bars = madeUpBars("5min");
+  const r = base.reading;
+  const idx = (at: string) => bars.findIndex((b) => close(b.timestamp) === at);
+  const deg0 = r.labels.filter((l) => l.degree === 0);
+  const inner: { at: string; price: number; label: string; degree: number; kind: string; beside?: string }[] = [];
+  for (let n = 1; n < deg0.length; n++) {                     // a b c inside each completed leg; c sits beside the leg's end
+    const i0 = idx(deg0[n - 1].at), i1 = idx(deg0[n].at);
+    if (i0 < 0 || i1 - i0 < 6) continue;
+    if (n < deg0.length - 1) { inner.push({ ...deg0[n], label: "c", degree: 1, kind: "inner", beside: deg0[n].label }); continue; }
+    const up = deg0[n].price > deg0[n - 1].price;
+    const ia = i0 + Math.round((i1 - i0) * 0.4), ib = i0 + Math.round((i1 - i0) * 0.65);
+    inner.push({ at: close(bars[ia].timestamp), price: up ? bars[ia].high : bars[ia].low, label: "a", degree: 1, kind: "inner" },
+               { at: close(bars[ib].timestamp), price: up ? bars[ib].low : bars[ib].high, label: "b", degree: 1, kind: "inner" },
+               { ...deg0[n], label: "c", degree: 1, kind: "inner", beside: deg0[n].label });
+  }
+  const tail = bars.slice(-80);
+  const lastC = deg0[deg0.length - 1], iC = idx(lastC.at);
+  const after = bars.slice(iC + 1);
+  const turn = after.length > 3 ? after.reduce((a, b) => (b.high > a.high ? b : a)) : null;
+  const provisional = turn ? [{ at: close(turn.timestamp), price: turn.high, label: "1?", degree: 0, kind: "provisional" }] : [];
+  // a down line through the A and C highs (with the (0) high near it: 3 touches); a channel's lower line through B, parallel
+  const [, A, B, C] = deg0;
+  const slope = (C.price - A.price) / (idx(C.at) - idx(A.at));
+  const shifted = (pt: { at: string; price: number }, k: number) => ({ at: close(bars[idx(pt.at) + k].timestamp), price: Math.round((pt.price + k * slope) * 100) / 100 });
+  const tl = (kind: string, a: { at: string; price: number }, b: { at: string; price: number }, touches: number, valid: boolean) =>
+    ({ kind, at1: a.at, price1: a.price, at2: b.at, price2: b.price, touches, valid });
+  return {
+    ...base,
+    reading: {
+      ...r,
+      labels: [...r.labels, ...inner, ...provisional],
+      sr_levels: [{ kind: "support", price: Math.round(Math.min(...tail.map((b) => b.low))), touches: 3 },
+                  { kind: "resistance", price: Math.round(Math.max(...tail.map((b) => b.high))), touches: 2 }],
+      trend_lines: [tl("down", A, C, 3, true), tl("channel_lower", B, shifted(B, 10), 1, false)],
+      trade_map: [
+        { step: "Trend", ok: true, text: "Trend down on 1 hour and 5 min" },
+        { step: "Wave", ok: true, text: "Wave C forming (zigzag)" },
+        { step: "Side", ok: true, text: "Seller side, with the larger structure" },
+        { step: "Area", ok: false, text: "Price not yet back in the seller area" },
+        { step: "Weakening", ok: null, text: "Waiting for a correction that weakens" },
+        { step: "Commitment", ok: null, text: "Waiting for a commitment candle" },
+        { step: "Decision", ok: null, text: "WAIT: area visit, weakening, commitment" },
+      ],
+    },
+  };
+}
+
+/** AMW-MAP: before (today's reading answer) and after (inner / provisional labels, S/R, trend lines, the trade map) at a
+ * desktop and a phone width - nothing wider than the screen, the trade map one line with its texts behind it. */
+for (const [width, theme] of [[390, "dark"], [1280, "dark"]] as const) {
+  test(`AMW-MAP ${width} ${theme}: S/R, trend lines, inner waves and the trade map`, async ({ page }) => {
+    await open(page, width, theme, true, () => withReading());
+    await expect(page.getByTestId("amw-strip")).toBeVisible();
+    await proof(page, `amw-map-before-${width}`);
+    await page.close();
+  });
+
+  test(`AMW-MAP ${width} ${theme}: after`, async ({ page }) => {
+    await open(page, width, theme, true, () => withMap());
+    const bar = page.getByTestId("amw-bar");
+    await expect(page.getByTestId("amw-map-row")).toHaveText(/^Trend \u2705 · Wave \u2705 · Side \u2705 · Area \u274C · Weakening \u2022/);
+    for (const label of ["Inner waves", "Support / resistance", "Trend lines"]) {
+      await expect(bar.getByRole("button", { name: label, exact: true })).toHaveAttribute("aria-pressed", "true");
+    }
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+    expect((await bar.innerText()).toLowerCase()).not.toMatch(/\b(buy|sell|target|stop|engine|flag)\b/);
+    await proof(page, `amw-map-after-${width}`);
+    await page.getByTestId("amw-map").locator("summary").click();
+    await expect(page.getByTestId("amw-map")).toContainText("Waiting for a commitment candle");
+    await proof(page, `amw-map-after-${width}-map-open`);
+    // the inner (sub-wave) labels go first under the label budget: with the other price tags off they show
+    for (const label of ["Key highs / lows", "Live zones", "Next levels", "Support / resistance", "Trend lines"]) {
+      await bar.getByRole("button", { name: label, exact: true }).click();
+    }
+    await page.getByTestId("amw-map").locator("summary").click();
+    await proof(page, `amw-map-after-${width}-inner`);
   });
 }

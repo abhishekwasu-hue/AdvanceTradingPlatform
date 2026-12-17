@@ -1,0 +1,586 @@
+"""AMW-FALLBACK (owner 15 Dec: "the AI credit balance ran out and trading stopped - that must not happen"): while the AI
+read is not available, the AMW A1 engine's own read (no AI cost) is the read of record, drawn on the chart and sent to
+Telegram tagged TAG, and PAPER trading goes on from it.
+
+Owner decisions: D1 YES - only while the AI is unavailable the engine read is drawn and sent (this lifts the engine's
+SHADOW / "count off by default" for the outage only); D2 YES, PAPER only - an engine read never trades LIVE; D3 (default)
+- when the AI comes back the next read is a FULL vision read and the engine read stops being the read of record; an open
+engine-sourced position keeps his own exit settings.
+
+- Detect (`error_kind`): a failed vision read whose model call failed is read for its kind from the provider's own reason
+  (the private package logs it): no_credit / auth -> no retry; rate / unreachable -> one retry, then the fallback; any other
+  call failure -> the fallback. The real reason goes to the log, a plain one to Telegram. A read that was answered but could
+  not be used (declined, unreadable) is not an outage - it keeps the existing failed-read message.
+- The outage state (`STATE_KEY`, one row of the vision live store) lasts until a read succeeds: one alert when it starts,
+  one "AI read is back" line when it ends.
+- `engine_full`: the engine read of the vision timeframes, saved as the current plan (source engine) with its drawing as
+  the plan layer; one Telegram album + one note in structure words + the plan buttons. The charts and the plan layer
+  show one drawing (`engine_chart`, owner 15 Dec): the reading of record's count and wave lines, the LIVE areas only and
+  the invalidation / deciding levels; the note names the live areas the read timeframe's chart draws.
+- `engine_check`: the entry check during the outage - the engine's own signal on the last closed bar of its signal
+  timeframe on the plan's side is the TRADE_NOW; it goes through the vision auto-trade's own gates (auto.on_check with
+  source engine: PAPER only, the method fit's hedged net-credit structure, every execute_structure gate). Numbers, lots and
+  exits come only from his settings; nothing here adds a trading rule.
+
+AMW-PARITY (owner decisions PAR-D1 / D4 / D5): every engine read asks for the plan (`PLAN_SETTINGS`: {"drawables":
+"plan", "plan_signals": true}). The 15 min reading is the plan of record (`PLAN_TF`: its area, invalidation, deciding level
+and its READY / WAIT words with the missing steps in the note); the charts draw only the plan's drawables. The entry check
+reads the 5 min trigger timeframe (`TRIGGER_TF`) for the trigger only: a READY `amw_a1.plan_ready` signal on its last
+closed bar on the plan side is the TRADE_NOW, whose answer is the 15 min plan of record read at that moment - through the
+same gates as before (PAPER only, source engine).
+Nothing here blocks or changes an order or an exit (ADR-0004); the AI is never involved (ADR-0006).
+"""
+from __future__ import annotations
+
+import asyncio
+import html
+import logging
+import re
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field, replace
+from datetime import datetime, timedelta
+from types import SimpleNamespace
+from typing import Any
+
+logger = logging.getLogger(__name__)
+
+TAG = "ENGINE READ (AI unavailable)"
+ENGINE = "engine"                       # the plan's / the trade's read source
+STATE_KEY = "ai_outage"                 # live store row while the AI read is not available
+ENGINE_EVENT = "engine"                 # a CHECK queued by the outage tick for a newly closed signal-timeframe bar
+LASTING = ("no_credit", "auth")         # no retry: the AI stays unavailable until it is fixed
+TRANSIENT = ("rate", "unreachable")     # one retry first
+RETRY_PAUSE_SECONDS = 20.0              # operational: the pause before the one retry of a busy / unreachable AI
+PLAIN = {"no_credit": "the AI credit balance is used up", "auth": "the AI key is not accepted or not connected",
+         "rate": "the AI service is busy", "unreachable": "the AI service could not be reached",
+         "model": "the AI model is not available", "other": "the AI call failed"}
+TF_WORDS = {"1d": "Daily", "1h": "1 hour", "15m": "15 min", "5m": "5 min"}
+PLAN_TF = "15m"                          # PAR-D4: the plan of record is the engine's 15 min reading (its plan timeframe)
+TRIGGER_TF = "5m"                        # PAR-D4: the plan's trigger timeframe - read for the READY trigger only
+PLAN_MODEL = "amw_a1.plan_ready"         # the engine's signal: the reading's plan READY on the last closed trigger bar
+PLAN_SETTINGS = {"drawables": "plan", "plan_signals": True}   # PAR-D1 / D5: the plan drawables + the plan READY signal
+_PLAN_WORDS = re.compile(r"\b(READY|WAIT|NO TRADE)\s*:\s*(.*)$")
+DEFAULT_BARS_SHOWN = 120                # display only, when the private package gives no bar count per timeframe
+BACK_LINE = "AI read is back - this FULL read is the read of record again; the engine read stops."
+_TYPE_KINDS = {"AuthenticationError": "auth", "PermissionDeniedError": "auth", "RateLimitError": "rate",
+               "OverloadedError": "rate", "NotFoundError": "model", "APIConnectionError": "unreachable",
+               "APITimeoutError": "unreachable", "InternalServerError": "unreachable", "ServiceUnavailableError": "unreachable"}
+_LOG_REASON = re.compile(r"model call failed: (\w+)(?: (\d{3}))?: ?(.*)")
+_NOTE_REASON = re.compile(r"model call failed \((\w+)\)")
+
+
+# ------------------------------------------------------------------ detect
+def _kind(name: str, status: int, text: str) -> str:
+    from app.ai.providers import _anthropic_status_kind
+    k = _anthropic_status_kind(SimpleNamespace(status_code=status, type=name, message=text))
+    if k in ("no_credit", "auth", "rate", "model"):
+        return k
+    if name in _TYPE_KINDS:
+        return _TYPE_KINDS[name]
+    return "unreachable" if status >= 500 else "other"
+
+
+def error_kind(res: Any) -> str | None:
+    """The kind of a failed read's model-call failure (no_credit, auth, rate, unreachable, model, other); None when the
+    read did not fail on the model call (it succeeded, or it was answered but could not be used)."""
+    if not isinstance(res, Mapping) or res.get("ok"):
+        return None
+    for line in reversed([str(x) for x in res.get("log") or []]):
+        m = _LOG_REASON.search(line)
+        if m:
+            return _kind(m.group(1), int(m.group(2) or 0), m.group(3))
+    m = _NOTE_REASON.search(str(res.get("note") or ""))
+    return _kind(m.group(1), 0, "") if m else None
+
+
+def reason_of(res: Any) -> str:
+    """The provider's own reason for the log (never sent to Telegram)."""
+    if not isinstance(res, Mapping):
+        return str(res)[:500]
+    got = next((str(x) for x in reversed(res.get("log") or []) if "model call failed" in str(x)), None)
+    return (got or str(res.get("note") or ""))[:500]
+
+
+def plain(kind: str | None) -> str:
+    return PLAIN.get(str(kind), PLAIN["other"])
+
+
+# ------------------------------------------------------------------ the outage state
+async def state(s: Any) -> dict | None:
+    from app.amw_vision import live_store as S
+    got = await S.get(s, STATE_KEY)
+    return got if isinstance(got, dict) and got.get("since") else None
+
+
+async def begin(s: Any, kind: str, reason: str, now: datetime) -> bool:
+    """Marks the AI unavailable (keeps the first start time). True when this starts a new outage (one alert)."""
+    from app.amw_vision import live_store as S
+    old = await state(s)
+    await S.put(s, STATE_KEY, {**(old or {}), "since": (old or {}).get("since") or now.isoformat(), "kind": kind,
+                               "reason": reason[:300], "last_failed": now.isoformat()})
+    return old is None
+
+
+async def end(s: Any) -> dict | None:
+    """Clears the outage; returns what it was (None when there was none)."""
+    from app.amw_vision import live_store as S
+    old = await state(s)
+    if old is not None:
+        await S.put(s, STATE_KEY, None)
+    return old
+
+
+async def keep_revise(s: Any, correction_key: str | None) -> None:
+    """A correction saved during the outage: its REVISE read runs when the AI read is back (the newest one)."""
+    from app.amw_vision import live_store as S
+    old = await state(s)
+    if old is not None and correction_key:
+        await S.put(s, STATE_KEY, {**old, "revise": correction_key})
+
+
+def alert_text(kind: str) -> str:
+    return (f"AI read not available: {plain(kind)}. Until it is back, the engine read (no AI cost) is drawn on the chart "
+            f"and sent here tagged {TAG}; PAPER trading goes on from it (never LIVE). Corrections and chart photos are "
+            "saved for the next AI read. Tap Re-read now to try the AI read again.")
+
+
+# ------------------------------------------------------------------ the engine read
+@dataclass
+class EngineFrame:
+    tf: str
+    bars: tuple = ()                     # the closed contract Bars the engine read (as of `as_of`)
+    as_of: datetime | None = None
+    drawables: list = field(default_factory=list)
+    reading: dict | None = None
+    signals: tuple = ()                  # the engine's signals on this read's last closed bar (none when data problems)
+    note: str | None = None
+    plan: bool = False                   # read with PLAN_SETTINGS: `drawables` are the plan's drawables only
+
+
+async def signal_timeframe(s: Any, tid: int) -> str:
+    """The engine's signal timeframe from his AMW A1 runner settings (the runner's default when none is stored)."""
+    from app.amw_a1.chart import stored_settings
+    from app.workers import engine_runner as R
+    try:
+        return R.parse_settings(tid, await stored_settings(s, tid) or {}).signal_timeframe
+    except R.SettingsProblem:
+        return str(R.DEFAULTS["signal_timeframe"])
+
+
+async def engine_frames(s: Any, user: Any, now: datetime, tfs: Sequence[str] | None = None
+                        ) -> tuple[list[EngineFrame], str | None, str]:
+    """(one EngineFrame per timeframe the engine read, a plain problem when none could be read, the signal timeframe).
+    The same request path as the AMW A1 chart layer (app/amw_a1/chart.build: closed bars only, no look-ahead), without
+    its bot switch (D1: the outage lifts it)."""
+    from app.ai.tools.copilot import lake_key
+    from app.amw_a1 import chart as C
+    from app.amw_a1 import loader
+    from app.amw_vision import supply as D
+    from app.amw_vision.live import INSTRUMENT
+    from app.engine_provider.contract import INTERFACE_VERSION, EngineResult
+    from app.workers import engine_runner as R
+    engine = loader.load()
+    if engine is None:
+        return [], "the AMW A1 engine is not installed", str(R.DEFAULTS["signal_timeframe"])
+    cfg = await C.runner_settings(s, user)
+    settings = {**dict(cfg.engine_settings), **PLAN_SETTINGS}     # PAR-D1 / D5: the plan drawables + the plan READY signal
+    cfg = replace(cfg, engine_settings=settings)
+    have = C.engine_timeframes(engine, settings)
+    watch = R.Watch(key=lake_key(INSTRUMENT), exchange="NSE", broker_symbol=INSTRUMENT, name=INSTRUMENT)
+    out: list[EngineFrame] = []
+    for tf in tfs or D.TIMEFRAMES:
+        if tf not in have:
+            continue
+        try:
+            request, gaps = await C.build(s, user, cfg, watch, have, tf, now)
+        except Exception as exc:  # noqa: BLE001 - this timeframe is not read now; the others go on
+            await s.rollback()
+            logger.info("engine read %s: request not built (%s)", tf, exc.__class__.__name__)
+            continue
+        if request is None:
+            continue
+        try:
+            result = await asyncio.wait_for(asyncio.to_thread(engine.read, request), timeout=cfg.read_timeout_seconds)
+        except Exception as exc:  # noqa: BLE001 - a failing or slow read is "not read now"
+            logger.info("engine read %s failed (%s)", tf, exc.__class__.__name__)
+            continue
+        if not isinstance(result, EngineResult) or result.interface != INTERFACE_VERSION:
+            continue
+        frame = request.frames.get(tf)
+        signals = () if result.data_problems else tuple(x for x in result.signals if x.timeframe == tf)
+        out.append(EngineFrame(tf=tf, bars=tuple(frame.bars) if frame is not None else (), as_of=request.as_of,
+                               drawables=C.drawables_of(result, tf), reading=C.reading_of(result, tf), signals=signals,
+                               note=C.gaps_reason(gaps) if gaps else None, plan=True))
+    return out, (None if out else "the engine could not read the NIFTY bars now"), cfg.signal_timeframe
+
+
+def _f(x: Any) -> float | None:
+    return float(x) if isinstance(x, (int, float)) and not isinstance(x, bool) else None
+
+
+def side_word(x: Any) -> str | None:
+    """The plan's internal side ("buy" / "sell", as the vision plan json) of an engine area or signal side."""
+    return {"demand": "buy", "buyer": "buy", "supply": "sell", "seller": "sell"}.get(str(x or "").lower())
+
+
+def engine_answer(reading: Mapping[str, Any] | None, *, tf: str, as_of: datetime | None, last: float | None,
+                  trade_now: bool = False) -> dict:
+    """The engine reading as a plan json in the vision answer's shape (q.plans[0]: side, area, invalidation, projections;
+    q.plan_invalidation; q.deciding; decision), so the plan levels, the watcher, option_fit and the auto-trade read it
+    as they read a vision plan. Only the reading's own values; a reading without an area has no plan (no trade)."""
+    r = dict(reading or {})
+    area = r.get("area") if isinstance(r.get("area"), Mapping) else None
+    side = side_word((area or {}).get("side"))
+    plans = []
+    if side and _f(area.get("low")) is not None and _f(area.get("high")) is not None:
+        plans.append({"type": "0", "side": side, "area": {"low": float(area["low"]), "high": float(area["high"])},
+                      "invalidation": _f(r.get("invalidation")),
+                      "projections": [float(x) for x in r.get("next") or [] if _f(x) is not None],
+                      "Q4_status": "READY" if trade_now else "WAIT"})
+    return {"source": ENGINE, "engine": {"timeframe": tf, "as_of": as_of.isoformat() if as_of else None,
+                                         "status": r.get("status"), "trend": r.get("trend"),
+                                         "pending": r.get("pending") if isinstance(r.get("pending"), str) else None,
+                                         "review": r.get("review_note") if isinstance(r.get("review_note"), str) else None},
+            "q": {"plans": plans, "plan_invalidation": _f(r.get("invalidation")), "deciding": _f(r.get("deciding_level"))},
+            "decision": {"action": "TRADE_NOW" if trade_now and plans else "WAIT", "plan_ref": "0"},
+            "readings": [{"direction": r.get("trend")}] if r.get("trend") else [],
+            "last": {"price": last}}
+
+
+def plan_side(plan: Mapping[str, Any] | None) -> str | None:
+    areas = ((plan or {}).get("levels") or {}).get("areas") or []
+    return side_word({"buy": "buyer", "sell": "seller"}.get(str((areas[0] if areas else {}).get("side") or "").lower()))
+
+
+def bars_shown(P: Any, tf: str) -> int:
+    st = P.run.Settings() if P is not None else None
+    got = (getattr(st, "bars", None) or {}).get(tf) if isinstance(getattr(st, "bars", None), Mapping) else None
+    n = got or getattr(st, "default_bars", None) or DEFAULT_BARS_SHOWN
+    return max(int(n), 10)
+
+
+def _bar_index(bars: Sequence[Any], at: datetime) -> int | None:
+    from app.amw_vision.engine_chart import bar_index
+    return bar_index(bars, at)
+
+
+def _when(x: Any) -> datetime | None:
+    try:
+        return datetime.fromisoformat(str(x).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def layer_item(fr: EngineFrame, n: int) -> dict:
+    """One timeframe's drawing in the stored vision layer shape (chart_layer.draw_of reads it): bar start times with high /
+    low and the same drawing as the Telegram chart (`engine_chart.drawing`: the reading of record's count labels at their
+    bars and its wave lines (not extended), the live areas only, the invalidation and deciding levels)."""
+    from app.amw_vision.engine_chart import clip_index, drawing
+    dr = drawing(list(fr.bars)[-n:], fr.drawables, fr.reading, fr.plan)
+    return {"bars": [[b.start.isoformat(), b.high, b.low] for b in dr.bars], "own_only": True,   # timeframes never merged
+            "labels": [dict(x) for x in dr.labels],
+            "lines": [{**x, "kind": "wave", "family": "elliott", "extend": False} for x in dr.lines],
+            "zones": [{"kind": "rez" if str(a.get("label") or "").upper().startswith("REZ")
+                       else "demand" if a["side"] == "buyer" else "supply",
+                       "side": a["side"],
+                       "proximal": a["high"] if a["side"] == "buyer" else a["low"],
+                       "distal": a["low"] if a["side"] == "buyer" else a["high"],
+                       "from_bar": clip_index(dr.bars, a["at"]) or 0}          # clipped to the first shown bar, never dropped
+                      for a in dr.areas],
+            "levels": [{"kind": x["kind"], "price": x["price"]} for x in dr.levels]}
+
+
+def chart_png(fr: EngineFrame, n: int, title: str) -> bytes | None:
+    from app.amw_vision.engine_chart import render
+    return render(fr, n, title, TF_WORDS.get(fr.tf, fr.tf)) if fr.bars else None
+
+
+def _n(x: Any) -> str:
+    from app.amw_vision.watcher import _num
+    return _num(float(x))
+
+
+def review_words(note: Any) -> str | None:
+    """AMW-SELFREVIEW: the engine's review line in user words - "Review: PASS" or "Review: FIX (n fixed)"; the engine's
+    item ids stay out of the user's text. None when the reading carries no review line."""
+    text = str(note or "")
+    if text in ("Review: PASS", "Review: PASS (note reworded)"):    # REV-Q2: a fix that only reworded a note
+        return text
+    if text.startswith("Review: FIX"):
+        items = [x for x in text.partition(" - ")[2].split(";") if x.strip()]
+        return f"Review: FIX ({len(items)} fixed)" if items else "Review: FIX"
+    return None
+
+
+def plan_words(pending: Any) -> tuple[str, list[str]] | None:
+    """(READY / WAIT / NO TRADE, the engine's words after it - for WAIT each missing step) from the reading's pending text;
+    None when it carries none of the three words."""
+    got = _PLAN_WORDS.search(str(pending or ""))
+    if got is None:
+        return None
+    rest = got.group(2).strip()
+    return got.group(1), ([x.strip() for x in rest.split(";") if x.strip()] if got.group(1) == "WAIT" else ([rest] if rest else []))
+
+
+def plan_status_lines(obj: Mapping[str, Any]) -> list[str]:
+    """The plan of record's READY / WAIT line and its missing steps (the engine's own words); the reading's pending text
+    as it is when it has no plan words."""
+    eng = obj.get("engine") or {}
+    pending = eng.get("pending")
+    if not pending:
+        return []
+    got = plan_words(pending)
+    words = TF_WORDS.get(str(eng.get("timeframe") or ""), str(eng.get("timeframe") or ""))
+    if got is None:
+        return [f"Reading waits for: {pending}"]
+    status, rest = got
+    head = f"Plan ({words}): {status}" + (f" - {rest[0]}" if status != "WAIT" and rest else "")
+    return [head] + (["Missing: " + " · ".join(rest)] if status == "WAIT" and rest else [])
+
+
+def chart_area_line(frames: Sequence[EngineFrame], tf: str) -> str | None:
+    """PAR-D1: the plan areas the other timeframes' charts draw, named as on the chart (information only)."""
+    from app.amw_vision.engine_chart import area_text, plan_areas
+    got = [f"{TF_WORDS.get(f.tf, f.tf)} {area_text(a)}" for f in frames if f.plan and f.tf != tf
+           for a in sorted(plan_areas(f.drawables), key=lambda a: -a["high"])]
+    return "Areas on the other charts (information only): " + " · ".join(got) if got else None
+
+
+def live_area_line(fr: EngineFrame | None) -> str | None:
+    """The live areas the chart of the read timeframe draws, named as on the chart (information only): the buyer area
+    nearest below and the seller area nearest above the last close; None when there is none."""
+    from app.amw_vision.engine_chart import area_text, live_areas, nearest
+    if fr is None or not fr.bars:
+        return None
+    below, above = nearest(live_areas(fr.drawables), fr.bars[-1].close)
+    got = [f"{area_text(a)} ({where})" for a, where in ((below, "nearest below"), (above, "nearest above")) if a is not None]
+    words = TF_WORDS.get(fr.tf, fr.tf)
+    return f"Live areas on the {words} chart (information only): " + " · ".join(got) if got else None
+
+
+def note_text(obj: Mapping[str, Any], frames: Sequence[EngineFrame], *, label: str, kind: str | None) -> str:
+    """The engine read's one Telegram note in structure words (signals, not advice: no call words, no single entry price)."""
+    from app.amw_vision.watcher import ist
+    from app.signals.language import is_clean
+    eng = obj.get("engine") or {}
+    tf = str(eng.get("timeframe") or "")
+    plans = (obj.get("q") or {}).get("plans") or []
+    p = plans[0] if plans else None
+    at = _when(eng.get("as_of"))
+    own = next((f for f in frames if f.tf == tf), None)
+    lines = [" · ".join(x for x in (TAG, label) if x)]
+    if kind:
+        lines.append(f"AI read not available: {plain(kind)}.")
+    lines.append(f"Read of record: AMW A1 engine, {TF_WORDS.get(tf, tf)}" + (f", as of {ist(at):%d %b %H:%M} IST" if at else ""))
+    if eng.get("trend"):
+        lines.append(f"Trend: {eng['trend']}")
+    lines += plan_status_lines(obj)
+    if review_words(eng.get("review")):               # AMW-SELFREVIEW: the engine's own review of the read of record
+        lines.append(review_words(eng.get("review")))
+    q = obj.get("q") or {}
+    if own is not None and own.plan:                   # PAR-D1: the levels as the plan chart draws them (the engine's own)
+        from app.amw_vision.engine_chart import plan_levels
+        drawn = {x["kind"]: x["price"] for x in plan_levels(own.drawables)}
+        inval, dec = drawn.get("invalidation"), drawn.get("deciding")
+    else:
+        inval, dec = (p or {}).get("invalidation") if p else None, q.get("deciding")
+    if p:
+        lines.append(f"Area ({'buyer' if p['side'] == 'buy' else 'seller'} side): {_n(p['area']['low'])} - {_n(p['area']['high'])}")
+    else:
+        lines.append("Area: none on the engine read - nothing to trade from it.")
+    if inval is not None:
+        lines.append(f"Invalidation: {_n(inval)}")
+    if p and p.get("projections"):
+        lines.append("Next levels: " + " · ".join(_n(x) for x in p["projections"]))
+    if dec is not None:
+        lines.append(f"Deciding level: {_n(dec)}")
+    near = chart_area_line(frames, tf) if own is not None and own.plan else live_area_line(own)
+    if near:
+        lines.append(near)
+    others = [f"{TF_WORDS.get(f.tf, f.tf)} {(f.reading or {}).get('trend') or 'no count'}" for f in frames if f.tf != tf]
+    if others:
+        lines.append("Other timeframes: " + " · ".join(others))
+    lines.append("PAPER only while the AI read is not available. Corrections are saved for the next AI read.")
+    text = "\n".join(lines)
+    return text if is_clean(text) else "\n".join(x for x in lines if is_clean(x))
+
+
+def details_text(plan: Mapping[str, Any]) -> str:
+    """[Details] on an engine plan: its note, HTML-escaped (the engine has no details tables)."""
+    obj = plan.get("json") if isinstance(plan.get("json"), Mapping) else {}
+    return html.escape(note_text(obj, [], label="", kind=None))[:4000]
+
+
+async def engine_full(s: Any, P: Any, *, tid: int, user: Any, token: str, chat: str, now: datetime, label: str,
+                      kind: str | None) -> dict | None:
+    """The engine read of record: plan (source engine) + its drawing as the plan layer + one tagged album + one note with
+    the plan buttons. Returns the new plan, or None when the engine could not read (one note says so; the plan stays)."""
+    from app.amw_vision import live as L
+    from app.amw_vision import live_store as S
+    frames, problem, _sig = await engine_frames(s, user, now)
+    sig_tf = PLAN_TF                                   # PAR-D4: the 15 min reading is the plan of record
+    main = next((f for f in frames if f.tf == sig_tf), None)
+    if main is None:
+        why = problem or f"the engine gave no {TF_WORDS.get(sig_tf, sig_tf)} reading"
+        await s.commit()
+        await L.send(P.tg.send_note, token, chat, f"{TAG}\nThe engine read could not run: {why}. The current plan stays.")
+        return None
+    last = main.bars[-1].close if main.bars else None
+    obj = engine_answer(main.reading, tf=sig_tf, as_of=main.as_of, last=last)
+    plan = await S.save_plan(s, obj=obj, mode="FULL", levels=P.live.plan_levels(obj), ref_close=last, now=now, source=ENGINE)
+    await S.save_layer(s, plan["id"], {f.tf: layer_item(f, bars_shown(P, f.tf)) for f in frames}, now)
+    kb = await L.keyboard(s, tid, plan["id"], chat, ("details", "approve", "correct", "reread"), now)
+    await s.commit()
+    charts = []
+    for f in frames:
+        try:
+            png = await asyncio.to_thread(chart_png, f, bars_shown(P, f.tf), f"{TAG} · NIFTY {TF_WORDS.get(f.tf, f.tf)}")
+        except Exception as exc:  # noqa: BLE001 - a chart that cannot be drawn is left out; the note still goes
+            logger.warning("engine read: %s chart not drawn (%s)", f.tf, exc.__class__.__name__)
+            png = None
+        if png:
+            charts.append((f.tf, png))
+    if charts:
+        await L.send(L._plain_charts, token, chat, charts, " · ".join(x for x in (TAG, label, "NIFTY") if x),
+                     getattr(P.tg, "API", L.TG_API))
+    await L.send(P.tg.send_note, token, chat, note_text(obj, frames, label=label, kind=kind), keyboard=kb)
+    await L._void_exit(s, tid, "new engine plan against the trade", new_plan=obj)
+    return plan
+
+
+async def engine_check(s: Any, P: Any, *, tid: int, user: Any, token: str, chat: str, plan: Mapping[str, Any] | None,
+                       job: Mapping[str, Any], key: str, now: datetime, raw: Mapping[str, Any]) -> str:
+    """The entry check while the AI is unavailable: the engine's plan READY signal (`PLAN_MODEL`) on the last closed bar of
+    the trigger timeframe (5 min, read for the trigger only) on the plan's side -> TRADE_NOW, its answer the 15 min plan of
+    record read now, through the vision auto-trade's gates (PAPER only, source engine). A CHECK queued by the outage tick
+    says nothing on WAIT; one asked by a watcher event or by the owner answers in one line."""
+    from app.amw_vision import auto as A
+    from app.amw_vision import live as L
+    from app.amw_vision import live_store as S
+    from app.amw_vision import supply as D
+    from app.me.trade_settings import saved_values
+    from app.workers.amw_a1_bot import ACT_SLACK_SECONDS, bot_values
+    from app.workers.engine_runner import parse_settings
+
+    quiet = job.get("event") == ENGINE_EVENT
+
+    async def say(text: str, status: str) -> str:
+        await S.finish(s, key, status, text[:200])
+        await s.commit()
+        if not quiet:
+            await L.send(P.tg.send_note, token, chat, f"{TAG}\n{text}")
+        return status
+
+    if plan is None or plan.get("status") == S.BROKEN:
+        return await say("CHECK: no plan to check - tap Re-read now for an engine read.", "skipped")
+    side = plan_side(plan)
+    tf = TRIGGER_TF                                    # PAR-D4: the 5 min read is for the trigger only
+    frames, problem, _sig = await engine_frames(s, user, now, tfs=(tf,))
+    fr = next((f for f in frames if f.tf == tf), None)
+    if fr is None:
+        return await say(f"CHECK: the engine read could not run ({problem or 'no reading'}).", "failed")
+    try:
+        cfg = parse_settings(tid, raw)
+        late = timedelta(seconds=cfg.delay_seconds + cfg.grace_seconds + ACT_SLACK_SECONDS)
+    except Exception:  # noqa: BLE001 - the runner's own defaults
+        late = timedelta(seconds=ACT_SLACK_SECONDS)
+    fresh = [x for x in fr.signals if fr.as_of is not None and x.bar_end == fr.as_of and now - x.bar_end <= late]
+    hit = next((x for x in fresh if getattr(x, "model_id", None) == PLAN_MODEL and side_word(x.side) == side), None)
+    words = TF_WORDS.get(tf, tf)
+    if side is None or hit is None:
+        return await say(f"CHECK: no engine signal on the plan side on the last closed {words} bar (plan not READY) - "
+                         "waiting.", "done")
+    got, problem, _sig = await engine_frames(s, user, now, tfs=(PLAN_TF,))   # the 15 min plan of record, read now
+    pf = next((f for f in got if f.tf == PLAN_TF), None)
+    plan_words_tf = TF_WORDS.get(PLAN_TF, PLAN_TF)
+    if pf is None:
+        return await say(f"CHECK: the {plan_words_tf} plan read could not run ({problem or 'no reading'}).", "failed")
+    last = fr.bars[-1].close if fr.bars else None
+    answer = engine_answer(pf.reading, tf=PLAN_TF, as_of=pf.as_of, last=last, trade_now=True)
+    if plan_side({"levels": P.live.plan_levels(answer)}) != side:
+        return await say(f"CHECK: the engine signal is on the plan side but the {plan_words_tf} engine read changed side "
+                         "since the plan of record - no trade; tap Re-read now for a new engine read.", "done")
+    vs = D.parse_vision(raw)
+    lots = D.owner_settings(await saved_values(user, s), bot_values(raw), vs.method).get("lots")
+    choice = await A.chosen_expiry(s, now, A.parse_auto(raw).expiry_cutoff)
+    adapter = await L.owner_adapter(s, tid, now)
+    lines = await A.on_check(s, user, answer=answer, plan=plan, raw_settings=raw, choice=choice, now=now, quotes=adapter,
+                             job_key=key, lots=int(lots) if isinstance(lots, int) and not isinstance(lots, bool) else None,
+                             source=ENGINE)
+    await S.finish(s, key, "done", "engine TRADE_NOW")
+    await s.commit()
+    for ln in lines:
+        logger.info("vision auto-trade (engine read): %s", ln)
+        pk = await L.keyboard(s, tid, plan["id"], chat, ("pause",), now) if ln.startswith("ENTRY placed") else None
+        await s.commit()
+        await L.send(P.tg.send_note, token, chat, ln, keyboard=pk)
+    return "done"
+
+
+async def engine_tick(s: Any, tid: int, plan: Mapping[str, Any], bars: Sequence[Mapping[str, Any]], now: datetime) -> str | None:
+    """While the AI is unavailable and the plan is the engine's: one engine CHECK per newly closed bar of the plan's trigger
+    timeframe (5 min; the engine reads every closed bar, as its runner does). Returns "engine" when one was queued."""
+    from app.amw_vision import live_store as S
+    from app.amw_vision import watcher as W
+    from app.engine_provider.frames import MINUTES
+    st = await state(s)
+    if st is None or plan.get("source") != ENGINE or plan.get("status") == S.BROKEN:
+        return None
+    minutes = MINUTES.get(TRIGGER_TF)                  # PAR-D4: the plan's trigger timeframe
+    closed = W.closed_bars(list(bars), now, minutes) if minutes else []
+    if not closed:
+        return None
+    last = closed[-1]["t"].isoformat()
+    if st.get("engine_bar") == last:
+        return None
+    if await S.enqueue(s, "CHECK", trigger="Engine read: a bar closed", event=ENGINE_EVENT, plan_id=plan["id"], now=now) is None:
+        return None
+    await S.put(s, STATE_KEY, {**st, "engine_bar": last})
+    await s.commit()
+    return ENGINE
+
+
+async def fallback(s: Any, P: Any, *, tid: int, user: Any, token: str, chat: str, mode: str, job: Mapping[str, Any],
+                   key: str, plan: Mapping[str, Any] | None, kind: str, reason: str, now: datetime, label: str,
+                   raw: Mapping[str, Any]) -> str:
+    """A read the AI could not answer: the outage starts (one alert), the engine read becomes the read of record, and a
+    CHECK also gets the engine's entry check."""
+    from app.amw_vision import live as L
+    from app.amw_vision import live_store as S
+    logger.warning("vision live %s read: AI unavailable (%s) - %s; the engine read stands in", mode, kind, reason)
+    started = await begin(s, kind, reason, now)
+    await S.finish(s, key, "failed", f"AI unavailable ({kind}) - engine read")
+    await s.commit()
+    if started:
+        kb = await L.keyboard(s, tid, (plan or {}).get("id"), chat, ("reread",), now)
+        await s.commit()
+        await L.send(P.tg.send_note, token, chat, alert_text(kind), keyboard=kb)
+    new = await engine_full(s, P, tid=tid, user=user, token=token, chat=chat, now=now, label=label,
+                            kind=None if started else kind)
+    if mode == "CHECK" and new is not None:
+        await engine_check(s, P, tid=tid, user=user, token=token, chat=chat, plan=new, job=job, key=key, now=now, raw=raw)
+    return "failed"
+
+
+async def recovered(s: Any, P: Any, *, token: str, chat: str, now: datetime) -> None:
+    """The first successful read after an outage: the state ends, one "AI read is back" line, and the correction saved
+    during the outage gets its REVISE read (queued behind this read)."""
+    from app.amw_vision import live as L
+    from app.amw_vision import live_store as S
+    old = await end(s)
+    if old is None:
+        return
+    text = BACK_LINE
+    if old.get("revise"):
+        got = await S.enqueue(s, "REVISE", trigger="owner correction (saved during the AI outage)", event=None, plan_id=None,
+                              now=now, correction_key=str(old["revise"]))
+        text += " Your saved correction: REVISE read queued." if got else ""
+    await s.commit()
+    logger.info("vision live: AI read is back (outage since %s, %s)", old.get("since"), old.get("kind"))
+    await L.send(P.tg.send_note, token, chat, text)
+
+
+__all__ = ["TAG", "ENGINE", "STATE_KEY", "ENGINE_EVENT", "LASTING", "TRANSIENT", "error_kind", "plain", "state", "begin",
+           "end", "keep_revise", "engine_frames", "engine_answer", "layer_item", "note_text", "details_text", "engine_full",
+           "engine_check", "engine_tick", "fallback", "recovered", "PLAN_TF", "TRIGGER_TF", "PLAN_MODEL", "PLAN_SETTINGS",
+           "plan_words", "plan_status_lines", "chart_area_line"]

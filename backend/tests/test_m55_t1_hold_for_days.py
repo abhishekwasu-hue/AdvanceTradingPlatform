@@ -175,7 +175,7 @@ def _square_off(t, today):
     return _run(go())
 
 
-def test_worker_holds_the_spread_across_sessions_squares_off_intraday_and_settles_at_expiry():
+def test_worker_holds_the_spread_across_sessions_squares_off_intraday_and_settles_at_the_expiry_close():
     _load_master()
     t = _tenant("m55-t1-worker@example.com", with_credentials=False)
     dep = _deploy(t, status="STOPPED", symbol="NIFTY 50")
@@ -188,11 +188,25 @@ def test_worker_holds_the_spread_across_sessions_squares_off_intraday_and_settle
     # Session 2 close (still before its expiry): held again.
     assert _square_off(t, TODAY + timedelta(days=1)) == 0
     assert len(_open(t["tenant_id"])) == 2
-    # Its expiry day: it settles.
-    assert _square_off(t, E1) == 2
+    # Its expiry day: owner order EXIT-ONLY - never closed at the 15:15 square-off (was "Expiry settlement" there); it
+    # expires at the market close: PAPER settles after 15:30 at the settlement value (app/paper/expiry_settlement.py).
+    assert _square_off(t, E1) == 0
+    assert len(_open(t["tenant_id"])) == 2
+    from app.market_data.calendar import IST
+    from app.paper import expiry_settlement
+
+    async def close_of(underlying, expiry):
+        return SPOT
+
+    async def settle(at):
+        async with _session_factory() as session:
+            return await expiry_settlement.settle_expired(session, at, tenant_id=t["tenant_id"], close_of=close_of)
+    assert _run(settle(datetime.combine(E1, time(15, 20), tzinfo=IST))).settled == []        # before the close: nothing
+    assert len(_run(settle(datetime.combine(E1, time(15, 31), tzinfo=IST))).settled) == 2
     assert _open(t["tenant_id"]) == []
     held = [leg for leg in _all(t["tenant_id"]) if leg.leg_group_id == held_group]
-    assert {leg.exit_reason for leg in held} == {"Expiry settlement"}
+    assert {leg.exit_reason for leg in held} == {expiry_settlement.SETTLED_REASON}
+    assert all(leg.exit_time.replace(tzinfo=leg.exit_time.tzinfo or UTC) == expiry_settlement.expiry_close_at(E1) for leg in held)
     others = [leg for leg in _all(t["tenant_id"]) if leg.leg_group_id != held_group]
     assert {leg.exit_reason for leg in others} == {"Intraday square-off"}
 

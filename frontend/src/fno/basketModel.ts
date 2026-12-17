@@ -131,7 +131,7 @@ export function readyStrategy(name: StrategyName, inp: StrategyInputs): { legs: 
     const quote = s.right === "CE" ? row.call : row.put;
     const price = typeof quote.ltp === "number" && quote.ltp > 0 ? quote.ltp : null;
     legs.push({ underlying: inp.underlying, expiry: source.expiry, strike, right: s.right, side: s.side, lots, price, label: null,
-      iv: quote.iv ?? null, stopLoss: s.side === "SELL" ? stopFor(price, inp.settings.stop_pct) : null });
+      iv: quote.iv ?? null, stopLoss: null });   // owner order EXIT-ONLY: no stop prefilled from a premium stop % - he types his own
   }
   return { legs, problem: null };
 }

@@ -1,9 +1,9 @@
 """Owner 3 Dec: "broker che niyam paper trade la pn lagu kr aani basket aso wa manual niyam sarkhech asnar na".
 
 Option legs placed as separate orders (no basket, no strategy structure) on the same underlying and expiry are one group
-for the exit order (any expiry: a calendar spread, owner 3 Dec), exactly like a basket's legs, in PAPER and LIVE alike: his own stop reached on a bought (hedge) leg
-closes the sold legs first, then the hedge - never the hedge alone while a sold leg is open (the broker refuses that).
-A leg of another underlying or the other side (CE / PE) is not touched; a sold leg's own stop still closes that leg only.
+for the exit order (any expiry: a calendar spread, owner 3 Dec), exactly like a basket's legs, in PAPER and LIVE alike.
+Owner order EXIT-ONLY replaces the old whole-basket rule: his own stop reached on any leg (a bought hedge or a sold leg)
+closes that leg only; the other legs, another underlying and the other side (CE / PE) are not touched.
 """
 import asyncio
 import uuid
@@ -49,7 +49,7 @@ def _rows(tenant_id) -> dict[int, TradeRecord]:
     return _run(go())
 
 
-def test_a_separate_order_hedge_at_its_own_stop_closes_the_short_first():
+def test_a_separate_order_hedge_at_its_own_stop_closes_that_leg_only():
     who = _who("link")
     short, s_sym = _leg(who, 83500, "CE", "SHORT", stop=0.0, price=60.0)
     hedge, h_sym = _leg(who, 83800, "CE", "LONG", stop=5.0, price=12.0)
@@ -57,11 +57,9 @@ def test_a_separate_order_hedge_at_its_own_stop_closes_the_short_first():
     other, o_sym = _leg(who, 83000, "PE", "SHORT", stop=0.0, price=60.0)
     _sweep(who["tenant_id"], {s_sym: 30.0, h_sym: 5.0, c_sym: 20.0, o_sym: 50.0})
     rows = _rows(who["tenant_id"])
-    assert rows[short].exit_time is not None and rows[hedge].exit_time is not None
-    assert rows[short].exit_time <= rows[hedge].exit_time                       # the sold leg first, as the broker needs
-    assert "whole basket" in rows[hedge].exit_reason and "whole basket" in rows[short].exit_reason
-    assert rows[cal].exit_time is not None and rows[cal].exit_time <= rows[hedge].exit_time   # the calendar short too
-    assert rows[other].exit_time is None                                         # the other side: not this group
+    # Owner order EXIT-ONLY: no whole-basket rule - the hedge's own typed stop closes the hedge only.
+    assert rows[hedge].exit_time is not None and rows[hedge].exit_reason == "Stop Loss"
+    assert rows[short].exit_time is None and rows[cal].exit_time is None and rows[other].exit_time is None
 
 
 def test_the_one_tick_stand_in_never_closes_a_separate_order_hedge():

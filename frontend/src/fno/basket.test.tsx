@@ -11,7 +11,7 @@ import {
   aboutMoney, basketAsk, basketProblems, BUYER_STRATEGIES, builderHandoff, contractLabel, legsOf, payoffSentence, readyStrategy, remainingLegs, resultHeadline,
   saveBaskets, savedOf, STRATEGIES, strategiesFor, stopFor, strikeStep, type StrategyInputs,
 } from "./basketModel";
-import { BasketBody, ConfirmView, ResultView, currentExpiry, type BodyHandlers } from "./BasketPanelV2";
+import { BasketBody, ConfirmView, ResultView, currentExpiry, nextStrike, strikesOf, type BodyHandlers } from "./BasketPanelV2";
 import panelSource from "./BasketPanelV2.tsx?raw";
 import tradingSource from "./ChainTradingV2.tsx?raw";
 
@@ -87,6 +87,32 @@ function body(legs: BasketLeg[], over: Partial<Parameters<typeof BasketBody>[0]>
   return { on, els: elements(node), html: renderToStaticMarkup(node) };
 }
 
+describe("BSK-STRIKE (owner 16 Dec): each leg's strike is changed on the leg itself", () => {
+  it("a strike row with one strike down / up and the chain's strikes; a future has none", () => {
+    const strikes = strikesOf(chainRows());
+    expect(strikes.length).toBeGreaterThan(2);
+    const mid = strikes[Math.floor(strikes.length / 2)];
+    const { on, els } = body([leg({ id: "a", strike: mid }), leg({ id: "f", right: "FUT", strike: 0, side: "BUY", stopLoss: null })]);
+    expect(all(els, "data-leg-strike-row")).toHaveLength(1);                  // the future has no strike to change
+    all(els, "data-leg-strike-down")[0].onClick!();
+    all(els, "data-leg-strike-up")[0].onClick!();
+    const pick = els.find((e) => (e.props as { label?: string }).label === "Strike of leg 1")!.props as { options: { value: string }[]; value: string; onChange: (v: string) => void };
+    expect(pick.value).toBe(String(mid));
+    expect(pick.options.map((o) => Number(o.value))).toEqual(strikes);
+    pick.onChange(String(strikes[0]));
+    expect(on.onStrike.mock.calls).toEqual([["a", nextStrike(strikes, mid, -1)], ["a", nextStrike(strikes, mid, 1)], ["a", strikes[0]]]);
+  });
+
+  it("the strikes of the leg's own expiry; at the ends of the list the step is off", () => {
+    const { els } = body([leg({ id: "a", strike: 100 })], { strikesFor: () => [100, 200, 300] });
+    expect(all(els, "data-leg-strike-down")[0].disabled).toBe(true);
+    expect(all(els, "data-leg-strike-up")[0].disabled).toBe(false);
+    expect(nextStrike([100, 200, 300], 300, 1)).toBeNull();
+    expect(nextStrike([100, 200, 300], 250, -1)).toBe(200);
+    expect(strikesOf([{ strike: 300 }, { strike: 100 }, { strike: 300 }] as never)).toEqual([100, 300]);
+  });
+});
+
 describe("FNO-2 basket: the legs", () => {
   it("each leg shows its side, the contract as traders write it, lots, price and a sold leg's stop - all editable", () => {
     const legs = [leg({ id: "a", side: "BUY", strike: 24300, price: 100, stopLoss: null }), leg({ id: "b" })];
@@ -141,11 +167,12 @@ describe("FNO-2 basket: ready strategies from the chain on screen", () => {
   });
   const shape = (legs: NewLeg[]) => legs.map((l) => [l.side, l.strike, l.right, l.price, l.stopLoss ?? null, l.lots]);
 
-  it("bull put and bear call spreads: the strike sold, the wing the user's width away, hedge first, stop from the user's setting", () => {
+  it("bull put and bear call spreads: the strike sold, the wing the user's width away, hedge first, no stop prefilled", () => {
     expect(strikeStep(chainRows())).toBe(100);
-    expect(shape(readyStrategy("Bull put spread", inputs()).legs)).toEqual([["BUY", 24300, "PE", 100, null, 1], ["SELL", 24500, "PE", 200, 300, 1]]);
+    // Owner order EXIT-ONLY: a premium stop % never prefills a sold leg's stop (was 300 / 350 from stop_pct 50 / 40)
+    expect(shape(readyStrategy("Bull put spread", inputs()).legs)).toEqual([["BUY", 24300, "PE", 100, null, 1], ["SELL", 24500, "PE", 200, null, 1]]);
     expect(shape(readyStrategy("Bear call spread", inputs({ settings: { width_steps: 3, lots: 2, stop_pct: 40 } })).legs))
-      .toEqual([["BUY", 24800, "CE", 100, null, 2], ["SELL", 24500, "CE", 250, 350, 2]]);
+      .toEqual([["BUY", 24800, "CE", 100, null, 2], ["SELL", 24500, "CE", 250, null, 2]]);
     expect(readyStrategy("Bull put spread", inputs()).legs.every((l) => l.iv !== null && l.label === null)).toBe(true);
   });
 

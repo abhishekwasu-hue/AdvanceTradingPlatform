@@ -362,7 +362,8 @@ def test_the_reading_of_the_charts_own_timeframe_only_as_plain_json(org, monkeyp
         "key_lows": [{"at": "2026-11-02T04:05:00Z", "price": 100.0}],
         "context": {"timeframe": "1d", "pattern": "zigzag", "leg": "B"},
         "pending": None, "next_note": None, "area": None, "unresolved": None,
-        "count_invalidation": None, "move": None, "move_points": []}                      # "sell below 104" fails the word check
+        "count_invalidation": None, "move": None, "move_points": [], "review_note": None,
+        "sr_levels": [], "trend_lines": [], "trade_map": []}                         # "sell below 104" fails the word check
     AC.cache_clear()
     assert _layer(a, tf="1h")["reading"]["labels"] == [{"at": "2026-11-02T04:00:00Z", "price": 90.0, "label": "A", "degree": 0}]
     AC.cache_clear()
@@ -447,3 +448,45 @@ def test_the_new_move_points_go_to_the_chart_whole_or_not_at_all():
                                                  {"at": "2026-11-02T04:00:00Z", "price": 99.5, "label": "2"}]
     bad = dataclasses.replace(r, move_points=(pts[0], c.CountLabel(at=t, price=99.5, label="sell", degree=1)))
     assert AC.reading_json(bad)["move_points"] == []
+
+
+def test_the_engine_review_line_goes_to_the_chart_when_it_passes_the_word_check():
+    """AMW-SELFREVIEW: the reading's review line reaches the chart JSON; none when the engine gave none."""
+    r = c.ChartReading(timeframe="1h", status="PRIMARY", trend="up", review_note="Review: PASS")
+    assert AC.reading_json(r)["review_note"] == "Review: PASS"
+    assert AC.reading_json(READING_1H)["review_note"] is None
+
+
+def test_rev_draw_a_label_written_beside_another_reaches_the_chart():
+    """REV-DRAW (owner 16 Dec): the self-review's "beside" (a degree-1 label written beside the degree-0 label on its bar)
+    travels in the contract and the reading's JSON; a plain label carries no such key; an empty one is refused."""
+    r = c.ChartReading(timeframe="15m", status="PRIMARY", trend="up",
+                       labels=(c.CountLabel(T0, 90.0, "C?", 0), c.CountLabel(T0, 90.0, "(v)", 1, beside="C?")))
+    labels = AC.reading_json(r)["labels"]
+    assert labels[0] == {"at": labels[0]["at"], "price": 90.0, "label": "C?", "degree": 0}
+    assert labels[1]["beside"] == "C?"
+    with pytest.raises(c.ContractViolation):
+        c.CountLabel(T0, 90.0, "(v)", 1, beside=" ")
+
+
+def test_amw_map_kinds_levels_lines_and_trade_map_reach_the_chart():
+    """AMW-MAP: the label kind, S/R levels, trend lines (two points, ISO like labels) and the trade map go to the chart
+    JSON; a step text that fails the word check is left out (the step and its state stay)."""
+    t = datetime(2026, 11, 2, 4, 0, tzinfo=UTC)
+    r = c.ChartReading(
+        timeframe="1h", status="PRIMARY", trend="up",
+        labels=(c.CountLabel(t, 100.0, "a", 1, kind="inner"), c.CountLabel(t, 101.0, "3?", 0, kind="provisional"),
+                c.CountLabel(t, 102.0, "C", 0)),
+        sr_levels=(c.SRLevel("support", 95.5, 3),),
+        trend_lines=(c.TrendLine("up", t, 90.0, t + timedelta(hours=2), 94.0, 2, False),),
+        trade_map=(c.TradeStep("Trend", True, "Trend up on 1 hour"), c.TradeStep("Decision", None, "sell now")))
+    out = json.loads(json.dumps(AC.reading_json(r)))
+    assert [x.get("kind") for x in out["labels"]] == ["inner", "provisional", None]
+    assert "kind" not in out["labels"][2]
+    assert out["sr_levels"] == [{"kind": "support", "price": 95.5, "touches": 3}]
+    assert out["trend_lines"] == [{"kind": "up", "at1": "2026-11-02T04:00:00Z", "price1": 90.0, "at2": "2026-11-02T06:00:00Z",
+                                   "price2": 94.0, "touches": 2, "valid": False}]
+    assert out["trade_map"] == [{"step": "Trend", "ok": True, "text": "Trend up on 1 hour"},
+                                {"step": "Decision", "ok": None, "text": None}]
+    empty = AC.reading_json(READING_1H)
+    assert (empty["sr_levels"], empty["trend_lines"], empty["trade_map"]) == ([], [], [])

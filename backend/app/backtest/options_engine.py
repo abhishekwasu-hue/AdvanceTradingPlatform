@@ -132,9 +132,10 @@ class OptionBacktestConfig:
 
     def rules(self) -> ContractRules:
         position = self.option_position if self.is_single else OptionPosition.WRITE
-        stop_pct = self.premium_stop_pct          # DEF-0 D3: None = no premium stop
+        # Owner order EXIT-ONLY (parity with live, contract_execution): no premium floor / ceiling of any kind - the
+        # request's `premium_stop_pct` is ignored
         return ContractRules(kind=InstrumentKind.OPTION, position=position, expiry_rule=self.expiry_rule, strike_rule=self.strike_rule,
-                             strike_offset=self.strike_offset, premium_stop_pct=stop_pct, max_lots=self.max_lots,
+                             strike_offset=self.strike_offset, premium_stop_pct=None, max_lots=self.max_lots,
                              ratio_shorts=self.ratio_shorts)
 
 

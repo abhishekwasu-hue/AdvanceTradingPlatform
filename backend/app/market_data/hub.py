@@ -71,9 +71,12 @@ def display_broker(name: str) -> str:
         return (name or "broker").replace("_", " ").title()
 
 
-def plain_message(state: str, broker: str) -> str:
-    """What the trader reads. Plain words; no internal state names, ids or technical terms."""
+def plain_message(state: str, broker: str, reason: str | None = None) -> str:
+    """What the trader reads. Plain words; no internal state names, ids or technical terms. STREAM-ALERT: `reason`
+    "stalled" = the connection is open but no price came for a while (app/market_data/stream_alert.py)."""
     name = display_broker(broker)
+    if reason == "stalled" and state != HubState.RENEW_NEEDED.value:
+        return f"No live prices from {name} for a while. Reconnecting; prices refresh every few seconds until then."
     if state == HubState.RECONNECTING.value:
         return f"Live prices from {name} are reconnecting. Prices may be a few seconds old until then."
     if state == HubState.RENEW_NEEDED.value:
@@ -95,6 +98,7 @@ class HubStatus:
     subscribed: int = 0
     retry_seconds: Optional[int] = None
     account_label: str = "primary"
+    reason: str | None = None          # STREAM-ALERT: "stalled" (open, but no price for a while); None otherwise
 
     def to_json(self) -> str:
         return json.dumps(self.__dict__)
@@ -105,14 +109,16 @@ class HubStatus:
             data = json.loads(raw)
             return cls(namespace=str(data["namespace"]), broker=str(data["broker"]), state=str(data["state"]), since=str(data["since"]),
                        reconnects=int(data.get("reconnects") or 0), subscribed=int(data.get("subscribed") or 0),
-                       retry_seconds=data.get("retry_seconds"), account_label=str(data.get("account_label") or "primary"))
+                       retry_seconds=data.get("retry_seconds"), account_label=str(data.get("account_label") or "primary"),
+                       reason=data.get("reason") or None)
         except (ValueError, KeyError, TypeError):
             return None
 
     def public(self) -> dict:
         """The browser's view: the state, the broker as the trader knows it and the sentence to show. No namespace."""
         return {"state": self.state, "broker": self.broker, "broker_name": display_broker(self.broker), "account_label": self.account_label,
-                "message": plain_message(self.state, self.broker), "since": self.since, "retry_seconds": self.retry_seconds}
+                "message": plain_message(self.state, self.broker, self.reason), "since": self.since, "retry_seconds": self.retry_seconds,
+                "reason": self.reason}
 
 
 def org_namespace(tenant_id: int) -> str:
@@ -478,7 +484,7 @@ class DataHub:
                 await publish_status(HubStatus(namespace=namespace, broker=broker, state=HubState.POLLING.value, since=_now_iso(),
                                                subscribed=len(plan.kept)))
                 return None
-            cache = self.attach(stream, namespace, broker)
+            cache = self.attach(stream, namespace, broker, tenant_id=tenant_id)
             task = asyncio.create_task(stream.run(), name=f"hub-stream:{namespace}")
             conn = HubConnection(namespace=namespace, broker=broker, account_label="primary", stream=stream, task=task,
                                  fingerprint=fingerprint, cache=cache)
@@ -489,9 +495,10 @@ class DataHub:
         else:
             await conn.stream.set_symbols(plan.kept)
         await conn.cache.flush()
+        from app.market_data.stream_alert import status_reason
         await publish_status(HubStatus(namespace=namespace, broker=broker, state=conn.stream.state, since=_now_iso(),
                                        reconnects=conn.stream.reconnects, subscribed=conn.stream.subscribed,
-                                       retry_seconds=conn.stream.next_retry_seconds))
+                                       retry_seconds=conn.stream.next_retry_seconds, reason=status_reason(conn.stream, now)))
         return conn
 
     async def org_without_session(self, tenant_id: int, brokers: Sequence[str]) -> None:

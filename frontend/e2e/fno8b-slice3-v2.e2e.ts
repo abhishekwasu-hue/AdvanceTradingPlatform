@@ -38,7 +38,7 @@ const ON: MockOptions = { features: { ui_v2: true, paper_account: true }, broker
 const LOT = 75;
 const SPREAD_ITEM = { id: 7, settings: "Bull put spread · main strike 1 strike out of the money · wing 2 strikes away · nearest expiry", expiry: "2026-11-03",
   legs: [{ label: "Main strike", right: "PE", strike: 24400, ratio: 1, role: "short" }, { label: "Wing", right: "PE", strike: 24200, ratio: 1, role: "long" }],
-  note: null, lots: 2, stop_pct: 50 };
+  note: null, lots: 2, stop_pct: null };
 const SINGLE_ITEM = { id: 8, settings: "Single call option · main strike at the money · nearest expiry", expiry: "2026-11-03",
   legs: [{ label: "Main strike", right: "CE", strike: 24500, ratio: 1, role: "long" }], note: null, lots: null, stop_pct: null };
 const setup = (items: unknown[]) => ({ source: "your_settings", signal: "action:12", underlying: "NIFTY", setup: "Made-up setup", side: "bull_put",
@@ -128,7 +128,7 @@ async function openChain(page: Page, theme: "light" | "dark", path: string, opts
       if (url.pathname.endsWith("/held")) return route.fulfill({ json: [] });
       if (url.pathname.endsWith("/risk-budget")) return route.fulfill({ json: { capital: 500000, per_trade: { amount: 5000, pct: 1 }, daily: { amount: 15000, pct: 3 }, source: "Your risk settings", blocks: false } });
       if (url.pathname.endsWith("/setup-strikes")) return route.fulfill({ json: setup(opts.items ?? [SPREAD_ITEM]) });
-      if (url.pathname.endsWith("/basket/settings")) return route.fulfill({ json: { source: null, width_steps: 2, lots: 1, stop_pct: 50, note: "A neutral start is used. Edit any leg." } });
+      if (url.pathname.endsWith("/basket/settings")) return route.fulfill({ json: { source: null, width_steps: 2, lots: 1, stop_pct: null, note: "A neutral start is used. Edit any leg." } });
       return route.fulfill({ status: 404, json: { detail: "Not found" } });
     }
     const body = request.postDataJSON() as Record<string, unknown> & { legs: Leg[] };
@@ -276,14 +276,14 @@ for (const size of SIZES) {
 test.describe("8b slice 3 flows", () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
 
-  test("the basket opens with HIS settings' strikes, lots and stop; nothing is sent until he places it (PAPER); then the signal is noted", async ({ page }) => {
+  test("the basket opens with HIS settings' strikes and lots (no prefilled stop); nothing is sent until he places it (PAPER); then the signal is noted", async ({ page }) => {
     const seen = await openChain(page, "light", `${FROM_SIGNAL}&trade=1`);
     const panel = page.locator("[data-basket-panel]");
     await expect(panel.locator("[data-basket='legs'] > li")).toHaveCount(2);
     expect(page.url()).not.toContain("trade=1");                         // read once: a reload never reopens it
     await expect.poll(() => seen.posts.filter((p) => p.url.endsWith("/basket/evaluate")).length).toBeGreaterThan(0);
     const legs = (seen.posts.filter((p) => p.url.endsWith("/basket/evaluate")).at(-1)?.body as { legs: Leg[] }).legs;
-    expect(legs.map((l) => [l.side, l.strike, l.right, l.lots, l.price, l.stop_loss ?? null])).toEqual([["SELL", 24400, "PE", 2, 136, 204], ["BUY", 24200, "PE", 2, 108, null]]);
+    expect(legs.map((l) => [l.side, l.strike, l.right, l.lots, l.price, l.stop_loss ?? null])).toEqual([["SELL", 24400, "PE", 2, 136, null], ["BUY", 24200, "PE", 2, 108, null]]);   // EXIT-ONLY: no prefilled sold-leg stop
     expect(orderCalls(seen)).toEqual([]);                                // opened, never placed
     expect(seen.posts.filter((p) => p.url.endsWith("/journal/link"))).toEqual([]);
     await panel.locator("[data-basket='product'] [data-option='NRML']").tap();   // F1: no product saved - Execute stays disabled until one is picked

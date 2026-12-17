@@ -79,6 +79,7 @@ def test_the_stored_plan_levels_only_never_the_json_or_report(monkeypatch):
     out = _layer(TID)
     assert out == {
         "on": True, "reason": None, "status": "NOT_REVIEWED", "approved": False, "created_at": NOW.isoformat(), "mode": "FULL",
+        "source": "vision", "tag": None,                     # AMW-FALLBACK: a vision read carries no engine tag
         "areas": [{"plan": 0, "side": "buyer", "low": 100.0, "high": 110.0}],
         "invalidation": 90.0, "deciding": 140.0,
         "next": [{"plan": 0, "price": 160.0}], "plan_inval": [{"plan": 0, "price": 90.0}],

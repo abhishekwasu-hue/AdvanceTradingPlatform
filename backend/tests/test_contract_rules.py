@@ -123,7 +123,8 @@ def test_deployment_rules_validation_and_storage():
     assert _create(headers, option_position="BUY").status_code == 400
     assert _create(headers, symbol="NIFTY 50", instrument_kind="FUTURE", strike_rule="OTM").status_code == 400
     assert _create(headers, symbol="NIFTY 50", instrument_kind="OPTION", strike_rule="ATM", strike_offset=2).status_code == 400
-    assert _create(headers, symbol="NIFTY 50", instrument_kind="OPTION", premium_stop_pct=2).status_code == 422
+    # owner order EXIT-ONLY: premium_stop_pct is accepted and ignored (was a 422 below 5)
+    assert _create(headers, symbol="BANKNIFTY", instrument_kind="OPTION", premium_stop_pct=2).status_code != 422
 
     # Defaults are filled: BUY, nearest, ATM. DEF-0: no built-in premium stop - blank stays blank (no such exit).
     created = _create(headers, symbol="NIFTY 50", instrument_kind="OPTION")
@@ -138,11 +139,11 @@ def test_deployment_rules_validation_and_storage():
     assert fut.status_code == 201 and fut.json()["contract_rules"] == "future, monthly expiry"
     assert _create(headers, symbol="NIFTY 50", instrument_kind="OPTION").status_code == 409
 
-    # DEF-0: a WRITE has no built-in premium ceiling - the trader's own 50% is stored as set; OTM without an offset means one step.
+    # owner order EXIT-ONLY: a premium ceiling % sent is ignored - never stored, never described (was stored as 50).
     write = _create(headers, symbol="RELIANCE", instrument_kind="OPTION", option_position="WRITE", strike_rule="OTM", max_lots=2,
                     premium_stop_pct=50)
     assert write.status_code == 201, write.text
-    assert write.json()["premium_stop_pct"] == 50.0 and "premium stop 50%" in write.json()["contract_rules"] and write.json()["strike_offset"] == 1 and write.json()["max_lots"] == 2
+    assert write.json()["premium_stop_pct"] is None and "premium stop" not in write.json()["contract_rules"] and write.json()["strike_offset"] == 1 and write.json()["max_lots"] == 2
 
     # An underlying with no contracts in the master is refused with the fix spelled out.
     missing = _create(headers, symbol="TCS", instrument_kind="OPTION")

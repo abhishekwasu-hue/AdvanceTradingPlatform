@@ -21,7 +21,10 @@ that day, never on the later day the sweep ran). An exit: never blocked, never b
 
 What it never touches:
 - a LIVE position (the broker settles it; reconciliation reads what the broker reports);
-- a stock option or stock future (they settle by delivery of shares - app/paper/settlement_watch.py warns before expiry);
+- a single stock option or a stock future (they settle by delivery of shares - app/paper/settlement_watch.py warns before
+  expiry). Owner order EXIT-ONLY: a stock-option leg of a STRUCTURE (`leg_group_id`) is settled here like an index one, at
+  its intrinsic value against the stock's expiry-day close - the structure's expiry exit moved from the venue's square-off
+  time to the market close for every structure (app/trading/square_off.py no longer closes it);
 - a contract whose strike / right cannot be read, or whose expiry-day close is not stored yet: left open and tried again on
   the next sweep (logged), nothing is made up.
 
@@ -119,7 +122,8 @@ def _due_query(now: datetime, tenant_id: int | None):
 async def settle_expired(session: AsyncSession, now: datetime | None = None, *, tenant_id: int | None = None,
                          close_of: Callable[[str, date], Awaitable[float | None]] | None = None,
                          own_close_of: Callable[..., Awaitable[float | None]] | None = None) -> SettleReport:
-    """Settles every open PAPER index option / future past its expiry close (one tenant, or all). Never raises for one
+    """Settles every open PAPER index option / future, and every stock-option leg of a structure (owner order EXIT-ONLY),
+    past its expiry close (one tenant, or all). Never raises for one
     position: a failure is logged and that position is tried again on the next pass.
 
     `close_of(underlying, expiry)`: where the expiry-day close is read - the stored licensed Daily bar (`expiry_close`)
@@ -147,9 +151,9 @@ async def settle_expired(session: AsyncSession, now: datetime | None = None, *, 
             report.waiting.append((trade_id, "contract not read from its name"))
             continue
         underlying, right, strike = contract
-        if underlying not in master.INDEX_SYMBOLS:
+        if underlying not in master.INDEX_SYMBOLS and not (trade.leg_group_id and right in ("CE", "PE")):
             report.waiting.append((trade_id, "stock F&O settles by delivery"))
-            continue
+            continue                                             # EXIT-ONLY: a structure's stock-option leg settles here
         key = (underlying, expiry)
         if key not in closes:
             closes[key] = await (close_of(underlying, expiry) if close_of is not None else expiry_close(session, underlying, expiry))

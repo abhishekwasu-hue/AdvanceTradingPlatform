@@ -41,6 +41,7 @@ OFF = "The vision plan is not open for your organisation."
 NIFTY_ONLY = "The vision plan covers NIFTY only."
 NO_PLAN = "No vision plan yet - the next FULL read runs at 08:00 IST."
 NOT_NOW = "The vision plan could not be read just now."
+ENGINE_TAG = "ENGINE READ (AI unavailable)"     # = app.amw_vision.fallback.TAG
 
 TF_MINUTES = {"5m": 5, "15m": 15, "1h": 60, "1d": 1440}
 TF_ALIASES = {"5m": "5m", "5min": "5m", "15m": "15m", "15min": "15m", "1h": "1h", "60m": "1h", "1d": "1d", "d": "1d",
@@ -120,8 +121,10 @@ def answer(plan: Mapping[str, Any] | None) -> dict[str, Any]:
     levels = plan.get("levels") if isinstance(plan.get("levels"), Mapping) else {}
     status = plan.get("status") if plan.get("status") in STATUSES else "NOT_REVIEWED"
     created = plan.get("created_at")
+    engine = plan.get("source") == "engine"          # AMW-FALLBACK: the engine read of record while the AI is unavailable
     return {
         "on": True, "reason": None,
+        "source": "engine" if engine else "vision", "tag": ENGINE_TAG if engine else None,
         "status": status, "approved": plan.get("approved") is True,
         "created_at": created if isinstance(created, str) and len(created) <= 40 else None,
         "mode": plan.get("mode") if plan.get("mode") in MODES else None,
@@ -190,8 +193,9 @@ def mapped_labels(tfs: Mapping[str, Any], tf: str) -> list[dict[str, Any]]:
         lab = _label(x, t) if t is not None else None
         if lab:
             out.append(lab)
+    own_only = bool((tfs.get(tf) or {}).get("own_only"))   # AMW-FALLBACK: an engine chart shows its own timeframe's count only
     for htf, minutes in sorted(TF_MINUTES.items(), key=lambda kv: -kv[1]):
-        if minutes <= TF_MINUTES[tf] or not isinstance(tfs.get(htf), Mapping):
+        if own_only or minutes <= TF_MINUTES[tf] or not isinstance(tfs.get(htf), Mapping):
             continue
         hb = _bars(tfs[htf])
         for x in _list(tfs[htf].get("labels")):
@@ -252,7 +256,7 @@ def draw_of(tfs: Mapping[str, Any], tf: str) -> dict[str, Any] | None:
         t1, t2, p1, p2 = _at(bars, x.get("from_bar")), _at(bars, x.get("to_bar")), _num(x.get("p0")), _num(x.get("p1"))
         if t1 is None or t2 is None or p1 is None or p2 is None:
             continue
-        extend = x.get("to_bar") != x.get("from_bar")
+        extend = x.get("extend") is not False and x.get("to_bar") != x.get("from_bar")   # engine wave legs: not extended
         value = _num(x.get("value_at_last_bar"))
         if value is None and extend and bars:
             slope = (p2 - p1) / (int(x["to_bar"]) - int(x["from_bar"]))

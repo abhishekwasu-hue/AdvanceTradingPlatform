@@ -109,7 +109,7 @@ async function open(page: Page, theme: "light" | "dark", opts: { partial?: boole
     const url = new URL(request.url());
     if (url.pathname.endsWith("/settings")) {
       // M68 PR-2 (TS1-023): no neutral start any more - this user saved his own width and lots (Trade settings)
-      return route.fulfill({ json: { source: null, width_steps: 2, lots: 1, stop_pct: 50,
+      return route.fulfill({ json: { source: null, width_steps: 2, lots: 1, stop_pct: null,
         note: "From your Trade settings: wings 2 strikes apart, 1 lot, a sold leg's stop-loss 50% above its price. Edit any leg." } });
     }
     const body = request.postDataJSON() as { legs: Leg[] };
@@ -177,6 +177,48 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
   });
 }
 
+// SX-MULTI (owner 16 Dec, "multi-level security"): the spot level, the combined ₹ and % of the net premium together; each
+// becomes its own exit on the same legs, the first one reached exits all legs. Baselines `basket-exits-v2-390-<theme>.png`.
+test.describe("Basket strategy exits v2 at 390", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+  for (const theme of THEMES) {
+    test(`all three stops together; one trailing on the stop he picks (${theme})`, async ({ page }) => {
+      const seen = await open(page, theme);
+      const panel = await bullPut(page);
+      const exits = panel.locator("[data-basket='strategy-exits']");
+      await exits.locator("[data-exits-sl='SPOT']").fill("24300");
+      await exits.locator("[data-exits-sl='MTM_INR']").fill("5000");
+      await exits.locator("[data-exits-target='MTM_INR']").fill("3000");
+      await exits.locator("[data-exits-sl='PREMIUM_PCT']").fill("100");
+      await exits.locator("[data-exits-trail-kind='BREAK_EVEN']").tap();
+      await expect(exits.locator("[data-exits-errors]")).toContainText("Choose which stop the trailing moves.");
+      await exits.locator("[data-exits-measure='MTM_INR']").tap();
+      await exits.locator("[data-exits-trail-field='after']").fill("1500");
+      await expect(exits.locator("[data-exits-errors]")).toHaveCount(0);
+      await exits.locator("[data-exits-measure-row='SPOT']").evaluate((el) => el.scrollIntoView({ block: "start" }));
+      await page.mouse.move(0, 0);
+      await expect(exits).toHaveScreenshot(`basket-exits-v2-390-${theme}.png`, { animations: "disabled", maxDiffPixelRatio: 0.02, timeout: 15_000 });
+      // phone: nothing in the section overflows its width; every box and option is a full touch target
+      expect(await exits.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      for (const h of await exits.locator("input[inputmode], [data-exits-measure], [data-exits-trail-kind]").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))) {
+        expect(h).toBeGreaterThanOrEqual(44);
+      }
+
+      await panel.locator("[data-basket='product'] [data-option='NRML']").tap();
+      await panel.locator("[data-basket='execute']").tap();
+      await expect(panel.locator("[data-basket='confirm']")).toContainText("Exit all 2 legs at the first of: NIFTY spot reaches 24,300.00 (stop-loss)");
+      await panel.locator("[data-basket='place']").tap();
+      await expect(panel.locator("[data-basket='result']")).toBeVisible();
+      const sent = seen.posts.filter((p) => p.url.endsWith("/basket/execute")).at(-1)?.body as Record<string, unknown>;
+      expect(sent.exits).toEqual({ measure: "SPOT", sl_value: 24300, target_value: null });
+      expect(sent.more_exits).toEqual([
+        { measure: "MTM_INR", sl_value: 5000, target_value: 3000, trailing: { kind: "BREAK_EVEN", after: 1500 } },
+        { measure: "PREMIUM_PCT", sl_value: 100, target_value: null },
+      ]);
+    });
+  }
+});
+
 // 8b-j (F&O 8b slice 2): two baskets side by side - his basket and a ready strategy from his settings - information only.
 // Baselines `fno8b2-basket-compare-v2-<360|390|1440>-<theme>.png` (the panel scrolled to the Compare section).
 for (const [width, height] of [[1440, 900], [390, 844], [360, 800]] as const) {
@@ -213,7 +255,7 @@ test.describe("Basket panel v2 flows", () => {
     // registered after open(): the latest route wins, so the settings read fails until Retry
     await page.route(/\/api(?:\/v1)?\/paper\/fno\/basket\/settings/, (route) => (fail
       ? route.fulfill({ status: 500, json: { detail: "down" } })
-      : route.fulfill({ json: { source: null, width_steps: 2, lots: 1, stop_pct: 50, note: "From your Trade settings: wings 2 strikes apart, 1 lot." } })));
+      : route.fulfill({ json: { source: null, width_steps: 2, lots: 1, stop_pct: null, note: "From your Trade settings: wings 2 strikes apart, 1 lot." } })));
     await page.locator("[data-strip='basket']").click();
     const panel = page.locator("[data-basket-panel]");
     await expect(panel.locator("[data-basket='settings-note']")).toHaveText(/Could not load your settings\./);
@@ -235,7 +277,8 @@ test.describe("Basket panel v2 flows", () => {
     // (27 Oct) today's - not on the next one the chain opened on.
     await expect(panel.locator("[data-leg='1'] [data-leg-label]")).toHaveText("NIFTY 27 OCT 24300 PE");
     await expect(panel.locator("[data-leg='2'] [data-leg-label]")).toHaveText("NIFTY 27 OCT 24500 PE");
-    await expect(panel.locator("[data-leg='2'] [data-leg-stop]")).toHaveValue("255");
+    // Owner order EXIT-ONLY: no stop-loss is prefilled on the sold leg (no "premium stop %" floor / ceiling) - his own only
+    await expect(panel.locator("[data-leg='2'] [data-leg-stop]")).toHaveValue("");
     await expect(panel.locator("[data-figure='max-loss']")).toContainText("−₹11,400.00");
     await expect(panel.locator("[data-figure='breakevens']")).toContainText("24,452");
     await panel.locator("[data-leg='1'] [data-leg-more]").tap();
@@ -281,7 +324,7 @@ test.describe("Basket panel v2 flows", () => {
     expect(put?.url).toContain("version=0");
     const saved = Object.values((put?.body as { items: Record<string, { name: string; legs: { side: string; stop_loss?: number }[] }> }).items)[0];
     expect(saved.name).toBe("Bull put 24500");
-    expect(saved.legs.map((l) => [l.side, l.stop_loss ?? null])).toEqual([["BUY", null], ["SELL", 255]]);
+    expect(saved.legs.map((l) => [l.side, l.stop_loss ?? null])).toEqual([["BUY", null], ["SELL", null]]);   // EXIT-ONLY: no prefilled stop
     await panel.locator("[data-tool='clear']").tap();
     await page.getByRole("dialog", { name: "Remove every leg from the basket?" }).locator("[data-confirm]").tap();   // UI-28 U3.3: in-app
     await expect(panel.locator("[data-leg]")).toHaveCount(0);

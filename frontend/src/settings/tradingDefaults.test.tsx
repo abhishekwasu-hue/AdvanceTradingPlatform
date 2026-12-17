@@ -141,7 +141,8 @@ describe("pre-fill per form", () => {
   it("the full form: every value it takes, as the form holds it, and the mark goes when the user changes it", () => {
     const p = formPrefill(d({ instrument_kind: "OPTION", option_strategy: "SINGLE", option_position: "WRITE", expiry_rule: "NEXT", strike_rule: "ITM",
       strike_offset: 2, premium_stop_pct: 40, max_lots: 4, exit_rules: { trailing_stop_pct: 2, break_even_at_r: 1, time_exit_minutes: 30, time_exit_at: "15:00" } }), false);
-    expect(p).toEqual({ kind: "OPTION", structure: "SINGLE", position: "WRITE", expiryRule: "NEXT", strikeRule: "ITM", strikeOffset: 2, premiumStop: "40",
+    // owner order EXIT-ONLY: a saved premium stop % is not prefilled (was premiumStop: "40")
+    expect(p).toEqual({ kind: "OPTION", structure: "SINGLE", position: "WRITE", expiryRule: "NEXT", strikeRule: "ITM", strikeOffset: 2,
       maxLots: "4", exitTrail: "2", exitBreakEven: "1", exitMinutes: "30", exitAt: "15:00" });
     expect(stillFromDefaults(p, "maxLots", "4")).toBe(true);
     expect(stillFromDefaults(p, "maxLots", "5")).toBe(false);

@@ -75,9 +75,12 @@ def test_the_interview_contract_picks_are_suggestions_listed_in_words():
                                    experience="learning", capital=300000, risk="moderate", goal="big_trends")
     contract, _, _ = interview.contract_plan(a, "BULLISH")
     picks = interview.suggested_contract(contract)
-    assert [p["key"] for p in picks] == ["option_strategy", "expiry_rule", "spread_width", "target_credit_pct", "stop_credit_pct"]
-    assert interview.suggested_text(picks) == ("Structure Bull put spread; Expiry Nearest; Spread width 2 strikes; "
-                                              "Take profit 50 % of the credit; Stop 150 % of the credit")
+    # Owner order EXIT-ONLY: the interview prefills no take profit / stop on the credit (was 50 % / 150 %)
+    assert [p["key"] for p in picks] == ["option_strategy", "expiry_rule", "spread_width"]
+    assert interview.suggested_text(picks) == "Structure Bull put spread; Expiry Nearest; Spread width 2 strikes"
+    assert "target_credit_pct" not in contract and "stop_credit_pct" not in contract
+    his = interview.suggested_contract({**contract, "target_credit_pct": 50.0, "stop_credit_pct": 150.0})   # still listed when set
+    assert interview.suggested_text(his).endswith("Take profit 50 % of the credit; Stop 150 % of the credit")
     bought = interview.suggested_contract({"instrument_kind": "OPTION", "option_position": "BUY", "expiry_rule": "NEXT", "strike_rule": "ITM", "strike_offset": 1})
     assert interview.suggested_text(bought) == "Expiry Next; Strike In the money, 1 step"
     assert interview.suggested_contract({"instrument_kind": "UNDERLYING"}) == []                 # the stock itself: nothing picked

@@ -107,7 +107,8 @@ export default function NotificationsPage() {
                   <span className="shrink-0 text-xs text-fg-muted whitespace-nowrap">{formatDateTimeIST(n.created_at)}</span>
                 </div>
                 <div className="mt-1 text-sm font-medium text-fg">{n.title}</div>
-                {n.message && <div className="mt-0.5 text-xs text-fg-muted">{n.message}</div>}
+                {/* CLOSE-MSG: a position close message is one line per leg / value - its lines are kept, as Telegram shows them. */}
+                {n.message && <div className="mt-0.5 whitespace-pre-line break-words text-xs text-fg-muted">{n.message}</div>}
                 {scanVision && scanVision.in_app && scanReports.has(n.id) && (
                   <div className="mt-1.5"><VisionReportView resp={single(scanVision, scanReports.get(n.id)!)} onChanged={refresh} /></div>
                 )}
@@ -119,6 +120,11 @@ export default function NotificationsPage() {
                 {n.open_here && (
                   <div className="mt-1.5"><InPlaceLink to={copilotToolPath("read", n.open_here.symbol)} data-open-here
                     className="inline-flex min-h-11 items-center text-xs font-semibold text-brand hover:underline md:min-h-0">Open here</InPlaceLink></div>
+                )}
+                {/* STREAM-ALERT: "Live prices stopped - broker login expired - Log in again" opens the Broker page. */}
+                {n.open_path === "/broker" && (
+                  <div className="mt-1.5"><InPlaceLink to="/broker" data-open-broker
+                    className="inline-flex min-h-11 items-center text-xs font-semibold text-brand hover:underline md:min-h-0">Log in again</InPlaceLink></div>
                 )}
                 {!n.read && (
                   <button

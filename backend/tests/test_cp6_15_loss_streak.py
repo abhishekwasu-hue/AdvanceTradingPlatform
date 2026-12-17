@@ -127,8 +127,11 @@ def _engine_decisions(mode: str):
 
 def _options_decisions(mode: str):
     cfg = options_engine.OptionBacktestConfig(option_strategy=OptionStrategy.SINGLE, option_position=OptionPosition.BUY, implied_volatility=0.14,
-                                              max_lots=1, premium_stop_pct=30.0)  # DEF-0: the old built-in 30% set explicitly
-    result = options_engine.run_option_backtest(_Scripted(), _frame(), "NIFTY 50", "1min", _risk(mode), cfg)
+                                              max_lots=1)  # EXIT-ONLY: no premium stop % (was 30%)
+    # owner order EXIT-ONLY: a bought option without a premium stop risks its whole premium - one lot needs a larger risk
+    # per trade than the old 30% floor (the losses-in-a-row decisions under test do not depend on it)
+    risk = _risk(mode).model_copy(update={"capital": 5_000_000})
+    result = options_engine.run_option_backtest(_Scripted(), _frame(), "NIFTY 50", "1min", risk, cfg)
     _outcomes_hold(result)
     # every attempt it did not take was refused by the risk engine's losses in a row, nothing else
     assert all("losses in a row" in key.lower() for key in result.options["signals_skipped"]), result.options["signals_skipped"]

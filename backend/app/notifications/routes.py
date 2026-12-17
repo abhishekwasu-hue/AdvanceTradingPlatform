@@ -27,6 +27,8 @@ class NotificationResponse(BaseModel):
     ask: dict | None = None
     # M76 MP-11: a workspace watch card's "Open here" (the Copilot's chart workspace, in place; the symbol only).
     open_here: dict | None = None
+    # STREAM-ALERT: the page a live-prices alert opens ("/broker" for "Log in again"), else None.
+    open_path: str | None = None
 
     @classmethod
     def from_record(cls, record: NotificationRecord, read: bool) -> "NotificationResponse":
@@ -35,6 +37,7 @@ class NotificationResponse(BaseModel):
             title=record.title, message=record.message,
             related_trade_id=record.related_trade_id, related_order_id=record.related_order_id,
             read=read, created_at=record.created_at.isoformat(), ask=_ask(record), open_here=_open_here(record),
+            open_path=_open_path(record),
         )
 
 
@@ -43,6 +46,13 @@ def _ask(record: NotificationRecord) -> dict | None:
         return None
     from app.ai.watch import ask_of
     return ask_of(record.metadata_json)
+
+
+def _open_path(record: NotificationRecord) -> str | None:
+    if record.event_type != "LIVE_STREAM":
+        return None
+    from app.market_data.stream_alert import open_path
+    return open_path(record.metadata_json)
 
 
 def _open_here(record: NotificationRecord) -> dict | None:
@@ -75,6 +85,9 @@ async def _visible(session: AsyncSession, user: User, query):
     query = query.where(or_(NotificationRecord.event_type != NotificationType.COPILOT_WATCH.value, NotificationRecord.user_id == user.id))
     # Runner S3: a "runner offline" alert is about one member's own runner: his alone, whatever the flags.
     query = query.where(or_(NotificationRecord.event_type != NotificationType.RUNNER_OFFLINE.value, NotificationRecord.user_id == user.id))
+    # STREAM-ALERT (owner review of #1335, Q2): a "live prices" alert is always addressed - to the member whose own session it
+    # is, or to each admin of the organisation whose stream it is - and is that addressee's alone, whatever the flags.
+    query = query.where(or_(NotificationRecord.event_type != NotificationType.LIVE_STREAM.value, NotificationRecord.user_id == user.id))
     if await flag_enabled(session, "byob_data_tier", user.tenant_id):
         return query.where(or_(NotificationRecord.user_id.is_(None), NotificationRecord.user_id == user.id, not_(private_to_addressee())))
     return query

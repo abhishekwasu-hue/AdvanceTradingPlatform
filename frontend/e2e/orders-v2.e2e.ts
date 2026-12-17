@@ -64,6 +64,10 @@ test.describe("v2 orders 390 x 844", () => {
     await page.locator("[data-orders-filter]").getByRole("button", { name: "Exits" }).click();
     const exits = await rows.count();
     for (let i = 0; i < exits; i++) await expect(rows.nth(i)).toContainText("Exit");
+    // Owner 15 Dec: a broker's order - the side (a Long's exit sells), Filled, the rate, and the exit's P&L.
+    await expect(rows.first()).toContainText("SELL");
+    await expect(rows.first()).toContainText("Filled");
+    await expect(rows.first().locator("[data-fill-pnl]")).toContainText("660.00");
   });
 });
 

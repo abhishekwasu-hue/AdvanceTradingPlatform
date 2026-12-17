@@ -127,7 +127,6 @@ export default function DeploymentsPage({ paperOnly = false, onCreated }: PagePr
   const [expiryRule, setExpiryRule] = useState<ExpiryRule | "">("");
   const [strikeRule, setStrikeRule] = useState<StrikeRule | "">("");
   const [strikeOffset, setStrikeOffset] = useState(0);
-  const [premiumStop, setPremiumStop] = useState<string>("");
   const [maxLots, setMaxLots] = useState<string>("");
   const [spot, setSpot] = useState<string>("");
   const [preview, setPreview] = useState<ContractPreview | null>(null);
@@ -219,7 +218,8 @@ export default function DeploymentsPage({ paperOnly = false, onCreated }: PagePr
       strike_filters: strikeFilters(), option_strategy: structure,
     };
     if (structure === "SINGLE") {
-      return { ...base, option_position: position || null, premium_stop_pct: premiumStop ? Number(premiumStop) : null };
+      // Owner order EXIT-ONLY: no premium stop / ceiling % on a single option (the server ignores the field)
+      return { ...base, option_position: position || null };
     }
     return {
       ...base, ...(spreadWidth >= 1 ? { spread_width: spreadWidth } : {}), ...(RATIO_STRUCTURES.includes(structure) && ratioShorts >= 1 ? { ratio_shorts: ratioShorts } : {}),
@@ -281,7 +281,6 @@ export default function DeploymentsPage({ paperOnly = false, onCreated }: PagePr
     if (p.expiryRule) setExpiryRule(p.expiryRule);
     if (p.strikeRule) setStrikeRule(p.strikeRule);
     if (p.strikeOffset !== undefined) setStrikeOffset(p.strikeOffset);
-    if (p.premiumStop !== undefined) setPremiumStop(p.premiumStop);
     if (p.maxLots !== undefined) setMaxLots(p.maxLots);
     if (p.spreadWidth !== undefined) setSpreadWidth(p.spreadWidth);
     if (p.targetCredit !== undefined) setTargetCredit(p.targetCredit);
@@ -627,12 +626,8 @@ export default function DeploymentsPage({ paperOnly = false, onCreated }: PagePr
                   </div>
                 </div>
                 )}
-                {structure === "SINGLE" ? (
-                  <div>
-                    <label className="block text-xs text-fg-muted mb-1">Premium {position === "BUY" ? "stop" : "ceiling"} %<FromDefaults on={marked("premiumStop", premiumStop)} /></label>
-                    <input type="number" min={5} max={95} placeholder={position === "BUY" ? "30" : "50"} className="w-full rounded bg-surface-2 border border-border px-2 py-1.5 text-sm" value={premiumStop} onChange={(e) => setPremiumStop(e.target.value)} />
-                  </div>
-                ) : (
+                {/* Owner order EXIT-ONLY: no "Premium stop / ceiling %" field on a single option */}
+                {structure === "SINGLE" ? null : (
                   <>
                     {WIDTH_STRUCTURES.includes(structure) && (
                       <div>

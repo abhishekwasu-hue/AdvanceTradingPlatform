@@ -627,6 +627,15 @@ class TradingWorker:
                         logger.exception("BYOB session sync failed")
                         report.errors.append(f"byob sessions: {exc}")
                         await byob_session.rollback()
+                # STREAM-ALERT (owner 14 Dec, app/market_data/stream_alert.py): every live price stream of every organisation
+                # (its own and its users' own sessions) - a drop is told to its owner once (app + Telegram) with the reason, a
+                # stalled / ended stream is opened again, and "back" is told once. Its own session; never blocks the cycle.
+                try:
+                    from app.market_data import stream_alert
+                    async with self.session_factory() as alert_session:
+                        await stream_alert.run(alert_session, now, market_open="NSE" in self._open_families, hub=self.hub, fanin=self.byob)
+                except Exception as exc:  # noqa: BLE001 - an alert never breaks trading
+                    logger.warning("Live price stream check failed: %s", type(exc).__name__)
                 # Z5 / P1-d: the daily loss lockout is recorded when a user's PAPER day reaches the limit through open marks,
                 # not only when something reads it (closes record it themselves). After the exits; never blocks one.
                 try:

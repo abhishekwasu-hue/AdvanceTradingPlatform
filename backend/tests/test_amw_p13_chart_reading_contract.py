@@ -137,3 +137,68 @@ def test_the_new_move_points_and_its_reasons():
                 {"move_direction": "up", "move_wave": "4", "move_points": ("1",)}):
         with pytest.raises(c.ContractViolation):
             _reading(**bad)
+
+
+def test_the_plan_pending_text_with_its_missing_steps_fits():
+    """AMW-PARITY: the engine's pending carries the plan's READY / WAIT words and each missing step (161 characters on a
+    real read); up to MAX_PENDING_CHARS it is accepted, longer is refused."""
+    text = ("Trend: EW up, price structure range, decides 26142.05; WAIT: no area; correction pattern not near completion; "
+            "no commitment candle closing up out of the area yet")
+    assert len(text) == 161 and _reading(pending=text).pending == text
+    assert _reading(pending="x" * c.MAX_PENDING_CHARS).pending
+    with pytest.raises(c.ContractViolation):
+        _reading(pending="x" * (c.MAX_PENDING_CHARS + 1))
+
+
+def test_the_engine_review_line_is_a_short_review_text():
+    """AMW-SELFREVIEW: the engine's own review line ("Review: PASS" / "Review: FIX - ...") is accepted up to
+    MAX_REVIEW_NOTE_CHARS; longer, empty or another text is refused; a reading without it stays valid."""
+    assert _reading().review_note is None
+    assert _reading(review_note="Review: PASS").review_note == "Review: PASS"
+    fix = "Review: FIX - R4 pending deciding level aligned"
+    assert _reading(review_note=fix).review_note == fix
+    assert _reading(review_note="Review: " + "x" * (c.MAX_REVIEW_NOTE_CHARS - 8)).review_note
+    for bad in ("Review: " + "x" * (c.MAX_REVIEW_NOTE_CHARS - 7), "", "PASS"):
+        with pytest.raises(c.ContractViolation):
+            _reading(review_note=bad)
+
+
+# --- AMW-MAP: inner / provisional labels, support / resistance, trend lines, the trade map ---------------------------
+
+def _line(**kw):
+    return c.TrendLine(**{"kind": "up", "at1": T0, "price1": 90.0, "at2": T0 + timedelta(hours=1), "price2": 95.0,
+                          "touches": 3, "valid": True, **kw})
+
+
+def test_amw_map_label_kind_is_none_inner_or_provisional():
+    assert _label().kind is None
+    assert _label(kind="inner").kind == "inner" and _label(label="1?", kind="provisional").kind == "provisional"
+    with pytest.raises(c.ContractViolation):
+        _label(kind="sub")
+
+
+def test_amw_map_sr_levels_trend_lines_and_trade_map_are_accepted_and_frozen():
+    r = _reading(sr_levels=(c.SRLevel("support", 95.0, 3), c.SRLevel("resistance", 110.0, 1)),
+                 trend_lines=(_line(), _line(kind="channel_upper", touches=1, valid=False)),
+                 trade_map=tuple(c.TradeStep(s, None, f"{s} read") for s in c.TRADE_STEPS))
+    assert len(r.sr_levels) == 2 and len(r.trend_lines) == 2 and len(r.trade_map) == c.MAX_TRADE_STEPS
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        r.sr_levels[0].price = 1.0  # type: ignore[misc]
+    assert _reading().sr_levels == () and _reading().trend_lines == () and _reading().trade_map == ()
+
+
+@pytest.mark.parametrize("bad", [
+    lambda: c.SRLevel("floor", 95.0, 1), lambda: c.SRLevel("support", float("nan"), 1),
+    lambda: c.SRLevel("support", 95.0, 0), lambda: c.SRLevel("support", 95.0, True),
+    lambda: _line(kind="side"), lambda: _line(at1=T0.replace(tzinfo=None)), lambda: _line(at2=T0),
+    lambda: _line(touches=0), lambda: _line(valid=1), lambda: _line(price2=float("inf")),
+    lambda: c.TradeStep("Entry", True, "x"), lambda: c.TradeStep("Trend", 1, "x"),
+    lambda: c.TradeStep("Trend", True, ""), lambda: c.TradeStep("Trend", True, "x" * (c.MAX_TRADE_STEP_CHARS + 1)),
+    lambda: _reading(sr_levels=(c.SRLevel("support", 95.0, 1),) * (c.MAX_SR_LEVELS + 1)),
+    lambda: _reading(trend_lines=(_line(),) * (c.MAX_TREND_LINES + 1)),
+    lambda: _reading(trend_lines=(c.SRLevel("support", 95.0, 1),)),
+    lambda: _reading(trade_map=(c.TradeStep("Trend", True, "up"), c.TradeStep("Trend", False, "down"))),
+])
+def test_amw_map_bad_values_are_refused(bad):
+    with pytest.raises(c.ContractViolation):
+        bad()

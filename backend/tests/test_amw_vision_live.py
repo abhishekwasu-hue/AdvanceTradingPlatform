@@ -477,7 +477,8 @@ def test_a_failed_full_read_keeps_its_cost_but_not_the_cap_so_re_read_runs(monke
     # owner 11 Dec: the 08:00 FULL read failed (model call error, $1.23) and was counted as FULL 1/1, so "Re-read now"
     # answered "Daily cap reached: FULL 1/1 - not queued". A failed read keeps its cost; the cap stays for a real read.
     reads = []
-    result = {"ok": False, "note": "model call failed (APIStatusError)", "calls": 1, "cost_usd": 1.23}
+    # (an answered read that could not be used; a failed model call is the AI outage - test_amw_vision_fallback.py)
+    result = {"ok": False, "note": "the model output could not be read twice", "calls": 1, "cost_usd": 1.23}
     P = fake_private(read_result=result, reads=reads)
     _runner(monkeypatch, P)
 
@@ -513,7 +514,7 @@ def test_a_failed_read_still_sends_its_charts_unmarked_then_the_note(monkeypatch
     # owner 11 Dec: "4 data was there, the charts should come; a missing piece must not collapse the whole system".
     # The model call failed after the charts were drawn: the album of unmarked charts comes first, then the note.
     clean = [(tf, b"png-" + tf.encode()) for tf in ("1d", "1h", "15m", "5m")]
-    P = fake_private(read_result={"ok": False, "note": "AMW vision NIFTY: model call failed (APIStatusError).", "calls": 1,
+    P = fake_private(read_result={"ok": False, "note": "AMW vision NIFTY: the model output could not be read twice.", "calls": 1,
                                   "cost_usd": 1.23, "clean": clean})
     _runner(monkeypatch, P)
     posts = []
@@ -536,7 +537,7 @@ def test_a_failed_read_still_sends_its_charts_unmarked_then_the_note(monkeypatch
     first = json.loads(data["media"])[0]
     assert first["caption"].endswith("FULL charts - not marked (the read failed)")
     (name, args, _), = P.tg.calls
-    assert name == "send_read" and "model call failed" in args[2]["note"]
+    assert name == "send_read" and "could not be read twice" in args[2]["note"]
     assert L.failed_read_charts({"clean": clean}, "CHECK") == [("5m", b"png-5m")]
     assert L.failed_read_charts({"clean": []}, "FULL") == [] and L.failed_read_charts({}, "FULL") == []
 

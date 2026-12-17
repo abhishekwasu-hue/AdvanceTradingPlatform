@@ -37,8 +37,9 @@ def test_a_hedge_with_no_stop_never_exits_on_its_premium():
 
 
 def test_his_own_typed_stop_still_works():
-    assert check_contract_exit(_leg("LONG", 6.5), 6.4, None) == ("Premium floor", 6.4)
-    assert check_contract_exit(_leg("SHORT", 30.0), 30.5, None) == ("Premium ceiling", 30.5)
+    # Owner order EXIT-ONLY (#1336): his own typed stop exits as "Stop Loss" (no platform floor / ceiling label)
+    assert check_contract_exit(_leg("LONG", 6.5), 6.4, None) == ("Stop Loss", 6.4)
+    assert check_contract_exit(_leg("SHORT", 30.0), 30.5, None) == ("Stop Loss", 30.5)
     assert check_contract_exit(_leg("LONG", 6.5), 7.0, None) is None
 
 

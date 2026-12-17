@@ -49,6 +49,7 @@ TIMEFRAMES: tuple[str, ...] = ("1m", "3m", "5m", "15m", "30m", "1h", "1d")
 RSI_LIMITS = (2, 200)
 CACHE_SECONDS = 15 * 60
 CACHE_SIZE = 256
+GAP_CACHE_SECONDS = 60                               # a read made on bars with gaps is kept briefly: the gaps may fill
 MAX_DRAWABLES = 400
 
 # Short plain reasons (labels, never developer text).
@@ -192,7 +193,9 @@ def reading_json(r: Any) -> dict[str, Any]:
     context = ({"timeframe": r.context_timeframe, "pattern": _text(r.context_pattern), "leg": _text(r.context_leg)}
                if r.context_timeframe or r.context_pattern or r.context_leg else None)
     return {"status": r.status, "trend": r.trend, "larger": larger, "wave": wave,
-            "labels": [{"at": _iso(x.at), "price": float(x.price), "label": x.label, "degree": x.degree}
+            "labels": [{"at": _iso(x.at), "price": float(x.price), "label": x.label, "degree": x.degree,
+                        **({"beside": x.beside} if _text(getattr(x, "beside", None)) else {}),
+                        **({"kind": x.kind} if getattr(x, "kind", None) else {})}
                        for x in r.labels if _text(x.label)],
             "invalidation": _num(r.invalidation), "next": [float(v) for v in r.next_levels],
             "deciding_level": _num(r.deciding_level), "alternate": alternate, "reasons": list(r.reasons),
@@ -211,7 +214,16 @@ def reading_json(r: Any) -> dict[str, Any]:
                      if getattr(r, "move_wave", None) else None),
             # G0 round 6 fix 2: the new move's pivots - whole or none (a label that fails the word check drops them all)
             "move_points": ([{"at": _iso(x.at), "price": float(x.price), "label": x.label} for x in r.move_points]
-                            if all(_text(x.label) for x in getattr(r, "move_points", ())) else [])}
+                            if all(_text(x.label) for x in getattr(r, "move_points", ())) else []),
+            "review_note": _text(getattr(r, "review_note", None)),     # AMW-SELFREVIEW: the engine's own review line
+            # AMW-MAP: support / resistance, trend lines (two points, drawn extended right) and the trade map's steps (a
+            # step's text that fails the word check is left out; the step and its state stay)
+            "sr_levels": [{"kind": x.kind, "price": float(x.price), "touches": int(x.touches)}
+                          for x in getattr(r, "sr_levels", ())],
+            "trend_lines": [{"kind": x.kind, "at1": _iso(x.at1), "price1": float(x.price1), "at2": _iso(x.at2),
+                             "price2": float(x.price2), "touches": int(x.touches), "valid": bool(x.valid)}
+                            for x in getattr(r, "trend_lines", ())],
+            "trade_map": [{"step": x.step, "ok": x.ok, "text": _text(x.text)} for x in getattr(r, "trade_map", ())]}
 
 
 def reading_of(result: Any, tf: str) -> dict[str, Any] | None:
@@ -331,7 +343,7 @@ async def layer(session: AsyncSession, user: User, symbol: str, exchange: str, t
         note = " ".join(x for x in (note, f"{NEEDS}: {missing}.") if x)
     out = answer(on=True, tf=tf, as_of=as_of, rsi=rsi, timeframes=timeframes, drawables=drawables, note=note,
                  drawn=drawn_on(result, timeframes), reading=reading)
-    _CACHE[key] = (time.monotonic() + CACHE_SECONDS, out)
+    _CACHE[key] = (time.monotonic() + (GAP_CACHE_SECONDS if gaps else CACHE_SECONDS), out)
     _CACHE.move_to_end(key)
     while len(_CACHE) > CACHE_SIZE:
         _CACHE.popitem(last=False)

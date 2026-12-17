@@ -57,7 +57,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Annotated, Any, Dict, List, Literal, Optional, Tuple, Type
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, ValidationError, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, ValidationError, field_validator, model_validator
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -141,11 +141,15 @@ class SdOverlayPrefs(_Prefs):
 
 class AmwLayerPrefs(_Prefs):
     """`chart.amw_layers` (AMW P13, TD2): which parts of the AMW A1 chart reading are drawn - Waves, Key highs / lows, Live
-    zones and Next levels on; Structure labels, Zone history, Sweeps and the extra layers off (frontend amwReading.ts)."""
+    zones, Next levels and (AMW-MAP) Inner waves, Support / resistance, Trend lines on; Structure labels, Zone history,
+    Sweeps and the extra layers off (frontend amwReading.ts)."""
     waves: bool = True
+    inner: bool = True          # AMW-MAP: the inner (sub-wave) labels, support / resistance and the trend lines - on
     keys: bool = True
     live: bool = True
     next: bool = True
+    sr: bool = True
+    lines: bool = True
     structure: bool = False
     history: bool = False
     sweeps: bool = False
@@ -346,7 +350,9 @@ class TradingDefaultsPrefs(_Prefs):
     expiry_rule: Optional[Literal["NEAREST", "NEXT", "MONTHLY"]] = None
     strike_rule: Optional[Literal["ATM", "ITM", "OTM"]] = None
     strike_offset: int | None = Field(default=None, ge=0)             # M68 PR-4 (TS1-046 / 047): no AiAlgoDesk ceiling
-    premium_stop_pct: Optional[float] = Field(default=None, ge=5, le=95, allow_inf_nan=False)
+    # Owner order EXIT-ONLY: no premium floor / ceiling of any kind - accepted (older clients, saved rows) and ignored, as the
+    # deployment API's field (deployments/routes.ContractRulesRequest)
+    premium_stop_pct: Optional[float] = None
     max_lots: int | None = Field(default=None, ge=1)
     # CUSTOM is left out: its legs are drawn per deployment on the full form, so there is nothing to pre-fill.
     option_strategy: Optional[OptionStrategyName] = None
@@ -358,6 +364,12 @@ class TradingDefaultsPrefs(_Prefs):
     entry_mode: Optional[Literal["AUTO", "APPROVAL"]] = None
     exit_rules: Optional[ExitDefaults] = None
     ticket: Optional[TicketDefaults] = None
+
+    @field_validator("premium_stop_pct", mode="before")
+    @classmethod
+    def _ignored_premium_stop(cls, value: Any) -> None:
+        del value
+        return None
 
 
 class MyLimitsPrefs(_Prefs):
@@ -561,6 +573,13 @@ class ChainAnalyticsPrefs(_Prefs):
     unusual_vol_oi: float | None = Field(default=None, gt=0, le=1000, allow_inf_nan=False)
 
 
+class StrategyExitLevelPrefs(_Prefs):
+    """SX-MULTI (owner 16 Dec): one more measure's own starting stop-loss / target (no trailing: that sits on `measure`)."""
+    measure: Literal["MTM_INR", "PREMIUM_PCT", "SPOT"]
+    sl_value: Optional[float] = Field(default=None, gt=0, lt=1e7, allow_inf_nan=False)
+    target_value: Optional[float] = Field(default=None, gt=0, lt=1e7, allow_inf_nan=False)
+
+
 class StrategyExitPrefs(_Prefs):
     """`strategy_exits` (SX1, owner 24 Oct): the user's own starting values for "Exits for this strategy" on the basket
     ticket / spread builder. Every field is empty by default: nothing is pre-filled until he saves his own. Read by the
@@ -573,6 +592,7 @@ class StrategyExitPrefs(_Prefs):
     trail_lock: Optional[float] = Field(default=None, ge=0, lt=1e7, allow_inf_nan=False)
     trail_step: Optional[float] = Field(default=None, gt=0, lt=1e7, allow_inf_nan=False)
     trail_by: Optional[float] = Field(default=None, gt=0, lt=1e7, allow_inf_nan=False)
+    more: Optional[List[StrategyExitLevelPrefs]] = Field(default=None, max_length=2)   # SX-MULTI: the other measures
 
 
 class TradeSettingsPrefs(_Prefs):

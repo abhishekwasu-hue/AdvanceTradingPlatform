@@ -100,7 +100,7 @@ ALLOWED: Dict[Tuple[str, str, str], str] = {
                                                   "execution, as the basket (M68Q-7); an unwind is an exit (ADR-0004)",
     (_EX + "contract_execution.py", "MARGIN_SAFETY", "1.0"): "fact: the whole available margin - the broker's margin check (TS1-055 closed by PR-5; his own margin share is a Risk limits switch)",
     ("backend/app/deployments/routes.py", "stop_credit_pct", "100"): "fact: a debit structure cannot lose more than its debit (100 % of it)",
-    ("backend/app/trading/position_monitor.py", "NO_OWN_STOP", "0.05"): "fact: one index-option tick (NSE / BSE), the stop the ticket "
+    ("backend/app/trading/exit_logic.py", "NO_STOP_STAND_IN", "0.05"): "fact: one index-option tick (NSE / BSE), the stop the ticket "
                                                                         "stores for a bought option sent with no stop of his own "
                                                                         "(fno_ticket.position_stop) - it marks 'no stop', it is never "
                                                                         "a trading value",

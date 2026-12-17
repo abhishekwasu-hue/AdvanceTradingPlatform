@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { overlaps, type Converters, type Rect, type Shape } from "../charting/geometry";
 import { AmwBar, DEFAULT_AMW_SHOW, amwLayerData, amwReadingLayer, amwStatus, amwStrip, readAmwPalette, snapper, type AmwDrawable,
          type AmwReply, type AmwState } from "./amwLayer";
-import { AMW_POLICY, AMW_READING_TOGGLES, DEFAULT_AMW_LAYERS, DROP_ORDER, PHONE_DROP_ORDER, TIER, clampRect, cleanAmwLayers, defaultZoom, labelBudget,
-         levelText, pickZones, placeLabels, readingPlan, readingZones, readingShapes, stripOf, waveText, withinBudget, type AmwReading,
+import { AMW_POLICY, AMW_READING_TOGGLES, reviewWords, DEFAULT_AMW_LAYERS, DROP_ORDER, PHONE_DROP_ORDER, TIER, clampRect, cleanAmwLayers, defaultZoom, labelBudget,
+         besideJoined, levelText, onOwnSide, PLAN_WORD, pickZones, placeLabels, readingPlan, readingZones, readingShapes, stripOf, waveText, withinBudget, type AmwReading,
          type PlanLabel } from "./amwReading";
 
 /** AMW P13 (TD1-TD3): the AMW A1 reading drawn as the approved layout. Made-up bars and a hand-made reading only. */
@@ -90,6 +90,18 @@ describe("AMW P13: zones, strip and words", () => {
     expect(pickZones(DRAWABLES.filter((d) => !/fresh|tested/i.test(d.label ?? "")), LAST)).toEqual({ above: null, below: null });
   });
 
+  it("ZONE-LTP (owner 16 Dec): a demand zone above the last price or a supply zone below it is never offered", () => {
+    const wrong = [box("zone_demand", 12, LAST + 3, LAST + 5, { label: "Demand fresh" }),        // demand above the price
+                   box("zone_supply", 12, LAST - 5, LAST - 3, { label: "Supply fresh" })];       // supply below the price
+    expect(pickZones(wrong, LAST)).toEqual({ above: null, below: null });
+    const holding = box("zone_demand", 12, LAST - 2, LAST + 6, { label: "Demand tested" });      // holds the price: stays
+    expect(pickZones([...wrong, holding], LAST).above?.drawable).toBe(holding);
+    expect(readingZones({ ...READING, trend: "up", area: { side: "demand", low: LAST + 3, high: LAST + 5 } }, LAST, E(100)))
+      .toEqual({ above: null, below: null });
+    expect([onOwnSide("D", 10, 12, 11), onOwnSide("D", 10, 12, 9), onOwnSide("S", 10, 12, 13), onOwnSide("S", 10, 12, 11), onOwnSide("D", 10, 12, null)])
+      .toEqual([true, false, false, true, true]);
+  });
+
   it("owner G0 round 2: a zone beyond the invalidation is not offered (the count would be void there)", () => {
     const below = pickZones(DRAWABLES, LAST, LAST - 12);           // invalidation under the price, above "Demand fresh"'s middle
     expect(below.below).toBeNull();                                 // both live demand zones lie beyond it
@@ -139,6 +151,31 @@ describe("AMW P13: zones, strip and words", () => {
     expect(stripOf({ ...READING, trend: null }, { above: null, below: null }, price).text.startsWith("Trend unclear")).toBe(true);
   });
 
+  it("AMW-PARITY: a pending text with its own READY / WAIT / NO TRADE word is shown once, never 'WAIT: WAIT'", () => {
+    const plan = "Trend: EW up, price structure range, decides 26142.05; WAIT: no area; correction pattern not near completion; "
+      + "no commitment candle closing up out of the area yet";                       // the engine's 161-character text
+    const s = stripOf({ ...READING, pending: plan }, { above: null, below: null }, price).text;
+    expect(s).toContain(` · ${plan} · `);
+    expect(s).not.toContain("WAIT: Trend");
+    expect(s.match(/WAIT/g)).toHaveLength(1);
+    for (const p of ["READY: commitment candle closed up out of the area", "WAIT: no area", "NO TRADE: a close beyond the rule level",
+      "NO_TRADE: a close beyond the rule level"]) {
+      const t = stripOf({ ...READING, pending: p }, { above: null, below: null }, price).text;
+      expect(t).toContain(` · ${p} · `);
+      expect(t).not.toContain(`WAIT: ${p}`);
+    }
+    expect(PLAN_WORD.test("close beyond the deciding level")).toBe(false);
+    expect(stripOf(READING, { above: null, below: null }, price).text).toContain("WAIT: close beyond the deciding level");
+  });
+
+  it("AMW-SELFREVIEW: the engine's own review line ends the strip in user words (no item ids); none without it", () => {
+    const fix = "Review: FIX - R9 trend note 1D; R9 trend note 1H";
+    const s = stripOf({ ...READING, review_note: fix }, { above: null, below: null }, price).text;
+    expect(s.endsWith(" · Review: FIX (2 fixed)")).toBe(true);
+    expect(s).not.toContain("R9");
+    expect(stripOf({ ...READING, review_note: "Review: PASS" }, { above: null, below: null }, price).text).toContain(" · Review: PASS");
+    expect(stripOf(READING, { above: null, below: null }, price).text).not.toContain("Review:");
+  });
   it("owner G0 round 2b: 'WAIT: zone visit' only with a zone shown; no next level says why", () => {
     const visit = { ...READING, pending: "zone visit" };
     expect(stripOf(visit, { above: null, below: null }, price).text).not.toContain("WAIT");
@@ -241,7 +278,7 @@ describe("AMW P13: zones, strip and words", () => {
   it("owner G0 round 5 fix 4: a phone keeps the degree-1 tier; key high / low tags go first", () => {
     const items = [TIER.history, TIER.sweep, TIER.structure, TIER.key, TIER.degree1, TIER.degree1, TIER.core, TIER.degree0]
       .map((tier) => ({ tier }));
-    expect(PHONE_DROP_ORDER).toEqual([TIER.history, TIER.sweep, TIER.structure, TIER.key]);
+    expect(PHONE_DROP_ORDER).toEqual([TIER.history, TIER.sweep, TIER.structure, TIER.key, TIER.lines, TIER.provisional, TIER.inner]);
     expect(withinBudget(items, 2, PHONE_DROP_ORDER).map((i) => i.tier)).toEqual([TIER.degree1, TIER.degree1, TIER.core, TIER.degree0]);
     // desktop (round 6 fix 2): the key tags go before degree 1 too; over budget degree 1 follows
     expect(withinBudget(items, 4).map((i) => i.tier)).toEqual([TIER.degree1, TIER.degree1, TIER.core, TIER.degree0]);
@@ -315,13 +352,16 @@ describe("AMW P13: what is drawn by default (TD1 / TD2)", () => {
     const hist = on("history");
     expect(hist.rects.length).toBe(1 + 7);                                                   // the area + every zone, faded
     expect(hist.labels.filter((l) => l.tier === TIER.history).every((l) => l.color.includes(`${AMW_POLICY.historyAlpha})`))).toBe(true);
+    // Owner 16 Dec (crowding): ended zones (broken / dead / swap) keep a faded box but carry no price tag - only the two
+    // 4 live zones are tagged; the 3 ended ones (broken, dead, swap) are boxes only.
+    expect(hist.labels.filter((l) => l.tier === TIER.history)).toHaveLength(4);
     expect(on("alt").labels.map((l) => l.text)).toContain("alt C?");
     const off = plan(READING, { ...DEFAULT_AMW_LAYERS, waves: false, next: false, keys: false, live: false });
     expect(off.labels).toEqual([]);
     expect(off.levels).toEqual([]);
     expect(cleanAmwLayers({ waves: false, bogus: true, fib: "yes" })).toEqual({ ...DEFAULT_AMW_LAYERS, waves: false });
-    expect(AMW_READING_TOGGLES.map((t) => t.label).slice(0, 7)).toEqual(["Waves", "Key highs / lows", "Live zones", "Next levels",
-      "Structure labels", "Zone history", "Sweeps"]);
+    expect(AMW_READING_TOGGLES.map((t) => t.label).slice(0, 10)).toEqual(["Waves", "Inner waves", "Key highs / lows", "Live zones",
+      "Next levels", "Support / resistance", "Trend lines", "Structure labels", "Zone history", "Sweeps"]);
   });
 
   it("an old answer (no reading) keeps today's drawing; a reading replaces it", () => {
@@ -347,7 +387,7 @@ describe("AMW P13: the declutter (TD3)", () => {
 
   it("drops whole tiers in order: zone history, sweeps, structure, key tags, degree-1; degree 0 and the core never", () => {
     const items = [TIER.history, TIER.sweep, TIER.structure, TIER.degree1, TIER.core, TIER.degree0].map((tier) => ({ tier }));
-    expect(DROP_ORDER).toEqual([TIER.history, TIER.sweep, TIER.structure, TIER.key, TIER.degree1]);
+    expect(DROP_ORDER).toEqual([TIER.history, TIER.sweep, TIER.structure, TIER.key, TIER.lines, TIER.provisional, TIER.inner, TIER.degree1]);
     expect(withinBudget(items, 6).map((i) => i.tier)).toEqual(items.map((i) => i.tier));
     expect(withinBudget(items, 5).map((i) => i.tier)).toEqual([TIER.sweep, TIER.structure, TIER.degree1, TIER.core, TIER.degree0]);
     expect(withinBudget(items, 3).map((i) => i.tier)).toEqual([TIER.degree1, TIER.core, TIER.degree0]);
@@ -464,5 +504,114 @@ describe("AMW P13: the bar", () => {
   it("a reading with labels is not 'Nothing drawn yet' even without drawables", () => {
     expect(amwStatus(st({ reply: { ...REPLY, drawables: [] } }))).toBeNull();
     expect(amwStatus(st({ reply: { ...REPLY, drawables: [], reading: null } }))).toBe("Nothing drawn yet");
+  });
+});
+
+describe("REV-DRAW: a label written beside another", () => {
+  it("joins a degree-1 label into the degree-0 label it sits beside on the same bar; others stay their own", () => {
+    const ls = [{ t: 1, label: "C?", degree: 0 }, { t: 1, label: "(v)", degree: 1, beside: "C?" },
+                { t: 2, label: "iv", degree: 1, beside: "B" }, { t: 3, label: "B", degree: 0 }];
+    expect(besideJoined(ls).map((l) => l.label)).toEqual(["C? (v)", "iv", "B"]);
+    expect(besideJoined(ls.slice(0, 1))).toEqual(ls.slice(0, 1));
+  });
+  it("the chart shows the joined text once, not two labels on one bar", () => {
+    const labels = [...READING.labels, { at: E(100), price: px(100), label: "v", degree: 1, beside: "C" }];
+    const shown = plan({ ...READING, labels }).labels.map((l) => l.text);
+    expect(shown.some((t) => t.startsWith("C") && t.endsWith(" v"))).toBe(true);
+    expect(shown).not.toContain("v");
+  });
+});
+
+describe("REV-Q2: the review line", () => {
+  it("a review whose only fix reworded a note reads PASS with that word; a drawn fix still counts", () => {
+    expect(reviewWords("Review: PASS (note reworded)")).toBe("Review: PASS (note reworded)");
+    expect(reviewWords("Review: FIX - R2 label (v) 15m; R9 labels (v) / C? 5m")).toBe("Review: FIX (2 fixed)");
+    expect(reviewWords("Review: not run")).toBeNull();
+  });
+});
+
+describe("AMW-MAP: inner / provisional labels, support / resistance, trend lines, the trade map", () => {
+  const MAP: AmwReading = {
+    ...READING,
+    labels: [...READING.labels,
+      { at: E(30), price: px(30), label: "a", degree: 1, kind: "inner" }, { at: E(40), price: px(40), label: "b", degree: 1, kind: "inner" },
+      { at: E(50), price: px(50), label: "c", degree: 1, kind: "inner", beside: "A" },
+      { at: E(110), price: px(110), label: "1?", degree: 0, kind: "provisional" }],
+    sr_levels: [{ kind: "support", price: 950, touches: 3 }, { kind: "resistance", price: 1040, touches: 2 }],
+    trend_lines: [{ kind: "down", at1: E(20), price1: 1030, at2: E(75), price2: 1010, touches: 3, valid: true },
+                  { kind: "channel_lower", at1: E(50), price1: 960, at2: E(100), price2: 945, touches: 1, valid: false }],
+    trade_map: [{ step: "Trend", ok: true, text: "Trend down on 5 min" }, { step: "Area", ok: false, text: "No seller area yet" },
+                { step: "Commitment", ok: null, text: "Waiting for a commitment candle" }, { step: "Decision", ok: null, text: null }],
+  };
+
+  it("draws S/R as solid lines across the pane with S / R tags, support green and resistance red", () => {
+    const p = plan(MAP);
+    const sr = p.levels.filter((l) => l.dash === "solid");
+    expect(sr.map((l) => l.text)).toEqual(["S 950 (3x)", "R 1,040 (2x)"]);
+    expect(sr.map((l) => l.color)).toEqual([PALETTE.support, PALETTE.resistance]);
+    const shapes = readingShapes(p, pane(1100, 500));
+    expect(shapes.some((s) => s.type === "segment" && s.x1 === 0 && s.x2 === 1100 && s.dash === "solid")).toBe(true);
+    expect(plan(MAP, { ...DEFAULT_AMW_LAYERS, sr: false }).levels.some((l) => l.dash === "solid")).toBe(false);
+  });
+
+  it("draws trend lines through both points extended to the right edge; valid solid, tentative dashed; tags at the last bar", () => {
+    const p = plan(MAP);
+    const lines = p.lines.filter((l) => l.extend);
+    expect(lines).toHaveLength(2);
+    expect(lines.map((l) => [l.dash, l.color])).toEqual([["solid", PALETTE.resistance], ["dashed", PALETTE.support]]);
+    const c = pane(1100, 500);
+    const seg = readingShapes(p, c).find((s) => s.type === "segment" && s.color === PALETTE.resistance && s.width === AMW_POLICY.validLineWidth);
+    expect(seg && seg.type === "segment" && seg.x2).toBe(1100);
+    if (seg?.type === "segment") {                                      // the same slope as the two points, carried on
+      const slope = (c.y(1010)! - c.y(1030)!) / (c.x(S(75))! - c.x(S(20))!);
+      expect((seg.y2 - seg.y1) / (seg.x2 - seg.x1)).toBeCloseTo(slope, 6);
+    }
+    const tags = p.labels.filter((l) => l.tier === TIER.lines).map((l) => l.text);
+    // down line: 1030 at bar 20, -20 per 55 bars -> bar 119: 1030 - 20 * 99 / 55 = 994; lower channel: 960 - 15 * 69 / 50 = 939.3
+    expect(tags).toEqual(["TL 994 (3)", "Channel low 939"]);
+    expect(plan(MAP, { ...DEFAULT_AMW_LAYERS, lines: false }).lines.some((l) => l.extend)).toBe(false);
+  });
+
+  it("inner labels are smaller and dimmer, go first under the budget, and the toggle off hides them", () => {
+    const p = plan(MAP);
+    const inner = p.labels.filter((l) => l.tier === TIER.inner);
+    expect(inner.map((l) => l.text)).toEqual(["a", "b"]);
+    expect(inner.every((l) => l.scale === AMW_POLICY.innerScale && !l.bold && l.color.includes(`${AMW_POLICY.innerAlpha})`))).toBe(true);
+    expect(p.labels.map((l) => l.text)).toContain("A c");                        // the leg's end label written beside "A"
+    const off = plan(MAP, { ...DEFAULT_AMW_LAYERS, inner: false }).labels.map((l) => l.text);
+    expect(off).not.toEqual(expect.arrayContaining(["a"]));
+    expect(off).not.toContain("b");
+    expect(off).toContain("A");
+    expect(off).toContain("i");                                                    // the forming leg's degree-1 stays
+    const items = [TIER.inner, TIER.provisional, TIER.degree1, TIER.degree0].map((tier) => ({ tier }));
+    expect(withinBudget(items, 3).map((i) => i.tier)).toEqual([TIER.inner, TIER.degree1, TIER.degree0]);
+    expect(withinBudget(items, 2).map((i) => i.tier)).toEqual([TIER.degree1, TIER.degree0]);
+    // the text tags (key high / low, S/R and trend-line tags) go before the inner waves on every screen
+    const tags = [TIER.key, TIER.lines, TIER.inner, TIER.inner, TIER.degree0].map((tier) => ({ tier }));
+    expect(withinBudget(tags, 3).map((i) => i.tier)).toEqual([TIER.inner, TIER.inner, TIER.degree0]);
+    expect(withinBudget(tags, 3, PHONE_DROP_ORDER).map((i) => i.tier)).toEqual([TIER.inner, TIER.inner, TIER.degree0]);
+  });
+
+  it("a provisional label keeps its text, dimmer, with a dashed line into it", () => {
+    const p = plan(MAP);
+    const one = p.labels.find((l) => l.text === "1?")!;
+    expect(one.tier).toBe(TIER.provisional);
+    expect(one.color).toContain(`${AMW_POLICY.provisionalAlpha})`);
+    expect(p.lines.some((l) => l.t2 === at(E(110)) && l.dash === "dashed" && l.color === PALETTE.wave)).toBe(true);
+  });
+
+  it("the trade map: one row of marks, the texts behind an expand", () => {
+    const strip = stripOf(MAP, { above: null, below: null }, price);
+    expect(strip.map).toBe("Trend ✅ · Area ❌ · Commitment • · Decision •");
+    expect(strip.mapSteps).toEqual(["✅ Trend: Trend down on 5 min", "❌ Area: No seller area yet",
+      "• Commitment: Waiting for a commitment candle"]);
+    expect(stripOf(READING, { above: null, below: null }, price).map).toBeNull();
+    const reply = { ...REPLY, reading: MAP };
+    const html = renderToStaticMarkup(<AmwBar state={{ reply, loading: false, failed: false, unsupported: false, strip: amwStrip(reply, CANDLES) }}
+      show={DEFAULT_AMW_SHOW} onShow={() => undefined} layers={DEFAULT_AMW_LAYERS} onLayers={() => undefined} />);
+    expect(html).toContain('data-testid="amw-map-row"');
+    expect(html).toMatch(/<details[^>]*data-testid="amw-map"/);
+    expect(html).toContain("Waiting for a commitment candle");
+    expect(html.replace(/<[^>]+>/g, " ")).not.toMatch(/\b(buy|sell|target|stop[\s-]?loss|SL)\b/i);
   });
 });

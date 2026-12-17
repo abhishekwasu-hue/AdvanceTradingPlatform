@@ -64,11 +64,11 @@ describe("a seller pack on an index: nothing pre-chosen", () => {
     const sized = withConstruction(base, "BULL_PUT_SPREAD", 3);
     expect(sized).toMatchObject({ option_strategy: "BULL_PUT_SPREAD", spread_width: 3 });
     expect(constructionProblem(sized)).toBeNull();
-    // a structure is exited on its credit / debit: a premium stop from the defaults is not sent with it (the API refuses it)
+    // owner order EXIT-ONLY: a premium stop % from the defaults is never sent (was 40 on a single option)
     const withStop = paperBotRequestWithDefaults(F1, "NIFTY 50", intraday, d({ premium_stop_pct: 40 }), false).request;
-    expect(withStop.premium_stop_pct).toBe(40);
+    expect(withStop).not.toHaveProperty("premium_stop_pct");
     expect(withConstruction(withStop, "IRON_CONDOR", 2)).not.toHaveProperty("premium_stop_pct");
-    expect(withConstruction(withStop, "WRITE", null).premium_stop_pct).toBe(40);
+    expect(withConstruction(withStop, "WRITE", null)).not.toHaveProperty("premium_stop_pct");
     // a straddle has no width to choose
     expect(constructionProblem(withConstruction(base, "SHORT_STRADDLE", null))).toBeNull();
     // a request that already says how it trades is never changed by the form's choice

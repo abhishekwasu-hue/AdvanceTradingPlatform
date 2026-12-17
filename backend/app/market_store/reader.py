@@ -15,7 +15,10 @@ Order of reads (`read_bars`, `read_many`):
    session only (`RestSource`; M71Q-2), every call paced by the credential's shared API budget
    (`api_budget.BudgetedAdapter`, on the worker's `rate_budget` limits - neither is changed here). The topped-up bars
    are kept per credential until the interval's next bar closes, so a second run on the same symbols makes no history
-   call. Daily / Weekly never call the broker.
+   call. Daily / Weekly never call the broker. Owner 16 Dec: HOLES between stored rows (a whole session, or a run of at
+   least HOLE_MIN_MINUTES missing minutes inside one, while later rows are stored - `stored_holes`; weekends and
+   holidays never) are read the same way in the same one fetch when within TOPUP_MAX_DAYS, older holes are queued, and
+   a hole still missing is a HOLE gap - never an answer that looks complete.
 3. **Never the full history per run.** History older than the store's first bar (or older than the top-up window) is
    reported as a gap and handed to the gap-fill queue when it exists (`request_gap_fill`, PL-1c); else it is recorded in
    the result only.
@@ -29,6 +32,7 @@ import importlib
 import json
 import logging
 import time as clock
+from bisect import bisect_left
 from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -43,6 +47,8 @@ from app.market_store.models import (
     COLD,
     CONNECT_FOR_INTRADAY,
     DAILY,
+    HOLE,
+    HOLE_MISSING,
     INTRADAY_MINUTES,
     NEWEST,
     NEWEST_BUDGET,
@@ -61,6 +67,7 @@ logger = logging.getLogger(__name__)
 
 MINUTE = timedelta(minutes=1)
 TOPUP_MAX_DAYS = 7                     # the newest bars a run may read by REST (calendar days); older = a queued gap
+HOLE_MIN_MINUTES = 15                  # missing 1-minute bars inside a session this long or longer = a hole (thin symbols skip single minutes)
 OLDER_GAP_SLACK_DAYS = 5               # a store that starts within this of the window's start has no older gap (holidays)
 ROWS_PER_DAY = 400                     # one NSE session is 375 one-minute bars
 CACHE_PREFIX = "ms:topup"
@@ -406,23 +413,66 @@ def reset_cache() -> None:
     _LOCAL_CACHE.clear()
 
 
+def stored_holes(minutes: Sequence[OHLCVBar], holidays: set[date], exchange: str = "NSE") -> list[tuple[datetime, datetime]]:
+    """The spans [start, end) (UTC, START labels) of 1-minute bars missing BETWEEN the first and the last stored bar: a
+    whole trading session with no bar, or a run of at least HOLE_MIN_MINUTES missing minutes inside one (from its open,
+    between two bars, or up to its close). Weekends and holidays are never a hole. Spans with no stored bar between
+    them are one hole (data supply only - nothing here reads the chart)."""
+    if len(minutes) < 2:
+        return []
+    spec = EXCHANGE_SESSIONS[session_family(exchange)]
+    starts = sorted({_utc(b.timestamp) for b in minutes})
+    first, last_end = starts[0], starts[-1] + MINUTE
+    least = timedelta(minutes=HOLE_MIN_MINUTES)
+    spans: list[tuple[datetime, datetime]] = []
+    day, last_day = first.astimezone(IST).date(), starts[-1].astimezone(IST).date()
+    while day <= last_day:
+        if is_trading_day(day, holidays):
+            lo = max(datetime.combine(day, spec.open, tzinfo=IST).astimezone(UTC), first)
+            hi = min(datetime.combine(day, spec.close, tzinfo=IST).astimezone(UTC), last_end)
+            cursor, k = lo, bisect_left(starts, lo)
+            while k < len(starts) and starts[k] < hi:
+                if starts[k] - cursor >= least:
+                    spans.append((cursor, starts[k]))
+                cursor = max(cursor, starts[k] + MINUTE)
+                k += 1
+            if hi - cursor >= least:
+                spans.append((cursor, hi))
+        day += timedelta(days=1)
+    out: list[tuple[datetime, datetime]] = []
+    for a, b in spans:
+        if out and bisect_left(starts, out[-1][1]) == bisect_left(starts, a):
+            out[-1] = (out[-1][0], b)
+        else:
+            out.append((a, b))
+    return out
+
+
 async def _fetch_newest(rest: Any, symbol: str, exchange: str, after: datetime, now: datetime, holidays: set[date]) -> list[OHLCVBar]:
     """The 1-minute bars with START >= `after` and END <= `now`: past sessions through the history endpoint, the running
     one through the intraday endpoint - at most two calls."""
+    return await _fetch_span(rest, symbol, exchange, after, now, now, holidays)
+
+
+async def _fetch_span(rest: Any, symbol: str, exchange: str, after: datetime, upto: datetime, now: datetime,
+                      holidays: set[date]) -> list[OHLCVBar]:
+    """The 1-minute bars with START >= `after` and END <= `upto` (<= `now`): sessions before the one running at `now`
+    through the history endpoint, the running one through the intraday endpoint (only when the span reaches into it) -
+    at most two calls."""
     spec = EXCHANGE_SESSIONS[session_family(exchange)]
     today = now.astimezone(IST).date()
     today_open = datetime.combine(today, spec.open, tzinfo=IST).astimezone(UTC)
     trading_today = is_trading_day(today, holidays) and now >= today_open
     raw: list[Any] = []
-    if after < (today_open if trading_today else now):
-        hist_end = min(now, today_open - MINUTE) if trading_today else now
+    if after < (min(upto, today_open) if trading_today else upto):
+        hist_end = min(upto, today_open - MINUTE) if trading_today else upto
         raw += list(await rest.get_historical_data(symbol, exchange, "1min", after, hist_end) or [])
-    if trading_today:
+    if trading_today and upto > today_open:
         raw += list(await rest.get_intraday_candles(symbol, exchange, "1min") or [])
     out: dict[datetime, OHLCVBar] = {}
     for b in raw:
         ts = _utc(b.timestamp)
-        if ts >= after and ts + MINUTE <= now:
+        if ts >= after and ts + MINUTE <= upto:
             out[ts] = OHLCVBar(timestamp=ts, open=float(b.open), high=float(b.high), low=float(b.low), close=float(b.close),
                                volume=float("nan") if b.volume is None else float(b.volume))
     return [out[t] for t in sorted(out)]
@@ -468,8 +518,10 @@ async def store_intraday(session: AsyncSession, symbol: str, exchange: str, inte
 
 async def top_up(stored: _Stored, *, rest: RestSource | None, budgeted: Any = None, now: datetime | None = None,
                  holidays: set[date]) -> BarsResult:
-    """Phase 2 of an intraday read (no database): the newest bars after the store's last one by REST when the store is
-    behind the last closed bar, then the closed `interval` frame and the gaps."""
+    """Phase 2 of an intraday read (no database): by REST, the newest bars after the store's last one when the store is
+    behind the last closed bar AND the holes between stored bars (`stored_holes`) within TOPUP_MAX_DAYS - one fetch from
+    the earliest of them; older holes are queued. Then the closed `interval` frame and the gaps (a hole still missing
+    after the fetch is a HOLE gap, never a silently complete answer)."""
     from app.market_data import api_budget
     now = _utc(now or datetime.now(UTC))
     interval, sym, ex = stored.interval, stored.symbol, stored.exchange
@@ -484,41 +536,74 @@ async def top_up(stored: _Stored, *, rest: RestSource | None, budgeted: Any = No
     if first_start > stored.start + timedelta(days=OLDER_GAP_SLACK_DAYS):
         out.gaps.append(await _queue(sym, interval, Gap(stored.start, first_start, OLDER, "Older intraday history is not stored yet.")))
     want_end = min(last_closed_end(now, minutes, holidays, ex), stored.end)
+    cut = now - timedelta(days=TOPUP_MAX_DAYS)
+    recent: list[tuple[datetime, datetime]] = []
+    for a, b in stored_holes(stored.minutes, holidays, ex):
+        if a < cut:                                      # older than the top-up window: queued, never fetched per run
+            out.gaps.append(await _queue(sym, interval, Gap(a, min(b, cut), HOLE, HOLE_MISSING)))
+        if b > cut:
+            recent.append((max(a, cut), b))
+    behind = last_end < want_end
     newest: list[OHLCVBar] = []
     source = "lake:intraday"
-    if last_end < want_end:
-        after = max(last_end, now - timedelta(days=TOPUP_MAX_DAYS))
-        if after > last_end:
-            out.gaps.append(await _queue(sym, interval, Gap(last_end, after, OLDER, "Part of the recent history is not stored yet.")))
-        if rest is None:
-            out.gaps.append(Gap(last_end, want_end, NEWEST, CONNECT_FOR_INTRADAY))
+    after = max(last_end, cut)
+    if behind and after > last_end:
+        out.gaps.append(await _queue(sym, interval, Gap(last_end, after, OLDER, "Part of the recent history is not stored yet.")))
+    if behind and rest is None:
+        out.gaps.append(Gap(last_end, want_end, NEWEST, CONNECT_FOR_INTRADAY))
+    if rest is not None and (behind or recent):
+        start = min([a for a, _ in recent] + ([after] if behind else []))
+        upto = now if behind else max(b for _, b in recent)
+        key_end = want_end if behind else upto
+        name = f"{CACHE_PREFIX}:{rest.record_id}:{ex}:{sym}:{start.isoformat()}:{key_end.isoformat()}"
+        cached = await _cached(name)
+        if cached is not None:
+            newest = cached
         else:
-            name = f"{CACHE_PREFIX}:{rest.record_id}:{ex}:{sym}:{after.isoformat()}:{want_end.isoformat()}"
-            cached = await _cached(name)
-            if cached is not None:
-                newest = cached
-            else:
-                adapter = budgeted if budgeted is not None else paced_adapter(rest)
-                before = int(getattr(adapter, "taken", 0))
-                try:
-                    newest = await _fetch_newest(adapter, sym, ex, after, now, holidays)
-                    ttl = int((next_close_after(want_end, minutes, holidays, ex) - now).total_seconds())
-                    await _keep(name, newest, max(1, min(CACHE_MAX_SECONDS, ttl)))
-                except api_budget.BudgetUsed:
+            adapter = budgeted if budgeted is not None else paced_adapter(rest)
+            before = int(getattr(adapter, "taken", 0))
+            try:
+                newest = await _fetch_span(adapter, sym, ex, start, upto, now, holidays)
+                ttl = int((next_close_after(want_end, minutes, holidays, ex) - now).total_seconds())
+                if not behind and not _holes_left(stored.minutes, newest, recent, holidays, ex):
+                    ttl = CACHE_MAX_SECONDS                  # the holes are past bars, now complete: they do not change
+                await _keep(name, newest, max(1, min(CACHE_MAX_SECONDS, ttl)))
+            except api_budget.BudgetUsed:
+                if behind:
                     out.gaps.append(Gap(last_end, want_end, NEWEST, NEWEST_BUDGET))
-                except Exception as exc:  # noqa: BLE001 - the stored bars still serve; the newest are a gap
-                    logger.info("newest bars not read for %s:%s: %s", ex, sym, exc)
+            except Exception as exc:  # noqa: BLE001 - the stored bars still serve; the newest are a gap
+                logger.info("newest bars not read for %s:%s: %s", ex, sym, exc)
+                if behind:
                     out.gaps.append(Gap(last_end, want_end, NEWEST, "The newest bars could not be read from your broker."))
-                out.rest_calls = int(getattr(adapter, "taken", 0)) - before
-            if newest:
-                source = f"lake:intraday+broker:{rest.broker}"
-    merged = {_utc(b.timestamp): b for b in stored.minutes}
-    for b in newest:
-        merged.setdefault(_utc(b.timestamp), b)          # the store's own bar wins where both have one
-    out.frame = build_interval([merged[t] for t in sorted(merged)], interval, now, ex)
-    out.stored_bars, out.topped_up_bars = len(stored.minutes), len(newest)
+            out.rest_calls = int(getattr(adapter, "taken", 0)) - before
+    merged = {_utc(bar.timestamp): bar for bar in stored.minutes}
+    added = 0
+    for bar in newest:
+        ts = _utc(bar.timestamp)
+        if ts not in merged:                             # the store's own bar wins where both have one
+            merged[ts] = bar
+            added += 1
+    bars = [merged[t] for t in sorted(merged)]
+    for hole_from, hole_to in _holes_left(stored.minutes, newest, recent, holidays, ex):
+        out.gaps.append(await _queue(sym, interval, Gap(hole_from, hole_to, HOLE, HOLE_MISSING)))
+    if added and rest is not None:
+        source = f"lake:intraday+broker:{rest.broker}"
+    out.frame = build_interval(bars, interval, now, ex)
+    out.stored_bars, out.topped_up_bars = len(stored.minutes), added
     out.source = source if out.served else ""
     return out
+
+
+def _holes_left(stored: Sequence[OHLCVBar], fetched: Sequence[OHLCVBar], recent: Sequence[tuple[datetime, datetime]],
+                holidays: set[date], exchange: str) -> list[tuple[datetime, datetime]]:
+    """The parts of the `recent` holes still missing once the `fetched` bars are merged in."""
+    if not recent:
+        return []
+    merged = {_utc(b.timestamp): b for b in stored}
+    for b in fetched:
+        merged.setdefault(_utc(b.timestamp), b)
+    left = stored_holes(list(merged.values()), holidays, exchange)
+    return [(max(a, ra), min(b, rb)) for a, b in left for ra, rb in recent if a < rb and b > ra]
 
 
 async def read_bars(session: AsyncSession, symbol: str, interval: str, start: datetime, end: datetime, *, user: Any = None,
@@ -573,6 +658,6 @@ def window_for(interval: str, lookback_days: int, now: datetime | None = None) -
 
 
 __all__ = ["read_bars", "read_many", "read_eod", "read_intraday", "store_intraday", "top_up", "own_rows", "may_top_up",
-           "intraday_key", "eod_served", "build_interval", "paced_adapter", "last_closed_day", "last_closed_end", "next_close_after", "window_for",
+           "intraday_key", "eod_served", "build_interval", "stored_holes", "paced_adapter", "last_closed_day", "last_closed_end", "next_close_after", "window_for",
            "reset_cache", "TOPUP_MAX_DAYS"]
 

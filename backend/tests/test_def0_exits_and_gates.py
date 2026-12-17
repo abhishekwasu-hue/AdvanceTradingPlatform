@@ -67,12 +67,12 @@ def test_an_option_without_a_premium_stop_gets_no_premium_exit():
     _load_master()
     written = _resolve(WRITE)
     plan = build_order_plan(_signal(), written, ContractRules(kind=written.kind, position=written.position), 100.0)
-    assert plan.order_signal.stop_loss == 0.0 and "no premium stop set" in plan.order_signal.reasons[-1]
+    assert plan.order_signal.stop_loss == 0.0 and "no premium stop" in plan.order_signal.reasons[-1]
     bought = _resolve(BUY)
     plan = build_order_plan(_signal(), bought, ContractRules(kind=bought.kind, position=bought.position), 100.0)
     assert plan.order_signal.stop_loss == 0.0
     with_stop = build_order_plan(_signal(), written, ContractRules(kind=written.kind, position=written.position, premium_stop_pct=40.0), 100.0)
-    assert with_stop.order_signal.stop_loss == 140.0
+    assert with_stop.order_signal.stop_loss == 0.0          # EXIT-ONLY: premium_stop_pct no longer makes a leg stop
 
 
 def test_a_short_with_no_stop_is_never_stopped_out():
@@ -82,7 +82,7 @@ def test_a_short_with_no_stop_is_never_stopped_out():
     trade = SimpleNamespace(instrument_kind="OPTION", direction="SHORT", stop_loss=0.0, underlying_direction=None)
     assert check_contract_exit(trade, 900.0, None) is None
     trade.stop_loss = 150.0
-    assert check_contract_exit(trade, 151.0, None)[0] == "Premium ceiling"
+    assert check_contract_exit(trade, 151.0, None)[0] == "Stop Loss"     # EXIT-ONLY: his typed stop, no platform ceiling
 
 
 # --- D3: the basket and the interview ---------------------------------------------------------------------------------

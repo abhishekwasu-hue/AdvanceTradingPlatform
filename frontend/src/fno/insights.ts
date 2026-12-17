@@ -18,7 +18,7 @@ import type { ChainRow } from "../optionChain/types";
 import { formatDateIST, formatINR, formatNumber, RUPEE } from "../ui/format";
 import type { ContractRight, OrderPreview, Side } from "./api";
 import type { NewLeg } from "./basket";
-import { aboutMoney, stopFor } from "./basketModel";
+import { aboutMoney } from "./basketModel";
 import type { TicketTarget } from "./ticketModel";
 
 const priceText = (v: number) => formatNumber(Math.round(v * 100) / 100, Number.isInteger(Math.round(v * 100) / 100) ? 0 : 2);
@@ -308,7 +308,7 @@ export function setupTrade(item: SetupItem, underlying: string, expiry: string |
     const q = quoteOf(row, leg.right);
     const price = pos(q.ltp);
     const side = sideOf(leg);
-    const stopLoss = side === "SELL" && typeof item.stop_pct === "number" && item.stop_pct > 0 ? stopFor(price, item.stop_pct) : null;
+    const stopLoss = null;   // owner order EXIT-ONLY: a bot's premium stop % never prefills a sold leg's stop - he types his own
     // M68 PR-2 (TS1-022): no lots of his own -> the leg starts empty (Not set) and the basket asks; never a hidden 1 lot
     return { underlying, expiry, strike: leg.strike, right: leg.right, side, lots: lots === null ? null : lots * Math.max(1, leg.ratio), price, label: null,
       iv: q.iv ?? null, stopLoss };

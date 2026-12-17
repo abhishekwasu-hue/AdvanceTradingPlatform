@@ -31,7 +31,7 @@ from app.db.models import Tenant, TradeRecord, User
 from app.instruments.spreads import RATIO_SPREADS, UNDEFINED_RISK, is_debit
 from app.risk_engine import guardian
 
-PROMPT_VERSION = "guardian-v3.2"           # v3.2: the stop floor and the minimum R:R are suggestions only (M68 PR-8); v3.1: English only
+PROMPT_VERSION = "guardian-v3.3"           # v3.3: no suggested credit target / stop (owner order EXIT-ONLY); v3.2: the stop floor and the minimum R:R are suggestions only (M68 PR-8); v3.1: English only
 MIN_STOP_ATR_MULTIPLE = 1.0     # M68 PR-8 (TS1-078): a suggestion in the prompt's words, never a floor on the user's stop
 DEFAULT_INSTRUMENTS = "NSE equities; NIFTY, BANKNIFTY, FINNIFTY, SENSEX options and futures (index options share one correlated risk bucket)"
 
@@ -307,7 +307,8 @@ Operand = {{"type": "value", "value": number}} or {{"type": "indicator", "indica
   ["EMA","SMA","RSI","ADX","PLUS_DI","MINUS_DI","ATR","SUPERTREND","CLOSE","OPEN","HIGH","LOW","VWAP","DAY_OPEN","OR_HIGH","OR_LOW","PDH","PDL","PDC","BB_UPPER","BB_MID","BB_LOWER","VOLUME","VOLUME_SMA"], "period": int 1..500, "multiplier": number (SUPERTREND; BB_* standard deviations), "timeframe": optional higher timeframe such as "15min" (completed bars only)}}
   (OR_HIGH/OR_LOW period = opening-range minutes; PDH/PDL/PDC = previous session high/low/close; VWAP is the session VWAP)
 Rules: conditions on a side are AND-combined; at most 4 per side; at least one side non-empty; conditions a human can verify on a
-chart. For a credit structure use target_credit_pct 50-70 and stop_credit_pct 100-200 (the short premium doubling to tripling).
+chart. target_credit_pct and stop_credit_pct are the user's own: fill them only with values the user stated, else null (never
+suggest a number for them).
 For a debit structure or an underlying trade prefer break_even_at_r 2 and a trailing stop. next_step is always "backtest" for a
 new idea: backtest -> paper -> small live, never straight to full size."""
 

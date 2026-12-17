@@ -605,13 +605,33 @@ export interface OrderFillRow {
   kind: "Entry" | "Exit";
   symbol: string;
   side: "Long" | "Short";
+  /** Owner 15 Dec: the order side as a broker's order book shows it (an order record, never signal text). */
+  action: OrderAction;
   mode: "Paper" | "Live";
   size: string;
   price: string;
   when: string;
+  /** Owner 15 Dec (clarified): on an Exit, the leg's price difference x quantity, signed by the side, BEFORE charges
+   * (`exitPnl`); always null on an Entry. */
+  pnl: number | null;
   /** Why it closed (exits only), in plain words. */
   reason: string | null;
   strategy: string;
+}
+
+export type OrderAction = "BUY" | "SELL";
+
+/** The broker's side of a fill: entering a Long or leaving a Short buys; entering a Short or leaving a Long sells. Pure. */
+export function orderAction(kind: "Entry" | "Exit", side: "Long" | "Short"): OrderAction {
+  return (kind === "Entry") === (side === "Long") ? "BUY" : "SELL";
+}
+
+/** Owner 15 Dec (clarified): an exit order's P&L = the price difference x quantity (lots x lot size), signed by the side -
+ * Long (exit - entry) x qty, Short (entry - exit) x qty. Gross: no charges taken off (`TradeRecord.pnl` is the net after
+ * charges, so it is not used here). The same sum as the server's closed_positions.gross. Pure. */
+export function exitPnl(direction: string, entryPrice: number, exitPrice: number, quantity: number): number {
+  const sign = direction === "SHORT" ? -1 : 1;
+  return Math.round(sign * (exitPrice - entryPrice) * quantity * 100) / 100;
 }
 
 /** Every entry and exit fill, newest first (UI audit H5 / H4: a list that fits a phone, times in IST). */
@@ -623,11 +643,13 @@ export function orderFillRows(trades: readonly TradeRecord[]): OrderFillRow[] {
       mode: t.mode === "LIVE" ? "Live" as const : "Paper" as const,
       size: formatLots(t.quantity, t.lot_size), strategy: strategyDisplayName(t.strategy_id),
     };
-    rows.push({ ...base, tradeId: t.id, key: `${t.id}-entry`, at: t.entry_time, kind: "Entry", price: formatPrice(t.entry_price),
-      when: formatDateTimeIST(t.entry_time), reason: null });
+    rows.push({ ...base, tradeId: t.id, key: `${t.id}-entry`, at: t.entry_time, kind: "Entry", action: orderAction("Entry", base.side),
+      price: formatPrice(t.entry_price), when: formatDateTimeIST(t.entry_time), reason: null, pnl: null });
     if (t.exit_time && t.exit_price !== null) {
-      rows.push({ ...base, tradeId: t.id, key: `${t.id}-exit`, at: t.exit_time, kind: "Exit", price: formatPrice(t.exit_price),
-        when: formatDateTimeIST(t.exit_time), reason: t.exit_reason ? humanise(t.exit_reason.toLowerCase()) : null });
+      rows.push({ ...base, tradeId: t.id, key: `${t.id}-exit`, at: t.exit_time, kind: "Exit", action: orderAction("Exit", base.side),
+        price: formatPrice(t.exit_price), when: formatDateTimeIST(t.exit_time),
+        reason: t.exit_reason ? humanise(t.exit_reason.toLowerCase()) : null,
+        pnl: exitPnl(t.direction, Number(t.entry_price), Number(t.exit_price), Number(t.quantity)) });
     }
   }
   return rows.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));

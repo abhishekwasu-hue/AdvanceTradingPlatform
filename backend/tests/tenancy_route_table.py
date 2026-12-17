@@ -950,6 +950,7 @@ ROUTE_TABLE: Dict[Tuple[str, str], str] = {
     ("GET", "/api/portfolio/risk"): "member",               # N1 F1: the caller's own PAPER book only
     ("GET", "/api/positions"): "member",
     ("GET", "/api/positions/greeks"): "member",
+    ("GET", "/api/positions/closed"): "member",
     ("POST", "/api/positions/{trade_id}/exit-now"): "trader",
     ("POST", "/api/positions/{trade_id}/closed-at-broker"): "trader",
     ("POST", "/api/positions/{trade_id}/mark-price"): "trader",

@@ -56,8 +56,9 @@ import { SettlementWarningsV2 } from "../fno/SmartExecutionV2";
 import ExpiryChecklistV2 from "../fno/ExpiryChecklistV2";
 import IncompleteOrdersV2 from "../fno/IncompleteOrdersV2";
 import CostMeterV2 from "./CostMeterV2";
+import ClosedPositionsV2 from "./ClosedPositionsV2";
 import { CombinedExitBarV2, ExitShortSheetV2, useCombinedExits } from "../fno/CombinedExitV2";
-import { exitParam } from "../fno/combinedExit";
+import { chipText, exitParam, type CombinedExit } from "../fno/combinedExit";
 import { GroupExitSheetV2 } from "../fno/GroupExitsV2";
 import type { GroupExitAsk } from "../fno/groupExits";
 import type { RollAsk } from "../fno/roll";
@@ -209,6 +210,7 @@ export default function PositionsV2(_props: PageProps = {}) {
     group: fnoOn ? { onLeg: (p, hedge) => setGroupExit({ kind: "leg", tradeId: p.id, symbol: p.symbol, hedge, warning: null }),
       onGroup: (tradeId, title, legs) => setGroupExit({ kind: "group", tradeId, title, legs }) } : undefined,
     fno: fnoOn ? { facts: fno.facts, onAdd: (target, side) => setTicket({ target, side }), alertsOn: features.on("screener_v2"), onCompare: setCompare } : undefined,
+    combined: combinedByLeg(combined.list),
   };
 
   // M86 D2: no broker stored - each open position's last end-of-day close (NSE's files), read once per set of symbols.
@@ -245,6 +247,8 @@ export default function PositionsV2(_props: PageProps = {}) {
                 </>
               )}
             </CardV2>
+            {/* SLIP-ZERO item 1: his closed positions are his own records - shown whatever the broker state */}
+            <ClosedPositionsV2 on={signedIn} />
             <PaperAccountCard canTrade={canTrade} />
           </div>
         )}
@@ -316,6 +320,9 @@ export default function PositionsV2(_props: PageProps = {}) {
         )}
       </CardV2>
 
+      {/* SLIP-ZERO item 1 (owner 14 Dec): one card per closed position, under the open ones */}
+      <ClosedPositionsV2 on={signedIn} />
+
       {shortSheet}
       {ticket && (
         <Suspense fallback={null}>
@@ -333,12 +340,13 @@ export default function PositionsV2(_props: PageProps = {}) {
 
       {hasOptions && <GreeksCardV2 symbolOf={(id) => byId.get(id)?.symbol} />}
 
-      <ClosedTradesV2 trades={trades} onSaved={reloadTrades} />
       <EarlierTradesV2 trades={trades} onSaved={reloadTrades} />
 
       {/* Owner 19 Nov ("My trades mdhe anek tabs aahet, tya hide kelelya bre"): the other cards wait folded under one
           line; the choice is remembered in this browser. */}
       <MoreV2>
+      {/* SLIP-ZERO item 1: today's closed trades leg by leg, with their journal notes (the cards above are per position) */}
+      <ClosedTradesV2 trades={trades} onSaved={reloadTrades} />
       {/* AUD-T7 (flag cost_meter): what charges took from his own closed trades, this year and this month. */}
       {features.on("cost_meter") && signedIn && <CostMeterV2 />}
       {/* M99 P7 (flag risk_options): his own "not moving" flag - information only, nothing is closed by it */}
@@ -392,6 +400,32 @@ export interface RowActions {
   roll?: { onRoll: (ask: RollAsk) => void };
   /** TERM-2 R3 (flag `term_strike_area`): a short strike's distance to the nearest area, by trade id (information only). */
   areas?: ReadonlyMap<number, MyDayArea>;
+  /** SLIP-ZERO (owner 15 Dec, "stop loss mismatched"): the armed combined / strategy exit watching each leg, by trade id -
+   *  the leg and its group show that stop (the one the exit logic uses), not only the leg's own (absent: as before). */
+  combined?: ReadonlyMap<number, CombinedExit>;
+}
+
+/** SLIP-ZERO: trade id -> the armed (or closing) combined / strategy exit watching that leg. Pure. */
+export function combinedByLeg(list: readonly CombinedExit[]): ReadonlyMap<number, CombinedExit> {
+  const out = new Map<number, CombinedExit>();
+  for (const x of list) {
+    if (x.status !== "ARMED" && x.status !== "FIRING") continue;
+    for (const leg of x.legs) if (!out.has(leg.trade_id)) out.set(leg.trade_id, x);
+  }
+  return out;
+}
+
+/** The one combined exit watching every leg of a group, else null (then each leg shows its own). Pure. */
+export function groupStop(legs: readonly { id: number }[], actions: Pick<RowActions, "combined">): CombinedExit | null {
+  const x = legs.length ? actions.combined?.get(legs[0].id) : undefined;
+  return x && legs.every((l) => actions.combined?.get(l.id) === x) ? x : null;
+}
+
+/** The chip a leg (or its group) shows for the combined stop watching it: "Strategy exit: stop at −₹2,500". Pure. */
+export function combinedStopText(x: CombinedExit): string {
+  const words = chipText(x);
+  const what = x.origin === "SX" ? "Strategy exit" : "Combined exit";
+  return words.stop ? `${what}: ${words.stop}` : `${what}: ${x.target_value !== null ? "target only" : "no stop-loss"}`;
 }
 
 export interface CompareTarget { title: string; legs: PosLeg[]; adjust: string | null }
@@ -464,10 +498,10 @@ export function PositionList({ rows, byId, actions, prices = true, groups = [], 
 }) {
   const { grouped, single } = groupRows(rows, groups);
   const paperRows = exitableRows(rows, byId);
-  const row = (r: HeldRow, inGroup = false, group?: PositionGroup) => {
+  const row = (r: HeldRow, inGroup = false, group?: PositionGroup, stopOnGroup = false) => {
     const p = byId.get(r.id);
     const groupLeg = group && groupExits(group, actions) ? { hedge: (group.hedge_ids ?? []).includes(r.id) } : undefined;
-    return p ? <PositionRowV2 key={r.id} row={r} position={p} actions={actions} prices={prices} inGroup={inGroup} groupLeg={groupLeg}
+    return p ? <PositionRowV2 key={r.id} row={r} position={p} actions={actions} prices={prices} inGroup={inGroup} groupLeg={groupLeg} stopOnGroup={stopOnGroup}
       lastClose={prices ? undefined : lastCloses?.get(p.symbol.trim().toUpperCase())} /> : null;
   };
   return (
@@ -481,6 +515,9 @@ export function PositionList({ rows, byId, actions, prices = true, groups = [], 
             <span className="inline-flex items-center gap-space-2 text-t14 font-semibold text-fg">
               <Layers size={16} aria-hidden className="text-fg-muted" />{groupTitle(g)}
             </span>
+            {groupStop(g.legs, actions) && (
+              <span data-group-stop><Chip tone="neutral" variant="meaning" name="combined-stop"><span className="font-tabular">{combinedStopText(groupStop(g.legs, actions) as CombinedExit)}</span></Chip></span>
+            )}
             <span className="flex flex-wrap items-center gap-space-3">
               {prices && (
                 <span className="text-right" data-col="group-pnl">
@@ -505,7 +542,7 @@ export function PositionList({ rows, byId, actions, prices = true, groups = [], 
             </span>
           </div>
           {prices && <GroupInsights group={g} byId={byId} actions={actions} />}
-          <ul className="divide-y divide-subtle">{g.legs.map((r) => row(r, true, g.group))}</ul>
+          <ul className="divide-y divide-subtle">{g.legs.map((r) => row(r, true, g.group, groupStop(g.legs, actions) !== null))}</ul>
         </section>
       ))}
       {single.length > 0 && <ul className="divide-y divide-subtle">{single.map((r) => row(r))}</ul>}
@@ -537,8 +574,10 @@ function GroupInsights({ group, byId, actions }: { group: GroupedLegs<HeldRow>; 
   );
 }
 
-export function PositionRowV2({ row, position, actions, prices = true, inGroup = false, groupLeg, lastClose }: {
+export function PositionRowV2({ row, position, actions, prices = true, inGroup = false, groupLeg, lastClose, stopOnGroup = false }: {
   row: HeldRow; position: TradeRecord; actions: RowActions; prices?: boolean; inGroup?: boolean;
+  /** SLIP-ZERO: the group's line already shows the combined stop watching every leg (the leg does not repeat it). */
+  stopOnGroup?: boolean;
   /** M86 D2: the symbol's last end-of-day close (no broker stored). */
   lastClose?: EodClose;
   /** TT-8: a leg of one basket - "Exit this leg" in place of "Exit now" (`hedge`: it protects an open sold leg). */
@@ -554,6 +593,7 @@ export function PositionRowV2({ row, position, actions, prices = true, inGroup =
   const own = !inGroup && prices ? fnoLegs([row], new Map([[position.id, position]]), actions) : null;
   const colour = useColourV2();          // colour v2: Long / Short as chips
   const area = actions.areas?.get(position.id) ?? null;     // TERM-2 R3: a short strike's nearest area (words + numbers)
+  const cx = actions.combined?.get(position.id) ?? null;   // SLIP-ZERO: the combined stop watching this leg
   const canRoll = !inGroup && !!actions.roll && actions.canTrade && position.mode === "PAPER" && isFnoPosition(position);
   return (
     <li className="py-space-3 first:pt-0 last:pb-0" data-position={row.id}>
@@ -585,7 +625,9 @@ export function PositionRowV2({ row, position, actions, prices = true, inGroup =
           </div>
           <div className="mt-space-1 flex flex-wrap items-center gap-space-1" data-levels>
             {row.levelsOn && <span className="text-t12 text-fg-muted">{row.levelsOn.replace(/:$/, "")}</span>}
-            {row.levels.filter((l) => l.value !== EMPTY).map((l) => (l.value === NO_STOP
+            {cx && !stopOnGroup && <span data-leg-combined-stop><Chip tone="neutral" variant="meaning" name="combined-stop"><span className="font-tabular">{combinedStopText(cx)}</span></Chip></span>}
+            {/* SLIP-ZERO: a leg watched by a combined stop is not "without a stop" - no amber "Set ..." chip on it */}
+            {row.levels.filter((l) => l.value !== EMPTY && !(cx && l.value === NO_STOP)).map((l) => (l.value === NO_STOP
               ? <Chip key={l.label} tone="warn" variant="meaning" icon="!" name="level-unset">Set {l.label.toLowerCase()}</Chip>
               : <Chip key={l.label} tone="neutral" variant="meaning" name="level"><span className="font-tabular">{l.label} {l.value}</span></Chip>))}
             {row.strategy && <Chip tone="neutral" variant="meaning" name="strategy">{row.strategy.replace(/ trade$/, "")}</Chip>}
@@ -762,7 +804,7 @@ function ClosedTradesV2({ trades, onSaved }: { trades: Loadable<TradeRecord[]>; 
   const rows = useMemo(() => closedRows(closedToday(dataOf(trades) ?? [])), [trades]);
   const shown = all ? rows : rows.slice(0, CLOSED_SHOWN);
   return (
-    <CardV2 title="Closed today" count={rows.length} more={{ label: "Orders", to: "/positions/orders" }} testId="history">
+    <CardV2 title="Today's trades, leg by leg" count={rows.length} more={{ label: "Orders", to: "/positions/orders" }} testId="history">
       {trades.status === "loading" ? <LoadingRowsV2 /> : trades.status === "error" ? <LoadFailedV2 what="your closed trades" /> : rows.length === 0 ? (
         <EmptyStateV2 text="No trades closed today." action={{ label: "Journal", to: "/positions/results/journal" }} />
       ) : (
@@ -800,7 +842,7 @@ function MoreV2({ children }: { children: ReactNode }) {
   }, []);
   return (
     <details ref={ref} data-block="more" className="space-y-space-4">
-      <summary className="cursor-pointer select-none text-t14 font-semibold text-fg">More: costs, journal drafts, paper account and tools</summary>
+      <summary className="cursor-pointer select-none text-t14 font-semibold text-fg">More: today's trades leg by leg, costs, journal drafts, paper account and tools</summary>
       <div className="mt-space-4 space-y-space-4">{children}</div>
     </details>
   );

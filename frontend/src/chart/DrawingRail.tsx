@@ -64,7 +64,7 @@ function MagnetSwitch({ on, onChange, className }: { on: boolean; onChange: (on:
 
 /** "More": the other drawing kinds, as a small menu next to its button. */
 function MoreTools({ active, disabled, onPick }: { active: DrawingKind | null; disabled: boolean; onPick: (kind: DrawingKind) => void }) {
-  return <ToolMenu name="More drawing tools" icon={Ellipsis} tools={MORE_TOOLS} on={isMoreTool(active)} active={active} disabled={disabled} onPick={onPick} />;
+  return <ToolMenu name="More drawing tools" hint={`More drawing tools: ${MORE_TOOLS.map((t) => t.label).join(", ")}`} icon={Ellipsis} tools={MORE_TOOLS} on={isMoreTool(active)} active={active} disabled={disabled} onPick={onPick} />;
 }
 
 /** CH-EW (owner 8 Dec): "Elliott waves" - impulse, correction, triangle and the combinations, and the Magnet switch. */
@@ -77,7 +77,7 @@ function ElliottTools({ active, disabled, onPick, magnet, onMagnet }: { active: 
 }
 
 /** A rail button opening a small menu of tools next to it. */
-function ToolMenu({ name, icon: Icon, tools, on, active, disabled, onPick, footer }: { name: string; icon: LucideIcon; tools: readonly RailTool[]; on: boolean;
+function ToolMenu({ name, hint, icon: Icon, tools, on, active, disabled, onPick, footer }: { name: string; hint?: string; icon: LucideIcon; tools: readonly RailTool[]; on: boolean;
   active: DrawingKind | null; disabled: boolean; onPick: (kind: DrawingKind) => void; footer?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const id = useId();
@@ -94,7 +94,7 @@ function ToolMenu({ name, icon: Icon, tools, on, active, disabled, onPick, foote
   useEffect(() => { if (disabled) setOpen(false); }, [disabled]);
   return (
     <div ref={ref} className="relative">
-      <button ref={trigger} type="button" aria-label={name} title={name} aria-haspopup="dialog" aria-expanded={open}
+      <button ref={trigger} type="button" aria-label={name} title={hint ?? name} aria-haspopup="dialog" aria-expanded={open}
         aria-controls={open ? id : undefined} disabled={disabled} onClick={() => setOpen((o) => !o)} className={cx("h-9 w-9", toolBtn(on))}>
         <Icon size={16} aria-hidden />
       </button>

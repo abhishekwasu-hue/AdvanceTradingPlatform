@@ -25,7 +25,14 @@ export interface AmwCountLabel { at: string; price: number; label: string; degre
    * a last wave that may be complete or still extending ("1?"). Absent / null: an ordinary count label. */
   kind?: "inner" | "provisional" | null }
 /** AMW-MAP: a support / resistance level and how many times price touched it. */
-export interface AmwSRLevel { kind: "support" | "resistance"; price: number; touches: number }
+export interface AmwSRLevel { kind: "support" | "resistance"; price: number; touches: number;
+  /** AMW-CHECK: short words on the level ("was resistance", "with the area"). */
+  note?: string | null }
+/** AMW-CHECK (CHK-Q1): one checklist item ("C1".."C28"): passed, failed or not applicable, with one line of evidence. */
+export interface AmwCheckItem { id: string; state: "pass" | "fail" | "na"; text: string }
+/** AMW-CHECK (CHK-Q3): plan B - the counter-trend plan from a book setup, its own READY / WAIT, never mixed with plan A. */
+export interface AmwPlanB { setup: string; side: "up" | "down"; state: "READY" | "WAIT"; trigger: number | null;
+  invalidation: number | null; projections: number[]; missing: string[] }
 /** AMW-MAP: a trend line through two points, drawn extended to the right edge (valid: 3+ touches - solid, else dashed). */
 export interface AmwTrendLine { kind: "up" | "down" | "channel_upper" | "channel_lower"; at1: string; price1: number; at2: string;
   price2: number; touches: number; valid: boolean }
@@ -66,6 +73,9 @@ export interface AmwReading {
   sr_levels?: AmwSRLevel[];
   trend_lines?: AmwTrendLine[];
   trade_map?: AmwTradeStep[];
+  /** AMW-CHECK: the engine's checklist and plan B (absent from older engines). */
+  checklist?: AmwCheckItem[];
+  plan_b?: AmwPlanB | null;
 }
 
 export function isAmwReading(x: unknown): x is AmwReading {
@@ -249,6 +259,35 @@ export interface AmwStrip {
   map: string | null;
   /** AMW-MAP: each step's full text ("✅ Trend: ..."), behind the map's expand. */
   mapSteps: string[];
+  /** AMW-CHECK: "Checklist: N of M pass" (M: the items that apply) and every item, collapsed; null without a checklist. */
+  check?: AmwCheck | null;
+  /** AMW-CHECK: plan B on its own line ("Counter-trend (book setup S6): WAIT - weakening"), null without one. */
+  planB?: string | null;
+}
+export interface AmwCheck { summary: string; items: AmwCheckItem[] }
+
+const CHECK_STATES = ["pass", "fail", "na"] as const;
+/** AMW-CHECK: an item's short state mark. */
+export const CHECK_MARK = { pass: "pass", fail: "fail", na: "n/a" } as const;
+
+/** AMW-CHECK (CHK-Q1): the checklist as the card shows it - the summary (passed of the items that apply) and each item. */
+export function checkOf(items: AmwCheckItem[] | null | undefined): AmwCheck | null {
+  const got = (items ?? []).filter((x) => typeof x?.id === "string" && x.id && (CHECK_STATES as readonly string[]).includes(x.state));
+  if (!got.length) return null;
+  const applies = got.filter((x) => x.state !== "na");
+  const passed = applies.filter((x) => x.state === "pass").length;
+  return { summary: `Checklist: ${passed} of ${applies.length} pass`, items: got.map((x) => ({ ...x, text: x.text ?? "" })) };
+}
+
+/** AMW-CHECK (CHK-Q3): plan B in one line, its levels written as plan A's are ("Invalid", "Next"); null without one. */
+export function planBText(b: AmwPlanB | null | undefined, price: PriceText): string | null {
+  if (!b || (b.state !== "READY" && b.state !== "WAIT")) return null;
+  const parts = [`Counter-trend (book setup${b.setup ? ` ${b.setup}` : ""}): ${b.state}`
+    + (b.state === "WAIT" && b.missing?.length ? ` - ${b.missing.join(", ")}` : "")];
+  if (b.invalidation != null && Number.isFinite(b.invalidation)) parts.push(`Invalid ${price(b.invalidation)}`);
+  const next = (b.projections ?? []).filter((x) => Number.isFinite(x));
+  if (next.length) parts.push(`Next ${next.slice(0, 2).map(price).join("-")}`);
+  return parts.join(" · ");
 }
 
 export function waveText(w: AmwReading["wave"]): string | null {
@@ -328,7 +367,7 @@ export function stripOf(r: AmwReading, zones: { above: AmwZone | null; below: Am
   const steps = (r.trade_map ?? []).filter((s) => typeof s?.step === "string" && s.step);
   const map = steps.length ? steps.map((s) => `${s.step} ${STEP_MARK[stepState(s.ok)]}`).join(" · ") : null;
   const mapSteps = steps.filter((s) => s.text).map((s) => `${STEP_MARK[stepState(s.ok)]} ${s.step}: ${s.text}`);
-  return { text: parts.join(" · "), chip, details, map, mapSteps };
+  return { text: parts.join(" · "), chip, details, map, mapSteps, check: checkOf(r.checklist), planB: planBText(r.plan_b, price) };
 }
 
 /** AMW-MAP: a trade-map step's mark - met, not met, not decided yet. */

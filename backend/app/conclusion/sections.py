@@ -289,6 +289,18 @@ def amw_trade_map(r: Mapping[str, Any] | None) -> list[str]:
     return out
 
 
+def amw_plan_b(r: Mapping[str, Any] | None) -> str | None:
+    """AMW-CHECK (CHK-Q3): plan B, the counter-trend plan from a book setup, on its own line in the trade map's structure
+    words ("Counter-trend (book setup): WAIT - missing weakening, commitment candle."); never mixed with plan A. The
+    setup id and levels stay off this line (a digit outside a timeframe name fails the signal language). None without."""
+    b = (r or {}).get("plan_b")
+    if not isinstance(b, Mapping) or b.get("state") not in ("READY", "WAIT"):
+        return None
+    missing = [x.strip() for x in b.get("missing") or () if isinstance(x, str) and x.strip()]
+    rest = f" - missing {', '.join(missing)}" if b["state"] == "WAIT" and missing else ""
+    return f"Counter-trend (book setup): {b['state']}{rest}."
+
+
 def amw_section(ans: Mapping[str, Any], symbol: str, tf: str, price: float | None) -> Section:
     """From app/amw_a1/chart.layer: the trend, the wave and the areas (ranges), with the same ladder as the Chart section
     so the areas stand out (owner 16 Dec: "the levels must be highlighted")."""
@@ -313,6 +325,9 @@ def amw_section(ans: Mapping[str, Any], symbol: str, tf: str, price: float | Non
     if isinstance(pending, str) and pending.strip():
         out.append(line(pending.strip().rstrip(".") + ".", kind="signal", source=SOURCE_AMW, as_of=as_of))
     out.extend(line(t, kind="signal", source=SOURCE_AMW, as_of=as_of) for t in amw_trade_map(r))
+    plan_b = amw_plan_b(r)
+    if plan_b:
+        out.append(line(plan_b, kind="signal", source=SOURCE_AMW, as_of=as_of))
     sec = section("amw", title, SOURCE_AMW, as_of=as_of, lines=signal_lines(out, symbol), note=ans.get("note"))
     own = [symbol] if symbol else []
     ladder: list[dict[str, Any]] = []

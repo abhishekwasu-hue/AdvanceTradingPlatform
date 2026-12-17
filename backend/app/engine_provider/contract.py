@@ -19,6 +19,7 @@ Rules every value here follows (CLAUDE.md sections 3-5):
 """
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime, time
@@ -352,6 +353,16 @@ MAX_SR_LEVELS = 3
 MAX_TREND_LINES = 4
 MAX_TRADE_STEPS = len(TRADE_STEPS)
 MAX_TRADE_STEP_CHARS = 120
+MAX_SR_NOTE_CHARS = 40
+# AMW-CHECK (owner DECISIONS CHK-Q1..Q3): every read carries its checklist C1-C28 (pass / fail / not applicable, one line of
+# evidence each) and plan B - the counter-trend plan from book setups only, READY / WAIT on its own, never mixed with plan A.
+CHECK_STATES = ("pass", "fail", "na")
+CHECK_ID = re.compile(r"^C[1-9][0-9]?$")
+MAX_CHECKLIST_ITEMS = 28
+MAX_CHECK_TEXT_CHARS = 160
+PLAN_B_STATES = ("READY", "WAIT")
+MAX_PLAN_B_PROJECTIONS = 3
+MAX_PLAN_B_MISSING = len(TRADE_STEPS)
 
 
 def _price(value: Any, what: str) -> None:
@@ -408,16 +419,20 @@ def _count(value: Any, what: str, least: int) -> None:
 
 @dataclass(frozen=True)
 class SRLevel:
-    """AMW-MAP: one support / resistance level (SR_KINDS) at a price, and how many times price touched it (>= 1)."""
+    """AMW-MAP: one support / resistance level (SR_KINDS) at a price, and how many times price touched it (>= 1).
+    note: AMW-CHECK - optional short words on the level ("was resistance", "with the area")."""
     kind: str
     price: float
     touches: int
+    note: str | None = None
 
     def __post_init__(self) -> None:
         if self.kind not in SR_KINDS:
             raise ContractViolation(f"SRLevel.kind must be one of {SR_KINDS}")
         _price(self.price, "SRLevel.price")
         _count(self.touches, "SRLevel.touches", 1)
+        if self.note is not None:
+            _short(self.note, "SRLevel.note", MAX_SR_NOTE_CHARS)
 
 
 @dataclass(frozen=True)
@@ -464,6 +479,55 @@ class TradeStep:
 
 
 @dataclass(frozen=True)
+class ChecklistItem:
+    """AMW-CHECK: one item of the engine's checklist ("C1".."C28"): passed, failed or not applicable (CHECK_STATES), with
+    one line of evidence."""
+    id: str
+    state: str
+    text: str
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.id, str) or not CHECK_ID.match(self.id):
+            raise ContractViolation('ChecklistItem.id must be "C1".."C99"')
+        if self.state not in CHECK_STATES:
+            raise ContractViolation(f"ChecklistItem.state must be one of {CHECK_STATES}")
+        _short(self.text, "ChecklistItem.text", MAX_CHECK_TEXT_CHARS)
+
+
+@dataclass(frozen=True)
+class PlanB:
+    """AMW-CHECK: plan B - the counter-trend plan from a book setup (its id, e.g. "S6"), on its own READY / WAIT line
+    (PLAN_B_STATES), never mixed with plan A. side: the direction it reads ("up" / "down"). trigger / invalidation: its
+    levels (None when not known yet). projections: at most MAX_PLAN_B_PROJECTIONS levels. missing: the steps it still
+    waits for, in short plain words."""
+    setup: str
+    side: str
+    state: str
+    trigger: float | None = None
+    invalidation: float | None = None
+    projections: tuple[float, ...] = ()
+    missing: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        _short(self.setup, "PlanB.setup", 12)
+        if self.side not in LARGER_DIRECTIONS:
+            raise ContractViolation(f"PlanB.side must be one of {LARGER_DIRECTIONS}")
+        if self.state not in PLAN_B_STATES:
+            raise ContractViolation(f"PlanB.state must be one of {PLAN_B_STATES}")
+        for name in ("trigger", "invalidation"):
+            if getattr(self, name) is not None:
+                _price(getattr(self, name), f"PlanB.{name}")
+        if len(self.projections) > MAX_PLAN_B_PROJECTIONS:
+            raise ContractViolation(f"PlanB.projections holds at most {MAX_PLAN_B_PROJECTIONS} levels")
+        for v in self.projections:
+            _price(v, "PlanB.projections")
+        if len(self.missing) > MAX_PLAN_B_MISSING:
+            raise ContractViolation(f"PlanB.missing holds at most {MAX_PLAN_B_MISSING} notes")
+        for note in self.missing:
+            _short(note, "PlanB.missing", MAX_LEG_NOTE_CHARS)
+
+
+@dataclass(frozen=True)
 class ChartReading:
     """Optional (AMW P13): the engine's reading of one timeframe's chart.
 
@@ -485,6 +549,7 @@ class ChartReading:
     "Review: FIX - <what it fixed>"); information only.
     sr_levels / trend_lines / trade_map: AMW-MAP - at most MAX_SR_LEVELS support / resistance levels, MAX_TREND_LINES
     trend lines and MAX_TRADE_STEPS steps of the trade map (Trend -> Decision).
+    checklist / plan_b: AMW-CHECK - at most MAX_CHECKLIST_ITEMS checklist items (each id once) and plan B (or None).
     move_*: G0 round 5 fix 2 - the move counted from that correction's end: its direction, forming wave ("4",
     "B", "1 (or A)"), pattern (None for bare legs), the timeframe it was counted on and one note per leg with PR / TR.
     """
@@ -529,17 +594,25 @@ class ChartReading:
     sr_levels: tuple[SRLevel, ...] = ()
     trend_lines: tuple[TrendLine, ...] = ()
     trade_map: tuple[TradeStep, ...] = ()
+    checklist: tuple[ChecklistItem, ...] = ()
+    plan_b: PlanB | None = None
 
     def __post_init__(self) -> None:
         _short(self.timeframe, "ChartReading.timeframe", 4)
         for name, cls, cap in (("sr_levels", SRLevel, MAX_SR_LEVELS), ("trend_lines", TrendLine, MAX_TREND_LINES),
-                               ("trade_map", TradeStep, MAX_TRADE_STEPS)):
+                               ("trade_map", TradeStep, MAX_TRADE_STEPS),
+                               ("checklist", ChecklistItem, MAX_CHECKLIST_ITEMS)):
             items = getattr(self, name)
             if len(items) > cap or not all(isinstance(x, cls) for x in items):
                 raise ContractViolation(f"ChartReading.{name} holds at most {cap} {cls.__name__} values")
         steps = [x.step for x in self.trade_map]
         if len(set(steps)) != len(steps):
             raise ContractViolation("ChartReading.trade_map names each step once")
+        ids = [x.id for x in self.checklist]
+        if len(set(ids)) != len(ids):
+            raise ContractViolation("ChartReading.checklist names each item once")
+        if self.plan_b is not None and not isinstance(self.plan_b, PlanB):
+            raise ContractViolation("ChartReading.plan_b must be a PlanB or None")
         if self.move_direction is not None and self.move_direction not in LARGER_DIRECTIONS:
             raise ContractViolation(f"ChartReading.move_direction must be one of {LARGER_DIRECTIONS} or None")
         if (self.move_direction is None) != (self.move_wave is None):

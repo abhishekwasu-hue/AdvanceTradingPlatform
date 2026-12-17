@@ -218,12 +218,26 @@ def reading_json(r: Any) -> dict[str, Any]:
             "review_note": _text(getattr(r, "review_note", None)),     # AMW-SELFREVIEW: the engine's own review line
             # AMW-MAP: support / resistance, trend lines (two points, drawn extended right) and the trade map's steps (a
             # step's text that fails the word check is left out; the step and its state stay)
-            "sr_levels": [{"kind": x.kind, "price": float(x.price), "touches": int(x.touches)}
+            "sr_levels": [{"kind": x.kind, "price": float(x.price), "touches": int(x.touches),
+                           "note": _text(getattr(x, "note", None))}             # AMW-CHECK: "was resistance" / ...
                           for x in getattr(r, "sr_levels", ())],
             "trend_lines": [{"kind": x.kind, "at1": _iso(x.at1), "price1": float(x.price1), "at2": _iso(x.at2),
                              "price2": float(x.price2), "touches": int(x.touches), "valid": bool(x.valid)}
                             for x in getattr(r, "trend_lines", ())],
-            "trade_map": [{"step": x.step, "ok": x.ok, "text": _text(x.text)} for x in getattr(r, "trade_map", ())]}
+            "trade_map": [{"step": x.step, "ok": x.ok, "text": _text(x.text)} for x in getattr(r, "trade_map", ())],
+            # AMW-CHECK (CHK-Q1..Q3): the checklist (an item whose text fails the word check keeps its id and state, with
+            # empty text) and plan B - the counter-trend plan on its own READY / WAIT line, never mixed with plan A
+            "checklist": [{"id": x.id, "state": x.state, "text": _text(x.text) or ""} for x in getattr(r, "checklist", ())],
+            "plan_b": plan_b_json(getattr(r, "plan_b", None))}
+
+
+def plan_b_json(b: Any) -> dict[str, Any] | None:
+    """AMW-CHECK: plan B as plain JSON (None without one); a missing step's words that fail the word check are left out."""
+    if b is None:
+        return None
+    return {"setup": b.setup if _text(b.setup) else "", "side": b.side, "state": b.state, "trigger": _num(b.trigger),
+            "invalidation": _num(b.invalidation), "projections": [float(v) for v in b.projections],
+            "missing": [x for x in (_text(n) for n in b.missing) if x]}
 
 
 def reading_of(result: Any, tf: str) -> dict[str, Any] | None:

@@ -58,6 +58,9 @@
 #                                                  --check: what is missing + the stored vs the broker's last close
 #   /opt/atp/deploy/atp.sh import-trade-data [--check]
 #   /opt/atp/deploy/atp.sh vision-proof [runs|review] # orders 15-16 AMW vision re-proof (review: the v2.9 REVIEW proof); no sends, no orders; detached
+#   /opt/atp/deploy/atp.sh engine-proof            # AMW-CHECK: the engine read of record exactly as the live fallback makes it
+#                                                  (bars, gaps, reading + checklist, plan, Telegram note text, charts) into
+#                                                  /tmp/engine-proof-<stamp> (+ .tar.gz); read only: no sends, no orders, no AI
 #                                                  M71 PL-7: fetches the owner's PRIVATE data repository (its own read-only
 #                                                  deploy key ~/.ssh/trade_data_ro, ATP_TRADE_DATA_REPO / ATP_TRADE_DATA_REF
 #                                                  in .env; only the market-data folders) into ATP_TRADE_DATA_DIR (default
@@ -3101,6 +3104,32 @@ vision_live_install() {
 # AI key caps. Output: $ATP_DIR/state/vision-proof-<stamp> and a .tar.gz of it. Pushed to the private data repository
 # (research/amw_a1/vision_round2/runs/<stamp>/) only when a WRITE deploy key exists (ATP_TRADE_DATA_RW_KEY, default
 # ~/.ssh/trade_data_rw); otherwise the owner sends the .tar.gz. Long (several minutes per read): run it detached.
+# AMW-CHECK (owner: "does the engine really work by the checklist?"): the engine read of record exactly as the live
+# fallback makes it (app/amw_vision/engine_proof.py: fallback.engine_frames with the owner's user and settings), in a
+# one-off backend container of the deployed release. Read only: nothing is sent to Telegram, nothing stored, no order, no
+# AI call. Output: /tmp/engine-proof-<stamp> on the host and a .tar.gz of it (the owner sends it to his session).
+cmd_engine_proof() {
+  [ "$(id -u)" != "0" ] || die "run as the deploy user (atp), not root" 2
+  [ $# -eq 0 ] || die "usage: atp.sh engine-proof" 2
+  local rc=0 out stamp
+  if [ "$DRY_RUN" = "1" ]; then printf 'dry-run: would run the engine read of record once and write it to /tmp/engine-proof-<stamp>\n'; return 0; fi
+  check_tools
+  RELEASE="$(release_of "$(current_sha)")"
+  images_exist "$RELEASE" || die "no images for the deployed release $RELEASE - run atp.sh deploy first" 1
+  info "engine proof on release $RELEASE"
+  stamp="$(date -u +%Y%m%dT%H%MZ)"; out="/tmp/engine-proof-$stamp"
+  { mkdir -p "$out" && chmod 777 "$out"; } || die "could not create $out" 1
+  step "engine proof: one engine read of record (read only)"
+  dc run --rm --no-deps -T -v "$out:/out" backend python -m app.amw_vision.engine_proof --out /out || rc=$?
+  case "$rc" in
+    0) ;;
+    2) exit 2 ;;            # it printed why (no owner / engine not installed)
+    *) die "the engine proof did not finish (lines above; partial output in $out)" 1 ;;
+  esac
+  tar -czf "$out.tar.gz" -C /tmp "engine-proof-$stamp" || die "could not pack $out" 1
+  ok "engine proof written: $out (and $out.tar.gz, $(du -h "$out.tar.gz" | cut -f1))"
+}
+
 cmd_vision_proof() {
   [ "$(id -u)" != "0" ] || die "run as the deploy user (atp), not root" 2
   local runs="${1:-3}" rc=0 dir out stamp key ssh_cmd repo tmp extra=""
@@ -3289,6 +3318,7 @@ main() {
     delivery-backfill) cmd_delivery_backfill "$@" ;;
     import-trade-data) cmd_import_trade_data "$@" ;;
     vision-proof) cmd_vision_proof "$@" ;;
+    engine-proof) cmd_engine_proof "$@" ;;
     journal-status) cmd_journal_status "$@" ;;
     journal-backfill) cmd_journal_backfill "$@" ;;
     review-checks)  cmd_review_checks "$@" ;;

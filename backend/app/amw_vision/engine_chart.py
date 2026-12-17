@@ -330,7 +330,7 @@ def _plan_drawing(bars: list, drawables: Sequence[Mapping[str, Any]], reading: M
     extra = [x for x in (reading or {}).get("labels") or [] if x.get("kind") in KIND_ORDER[1:]
              and (_when(x.get("at")), str(x.get("label") or "").strip()) not in seen]
     labels = count_labels({"labels": own + extra}, bars)   # MAP-Q11: the plan
-    # items carry the count only (the engine leaves the inner / "?" labels for ATP to draw from the reading)
+    # items carry the count only (the engine leaves the inner / "?" labels for this app to draw from the reading)
     prices = [b.low for b in bars] + [b.high for b in bars] + [x["price"] for x in lv]
     prices += [a["low"] for a in areas] + [a["high"] for a in areas]
     return Drawing(bars, labels, count_lines(labels), areas, lv, min(prices), max(prices))

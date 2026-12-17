@@ -336,3 +336,123 @@ def test_a_wide_area_range_goes_on_two_lines_never_left_out(monkeypatch):
                     close=b.close + 25750) for b in BARS)
     FB.chart_png(_plan_frame(drawables=wide, reading=None, bars=bars), 40, "t")
     assert "Demand area" in seen["text"] and "25,826.75 -" in seen["text"] and "25,880.42" in seen["text"]
+
+
+# ------------------------------------------------------------------ AMW-TG (MAP-Q10 / MAP-Q11)
+def test_a_count_label_no_shown_candle_holds_is_left_out_and_lines_join_drawn_labels_only():
+    # a larger timeframe's "D?" at a price below every shown candle: not drawn (never at a price where no candle is)
+    floor = min(b.low for b in BARS) - 80.0
+    r = {**READING, "labels": [*READING["labels"], {"at": _at(35), "price": floor, "label": "D?", "degree": 0}]}
+    labels = EC.count_labels(r, BARS)
+    assert [x["text"] for x in labels] == ["A", "B", "C?"]
+    assert [(x["from_bar"], x["to_bar"]) for x in EC.count_lines(labels)] == [(9, 15), (15, 29)]
+    between = {"at": _at(12), "price": 999.0, "label": "X", "degree": 0}          # no candle at all: left out
+    assert [x["text"] for x in EC.count_labels({"labels": [between, *READING["labels"]]}, BARS)] == ["A", "B", "C?"]
+
+
+def test_an_inner_label_on_the_count_label_pivot_is_kept_and_not_joined():
+    r = {"labels": [*READING["labels"][:2],
+                    {"at": _at(15), "price": BARS[15].low, "label": "c", "degree": 1, "kind": "inner"},
+                    {"at": _at(29), "price": BARS[29].high, "label": "C?", "degree": 0, "kind": "provisional"}]}
+    labels = EC.count_labels(r, BARS)
+    assert [(x["text"], x["bar"], x["kind"]) for x in labels] == [("A", 9, None), ("B", 15, None), ("c", 15, "inner"),
+                                                                   ("C?", 29, "provisional")]
+    assert [(x["from_bar"], x["to_bar"]) for x in EC.count_lines(labels)] == [(9, 15), (15, 29)]   # inner: no line
+
+
+def test_the_plan_labels_keep_the_reading_kind():
+    pr = {**PLAN_READING, "labels": [{"at": _at(15), "price": BARS[15].low, "label": "X", "degree": 1, "kind": "inner"},
+                                     {"at": _at(29), "price": BARS[29].high, "label": "Y?", "degree": 0, "kind": "provisional"}]}
+    dr = EC.drawing(BARS, PLAN, pr, plan=True)
+    assert [(x["text"], x["kind"]) for x in dr.labels] == [("W", None), ("X", "inner"), ("Y?", "provisional")]
+
+
+SR = [{"kind": "support", "price": 96.0, "touches": 3}, {"kind": "resistance", "price": 108.0, "touches": 2},
+      {"kind": "support", "price": 40.0, "touches": 4}]               # far below the shown bars: not drawn
+TL = [{"kind": "down", "at1": _at(9), "price1": BARS[9].high, "at2": _at(29), "price2": BARS[29].high, "touches": 3,
+       "valid": True},
+      {"kind": "up", "at1": _at(15), "price1": BARS[15].low, "at2": _at(25), "price2": BARS[25].low, "touches": 2,
+       "valid": False}]                                                 # tentative: not drawn
+
+
+def test_sr_levels_within_the_bars_span_and_valid_trend_lines_are_in_the_drawing():
+    dr = EC.drawing(BARS, PLAN, {**PLAN_READING, "sr_levels": SR, "trend_lines": TL}, plan=True)
+    assert dr.sr == [{"kind": "support", "price": 96.0}, {"kind": "resistance", "price": 108.0}]
+    assert len(dr.trends) == 1 and dr.trends[0]["side"] == "seller"
+    t = dr.trends[0]
+    slope = (BARS[29].high - BARS[9].high) / 20
+    assert (t["from_bar"], t["to_bar"]) == (9, len(BARS) - 1)                  # extended to the last bar
+    assert t["p0"] == BARS[9].high and t["p1"] == pytest.approx(BARS[9].high + slope * (len(BARS) - 1 - 9))
+    plain = EC.drawing(BARS, PLAN, PLAN_READING, plan=True)
+    assert (dr.lo, dr.hi) == (plain.lo, plain.hi)                             # the far support never stretches the span
+
+
+def test_a_trend_line_starting_before_the_shown_bars_is_clipped_to_the_first_one():
+    r = {"trend_lines": [TL[0]]}
+    shown = EC.trend_lines(r, BARS[20:], history=BARS)
+    slope = (BARS[29].high - BARS[9].high) / 20
+    assert shown[0]["from_bar"] == 0 and shown[0]["to_bar"] == 19
+    assert shown[0]["p0"] == pytest.approx(BARS[9].high + slope * 11)
+    assert EC.trend_lines(r, BARS[20:]) == []                                # its point is not on the given bars
+    assert EC.trend_lines({"trend_lines": [{**TL[0], "at2": _at(5)}]}, BARS) == []   # second point not after the first
+
+
+def test_only_sr_or_trend_lines_is_not_an_empty_drawing():
+    assert not EC.drawing(BARS, [], {"sr_levels": SR[:1]}, plan=True).empty
+    assert EC.drawing(BARS, [], {"sr_levels": SR[2:]}, plan=True).empty     # the far level only: nothing drawn
+
+
+def test_clip_keeps_only_the_part_of_a_line_inside_the_price_span():
+    assert EC._clip(0, 90.0, 10, 110.0, 95.0, 105.0) == pytest.approx((2.5, 95.0, 7.5, 105.0))
+    assert EC._clip(0, 110.0, 10, 90.0, 95.0, 105.0) == pytest.approx((2.5, 105.0, 7.5, 95.0))
+    assert EC._clip(0, 120.0, 10, 130.0, 95.0, 105.0) is None
+    assert EC._clip(0, 100.0, 10, 100.0, 95.0, 105.0) == (0, 100.0, 10, 100.0)
+
+
+def test_the_png_draws_sr_tags_trend_lines_and_inner_provisional_labels_smaller_after_the_count(monkeypatch):
+    seen = _texts(monkeypatch)
+    pr = {**PLAN_READING, "sr_levels": SR, "trend_lines": TL,
+          "labels": [{"at": _at(9), "price": BARS[9].high, "label": "W", "degree": 0},
+                     {"at": _at(15), "price": BARS[15].low, "label": "X", "degree": 1, "kind": "inner"},
+                     {"at": _at(29), "price": BARS[29].high, "label": "Y?", "degree": 0, "kind": "provisional"}]}
+    png = FB.chart_png(_plan_frame(reading=pr), 40, "ENGINE READ · NIFTY 5 min")
+    assert png[:8] == b"\x89PNG\r\n\x1a\n"
+    assert {"W", "X", "Y?", "Support", "Resistance", "96", "108"} <= set(seen["text"])
+    assert seen["text"].index("W") < seen["text"].index("X") and seen["text"].index("W") < seen["text"].index("Y?")
+    chips = seen["chips"]
+    assert len(chips) == 3 and not any(a.hits(b) for i, a in enumerate(chips) for b in chips[i + 1:])
+    assert chips[1].h < chips[0].h                                       # the inner label is smaller than the count's
+
+
+def test_an_inner_or_provisional_label_with_no_free_spot_gives_way_to_the_count(monkeypatch):
+    seen = _texts(monkeypatch)
+    crowd = [{"at": _at(i), "price": BARS[i].high, "label": f"{i % 9}", "degree": 1, "kind": "inner"} for i in range(40)]
+    crowd += [{"at": _at(i), "price": BARS[i].high, "label": f"{i % 9}?", "degree": 0, "kind": "provisional"}
+              for i in range(40)]
+    r = {**READING, "labels": [*crowd, *READING["labels"]]}
+    FB.chart_png(_frame(reading=r), 40, "t")
+    assert {"A", "B", "C?"} <= set(seen["text"])                        # the count's own labels are placed first
+    chips = seen["chips"]
+    assert not any(a.hits(b) for i, a in enumerate(chips) for b in chips[i + 1:])
+
+
+def test_plan_drawing_adds_inner_and_provisional_from_the_reading():
+    """MAP-Q11: in plan mode the plan items carry only the count; the inner / "?" labels come from the reading."""
+    from datetime import UTC, datetime, timedelta
+
+    from app.amw_vision.engine_chart import drawing
+
+    class B:
+        def __init__(self, i, lo, hi):
+            self.start = datetime(2026, 1, 1, tzinfo=UTC) + timedelta(minutes=15 * i)
+            self.end = self.start + timedelta(minutes=15)
+            self.low, self.high, self.open, self.close = lo, hi, lo, hi
+
+    bars = [B(i, 100 + i, 110 + i) for i in range(6)]
+    at = lambda i: bars[i].end.isoformat()  # noqa: E731
+    drawables = [{"concept": "wave", "kind": "label", "label": "C", "points": [{"at": at(5), "price": 115.0}]}]
+    reading = {"labels": [{"at": at(5), "price": 115.0, "label": "C", "degree": 0},
+                          {"at": at(2), "price": 112.0, "label": "a", "degree": 1, "kind": "inner"},
+                          {"at": at(3), "price": 103.0, "label": "1?", "degree": 1, "kind": "provisional"}]}
+    dr = drawing(bars, drawables, reading, plan=True)
+    assert {(x["text"], x["kind"]) for x in dr.labels} == {("C", None), ("a", "inner"), ("1?", "provisional")}

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace as NS
 
@@ -643,3 +644,45 @@ def test_amw_check_the_engine_note_names_only_the_failing_checklist_items_and_pl
     dirty = FB.engine_answer({**reading, "plan_b": {**reading["plan_b"], "missing": ["sell signal"]}}, tf="15m", as_of=T0,
                              last=100.0)
     assert "Counter-trend" not in FB.note_text(dirty, [], label="", kind="no_credit")
+
+
+# ------------------------------------------------------------------ AMW-TG (MAP-Q9): the trend word and each timeframe's structure
+def _kp(prices, minutes=5):
+    return [{"at": (T0 - timedelta(minutes=minutes * (10 - k))).isoformat(), "price": p} for k, p in enumerate(prices)]
+
+
+@pytest.mark.parametrize("highs,lows,words", [
+    ((100.0, 104.0), (95.0, 98.0), "higher highs / higher lows"),
+    ((104.0, 100.0), (98.0, 95.0), "lower highs / lower lows"),
+    ((100.0, 104.0), (98.0, 95.0), "range"),
+    ((100.0, 100.0), (95.0, 98.0), "range"),                   # an equal high is not higher: a plain comparison
+    ((100.0,), (95.0, 98.0), "no structure yet"),
+    ((), (), "no structure yet"),
+])
+def test_structure_words_come_from_the_last_two_own_highs_and_lows(highs, lows, words):
+    assert FB.structure_words({"key_highs": _kp(highs), "key_lows": _kp(lows)}) == words
+
+
+def test_structure_words_use_the_last_two_in_time_order_and_no_reading_has_none():
+    # three highs given out of time order: the last two in time (102 then 99) are lower, the lows too
+    first, second, third = _kp((110.0, 102.0, 99.0))
+    highs = [third, first, second]
+    assert FB.structure_words({"key_highs": highs, "key_lows": _kp((97.0, 96.0, 94.0))}) == "lower highs / lower lows"
+    assert FB.structure_words(None) == "no structure yet"
+
+
+def test_the_note_names_the_top_count_trend_once_and_each_timeframe_own_structure():
+    up, down = {"key_highs": _kp((100.0, 104.0)), "key_lows": _kp((95.0, 98.0))}, \
+        {"key_highs": _kp((104.0, 100.0)), "key_lows": _kp((98.0, 95.0))}
+    r15 = {**READING, "context": {"timeframe": "1d", "pattern": None, "leg": None}, **up}
+    frames = [replace(f, reading={**READING, **(down if f.tf == "5m" else up)} if f.tf != "15m" else r15)
+              for f in _frames()]
+    frames = [replace(f, reading={**f.reading, "key_highs": []}) if f.tf == "1h" else f for f in frames]
+    obj = FB.engine_answer(r15, tf="15m", as_of=T0, last=120.0)
+    lines = FB.note_text(obj, frames, label="", kind="no_credit").splitlines()
+    assert "Trend (Daily count): up" in lines and "Trend: up" not in lines
+    assert ("Structure: Daily higher highs / higher lows · 1 hour no structure yet · 15 min higher highs / higher lows · "
+            "5 min lower highs / lower lows") in lines
+    assert not any(x.startswith("Other timeframes") for x in lines)
+    own = FB.note_text(FB.engine_answer(READING, tf="15m", as_of=T0, last=120.0), frames[:1], label="", kind=None)
+    assert "Trend (15 min count): up" in own.splitlines()                     # no context: the frame's own timeframe

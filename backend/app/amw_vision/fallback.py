@@ -362,6 +362,30 @@ def live_area_line(fr: EngineFrame | None) -> str | None:
     return f"Live areas on the {words} chart (information only): " + " · ".join(got) if got else None
 
 
+def _last_two(points: Any) -> list[float]:
+    """The prices of the last two points in time order (key highs or key lows of one reading)."""
+    got: list[tuple[datetime, float]] = []
+    for x in points or []:
+        t, p = (_when(x.get("at")), _f(x.get("price"))) if isinstance(x, Mapping) else (None, None)
+        if t is not None and p is not None:
+            got.append((t, p))
+    return [p for _, p in sorted(got, key=lambda g: g[0])[-2:]]
+
+
+def structure_words(reading: Mapping[str, Any] | None) -> str:
+    """MAP-Q9: one timeframe's OWN swing structure from its reading's key highs / lows (never the top count's shared trend
+    word): the last two highs and the last two lows both higher -> "higher highs / higher lows", both lower -> "lower
+    highs / lower lows", otherwise "range"; fewer than two of either -> "no structure yet". A plain comparison only."""
+    highs, lows = _last_two((reading or {}).get("key_highs")), _last_two((reading or {}).get("key_lows"))
+    if len(highs) < 2 or len(lows) < 2:
+        return "no structure yet"
+    if highs[1] > highs[0] and lows[1] > lows[0]:
+        return "higher highs / higher lows"
+    if highs[1] < highs[0] and lows[1] < lows[0]:
+        return "lower highs / lower lows"
+    return "range"
+
+
 def note_text(obj: Mapping[str, Any], frames: Sequence[EngineFrame], *, label: str, kind: str | None) -> str:
     """The engine read's one Telegram note in structure words (signals, not advice: no call words, no single entry price)."""
     from app.amw_vision.watcher import ist
@@ -376,8 +400,10 @@ def note_text(obj: Mapping[str, Any], frames: Sequence[EngineFrame], *, label: s
     if kind:
         lines.append(f"AI read not available: {plain(kind)}.")
     lines.append(f"Read of record: AMW A1 engine, {TF_WORDS.get(tf, tf)}" + (f", as of {ist(at):%d %b %H:%M} IST" if at else ""))
-    if eng.get("trend"):
-        lines.append(f"Trend: {eng['trend']}")
+    if eng.get("trend"):                               # MAP-Q9: the trend word is the top count's (the engine's shared one)
+        ctx = ((own.reading if own is not None else None) or {}).get("context")
+        top = str((ctx.get("timeframe") if isinstance(ctx, Mapping) else None) or tf)
+        lines.append(f"Trend ({TF_WORDS.get(top, top)} count): {eng['trend']}")
     lines += plan_status_lines(obj)
     if review_words(eng.get("review")):               # AMW-SELFREVIEW: the engine's own review of the read of record
         lines.append(review_words(eng.get("review")))
@@ -401,9 +427,8 @@ def note_text(obj: Mapping[str, Any], frames: Sequence[EngineFrame], *, label: s
     near = chart_area_line(frames, tf) if own is not None and own.plan else live_area_line(own)
     if near:
         lines.append(near)
-    others = [f"{TF_WORDS.get(f.tf, f.tf)} {(f.reading or {}).get('trend') or 'no count'}" for f in frames if f.tf != tf]
-    if others:
-        lines.append("Other timeframes: " + " · ".join(others))
+    if frames:                                         # MAP-Q9: each timeframe's own swing structure
+        lines.append("Structure: " + " · ".join(f"{TF_WORDS.get(f.tf, f.tf)} {structure_words(f.reading)}" for f in frames))
     lines += [x for x in (checklist_line(eng.get("checklist")), plan_b_line(eng.get("plan_b"))) if x]
     lines.append("PAPER only while the AI read is not available. Corrections are saved for the next AI read.")
     text = "\n".join(lines)

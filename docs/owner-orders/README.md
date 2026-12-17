@@ -132,3 +132,4 @@ Other closed rows (Upstox OAuth redirect, broker field map, `users.ai_language`)
 | - | Engine must follow the Vision prompt (same decisions); defaults PAR-D1..D5 accepted (15 Dec) | INBOX 2026-12-15 | AMW-PARITY | build |
 | - | Engine self-review R1-R10 + auto FIX + report card; AI reviewer later (15 Dec) | INBOX 2026-12-15 | AMW-SELFREVIEW | after AMW-PARITY |
 | - | Telegram engine-read chart: one trend line + own structure per timeframe, no label off its candle, AMW-MAP layers (17 Dec) | INBOX 2026-12-17 | AMW-TG | build |
+| - | AMW engine checklist; the engine works by it (17 Dec) | INBOX 2026-12-17 | AMW-CHECK | checklist written; CHK-Q1..Q3 |

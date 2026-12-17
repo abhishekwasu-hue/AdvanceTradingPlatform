@@ -14,6 +14,7 @@ import { useBigText } from "../theme";
 import { useColourV2 } from "../ui/colourV2";
 import { useIndexSparks } from "./indexSparks";
 import { useLivePushOn } from "../live/livePush";
+import { useLiveStrip } from "../live/indexLtp";
 import DailyRhythmCardV2 from "../rhythm/DailyRhythmCardV2";
 import JournalLastGoodV2 from "../journal/JournalLastGoodV2";
 import MyDayCardV2 from "./MyDayCardV2";
@@ -91,7 +92,9 @@ export default function DashboardV2(_props: PageProps = {}) {
   const actions = dataOf(data.actions);
   const deployments = dataOf(data.deployments);
   const exposure = dataOf(data.exposure);
-  const strip = dataOf(data.strip);
+  // BSK-TRIG (owner 17 Dec): the index prices follow live ticks; the poll is the fallback.
+  const liveStripRead = useLiveStrip(data.strip);
+  const strip = dataOf(liveStripRead);
   // Colour v2: the strip's sparklines (real broker candles; nothing while the flag is off).
   const colour = useColourV2();
   // AUD-G2.2 (flag live_push): the lines follow the live price stream; their minute timer is only the fallback.
@@ -136,7 +139,7 @@ export default function DashboardV2(_props: PageProps = {}) {
         <>
           {/* UI-28 (owner, 29 Oct: "what the user needs must be seen first"): with a broker, the numbers - Today's P&L
               and the market strip - open the page; the remaining setup steps follow them. */}
-          <MarketStripV2 strip={data.strip} oi={oiLines(dataOf(data.oi))} marketText={strip ? marketLabel(strip.market, now) : null}
+          <MarketStripV2 strip={liveStripRead} oi={oiLines(dataOf(data.oi))} marketText={strip ? marketLabel(strip.market, now) : null}
             broker={brokerChip(broker, brokerRows)} pnl={todayPnl(exposure)} nowMs={now} sparks={sparks}
             connect={broker.kind === "no-broker"} />
           {/* AUD-T1: My day in one card, under the market strip (flag my_day_card, off by default). */}

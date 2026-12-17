@@ -1,0 +1,98 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("../ui/useFeatures", () => ({ useFeatures: () => ({ on: () => true, loaded: true }) }));
+
+import { ArmedTriggersV2 } from "./BasketTriggerV2";
+import {
+  AT_ONCE_TEXT, defaultValidUntil, distanceOf, distanceTone, emptyDraft, firesAtOnce, triggerLine, triggerMissing, triggerRequest,
+  type BasketTriggerView, type TriggerDraft,
+} from "./basketTrigger";
+import type { BasketLegAsk } from "./api";
+
+const SENSEX_LEGS: BasketLegAsk[] = [
+  { underlying: "SENSEX", expiry: "2026-12-24", strike: 84000, right: "CE", side: "SELL", lots: 1, price: 120, stop_loss: null, iv: null },
+  { underlying: "SENSEX", expiry: "2026-12-24", strike: 84500, right: "CE", side: "BUY", lots: 1, price: 60, stop_loss: null, iv: null },
+];
+const NOW = Date.parse("2026-12-17T05:00:00Z");   // 10:30 IST, a Thursday
+const draft = (patch: Partial<TriggerDraft> = {}): TriggerDraft => ({
+  underlying: "NIFTY", kind: "CROSS_ABOVE", level: "25000", validUntil: "2026-12-17T15:30", approval: "AUTO", ...patch,
+});
+
+describe("BSK-TRIG model", () => {
+  it("crosses never fires at once; greater / less than fires at once only when it already holds", () => {
+    expect(firesAtOnce("CROSS_ABOVE", 25000, 25100)).toBe(false);
+    expect(firesAtOnce("CROSS_BELOW", 25000, 24900)).toBe(false);
+    expect(firesAtOnce("GT", 25000, 25100)).toBe(true);
+    expect(firesAtOnce("GT", 25000, 24900)).toBe(false);
+    expect(firesAtOnce("LT", 25000, 24900)).toBe(true);
+    expect(firesAtOnce("LT", 25000, null)).toBe(false);
+    expect(AT_ONCE_TEXT).toMatch(/fires at once/);
+  });
+
+  it("builds the payload: PAPER, the condition, and the legs exactly as the basket holds them", () => {
+    const body = triggerRequest(draft(), { name: "Bear call", legs: SENSEX_LEGS, product: "NRML", exits: null }, "ref-1");
+    expect(body).toEqual({
+      client_ref: "ref-1", underlying: "NIFTY", condition: { kind: "CROSS_ABOVE", level: 25000 },
+      action: { type: "BASKET", basket_name: "Bear call", legs: SENSEX_LEGS, product: "NRML", exits: null },
+      mode: "PAPER", valid_until: "2026-12-17T10:00:00.000Z", approval: "AUTO",
+    });
+  });
+
+  it("a NIFTY trigger with SENSEX legs is allowed: nothing missing, nothing warned, legs untouched", () => {
+    const d = draft({ underlying: "NIFTY" });
+    expect(triggerMissing(d, SENSEX_LEGS.length, "NRML", NOW)).toEqual([]);
+    const body = triggerRequest(d, { name: "X", legs: SENSEX_LEGS, product: "MIS", exits: null }, "r") as { underlying: string; action: { legs: BasketLegAsk[] } };
+    expect(body.underlying).toBe("NIFTY");
+    expect(body.action.legs.map((l) => l.underlying)).toEqual(["SENSEX", "SENSEX"]);
+    // pre-selected from the legs, but every index stays selectable
+    expect(emptyDraft(SENSEX_LEGS, NOW).underlying).toBe("SENSEX");
+  });
+
+  it("names every missing field and asks for a validity ahead", () => {
+    expect(triggerMissing({ underlying: null, kind: null, level: "", validUntil: "", approval: null }, 0, null, NOW))
+      .toEqual(["A leg", "Index", "Condition", "Level", "Valid until", "Fire by itself or ask me first", "Product"]);
+    expect(triggerMissing(draft({ validUntil: "2026-12-17T09:00" }), 1, "NRML", NOW)).toEqual(["Valid until (a time ahead)"]);
+    expect(triggerMissing(draft({ level: "-5" }), 1, "NRML", NOW)).toEqual(["Level"]);
+  });
+
+  it("valid until defaults to today's close, else the next weekday's", () => {
+    expect(defaultValidUntil(NOW)).toBe("2026-12-17T15:30");
+    expect(defaultValidUntil(Date.parse("2026-12-18T11:00:00Z"))).toBe("2026-12-21T15:30");   // Friday 16:30 IST -> Monday
+  });
+
+  it("the list line names the trigger index and the legs' index", () => {
+    expect(triggerLine({ underlying: "NIFTY", condition: { kind: "CROSS_ABOVE", level: 25000 }, action: { type: "BASKET", basket_name: "Bear call", legs: SENSEX_LEGS } }))
+      .toBe("NIFTY 50 crosses above 25,000 -> Bear call (SENSEX legs)");
+    expect(distanceTone(distanceOf(25100, 25000))).toBe("up");
+    expect(distanceTone(distanceOf(24900, 25000))).toBe("down");
+    expect(distanceOf(null, 25000)).toBeNull();
+  });
+});
+
+describe("Armed triggers list", () => {
+  const item = (patch: Partial<BasketTriggerView> = {}): BasketTriggerView => ({
+    id: 7, underlying: "NIFTY", status: "ARMED", condition: { kind: "CROSS_ABOVE", level: 25000 },
+    action: { type: "BASKET", basket_name: "Bear call", legs: SENSEX_LEGS }, mode: "PAPER", last_price: 24950, feed_state: "live",
+    valid_until: "2026-12-17T10:00:00Z", ...patch,
+  });
+
+  it("renders the line, live price, distance (red below the level), chips and actions", () => {
+    const html = renderToStaticMarkup(<ArmedTriggersV2 items={[item()]} ticks={{ NIFTY: { symbol: "NIFTY 50", exchange: "NSE", ltp: 24980, ts: "" } }} onAct={() => undefined} />);
+    expect(html).toContain("NIFTY 50 crosses above 25,000 -&gt; Bear call (SENSEX legs)");
+    expect(html).toContain("24,980");
+    expect(html).toMatch(/data-trigger-distance="true" class="[^"]*text-down/);
+    expect(html).toContain("Waiting");
+    expect(html).toContain(">Live<");
+    expect(html).toContain("trigger-pause-7");
+    expect(html).toContain("trigger-cancel-7");
+  });
+
+  it("shows Delayed when the server's feed is delayed, the result line after a fire, and no actions once done", () => {
+    const html = renderToStaticMarkup(<ArmedTriggersV2 items={[item({ status: "DONE", feed_state: "delayed", result_words: "Placed 2 of 2 legs (PAPER)." })]} ticks={{}} onAct={() => undefined} />);
+    expect(html).toContain(">Delayed<");
+    expect(html).toContain("Placed 2 of 2 legs (PAPER).");
+    expect(html).not.toContain("trigger-pause-7");
+    expect(renderToStaticMarkup(<ArmedTriggersV2 items={[]} ticks={{}} onAct={() => undefined} />)).toBe("");
+  });
+});

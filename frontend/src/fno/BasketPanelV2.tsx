@@ -40,6 +40,7 @@ import { RiskChecksV2, useEventRisk } from "./RiskPartsV2";
 import { TicketClock, basketBlocks, basketSurfaces, cardSurfaces } from "./ticketMetrics";
 import { VISIBLE_LINES, askFirst, assembleLines, factKey, liquidityCheck, sessionSeen, switchesOf, withAccepted, type CheckLine } from "./checkCard";
 import { CheckCardV2 } from "./CheckCardV2";
+import { BasketTriggerV2 } from "./BasketTriggerV2";
 import { useCheckCard, type TicketCard } from "./useCheckCard";
 import { useTradeSettings } from "../settings/tradeSettings";
 import { IncompleteV2, SmartConfirmV2 } from "./SmartExecutionV2";
@@ -149,6 +150,7 @@ export default function BasketPanelV2({ open, onClose, chain, store = defaultBas
   // LIVE-2 (owner LIVE-1): PAPER or LIVE for the whole basket, his own choice (PAPER unless he picks LIVE), behind ui_v2;
   // whether LIVE can go now is read when he picks it (the server reads the one switch again at Execute).
   const modeOn = features.on("ui_v2");
+  const triggerOn = features.on("ui_v2") && features.on("trigger_plans");
   const [mode, setMode] = useState<OrderMode>("PAPER");
   const sendMode = modeOn ? mode : "PAPER";
   const liveState = useLiveStatus(open && modeOn && mode === "LIVE", api.liveStatus);
@@ -495,6 +497,12 @@ export default function BasketPanelV2({ open, onClose, chain, store = defaultBas
                 <StrategyCompareV2 underlying={chain.symbol} legs={legs.map(strip)} saved={saved} rows={rows} expiry={live?.expiry ?? null} around={pick}
                   settings={settings} spot={spot} product={product} api={api} />
               ) : null} />
+          )}
+          {/* BSK-TRIG (owner 17 Dec, flags ui_v2 + trigger_plans): "Entry on trigger" - this basket waits on an index LTP
+              condition (any index, whatever the legs trade) and is placed by the server when it fires (PAPER in this build). */}
+          {step.kind === "edit" && triggerOn && legs.length > 0 && (
+            <BasketTriggerV2 legs={basketAsk(legs.map(strip), null, product).legs} product={product} exits={exitsAsks(exitForm)[0] ?? null}
+              basketName={saveName.trim() || `Basket · ${legs.length} leg${legs.length === 1 ? "" : "s"}`} fetcher={fetcher} />
           )}
           {step.kind === "confirm" && (
             <ConfirmView preview={step.preview} busy={busy} budget={budget} checks={checks} onBack={() => setStep({ kind: "edit" })} onPlace={() => { void execute(); }} showMode={modeOn}

@@ -122,6 +122,10 @@ A_CONTROL_EXCEPTIONS: Dict[Tuple[str, str], str] = {
         "report_id names the ONE shared stored daily report (platform data from the shared EOD files, no tenant row); the "
         "sweep's world has the shared_daily_report flag off, so it answers 404 by design (M88-R; "
         "tests/test_m88r_daily_report.py downloads a real one)",
+    ("PATCH", "/api/trigger-plans/{plan_id}/trigger"):
+        "the sweep's sample body is not an index trigger on a basket plan (422 by design); the other organisation still gets "
+        "404 and changes nothing (BSK-CHG; tests/test_bsk_trig_basket_trigger.py changes a real basket trigger and proves "
+        "another member's change is a 404)",
     ("GET", "/api/setup-recall/proposals/{action_id}"):
         "the planted ai_actions row is not an ENTRY proposal, and recall answers only for one (404 'No such proposal', by "
         "design); the other organisation still gets 404 (AUD-T6; tests/test_aud_t6_setup_recall.py serves a real one)",

@@ -201,7 +201,7 @@ async def engine_frames(s: Any, user: Any, now: datetime, tfs: Sequence[str] | N
         if request is None:
             continue
         try:
-            result = await asyncio.wait_for(asyncio.to_thread(engine.read, request), timeout=cfg.read_timeout_seconds)
+            result = await R.read_engine(engine, request, cfg)
         except Exception as exc:  # noqa: BLE001 - a failing or slow read is "not read now"
             logger.info("engine read %s failed (%s)", tf, exc.__class__.__name__)
             continue

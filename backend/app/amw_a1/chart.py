@@ -23,7 +23,6 @@ Signals only: nothing here places, blocks or changes an order.
 """
 from __future__ import annotations
 
-import asyncio
 import json
 import time
 from collections import OrderedDict
@@ -390,7 +389,7 @@ async def layer(session: AsyncSession, user: User, symbol: str, exchange: str, t
         _CACHE.move_to_end(key)
         return hit[1]
     try:
-        result = await asyncio.wait_for(asyncio.to_thread(engine.read, request), timeout=cfg.read_timeout_seconds)
+        result = await R.read_engine(engine, request, cfg)
     except Exception:  # noqa: BLE001 - a failing or slow read is "no reading now"
         return answer(on=True, tf=tf, reason=NOT_NOW, as_of=as_of, rsi=rsi, timeframes=timeframes)
     if not isinstance(result, EngineResult) or result.interface != INTERFACE_VERSION:

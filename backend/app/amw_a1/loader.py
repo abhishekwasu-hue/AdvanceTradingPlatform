@@ -4,6 +4,7 @@ engine interface (`TradeEngineProvider`, INTERFACE_VERSION). The only module of 
 else in AiAlgoDesk is affected when it is missing. The existing trade_engine / SRV2 / chart_analyze paths are not touched."""
 from __future__ import annotations
 
+import dataclasses
 import importlib
 import logging
 from typing import Any
@@ -58,7 +59,39 @@ def _import() -> TradeEngineProvider | None:
         return _refused(f"the AMW A1 engine implements interface {_clean(getattr(provider, 'interface', None))}, "
                         f"this release supports {INTERFACE_VERSION}")
     logger.info("AMW A1 engine loaded: %s %s", _clean(provider.name), _clean(provider.version))
-    return provider
+    return DailyWindow(provider)
+
+
+class DailyWindow:
+    """READY-Q3 (owner 18 Dec: "500 Daily bars setting"): the AMW A1 engine always reads the SAME Daily history - the last
+    AMW_ENGINE_DAILY_BARS closed Daily bars (operational setting, 500) - on every path (signal runner, chart read,
+    engine-proof), so its top-down count never changes with how much older history a source happens to hold (the live
+    check found 1972 Daily bars -> up / demand, 1234 -> down / supply on the same last bar). A shorter history is handed in
+    as it is. Every other attribute is the engine's own."""
+
+    def __init__(self, provider: Any) -> None:
+        self._provider = provider
+        # The interface's data members as real attributes (a runtime Protocol check does not see __getattr__).
+        self.name, self.version, self.interface = provider.name, provider.version, provider.interface
+        self.timeframes = provider.timeframes
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._provider, name)
+
+    def read(self, request: Any) -> Any:
+        return self._provider.read(daily_window(request))
+
+
+def daily_window(request: Any) -> Any:
+    """The request with its Daily frame cut to the last AMW_ENGINE_DAILY_BARS bars (and their futures volume)."""
+    from app.core import config
+    keep = config.AMW_ENGINE_DAILY_BARS
+    frame = request.frames.get("1d") if keep > 0 else None
+    if frame is None or len(frame.bars) <= keep:
+        return request
+    volume = frame.futures_volume[-keep:] if frame.futures_volume is not None else None
+    frames = {**request.frames, "1d": dataclasses.replace(frame, bars=frame.bars[-keep:], futures_volume=volume)}
+    return dataclasses.replace(request, frames=frames)
 
 
 def load() -> TradeEngineProvider | None:

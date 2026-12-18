@@ -10,6 +10,7 @@ import VisionByokCard from "../components/VisionByokCard";
 import WebhookCard from "../components/WebhookCard";
 import { Card } from "../components/ui";
 import TelegramConnectV2 from "../alerts/TelegramConnectV2";
+import TelegramMessagesV2 from "../alerts/TelegramMessagesV2";
 import PhonePushV2 from "../alerts/PhonePushV2";
 import SignedWebhooksV2 from "../alerts/SignedWebhooksV2";
 import { isNativeApp } from "../native/platform";
@@ -132,6 +133,8 @@ function AlertsSection() {
       <div id="telegram" className="scroll-mt-20">
         <Card title="Alerts on your phone"><TelegramConnectV2 onChanged={() => setTelegramChanged((n) => n + 1)} /></Card>
       </div>
+      {/* TG-CAT: which messages go to Telegram (renders nothing until Telegram is connected; read again after connecting). */}
+      <div id="telegram-messages" className="scroll-mt-20"><TelegramMessagesV2 key={telegramChanged} /></div>
       {/* MO4: the daily briefs on the user's own Telegram (default off); read again after Telegram is connected above. */}
       {rhythm && (
         <div id="daily-briefs" className="scroll-mt-20">

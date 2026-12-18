@@ -9,7 +9,7 @@ import type { LiveTick } from "../live/liveTicks";
 import type { BasketLegAsk, Product, StrategyExitsAsk } from "./api";
 import { newClientRef } from "./ticketModel";
 import {
-  AT_ONCE_TEXT, CHANGEABLE, KINDS, changeDraftOf, changeMissing, changeRequest, KIND_WORDS, LIVE_HINT, STATUS_TEXT, actionsFor, distanceOf, distanceTone, emptyDraft, firesAtOnce, indexLabel,
+  AT_ONCE_TEXT, CHANGEABLE, endedAt, endedWords, historyIn, isFinished, istDay, KINDS, changeDraftOf, changeMissing, changeRequest, KIND_WORDS, LIVE_HINT, STATUS_TEXT, actionsFor, distanceOf, distanceTone, emptyDraft, firesAtOnce, indexLabel,
   levelFromLtp, levelOf, statusTone, triggerLine, triggerMissing, triggerRequest, type BasketTriggerView, type ChangeDraft, type TriggerDraft,
 } from "./basketTrigger";
 
@@ -72,7 +72,7 @@ export function BasketTriggerV2({ legs, product, exits, basketName, fetcher = re
     if (missing.length || product === null) return;
     setBusy(true);
     try {
-      await fetcher("/trigger-plans", { method: "POST", body: JSON.stringify(triggerRequest(draft, { name: basketName, legs, product, exits }, newClientRef())) });
+      await fetcher("/trigger-plans", { method: "POST", body: JSON.stringify(triggerRequest(draft, { name: basketName, legs, product, exits }, newClientRef(), now.ltp)) });
       setNote({ tone: "done", text: `Trigger saved: ${triggerLine({ underlying: draft.underlying as string, condition: { kind: draft.kind!, level: levelOf(draft.level)! },
         action: { type: "BASKET", basket_name: basketName, legs } })}.` });
       setOpen(false);
@@ -97,7 +97,7 @@ export function BasketTriggerV2({ legs, product, exits, basketName, fetcher = re
 
   async function change(planId: number, d: ChangeDraft): Promise<boolean> {
     try {
-      await fetcher(`/trigger-plans/${planId}/trigger`, { method: "PATCH", body: JSON.stringify(changeRequest(d)) });
+      await fetcher(`/trigger-plans/${planId}/trigger`, { method: "PATCH", body: JSON.stringify(changeRequest(d, ltpOf(d.underlying ?? "").ltp)) });
       setNote({ tone: "done", text: "Trigger changed." });
       reload();
       return true;
@@ -195,7 +195,8 @@ export function BasketTriggerV2({ legs, product, exits, basketName, fetcher = re
 
       {note && <p role="status" className={`text-t13 ${note.tone === "warn" ? "text-warn" : "text-fg"}`}>{note.text}</p>}
 
-      <ArmedTriggersV2 items={items} ticks={ticks} onAct={(planId, a) => { void act(planId, a); }} onChange={change} />
+      <ArmedTriggersV2 items={items.filter((v) => !isFinished(v))} ticks={ticks} onAct={(planId, a) => { void act(planId, a); }} onChange={change} />
+      <TriggerHistoryV2 items={items} />
     </section>
   );
 }
@@ -260,6 +261,49 @@ export function ArmedTriggersV2({ items, ticks, onAct, onChange, editing: editin
             })}
           </ul>
         </div>
+  );
+}
+
+/** BSK-HIST (owner 18 Dec): his done / cancelled / expired triggers, by the day they ended (IST), in a From / To range that
+ * opens on today. Read only: the trigger in words, its status, mode, when it ended and its result line. */
+export function TriggerHistoryV2({ items, today = istDay(new Date().toISOString()) }: { items: readonly BasketTriggerView[]; today?: string }) {
+  const [from, setFrom] = useState(today);
+  const [to, setTo] = useState(today);
+  if (!items.some(isFinished)) return null;
+  const rows = historyIn(items, from, to);
+  return (
+    <details data-trigger-history className="rounded-panel border border-border p-space-3">
+      <summary className="cursor-pointer text-t13 font-semibold text-fg">
+        Trigger history <span className="font-tabular font-normal text-fg-muted">({rows.length})</span>
+      </summary>
+      <div className="mt-space-2 grid grid-cols-2 gap-space-2">
+        <label className="min-w-0 space-y-space-1">
+          <span className="text-t12 font-medium text-fg-muted">From</span>
+          <input type="date" data-testid="history-from" className={FIELD} value={from} max={to || undefined} onChange={(e) => { setFrom(e.target.value); }} />
+        </label>
+        <label className="min-w-0 space-y-space-1">
+          <span className="text-t12 font-medium text-fg-muted">To</span>
+          <input type="date" data-testid="history-to" className={FIELD} value={to} min={from || undefined} onChange={(e) => { setTo(e.target.value); }} />
+        </label>
+      </div>
+      {rows.length === 0 ? (
+        <p className="mt-space-2 text-t13 text-fg-muted">No finished triggers in these dates.</p>
+      ) : (
+        <ul className="mt-space-2 space-y-space-2">
+          {rows.map((v) => (
+            <li key={v.id} data-history-row={v.id} className="space-y-space-1 rounded-panel border border-border p-space-3">
+              <div className="flex flex-wrap items-center gap-space-2">
+                <span className="min-w-0 break-words text-t14 font-medium text-fg">{triggerLine(v)}</span>
+                <Chip tone={statusTone(v.status)} name="history-status">{v.status_words ?? STATUS_TEXT[v.status]}</Chip>
+                <Chip tone="neutral" variant="outline">{v.mode}</Chip>
+              </div>
+              <p className="font-tabular text-t13 text-fg-muted">{endedWords(endedAt(v))}</p>
+              {v.result_words && <p data-history-result className="text-t13 text-fg">{v.result_words}</p>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </details>
   );
 }
 

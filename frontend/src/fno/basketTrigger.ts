@@ -108,9 +108,10 @@ export function triggerMissing(d: TriggerDraft, legCount: number, product: Produ
 
 /** POST /api/trigger-plans body. The legs go exactly as the Basket panel holds them (any index, whatever the trigger). */
 export function triggerRequest(d: TriggerDraft, basket: { name: string; legs: BasketLegAsk[]; product: Product; exits: StrategyExitsAsk | null },
-  clientRef: string): Record<string, unknown> {
+  clientRef: string, armedLtp: number | null = null): Record<string, unknown> {
   return {
     client_ref: clientRef,
+    ...armedLtpField(armedLtp),
     underlying: d.underlying,
     condition: { kind: d.kind, level: levelOf(d.level) },
     action: { type: "BASKET", basket_name: basket.name, legs: basket.legs, product: basket.product, exits: basket.exits },
@@ -126,6 +127,43 @@ export interface BasketTriggerView {
   action: { type: "BASKET"; basket_name: string | null; legs?: Pick<BasketLegAsk, "underlying">[] };
   mode: "PAPER" | "LIVE"; armed_side?: string | null; last_price: number | null; distance?: number | null;
   feed_state?: "live" | "delayed" | null; results?: unknown; result_words?: string | null; valid_until: string; approval?: TriggerApproval;
+  armed_at?: string | null; triggered_at?: string | null; finished_at?: string | null;
+}
+
+/** BSK-HIST (owner 18 Dec): finished triggers (done / cancelled / expired) leave the "Armed triggers" list for the history. */
+export const FINISHED: readonly TriggerStatus[] = ["DONE", "CANCELLED", "EXPIRED"];
+
+export function isFinished(v: Pick<BasketTriggerView, "status">): boolean {
+  return FINISHED.includes(v.status);
+}
+
+/** The IST calendar day ("YYYY-MM-DD") of an instant; "" when there is none. */
+export function istDay(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+}
+
+/** When a finished trigger ended: finished, else fired, else armed. */
+export function endedAt(v: Pick<BasketTriggerView, "finished_at" | "triggered_at" | "armed_at">): string | null {
+  return v.finished_at ?? v.triggered_at ?? v.armed_at ?? null;
+}
+
+/** BSK-HIST: his finished triggers whose end falls in the From / To days (IST, both included), latest first. */
+export function historyIn(items: readonly BasketTriggerView[], from: string, to: string): BasketTriggerView[] {
+  const lo = from && to && from > to ? to : from;
+  const hi = from && to && from > to ? from : to;
+  return items
+    .filter((v) => isFinished(v))
+    .filter((v) => { const day = istDay(endedAt(v)); return !!day && (!lo || day >= lo) && (!hi || day <= hi); })
+    .sort((a, b) => (endedAt(b) ?? "").localeCompare(endedAt(a) ?? ""));
+}
+
+/** "18 Dec, 14:52" in IST. */
+export function endedWords(iso: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "" : new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Kolkata" }).format(d);
 }
 
 export function indexLabel(underlying: string): string {
@@ -184,6 +222,12 @@ export function changeMissing(d: ChangeDraft): string[] {
 }
 
 /** PATCH /api/trigger-plans/{id}/trigger body (validity and the basket are kept by the server). */
-export function changeRequest(d: ChangeDraft): Record<string, unknown> {
-  return { underlying: d.underlying, condition: { kind: d.kind, level: levelOf(d.level) } };
+export function changeRequest(d: ChangeDraft, armedLtp: number | null = null): Record<string, unknown> {
+  return { underlying: d.underlying, condition: { kind: d.kind, level: levelOf(d.level) }, ...armedLtpField(armedLtp) };
+}
+
+/** BSK-CROSS: the index price his screen shows as he arms - the server keeps only the side of his level it stood on, so a
+ * gap in the live feed never loses a cross (the trigger still fires only on a fresh live tick). Not sent without one. Pure. */
+export function armedLtpField(ltp: number | null | undefined): { armed_ltp?: number } {
+  return ltp != null && Number.isFinite(ltp) && ltp > 0 ? { armed_ltp: ltp } : {};
 }

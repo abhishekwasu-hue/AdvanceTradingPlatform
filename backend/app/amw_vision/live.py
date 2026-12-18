@@ -76,6 +76,17 @@ async def owner(session: Any) -> tuple[int, Any] | None:
     return tid, user
 
 
+async def tg_ok(session: Any, tenant_id: int, category: str) -> bool:
+    """TG-CAT: may a Vision / engine-read Telegram message of `category` go now (his ticked categories and the
+    trading-hours rule, app/alerts/tg_filter)? A failed check never silences him (True)."""
+    try:
+        from app.alerts import tg_filter
+        return await tg_filter.allows(session, tenant_id, category)
+    except Exception:  # noqa: BLE001 - the old behaviour: the message goes
+        logger.exception("vision live: Telegram choice not read")
+        return True
+
+
 async def telegram_target(session: Any, tenant_id: int) -> tuple[str, str] | None:
     """(bot token, the owner's own chat id) of the organisation's Telegram bot; never another chat."""
     from app.alerts.channels import decrypt_config
@@ -235,8 +246,11 @@ async def tick(session_factory: Callable, now: datetime | None = None) -> str | 
     return "idle"
 
 
-async def _tell(s: Any, tid: int, text: str, kinds: tuple[str, ...] = ()) -> None:
-    """One Telegram line from the watcher (no read); nothing when the private package or the chat is missing."""
+async def _tell(s: Any, tid: int, text: str, kinds: tuple[str, ...] = (), category: str = "reads") -> None:
+    """One Telegram line from the watcher (no read); nothing when the private package or the chat is missing, or when
+    his Telegram choice does not take `category` now (TG-CAT)."""
+    if not await tg_ok(s, tid, category):
+        return
     P, target = private(), await telegram_target(s, tid)
     if P is None or target is None:
         logger.info("vision live: no Telegram for %r", text)
@@ -258,7 +272,7 @@ async def alert(s: Any, tid: int, key: str, text: str, now: datetime) -> None:
             return
         await S.put(s, "watch", {**w, "alerts": {**seen, key: day}})
         await s.commit()
-        await _tell(s, tid, text)
+        await _tell(s, tid, text, category="account")
     except Exception as exc:  # noqa: BLE001 - an alert never stops the watcher
         logger.warning("vision live: alert %s not sent (%s)", key, exc.__class__.__name__)
         try:
@@ -339,7 +353,7 @@ async def _week_report(s: Any, tid: int, today: Any) -> None:
     """Addendum 5: FULL reads run / skipped, CHECK reads, cost and average time by type, Monday to today."""
     monday = today - timedelta(days=today.weekday())
     days = [monday + timedelta(days=i) for i in range((today - monday).days + 1)]
-    await _tell(s, tid, S.week_text(_week_key(today), await S.week(s, days)))
+    await _tell(s, tid, S.week_text(_week_key(today), await S.week(s, days)), category="reports")
 
 
 async def _watch(s: Any, tid: int, now: datetime, w: dict) -> str:
@@ -570,6 +584,8 @@ async def _judge(s: Any, tid: int, plan_id: str, bars: list, now: datetime) -> l
 
 
 async def _break_note(s: Any, tid: int, plan: dict, ev: dict, now: datetime) -> None:
+    if not await tg_ok(s, tid, "reads"):
+        return
     P, target = private(), await telegram_target(s, tid)
     if P is None or target is None:
         return
@@ -756,6 +772,15 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
             return "skipped"
         tid, _ = who
         token, chat = target
+        reads_ok = await tg_ok(s, tid, "reads")          # TG-CAT: the read notes follow his Telegram choice
+
+        async def tsend(fn: Callable, *a: Any, **k: Any) -> None:
+            if reads_ok:
+                await send(fn, *a, **k)
+
+        async def ttotal(*a: Any) -> None:
+            if reads_ok:
+                await total_line(*a)
         raw = await stored_settings(s, tid) or {}
         vs, ls = D.parse_vision(raw), S.parse_live(raw)
         today = W.ist(now).date()
@@ -765,9 +790,9 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
             kb = await keyboard(s, tid, (plan or {}).get("id"), chat, kinds, now) if kinds else None
             await S.finish(s, key, status, text)
             await s.commit()
-            await send(P.tg.send_note, token, chat, text, keyboard=kb)
+            await tsend(P.tg.send_note, token, chat, text, keyboard=kb)
             if job.get("then_total"):
-                await total_line(s, P, token, chat, today, ls)
+                await ttotal(s, P, token, chat, today, ls)
             return status
 
         plan = await S.current_plan(s)
@@ -848,7 +873,7 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
             got = await FB.fallback(s, P, tid=tid, user=user, token=token, chat=chat, mode=mode, job=job, key=key, plan=plan,
                                     kind=kind, reason=FB.reason_of(res), now=now, label=await label(s, now), raw=raw)
             if job.get("then_total"):
-                await total_line(s, P, token, chat, today, ls)
+                await ttotal(s, P, token, chat, today, ls)
             return got
         if res.get("ok") and outage is not None:           # the first read that works again: "AI read is back"
             await FB.recovered(s, P, token=token, chat=chat, now=now)
@@ -878,16 +903,16 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
             await s.commit()
             plain = failed_read_charts(res, mode)
             if plain:                                      # owner 11 Dec: the charts still come, unmarked, then the note
-                await send(_plain_charts, token, chat, plain, f"{lab + ' · ' if lab else ''}{mode} charts - not marked "
+                await tsend(_plain_charts, token, chat, plain, f"{lab + ' · ' if lab else ''}{mode} charts - not marked "
                            "(the read failed)", getattr(P.tg, "API", TG_API))
             if mode == "CHECK":
-                await send(P.tg.send_check, token, chat, res, plan_status=S.check_status(plan), trigger=trigger,
+                await tsend(P.tg.send_check, token, chat, res, plan_status=S.check_status(plan), trigger=trigger,
                            cost_line=cost_line, label=lab, keyboard=kb, margins=None)
             else:
-                await send(P.tg.send_read, token, chat, res, mode=mode, plan_status=S.NOT_REVIEWED, cost_line=cost_line,
+                await tsend(P.tg.send_read, token, chat, res, mode=mode, plan_status=S.NOT_REVIEWED, cost_line=cost_line,
                            label=lab, keyboard=kb, margins=None)
             if job.get("then_total"):
-                await total_line(s, P, token, chat, today, ls)
+                await ttotal(s, P, token, chat, today, ls)
             return "failed"
         why_full = P.live.full_needed(res["json"]) if mode == S.LOCAL else None
         if why_full:                                       # addendum 7: "FULL read needed" -> a FULL read within the caps
@@ -895,7 +920,7 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
             await S.enqueue(s, "FULL", trigger=f"{trigger} - FULL read needed", event=str((brk or {}).get("event") or ""),
                             plan_id=plan["id"], now=now, brk=brk)
             await s.commit()
-            await send(P.tg.send_note, token, chat, f"LOCAL read: {why_full} - a FULL read runs.\n{cost_line}")
+            await tsend(P.tg.send_note, token, chat, f"LOCAL read: {why_full} - a FULL read runs.\n{cost_line}")
             return "done"
         if mode in ("FULL", "REVISE", S.LOCAL):
             last = data.get("read_last")
@@ -913,7 +938,7 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
             kb = await keyboard(s, tid, plan["id"], chat, names, now)   # owner fix 1 (6); 10 Dec: no Approve on an approved plan
             await S.finish(s, key, "done")
             await s.commit()
-            await send(P.tg.send_read, token, chat, res, mode=mode, plan_status=S.check_status(plan), cost_line=cost_line,
+            await tsend(P.tg.send_read, token, chat, res, mode=mode, plan_status=S.check_status(plan), cost_line=cost_line,
                        label=lab, keyboard=kb)
             await _void_exit(s, tid, f"new {mode} plan against the trade", new_plan=res["json"])
         else:
@@ -931,7 +956,7 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
             kb = await keyboard(s, tid, plan["id"], chat, names, now)   # owner 10 Dec: no Approve on an approved plan
             await S.finish(s, key, "done")
             await s.commit()
-            await send(P.tg.send_check, token, chat, res, plan_status=S.check_status(plan), trigger=trigger,
+            await tsend(P.tg.send_check, token, chat, res, plan_status=S.check_status(plan), trigger=trigger,
                        cost_line=cost_line, label=lab, keyboard=kb, margins=margins)
             if hasattr(P.live, "trigger_of"):              # owner 10 Dec: the CHECK's trigger_level is the one watched now
                 await S.set_trigger(s, plan["id"], P.live.trigger_of(res.get("json")), now)
@@ -950,8 +975,9 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
                 logger.info("vision auto-trade: %s", ln)
                 pk = await keyboard(s, tid, plan["id"], chat, ("pause",), now) if ln.startswith("ENTRY placed") else None
                 await s.commit()
-                await send(P.tg.send_note, token, chat, ln, keyboard=pk)
-        if job.get("then_total"):
+                if await tg_ok(s, tid, "trades"):         # TG-CAT: an entry / exit line is a trading message
+                    await send(P.tg.send_note, token, chat, ln, keyboard=pk)
+        if job.get("then_total") and reads_ok:
             await total_line(s, P, token, chat, today, ls)
         return "done"
 

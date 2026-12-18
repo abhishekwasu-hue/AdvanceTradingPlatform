@@ -320,8 +320,11 @@ async def _run_user(session: AsyncSession, user: User, choice: dict[str, Any], n
     fresh = [c for c in cards if (c.key not in active if c.holds else c.key not in seen)][:watch.MAX_CARDS_PER_RUN]
     target = None
     if fresh and choice.get("telegram"):
+        from app.alerts import tg_filter
         from app.rhythm.deliver import destination
         target = await destination(session, user)
+        if target is not None and not await tg_filter.allows(session, tenant_id, tg_filter.WATCH):
+            target = None                                  # TG-CAT: his Telegram choice (the card stays in the app)
     for card in fresh:
         await notify(session, tenant_id, NotificationType.COPILOT_WATCH, title=card.title, message=card.message,
                      severity=NotificationSeverity.INFO, user_id=user_id, related_trade_id=card.trade_id,

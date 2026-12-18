@@ -150,6 +150,7 @@ def combined_card(row: GroupExitRecord, trades: dict[int, TradeRecord]) -> dict[
     stop = slip.get("stop") or {}
     fired = slip.get("fired") or {}
     cross = slip.get("first_cross") or {}
+    before = slip.get("before") if isinstance(slip.get("before"), dict) else {}
     first_sent, last_sent = _bounds(leg["sent_at"] for leg in legs)
     _, last_filled = _bounds(leg["filled_at"] for leg in legs)
     kind = row.fired_kind or stop.get("kind")
@@ -167,7 +168,10 @@ def combined_card(row: GroupExitRecord, trades: dict[int, TradeRecord]) -> dict[
         "slippage": split,
         "times": {"crossed": cross.get("at") if recorded else None, "fired": fired.get("at") if recorded else _iso(row.fired_at),
                   "crossed_pass": cross.get("pass"), "fired_pass": fired.get("pass"), "tick_age": _f(fired.get("age")),
-                  "before": (slip.get("before") or {}).get("at") if isinstance(slip.get("before"), dict) else None,
+                  # the last reading before the stop was crossed and the first beyond it, each with the value it
+                  # measured (the stop's own unit; None: not recorded)
+                  "before": before.get("at"), "before_value": _f(before.get("value")),
+                  "crossed_value": _f(cross.get("value")) if recorded else None,
                   "first_sent": first_sent, "last_sent": last_sent, "last_filled": last_filled},
         "closed_at": last_filled, "legs": legs,
     }
@@ -215,7 +219,7 @@ def plain_card(group: Sequence[TradeRecord]) -> dict[str, Any]:
         "exit_reason": _one_reason(legs), "fired_kind": None, "stop": stop, "fired_value": None,
         "net_pnl": totals["net"], "gross": totals["gross"], "charges": totals["charges"], "slippage": _no_split(legs, totals),
         "times": {"crossed": None, "fired": None, "crossed_pass": None, "fired_pass": None, "tick_age": None, "before": None,
-                  "first_sent": first_sent, "last_sent": last_sent, "last_filled": last_filled},
+                  "before_value": None, "crossed_value": None, "first_sent": first_sent, "last_sent": last_sent, "last_filled": last_filled},
         "closed_at": last_filled, "legs": legs,
     }
 

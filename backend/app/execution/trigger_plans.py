@@ -288,7 +288,8 @@ async def by_ref(session: AsyncSession, user: User, client_ref: str) -> TriggerP
 
 async def create(session: AsyncSession, user: User, *, client_ref: str, name: str | None, underlying: str, watch_symbol: str,
                  watch_exchange: str, condition: Condition, orders: list[PlanOrder], approval: str | None, valid_until: datetime | None,
-                 now: datetime | None = None, action: dict[str, Any] | None = None, mode: str | None = None) -> TriggerPlanRecord:
+                 now: datetime | None = None, action: dict[str, Any] | None = None, mode: str | None = None,
+                 armed_ltp: float | None = None) -> TriggerPlanRecord:
     """Arms a new plan (or returns the one already made with this client reference - a second tap makes no second plan)."""
     now = _now(now)
     found = await by_ref(session, user, client_ref)
@@ -301,7 +302,8 @@ async def create(session: AsyncSession, user: User, *, client_ref: str, name: st
                             underlying=underlying, watch_symbol=watch_symbol, watch_exchange=watch_exchange.upper(),
                             condition_json=json.dumps(asdict(condition)), orders_json=json.dumps([asdict(o) for o in orders]),
                             approval=chosen, status=ARMED, valid_until=_utc(valid_until), armed_at=now, created_at=now, updated_at=now,
-                            action_json=json.dumps(action) if action is not None else None, mode=PAPER)
+                            action_json=json.dumps(action) if action is not None else None, mode=PAPER,
+                            armed_side=side_at_arming(condition.level, armed_ltp) if condition.kind in LTP_KINDS else None)
     try:
         async with session.begin_nested():
             session.add(row)
@@ -370,7 +372,7 @@ async def cancel(session: AsyncSession, user: User, plan_id: int, now: datetime 
 
 async def edit(session: AsyncSession, user: User, plan_id: int, *, condition: Condition, orders: list[PlanOrder], approval: str | None,
                valid_until: datetime | None, name: str | None, now: datetime | None = None, action: dict[str, Any] | None = None,
-               mode: str | None = None, watch: tuple[str, str, str] | None = None) -> TriggerPlanRecord:
+               mode: str | None = None, watch: tuple[str, str, str] | None = None, armed_ltp: float | None = None) -> TriggerPlanRecord:
     """Changes an armed or paused plan (all of it, his own values again); it is armed afresh from now. `watch` (BSK-CHG:
     underlying, watch symbol, exchange) moves an index trigger to another index; not sent = the plan's own index."""
     now = _now(now)
@@ -390,7 +392,8 @@ async def edit(session: AsyncSession, user: User, plan_id: int, *, condition: Co
     if not await _move(session, row, EDITABLE, row.status, now, condition_json=json.dumps(asdict(condition)),
                        orders_json=json.dumps([asdict(o) for o in orders]), approval=chosen, valid_until=_utc(valid_until),
                        name=name or None, armed_at=now, action_json=json.dumps(action) if action is not None else None,
-                       mode=PAPER, armed_side=None, last_price=None, last_checked_at=None, feed_note_at=None, **moved):
+                       mode=PAPER, armed_side=side_at_arming(condition.level, armed_ltp) if condition.kind in LTP_KINDS else None,
+                       last_price=None, last_checked_at=None, feed_note_at=None, **moved):
         raise PlanError("This plan changed meanwhile: open it again.")
     from app.execution import broker_gtt
     if not broker_gtt.active(row):
@@ -399,7 +402,8 @@ async def edit(session: AsyncSession, user: User, plan_id: int, *, condition: Co
 
 
 async def change_trigger(session: AsyncSession, user: User, plan_id: int, *, condition: Condition, valid_until: datetime | None,
-                         watch: tuple[str, str, str] | None = None, now: datetime | None = None) -> TriggerPlanRecord:
+                         watch: tuple[str, str, str] | None = None, now: datetime | None = None,
+                         armed_ltp: float | None = None) -> TriggerPlanRecord:
     """BSK-CHG (owner 18 Dec): "Change" on an armed or paused basket trigger - his index, condition, level and validity are
     replaced; the basket (legs, product, exits), his fire / ask choice and the name stay exactly as saved. Armed afresh."""
     row = await own(session, user, plan_id)
@@ -410,7 +414,7 @@ async def change_trigger(session: AsyncSession, user: User, plan_id: int, *, con
         raise PlanError("Choose crosses above / below, greater than or less than.")
     return await edit(session, user, plan_id, condition=condition, orders=[], approval=row.approval,
                       valid_until=valid_until if valid_until is not None else _utc(row.valid_until), name=row.name, now=now,
-                      action=action, mode=getattr(row, "mode", None) or PAPER, watch=watch)
+                      action=action, mode=getattr(row, "mode", None) or PAPER, watch=watch, armed_ltp=armed_ltp)
 
 
 async def _gtt_down(session: AsyncSession, row: TriggerPlanRecord, now: datetime) -> None:
@@ -558,14 +562,24 @@ def fresh_tick(ticks: Ticks | None, symbol: str, exchange: str, now: datetime) -
     return price
 
 
-def ltp_hit(kind: str, level: float, previous: float | None, price: float) -> bool:
-    """CROSS_*: a move through the level between two fresh ticks after arming; GT / LT: holds on this tick."""
+def side_at_arming(level: float, armed_ltp: float | None) -> str | None:
+    """BSK-CROSS: which side of his level the index stood on when he armed it (the live price his screen showed), else None."""
+    if armed_ltp is None or not armed_ltp > 0:
+        return None
+    return "above" if armed_ltp >= level else "below"
+
+
+def ltp_hit(kind: str, level: float, previous: float | None, price: float, armed_side: str | None = None) -> bool:
+    """CROSS_*: a move through the level after arming - between two fresh ticks, or (BSK-CROSS) from the side he armed it
+    on to this first fresh tick (a gap in the feed never loses the cross); GT / LT: holds on this tick."""
     if kind == GT:
         return price > level
     if kind == LT:
         return price < level
     if previous is None:
-        return False
+        if kind == CROSS_ABOVE:
+            return armed_side == "below" and price >= level
+        return armed_side == "above" and price <= level
     if kind == CROSS_ABOVE:
         return previous < level <= price
     return previous > level >= price                 # CROSS_BELOW
@@ -592,19 +606,24 @@ async def ltp_reached(session: AsyncSession, row: TriggerPlanRecord, c: Conditio
                           "price; it checks again as soon as the live feed is back.", warning=True)
         return None
     previous = row.last_price if row.last_checked_at is not None else None
+    side = row.armed_side                               # BSK-CROSS: the side at arming (None: armed without a live price)
     if row.armed_side is None:
         row.armed_side = "above" if price >= c.level else "below"
     row.last_price, row.last_checked_at, row.feed_note_at = price, now, None
-    hit = ltp_hit(c.kind, c.level, previous, price)
+    hit = ltp_hit(c.kind, c.level, previous, price, side)
     if hit:
         row.trigger_price = price
     return hit
 
 
-async def watched_symbols(session: AsyncSession, tenant_id: int) -> set[tuple[str, str]]:
-    """BSK-TRIG: every ARMED index trigger's watch symbol stays in the organisation's live stream (no browser needed)."""
-    rows = await session.execute(select(TriggerPlanRecord.watch_symbol, TriggerPlanRecord.watch_exchange, TriggerPlanRecord.condition_json)
-                                 .where(TriggerPlanRecord.tenant_id == tenant_id, TriggerPlanRecord.status == ARMED))
+async def watched_symbols(session: AsyncSession, tenant_id: int, user_id: int | None = None) -> set[tuple[str, str]]:
+    """BSK-TRIG: every ARMED index trigger's watch symbol stays in the organisation's live stream (no browser needed).
+    BSK-FEED: with `user_id`, only that user's triggers - for his own broker session (byob), which streams the index then."""
+    query = (select(TriggerPlanRecord.watch_symbol, TriggerPlanRecord.watch_exchange, TriggerPlanRecord.condition_json)
+             .where(TriggerPlanRecord.tenant_id == tenant_id, TriggerPlanRecord.status == ARMED))
+    if user_id is not None:
+        query = query.where(TriggerPlanRecord.user_id == user_id)
+    rows = await session.execute(query)
     wanted: set[tuple[str, str]] = set()
     for symbol, exchange, cond in rows:
         try:
@@ -628,10 +647,11 @@ def _label(row: TriggerPlanRecord) -> str:
 
 
 async def run(session: AsyncSession, tenant_id: int, prices: PriceFn, *, candles: CandleFn | None = None,
-              now: datetime | None = None, ticks: Ticks | None = None) -> dict[str, int]:
+              now: datetime | None = None, ticks: Ticks | None = None, only_ltp: bool = False) -> dict[str, int]:
     """One pass over the organisation's plans: expire the ended ones, finish every TRIGGERED plan (a restart or an earlier
     pass left it), then fire each ARMED plan whose condition is met - once. W-10: a plan waiting at his broker's GTT is
-    read from the broker instead (app/execution/broker_gtt.py; flag `broker_gtt`, OFF)."""
+    read from the broker instead (app/execution/broker_gtt.py; flag `broker_gtt`, OFF). BSK-FAST `only_ltp`: the fast
+    pass on a fresh index tick judges the ARMED index triggers only (everything else stays with the regular passes)."""
     from app.execution import broker_gtt
     now = _now(now)
     report = {"checked": 0, "triggered": 0, "expired": 0, "done": 0}
@@ -643,14 +663,18 @@ async def run(session: AsyncSession, tenant_id: int, prices: PriceFn, *, candles
             ticks = hub.tenant_live_ticks(tenant_id)
         except Exception:  # noqa: BLE001 - no live ticks: index triggers wait
             ticks = {}
+    statuses = (ARMED,) if only_ltp else (ARMED, PAUSED, TRIGGERED)
     ids = list(await session.scalars(select(TriggerPlanRecord.id).where(TriggerPlanRecord.tenant_id == tenant_id,
-                                                                     TriggerPlanRecord.status.in_((ARMED, PAUSED, TRIGGERED)))
+                                                                     TriggerPlanRecord.status.in_(statuses))
                                      .order_by(TriggerPlanRecord.id)))
     for row_id in ids:
         # each plan read afresh: the plan before it committed (the ticket, a proposal), which expires what was loaded
         row = await session.get(TriggerPlanRecord, row_id, populate_existing=True)
         if row is None:
             continue
+        if only_ltp and (row.status != ARMED or _utc(row.valid_until) <= now or condition_of(row).kind not in LTP_KINDS
+                         or broker_gtt.active(row)):
+            continue                                   # BSK-FAST: not an armed, valid index trigger - the regular pass
         try:
             if row.status in (ARMED, PAUSED) and _utc(row.valid_until) <= now:
                 await broker_gtt.on_plan_change(session, row, now)        # W-10: its broker GTT goes first

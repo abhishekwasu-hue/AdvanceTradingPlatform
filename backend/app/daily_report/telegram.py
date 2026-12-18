@@ -230,7 +230,9 @@ async def send_pending(session: AsyncSession, report_id: int, *, client: httpx.A
                 continue
             target = None
             if await flag_on(session, tenant_id, memo) and await wants(session, tenant_id, user_id):
-                target = await own_chat(session, tenant_id, user_id)
+                from app.alerts import tg_filter
+                if await tg_filter.allows(session, tenant_id, tg_filter.REPORTS):       # TG-CAT: his Telegram choice
+                    target = await own_chat(session, tenant_id, user_id)
             if target is None:
                 row.status, row.error = "skipped", "turned off, flag off or no Telegram chat"
                 out["skipped"] += 1

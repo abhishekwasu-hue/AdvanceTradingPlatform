@@ -490,10 +490,12 @@ async def engine_full(s: Any, P: Any, *, tid: int, user: Any, token: str, chat: 
     frames, problem, _sig = await engine_frames(s, user, now)
     sig_tf = PLAN_TF                                   # PAR-D4: the 15 min reading is the plan of record
     main = next((f for f in frames if f.tf == sig_tf), None)
+    reads_ok = await L.tg_ok(s, tid, "reads")          # TG-CAT: the engine read notes follow his Telegram choice
     if main is None:
         why = problem or f"the engine gave no {TF_WORDS.get(sig_tf, sig_tf)} reading"
         await s.commit()
-        await L.send(P.tg.send_note, token, chat, f"{TAG}\nThe engine read could not run: {why}. The current plan stays.")
+        if reads_ok:
+            await L.send(P.tg.send_note, token, chat, f"{TAG}\nThe engine read could not run: {why}. The current plan stays.")
         return None
     last = main.bars[-1].close if main.bars else None
     obj = engine_answer(main.reading, tf=sig_tf, as_of=main.as_of, last=last)
@@ -502,7 +504,7 @@ async def engine_full(s: Any, P: Any, *, tid: int, user: Any, token: str, chat: 
     kb = await L.keyboard(s, tid, plan["id"], chat, ("details", "approve", "correct", "reread"), now)
     await s.commit()
     charts = []
-    for f in frames:
+    for f in frames if reads_ok else ():                 # no Telegram for these now: no charts drawn for it
         try:
             png = await asyncio.to_thread(chart_png, f, bars_shown(P, f.tf), f"{TAG} · NIFTY {TF_WORDS.get(f.tf, f.tf)}")
         except Exception as exc:  # noqa: BLE001 - a chart that cannot be drawn is left out; the note still goes
@@ -510,10 +512,11 @@ async def engine_full(s: Any, P: Any, *, tid: int, user: Any, token: str, chat: 
             png = None
         if png:
             charts.append((f.tf, png))
-    if charts:
+    if charts and reads_ok:
         await L.send(L._plain_charts, token, chat, charts, " · ".join(x for x in (TAG, label, "NIFTY") if x),
                      getattr(P.tg, "API", L.TG_API))
-    await L.send(P.tg.send_note, token, chat, note_text(obj, frames, label=label, kind=kind), keyboard=kb)
+    if reads_ok:
+        await L.send(P.tg.send_note, token, chat, note_text(obj, frames, label=label, kind=kind), keyboard=kb)
     await L._void_exit(s, tid, "new engine plan against the trade", new_plan=obj)
     return plan
 
@@ -537,7 +540,7 @@ async def engine_check(s: Any, P: Any, *, tid: int, user: Any, token: str, chat:
     async def say(text: str, status: str) -> str:
         await S.finish(s, key, status, text[:200])
         await s.commit()
-        if not quiet:
+        if not quiet and await L.tg_ok(s, tid, "reads"):
             await L.send(P.tg.send_note, token, chat, f"{TAG}\n{text}")
         return status
 
@@ -583,7 +586,8 @@ async def engine_check(s: Any, P: Any, *, tid: int, user: Any, token: str, chat:
         logger.info("vision auto-trade (engine read): %s", ln)
         pk = await L.keyboard(s, tid, plan["id"], chat, ("pause",), now) if ln.startswith("ENTRY placed") else None
         await s.commit()
-        await L.send(P.tg.send_note, token, chat, ln, keyboard=pk)
+        if await L.tg_ok(s, tid, "trades"):           # TG-CAT: an entry / exit line is a trading message
+            await L.send(P.tg.send_note, token, chat, ln, keyboard=pk)
     return "done"
 
 
@@ -624,7 +628,8 @@ async def fallback(s: Any, P: Any, *, tid: int, user: Any, token: str, chat: str
     if started:
         kb = await L.keyboard(s, tid, (plan or {}).get("id"), chat, ("reread",), now)
         await s.commit()
-        await L.send(P.tg.send_note, token, chat, alert_text(kind), keyboard=kb)
+        if await L.tg_ok(s, tid, "reads"):            # TG-CAT: the AI outage note is a chart-read message
+            await L.send(P.tg.send_note, token, chat, alert_text(kind), keyboard=kb)
     new = await engine_full(s, P, tid=tid, user=user, token=token, chat=chat, now=now, label=label,
                             kind=None if started else kind)
     if mode == "CHECK" and new is not None:

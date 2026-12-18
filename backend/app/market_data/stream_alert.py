@@ -216,6 +216,9 @@ async def _telegram_to_user(session: Any, tenant_id: int, user_id: int, title: s
         target = await destination(session, user) if user is not None and user.tenant_id == tenant_id else None
         if target is None:
             return
+        from app.alerts import tg_filter
+        if not await tg_filter.allows(session, tenant_id, tg_filter.ACCOUNT):
+            return                                         # TG-CAT: his Telegram choice (the alert stays in the app)
         text = f"<b>{html.escape(title)}</b>" + (f"\n{html.escape(message)}" if message else "")
         base = app_base_url()
         markup = {"inline_keyboard": [[{"text": "Open in app", "url": f"{base}{path}"}]]} if base and path else None

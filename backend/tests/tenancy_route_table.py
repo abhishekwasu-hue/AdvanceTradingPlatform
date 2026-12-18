@@ -366,6 +366,8 @@ ROUTE_TABLE: Dict[Tuple[str, str], str] = {
     ("GET", "/api/alerts/then"): "member",                   # review of X1b: every Then of the rules the caller sees, one read
     ("DELETE", "/api/alerts/telegram/link"): S_OWN_TELEGRAM,
     ("GET", "/api/alerts/telegram/link"): "member",
+    ("GET", "/api/alerts/telegram/choice"): "member: TG-CAT - the organisation's own Telegram channel's message choice (read only)",
+    ("PUT", "/api/alerts/telegram/choice"): "trader: TG-CAT - changes the organisation's own Telegram channel's message choice (its own channel row only)",
     ("POST", "/api/alerts/telegram/link-code"): S_OWN_TELEGRAM,
     # UX2 (#350): Connect Telegram with the platform bot - the caller's own state (read) and link start (a trader write)
     ("GET", "/api/alerts/telegram/connect"): "member",

@@ -23,7 +23,8 @@ def severity_reaches(severity: str, floor: str) -> bool:
     return SEVERITY_RANK.get(severity, 0) >= SEVERITY_RANK.get(floor, 1)
 
 
-TELEGRAM_INBOUND_FIELDS = ("inbound_enabled", "allowed_chat_ids", "inbound_secret", "approvers")   # Phase BE / P0.8: set only by telegram_inbound.service.configure
+TELEGRAM_INBOUND_FIELDS = ("inbound_enabled", "allowed_chat_ids", "inbound_secret", "approvers",
+                           "categories", "trading_hours_only")   # Phase BE / P0.8: set only by telegram_inbound.service.configure; TG-CAT: only by the choice route
 
 
 class TelegramApprover(BaseModel):
@@ -54,6 +55,16 @@ class TelegramConfig(BaseModel):
     # P0.8 / A6: who may press Approve/Reject and ask account questions. Empty = legacy private-chat mode: only the
     # sender whose Telegram user id *is* the configured chat id (a private chat) acts, as the organisation's owner.
     approvers: List[TelegramApprover] = Field(default_factory=list, max_length=10)
+    # TG-CAT (owner 18 Dec): the message categories he ticked (None = every category) and the trading-hours rule (only
+    # signals and entries / exits while the market is open). Set only by PUT /api/alerts/telegram/choice; app/alerts/tg_filter.
+    categories: Optional[List[str]] = Field(default=None, max_length=10)
+    trading_hours_only: bool = True
+
+    @field_validator("categories")
+    @classmethod
+    def _known_tg_categories(cls, value: Optional[List[str]]) -> Optional[List[str]]:
+        from app.alerts.tg_filter import clean_categories
+        return clean_categories(value)
 
     @field_validator("bot_token")
     @classmethod

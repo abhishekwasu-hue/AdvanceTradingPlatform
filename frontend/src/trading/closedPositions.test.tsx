@@ -83,18 +83,47 @@ describe("Closed positions: the card's words and numbers", () => {
   it("an older exit: the parts not stored are not recorded, the total is realised - set stop", () => {
     expect(splitRows(OLD.slippage).map((r) => r.value)).toEqual([null, null, null, -167.01]);
     expect(splitAddsUp(OLD.slippage)).toBeNull();
-    expect(timeRows(OLD.times).map((t) => t.at)).toEqual([NOT_RECORDED, "12:04:53.258", NOT_RECORDED, "12:04:53.992"]);
+    expect(timeRows(OLD.times).map((t) => t.at)).toEqual([NOT_RECORDED, NOT_RECORDED, "12:04:53.258", NOT_RECORDED, "12:04:53.992"]);
+    expect(timeRows(OLD.times, "MTM_INR").map((t) => t.value)).toEqual([null, null, null, null, null]);   // nothing made up
   });
 
   it("times to the millisecond with the delay after the fire; the fill source in plain words", () => {
     const rows = timeRows(RECORDED.times);
-    expect(rows.map((r) => r.label)[0]).toBe("First reading beyond the stop (live tick)");
-    expect(rows[2].after).toBe("+0.04 s");
-    expect(rows[3].after).toBe("+0.73 s");
+    expect(rows.map((r) => r.label)[1]).toBe("First reading beyond the stop (live tick)");
+    expect(rows[3].after).toBe("+0.04 s");
+    expect(rows[4].after).toBe("+0.73 s");
     expect(clockText(null)).toBe(NOT_RECORDED);
     expect(fillSourceText(RECORDED.legs[0])).toBe("bought back at the ask");
     expect(fillSourceText({ fill_source: "LTP", own_slippage_pct: 1 })).toBe("last traded price + your slippage 1%");
     expect(fillSourceText({ fill_source: null, own_slippage_pct: null })).toBe(NOT_RECORDED);
+  });
+});
+
+describe("Closed positions: the reading before the stop", () => {
+  const JUMP: ClosedCard = {
+    ...RECORDED,
+    times: { ...RECORDED.times, before: "2026-12-14T06:34:52.158+00:00", before_value: -2480, crossed_value: -2610 },
+  };
+
+  it("comes first, with its time, how long before the fire, and the value it read; the jump to the next reading shows", () => {
+    const rows = timeRows(JUMP.times, "MTM_INR");
+    expect(rows.map((r) => r.key)).toEqual(["before", "crossed", "fired", "sent", "filled"]);
+    expect(rows[0]).toMatchObject({ label: "Last reading before the stop", at: "12:04:52.158", after: "−1.10 s", value: "−₹2,480.00", reading: -2480 });
+    expect(rows[1]).toMatchObject({ at: "12:04:53.258", value: "−₹2,610.00", reading: -2610 });
+    expect(rows.slice(2).every((r) => r.value === null)).toBe(true);
+  });
+
+  it("a price measure reads as a price; a time without its value shows only the time", () => {
+    expect(timeRows({ ...JUMP.times, before_value: 25812.5 }, "SPOT")[0].value).toBe("25,812.50");
+    const noValue = timeRows({ ...JUMP.times, before_value: null }, "MTM_INR")[0];
+    expect(noValue.at).toBe("12:04:52.158");
+    expect(noValue.value).toBeNull();
+  });
+
+  it("is on the rendered card", () => {
+    const t = text(renderToStaticMarkup(<ul><ClosedCardV2 card={JUMP} /></ul>));
+    expect(t).toContain("Last reading before the stop");
+    expect(t).toMatch(/2,480\.00 · 12:04:52\.158/);
   });
 });
 

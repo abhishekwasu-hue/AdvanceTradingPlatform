@@ -33,6 +33,8 @@ export interface ClosedStop {
 export interface ClosedTimes {
   crossed: string | null; fired: string | null; crossed_pass: string | null; fired_pass: string | null; tick_age: number | null;
   before: string | null; first_sent: string | null; last_sent: string | null; last_filled: string | null;
+  /** The value measured at the last reading before the stop and at the first one beyond it (the stop's own unit). */
+  before_value?: number | null; crossed_value?: number | null;
 }
 export interface ClosedCard {
   key: string; kind: "combined" | "structure" | "single"; origin: string | null; mode: string; title: string | null;
@@ -77,10 +79,15 @@ export function stopMovedText(c: Pick<ClosedCard, "stop">): string | null {
   return measure === "MTM_INR" ? `moved to ${formatSignedINR(at)}` : `moved to ${formatPrice(at)}`;
 }
 
+/** A value in the stop's own unit (₹ MTM signed, else a price); "Not recorded" when the record does not hold it. Pure. */
+export function measureText(value: number | null | undefined, measure: string | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return NOT_RECORDED;
+  return measure === "MTM_INR" ? formatSignedINR(value, { paise: true }) : formatPrice(value);
+}
+
 /** The value the exit fired at, in the stop's own unit; "Not recorded" when the record does not hold it. Pure. */
 export function firedText(c: Pick<ClosedCard, "fired_value" | "stop">): string {
-  if (c.fired_value === null || c.fired_value === undefined) return NOT_RECORDED;
-  return c.stop.measure === "MTM_INR" ? formatSignedINR(c.fired_value, { paise: true }) : formatPrice(c.fired_value);
+  return measureText(c.fired_value, c.stop.measure);
 }
 
 export interface SplitRow { key: "market" | "software" | "fill" | "charges"; label: string; value: number | null; note: string }
@@ -135,15 +142,27 @@ export function afterFire(fired: string | null, at: string | null): string | nul
   return Number.isFinite(d) ? `${d >= 0 ? "+" : "−"}${formatNumber(Math.abs(d), 2)} s` : null;
 }
 
-export interface TimeRow { key: "crossed" | "fired" | "sent" | "filled"; label: string; at: string; after: string | null }
+export interface TimeRow {
+  key: "before" | "crossed" | "fired" | "sent" | "filled"; label: string; at: string; after: string | null;
+  /** The value read at that moment in the stop's own unit, as text and as the number (null: not a reading, or not
+   * recorded). */
+  value: string | null; reading: number | null;
+}
 
-/** Crossed -> fired -> sent -> filled (the first send and the last booking of the legs). Pure. */
-export function timeRows(t: ClosedTimes): TimeRow[] {
+/** Last reading before the stop -> crossed -> fired -> sent -> filled (the first send and the last booking of the
+ * legs). The two readings carry the value they measured, so the jump between them shows; only what is recorded. Pure. */
+export function timeRows(t: ClosedTimes, measure: string | null = null): TimeRow[] {
   const pass = (p: string | null) => (p === "tick" ? " (live tick)" : p === "cycle" ? " (once-a-minute check)" : "");
+  const read = (at: string | null, v: number | null | undefined) =>
+    (at && v !== null && v !== undefined && Number.isFinite(v) ? { value: measureText(v, measure), reading: v } : { value: null, reading: null });
+  const none = { value: null, reading: null };
   return [
-    { key: "crossed", label: `First reading beyond the stop${pass(t.crossed_pass)}`, at: clockText(t.crossed), after: null },
-    { key: "fired", label: `Exit fired${pass(t.fired_pass)}`, at: clockText(t.fired), after: null },
-    { key: "sent", label: "Legs sent", at: clockText(t.first_sent), after: afterFire(t.fired, t.first_sent) },
-    { key: "filled", label: "Last leg filled", at: clockText(t.last_filled), after: afterFire(t.fired, t.last_filled) },
+    { key: "before", label: "Last reading before the stop", at: clockText(t.before), after: afterFire(t.fired, t.before),
+      ...read(t.before, t.before_value) },
+    { key: "crossed", label: `First reading beyond the stop${pass(t.crossed_pass)}`, at: clockText(t.crossed), after: null,
+      ...read(t.crossed, t.crossed_value) },
+    { key: "fired", label: `Exit fired${pass(t.fired_pass)}`, at: clockText(t.fired), after: null, ...none },
+    { key: "sent", label: "Legs sent", at: clockText(t.first_sent), after: afterFire(t.fired, t.first_sent), ...none },
+    { key: "filled", label: "Last leg filled", at: clockText(t.last_filled), after: afterFire(t.fired, t.last_filled), ...none },
   ];
 }

@@ -76,7 +76,7 @@ export function ClosedCardV2({ card, dated = false }: { card: ClosedCard; dated?
   const moved = stopMovedText(card);
   const split = card.slippage;
   const rows = splitRows(split);
-  const times = timeRows(card.times);
+  const times = timeRows(card.times, card.stop.measure);
   const anyPart = rows.some((r) => r.value !== null) || times.some((t) => t.at !== NOT_RECORDED);
   return (
     <li className="rounded-control border border-border px-space-3 py-space-3" data-closed-card={card.key} data-kind={card.kind}>
@@ -142,9 +142,17 @@ export function ClosedCardV2({ card, dated = false }: { card: ClosedCard; dated?
             <p className="font-semibold text-fg">Times (IST)</p>
             <dl className="mt-space-1 divide-y divide-subtle" data-times>
               {times.map((t) => (
-                <div key={t.key} className="flex items-baseline justify-between gap-space-3 py-space-1" data-time={t.key}>
+                <div key={t.key} className="flex flex-wrap items-baseline justify-between gap-x-space-3 py-space-1" data-time={t.key}>
                   <dt className="min-w-0 text-fg-muted">{t.label}</dt>
-                  <dd className="shrink-0 font-tabular text-fg">{t.at}{t.after && <span className="text-fg-muted"> ({t.after})</span>}</dd>
+                  <dd className="shrink-0 text-right font-tabular text-fg">
+                    {t.value && (
+                      <span className="font-semibold" data-reading>
+                        {card.stop.measure === "MTM_INR" && t.reading !== null
+                          ? <Signed value={t.reading} kind="money" paise arrow={false} /> : t.value}{" · "}
+                      </span>
+                    )}
+                    {t.at}{t.after && <span className="text-fg-muted"> ({t.after})</span>}
+                  </dd>
                 </div>
               ))}
             </dl>

@@ -66,7 +66,7 @@ export function BasketTriggerV2({ legs, product, exits, basketName, fetcher = re
     if (missing.length || product === null) return;
     setBusy(true);
     try {
-      await fetcher("/trigger-plans", { method: "POST", body: JSON.stringify(triggerRequest(draft, { name: basketName, legs, product, exits }, newClientRef())) });
+      await fetcher("/trigger-plans", { method: "POST", body: JSON.stringify(triggerRequest(draft, { name: basketName, legs, product, exits }, newClientRef(), now.ltp)) });
       setNote({ tone: "done", text: `Trigger saved: ${triggerLine({ underlying: draft.underlying as string, condition: { kind: draft.kind!, level: levelOf(draft.level)! },
         action: { type: "BASKET", basket_name: basketName, legs } })}.` });
       setOpen(false);
@@ -90,7 +90,7 @@ export function BasketTriggerV2({ legs, product, exits, basketName, fetcher = re
 
   async function change(planId: number, d: ChangeDraft): Promise<boolean> {
     try {
-      await fetcher(`/trigger-plans/${planId}/trigger`, { method: "PATCH", body: JSON.stringify(changeRequest(d)) });
+      await fetcher(`/trigger-plans/${planId}/trigger`, { method: "PATCH", body: JSON.stringify(changeRequest(d, ltpOf(d.underlying ?? "").ltp)) });
       setNote({ tone: "done", text: "Trigger changed." });
       reload();
       return true;

@@ -368,6 +368,10 @@ class UserSessionFanIn:
             if stream is not None:
                 stream.cache = live.cache            # this session's own keys, never the shared worker cache
                 stream.notify_listeners = False      # never pooled into the lake or any platform-wide consumer
+                from app.execution import trigger_fast  # BSK-FAST: a user's own session tick also wakes the trigger check
+                listeners = getattr(stream, "listeners", None)
+                if isinstance(listeners, list) and trigger_fast.on_tick not in listeners:
+                    listeners.append(trigger_fast.on_tick)
                 live.stream = stream
                 live.task = asyncio.create_task(stream.run(), name=f"byob-stream:{ref.namespace}")
         self._sessions[ref.namespace] = live
@@ -524,6 +528,13 @@ class UserSessionFanIn:
                     positions.add((trade.symbol, venues[trade.id]))
                     if trade.underlying_symbol:
                         positions.add((trade.underlying_symbol, underlying_exchange(trade.underlying_symbol)))
+                try:
+                    # BSK-FEED: his armed index triggers stream through his own session too (with byob the organisation
+                    # has no stream of its own, so without this the trigger index never ticks and the trigger only waits)
+                    from app.execution import trigger_plans
+                    positions |= await trigger_plans.watched_symbols(db, record.tenant_id, record.user_id)
+                except Exception as exc:  # noqa: BLE001 - positions still stream; the trigger waits as before
+                    logger.warning("BYOB session %s: trigger symbols not read: %s", namespace, exc)
                 await self.symbols.replace(namespace, Priority.POSITION, sorted(positions), now)
                 await self.refresh(namespace, now)
             except Exception as exc:  # noqa: BLE001 - one user's session must never stop another's (or the worker)

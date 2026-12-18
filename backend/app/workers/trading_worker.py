@@ -505,6 +505,10 @@ class TradingWorker:
             logger.exception("Start-up order sweep failed")
         # TM-2 / TT-6: the trigger engine on live ticks between cycles (the cycle runs it too, as the fallback).
         tick_task = asyncio.create_task(trigger_engine.tick_loop(self.session_factory, self._stop))
+        # BSK-FAST (owner 18 Dec): a basket's index trigger judged on each index tick as it arrives (the tick pass and the
+        # cycle stay the safety net)
+        from app.execution import trigger_fast
+        fast_task = asyncio.create_task(trigger_fast.fast_loop(self.session_factory, self._stop))
         while not self._stop.is_set():
             started = time.monotonic()
             try:
@@ -523,6 +527,7 @@ class TradingWorker:
             except asyncio.TimeoutError:
                 pass
         tick_task.cancel()
+        fast_task.cancel()
         await self.streams.stop_all()
         await self.byob.close_all()
         await self.hub.stop_all()

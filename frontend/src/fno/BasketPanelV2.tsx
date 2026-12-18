@@ -499,8 +499,9 @@ export default function BasketPanelV2({ open, onClose, chain, store = defaultBas
               ) : null} />
           )}
           {/* BSK-TRIG (owner 17 Dec, flags ui_v2 + trigger_plans): "Entry on trigger" - this basket waits on an index LTP
-              condition (any index, whatever the legs trade) and is placed by the server when it fires (PAPER in this build). */}
-          {step.kind === "edit" && triggerOn && legs.length > 0 && (
+              condition (any index, whatever the legs trade) and is placed by the server when it fires (PAPER in this build).
+              BSK-CHG (owner 18 Dec): mounted with no legs too, so his saved triggers are always listed. */}
+          {step.kind === "edit" && triggerOn && (
             <BasketTriggerV2 legs={basketAsk(legs.map(strip), null, product).legs} product={product} exits={exitsAsks(exitForm)[0] ?? null}
               basketName={saveName.trim() || `Basket · ${legs.length} leg${legs.length === 1 ? "" : "s"}`} fetcher={fetcher} />
           )}

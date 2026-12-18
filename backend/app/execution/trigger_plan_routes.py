@@ -249,6 +249,32 @@ async def edit_plan(plan_id: int, body: PlanBody, user: User = Depends(require_t
     return tp.view(row)
 
 
+class ChangeBody(BaseModel):
+    """BSK-CHG: a basket trigger's index, condition and level (and, if sent, its validity); the basket is kept as saved."""
+    model_config = ConfigDict(extra="forbid")
+    underlying: str = Field(pattern=SYMBOL)
+    condition: ConditionBody
+    valid_until: datetime | None = None
+
+
+@router.patch("/{plan_id}/trigger", dependencies=[Depends(plan_rate_limit)])
+async def change_trigger(plan_id: int, body: ChangeBody, user: User = Depends(require_trader),
+                         session: AsyncSession = Depends(get_session)) -> dict[str, Any]:
+    await _enabled(session, user)
+    name, symbol, exchange = _underlying(body.underlying)
+    until = body.valid_until if body.valid_until is None or body.valid_until.tzinfo else body.valid_until.replace(tzinfo=UTC)
+    try:
+        row = await tp.change_trigger(session, user, plan_id, condition=body.condition.condition(), valid_until=until,
+                                      watch=(name, symbol, exchange))
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail="Not found") from exc
+    except tp.PlanError as exc:
+        await session.rollback()
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    await session.commit()
+    return tp.view(row)
+
+
 @router.post("/dry-run", dependencies=[Depends(dry_run_rate_limit)])
 async def dry_run_plan(body: DryRunBody, user: User = Depends(require_trader), session: AsyncSession = Depends(get_session)) -> dict[str, Any]:
     """Read-only: nothing is placed, armed, proposed or changed; the session is rolled back whatever happens."""

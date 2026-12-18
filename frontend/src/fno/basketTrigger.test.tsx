@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("../ui/useFeatures", () => ({ useFeatures: () => ({ on: () => true, loaded: true }) }));
 
-import { ArmedTriggersV2 } from "./BasketTriggerV2";
+import { ArmedTriggersV2, TriggerHistoryV2 } from "./BasketTriggerV2";
 import {
-  armedLtpField,
+  armedLtpField, endedAt, historyIn, isFinished, istDay,
   AT_ONCE_TEXT, changeDraftOf, changeMissing, changeRequest, defaultValidUntil, distanceOf, distanceTone, emptyDraft, firesAtOnce, triggerLine, triggerMissing, triggerRequest,
   type BasketTriggerView, type TriggerDraft,
 } from "./basketTrigger";
@@ -137,5 +137,52 @@ describe("BSK-CROSS: the index price at arming", () => {
     expect(armedLtpField(null)).toEqual({});
     expect(armedLtpField(0)).toEqual({});
     expect(changeRequest({ underlying: "NIFTY", kind: "CROSS_ABOVE", level: "25740" }, 25700)).toMatchObject({ armed_ltp: 25700 });
+  });
+});
+
+describe("BSK-HIST: finished triggers go to the dated history", () => {
+  const item = (patch: Partial<BasketTriggerView> = {}): BasketTriggerView => ({
+    id: 7, underlying: "NIFTY", status: "ARMED", condition: { kind: "CROSS_ABOVE", level: 25000 },
+    action: { type: "BASKET", basket_name: "Bear call", legs: SENSEX_LEGS }, mode: "PAPER", last_price: 24950, feed_state: "live",
+    valid_until: "2026-12-17T10:00:00Z", ...patch,
+  });
+  const at = (status: BasketTriggerView["status"], id: number, finished: string | null, patch: Partial<BasketTriggerView> = {}): BasketTriggerView =>
+    item({ id, status, finished_at: finished, armed_at: "2026-12-18T04:00:00Z", ...patch });
+  // 18 Dec 14:52 IST = 09:22 UTC; 17 Dec 23:50 IST = 18:20 UTC (still 17 Dec in India)
+  const list = [
+    at("ARMED", 1, null), at("CANCELLED", 2, "2026-12-18T09:22:00Z"), at("DONE", 3, "2026-12-18T05:00:00Z", { result_words: "nothing placed" }),
+    at("EXPIRED", 4, "2026-12-17T18:20:00Z"), at("PAUSED", 5, null), at("TRIGGERED", 6, null),
+  ];
+
+  it("isFinished: done / cancelled / expired only", () => {
+    expect(list.filter(isFinished).map((v) => v.id)).toEqual([2, 3, 4]);
+  });
+
+  it("historyIn: by the IST day it ended, both days included, latest first", () => {
+    expect(historyIn(list, "2026-12-18", "2026-12-18").map((v) => v.id)).toEqual([2, 3]);
+    expect(historyIn(list, "2026-12-17", "2026-12-17").map((v) => v.id)).toEqual([4]);
+    expect(historyIn(list, "2026-12-17", "2026-12-18").map((v) => v.id)).toEqual([2, 3, 4]);
+    expect(historyIn(list, "2026-12-18", "2026-12-17").map((v) => v.id)).toEqual([2, 3, 4]);   // From after To: swapped
+    expect(historyIn(list, "", "").map((v) => v.id)).toEqual([2, 3, 4]);
+  });
+
+  it("a finished trigger with no end time falls back to when it fired, then when it was armed", () => {
+    expect(istDay(endedAt(at("CANCELLED", 7, null, { triggered_at: "2026-12-16T06:00:00Z" })))).toBe("2026-12-16");
+    expect(istDay(endedAt(at("CANCELLED", 8, null)))).toBe("2026-12-18");
+  });
+
+  it("the history card opens on today and shows only today's finished triggers, never an armed one", () => {
+    const html = renderToStaticMarkup(<TriggerHistoryV2 items={list} today="2026-12-18" />);
+    expect(html).toContain("Trigger history");
+    expect(html).toContain('data-history-row="2"');
+    expect(html).toContain('data-history-row="3"');
+    expect(html).not.toContain('data-history-row="4"');
+    expect(html).not.toContain('data-history-row="1"');
+    expect(html).toContain("nothing placed");
+    expect(html).toContain("18 Dec");
+  });
+
+  it("no finished trigger: no history card", () => {
+    expect(renderToStaticMarkup(<TriggerHistoryV2 items={[at("ARMED", 1, null)]} today="2026-12-18" />)).toBe("");
   });
 });

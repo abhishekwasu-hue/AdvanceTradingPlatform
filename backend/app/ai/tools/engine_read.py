@@ -20,7 +20,6 @@ Kind "read": nothing here places, blocks or changes an order (ADR-0004 / ADR-000
 """
 from __future__ import annotations
 
-import asyncio
 from datetime import timedelta
 from typing import Any
 
@@ -147,6 +146,7 @@ async def get_engine_read(ctx: ToolContext, args: _EngineArgs) -> ToolResult:
     from app.engine_provider import loader
     from app.engine_provider.contract import INTERFACE_VERSION, EngineResult
     from app.engine_provider.frames import merge_problems
+    from app.workers import engine_runner as R
     engine = loader.load()
     if engine is None:
         return ToolResult(False, None, None, SOURCE, error=NOT_SET_UP)
@@ -164,7 +164,7 @@ async def get_engine_read(ctx: ToolContext, args: _EngineArgs) -> ToolResult:
     if request is None or not complete:
         return ToolResult(False, None, None, SOURCE, error=INCOMPLETE)
     try:
-        result = await asyncio.wait_for(asyncio.to_thread(engine.read, request), timeout=cfg.read_timeout_seconds)
+        result = await R.read_engine(engine, request, cfg)
     except Exception:  # noqa: BLE001 - a failing or slow read is "no engine reading now"; the zone layer answers
         return ToolResult(False, None, None, SOURCE, error=FAILED.format(symbol=watch.shown))
     if not isinstance(result, EngineResult) or result.interface != INTERFACE_VERSION:

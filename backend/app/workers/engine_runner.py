@@ -94,9 +94,11 @@ DUE_LOOKBACK_DAYS = 14                       # how far back the calendar is sear
 
 # Operational defaults (owner settings; never a reading rule). The delay and the grace follow Trade's resident loop.
 DEFAULTS: dict[str, Any] = {"signal_timeframe": "5m", "delay_seconds": 3, "grace_seconds": 120, "max_attempts": 3,
-                            "intraday_days": 10, "daily_days": 400, "read_timeout_seconds": 30}
+                            "intraday_days": 10, "daily_days": 400, "read_timeout_seconds": 90,
+                            "read_retries": 2}
 LIMITS: dict[str, tuple[float, float]] = {"delay_seconds": (0, 600), "grace_seconds": (0, 3600), "max_attempts": (1, 10),
-                                          "intraday_days": (1, 3650), "daily_days": (1, 3650), "read_timeout_seconds": (1, 600)}
+                                          "intraday_days": (1, 3650), "daily_days": (1, 3650), "read_timeout_seconds": (1, 600),
+                                          "read_retries": (0, 5)}
 SIGNAL_TIMEFRAMES = (*F.MINUTES, F.DAILY)
 
 # M79 (owner default, 1 Nov: "match Trade's live path, 90 days of 15M, history up to 1825 days of 15M, 3650 Daily
@@ -264,6 +266,7 @@ class RunnerSettings:
     intraday_days: int = DEFAULTS["intraday_days"]
     daily_days: int = DEFAULTS["daily_days"]
     read_timeout_seconds: float = DEFAULTS["read_timeout_seconds"]
+    read_retries: int = DEFAULTS["read_retries"]
     engine_settings: Mapping[str, Any] = field(default_factory=dict)
     windows: Mapping[str, Mapping[str, int]] = field(default_factory=lambda: {k: dict(v) for k, v in DEFAULT_WINDOWS.items()})
 
@@ -272,6 +275,32 @@ class RunnerSettings:
         w = self.windows.get(timeframe) or {}
         days = int(w.get("days") or (self.daily_days if timeframe == F.DAILY else self.intraday_days))
         return days, max(days, int(w.get("history_days") or days))
+
+
+async def read_engine(engine: Any, request: Any, cfg: RunnerSettings) -> Any:
+    """ENG-REREAD (owner 18 Dec: "after 90 seconds it must re-read by itself if it failed; no clause that makes the system
+    collapse"): the one engine read every caller uses. Each wait is `read_timeout_seconds`; a read still running at the
+    end of a wait is waited for again (the same read - never a second copy beside it, which would only slow both); a
+    read that failed is read again. Up to `read_retries` more tries; only after the last one does the caller get the
+    error (its own "no reading now" path, never a stop of the worker)."""
+    tries = 1 + max(0, int(cfg.read_retries))
+    task: asyncio.Future[Any] | None = None
+    last: BaseException | None = None
+    for n in range(1, tries + 1):
+        if task is None:
+            task = asyncio.ensure_future(asyncio.to_thread(engine.read, request))
+        try:
+            return await asyncio.wait_for(asyncio.shield(task), timeout=cfg.read_timeout_seconds)
+        except TimeoutError as exc:
+            last = exc
+            logger.info("engine read still running after %ss (try %d of %d): waiting again", cfg.read_timeout_seconds, n, tries)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - a failed read is read again
+            last, task = exc, None
+            logger.info("engine read failed (%s, try %d of %d): reading again", exc.__class__.__name__, n, tries)
+    assert last is not None
+    raise last
 
 
 class SettingsProblem(ValueError):
@@ -303,7 +332,7 @@ def parse_settings(tenant_id: int, raw: Any) -> RunnerSettings:
         value = raw.get(name, DEFAULTS[name])
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not low <= value <= high:
             raise SettingsProblem(f"{name} must be a number from {low:g} to {high:g}")
-        numbers[name] = int(value) if name in ("max_attempts", "intraday_days", "daily_days") else float(value)
+        numbers[name] = int(value) if name in ("max_attempts", "intraday_days", "daily_days", "read_retries") else float(value)
     engine_settings = raw.get("engine_settings") or {}
     if not isinstance(engine_settings, Mapping):
         raise SettingsProblem("the engine settings are not a set of values")
@@ -665,7 +694,7 @@ async def _attempt(session: AsyncSession, cfg: RunnerSettings, watch: Watch, eng
         return Outcome(DATA_GAP, "data gaps: no signal is read on this bar", problems, gaps, notes)
     request = built.request
     try:
-        result = await asyncio.wait_for(asyncio.to_thread(engine.read, request), timeout=cfg.read_timeout_seconds)
+        result = await read_engine(engine, request, cfg)
     except TimeoutError:
         return Outcome(FAILED, "the engine did not answer in time", (), gaps, notes)
     except Exception as exc:  # noqa: BLE001 - a failing engine read is this bar's problem only

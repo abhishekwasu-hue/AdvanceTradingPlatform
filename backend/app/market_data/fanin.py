@@ -368,6 +368,10 @@ class UserSessionFanIn:
             if stream is not None:
                 stream.cache = live.cache            # this session's own keys, never the shared worker cache
                 stream.notify_listeners = False      # never pooled into the lake or any platform-wide consumer
+                from app.execution import trigger_fast  # BSK-FAST: a user's own session tick also wakes the trigger check
+                listeners = getattr(stream, "listeners", None)
+                if isinstance(listeners, list) and trigger_fast.on_tick not in listeners:
+                    listeners.append(trigger_fast.on_tick)
                 live.stream = stream
                 live.task = asyncio.create_task(stream.run(), name=f"byob-stream:{ref.namespace}")
         self._sessions[ref.namespace] = live

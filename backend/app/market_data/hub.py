@@ -457,8 +457,9 @@ class DataHub:
         stream.cache = cache
         stream.notify_listeners = False            # never pooled into the lake or a platform-wide consumer
         from app.execution import trigger_fast  # BSK-FAST: a watched index tick wakes the trigger check at once
-        if trigger_fast.on_tick not in stream.listeners:
-            stream.listeners.append(trigger_fast.on_tick)
+        listeners = getattr(stream, "listeners", None)
+        if isinstance(listeners, list) and trigger_fast.on_tick not in listeners:
+            listeners.append(trigger_fast.on_tick)
         stream.stop_on_auth_error = True           # a refused token is not retried every few seconds
 
         async def on_state(s: TickStream) -> None:

@@ -593,6 +593,8 @@ class StrategyExitPrefs(_Prefs):
     trail_step: Optional[float] = Field(default=None, gt=0, lt=1e7, allow_inf_nan=False)
     trail_by: Optional[float] = Field(default=None, gt=0, lt=1e7, allow_inf_nan=False)
     more: Optional[List[StrategyExitLevelPrefs]] = Field(default=None, max_length=2)   # SX-MULTI: the other measures
+    # BSK-DEF (owner 18 Dec): his combined ₹ stop-loss per lot - the frontend multiplies it by the strategy's lots
+    sl_per_lot: Optional[float] = Field(default=None, gt=0, lt=1e7, allow_inf_nan=False)
 
 
 class TradeSettingsPrefs(_Prefs):

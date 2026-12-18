@@ -1,6 +1,7 @@
 import { ShieldCheck, TriangleAlert } from "lucide-react";
 import { FROM_DEFAULTS } from "../settings/tradingDefaults";
 import { FIELD, LABEL } from "../trading/PartsV2";
+import { formatINR } from "../ui/format";
 import { OptionCards } from "../ui/OptionCards";
 import { Signed } from "../ui/Signed";
 import {
@@ -23,10 +24,12 @@ function boxLabels(m: StrategyMeasure): [string, string] {
  * can be left empty. No state here (the panel holds the form); nothing is sent until the basket is placed, and the exits
  * are set only on the legs that fill.
  */
-export function StrategyExitsV2({ form, onChange, onSaveDefaults, saveNote }: {
+export function StrategyExitsV2({ form, onChange, onSaveDefaults, saveNote, lots = null }: {
   form: StrategyExitForm;
   onChange: (patch: Partial<StrategyExitForm>) => void;
   legCount: number;
+  /** BSK-DEF: the strategy's lots (the per-lot stop-loss is multiplied by them). */
+  lots?: number | null;
   /** "Save as my defaults" (absent: the button is hidden). */
   onSaveDefaults?: () => void;
   saveNote?: string | null;
@@ -51,15 +54,16 @@ export function StrategyExitsV2({ form, onChange, onSaveDefaults, saveNote }: {
         {STRATEGY_MEASURES.map((m) => {
           const [slLabel, targetLabel] = boxLabels(m.key);
           const lv = form.levels[m.key];
+          const perLot = m.key === "MTM_INR" && !!form.perLotOn;
           return (
             <fieldset key={m.key} className="rounded-control border border-subtle p-space-2" data-exits-measure-row={m.key}
               data-filled={filled.includes(m.key) ? "true" : undefined}>
               <legend className="px-space-1 text-t13 font-semibold text-fg">{m.label} <span className="font-normal text-fg-muted">· {m.hint}</span></legend>
               <div className="grid grid-cols-2 items-end gap-space-2">
                 <label className="block min-w-0">
-                  <span className={LABEL}>{slLabel}</span>
-                  <input className={FIELD} inputMode="decimal" value={lv.sl} data-exits-sl={m.key} autoComplete="off"
-                    onChange={(e) => set({ levels: withLevels(form, m.key, { sl: e.target.value }).levels })} />
+                  <span className={LABEL}>{perLot ? `${slLabel} per lot` : slLabel}</span>
+                  <input className={FIELD} inputMode="decimal" value={perLot ? form.perLot ?? "" : lv.sl} data-exits-sl={m.key} autoComplete="off"
+                    onChange={(e) => set(perLot ? { perLot: e.target.value } : { levels: withLevels(form, m.key, { sl: e.target.value }).levels })} />
                 </label>
                 <label className="block min-w-0">
                   <span className={LABEL}>{targetLabel}</span>
@@ -67,6 +71,22 @@ export function StrategyExitsV2({ form, onChange, onSaveDefaults, saveNote }: {
                     onChange={(e) => set({ levels: withLevels(form, m.key, { target: e.target.value }).levels })} />
                 </label>
               </div>
+              {m.key === "MTM_INR" && (
+                <div className="mt-space-2 flex flex-wrap items-center gap-x-space-3 gap-y-space-1 text-t13">
+                  <label className="flex min-h-11 items-center gap-space-2 text-fg">
+                    <input type="checkbox" className="h-5 w-5 accent-brand" checked={!!form.perLotOn} data-exits-per-lot
+                      onChange={(e) => set(e.target.checked ? { perLotOn: true, perLot: lv.sl && lots ? String(Math.round((Number(lv.sl) / lots) * 100) / 100) : "" }
+                        : { perLotOn: false, perLot: "" })} />
+                    Stop-loss per lot
+                  </label>
+                  {perLot && lv.sl && lots != null && (
+                    <span className="font-tabular text-fg-muted" data-exits-per-lot-total>
+                      × {lots} lot{lots === 1 ? "" : "s"} = <span className="font-semibold text-fg">{formatINR(Number(lv.sl))}</span>
+                    </span>
+                  )}
+                  {perLot && lots == null && <span className="text-fg-muted">Enter the lots to work out the total</span>}
+                </div>
+              )}
             </fieldset>
           );
         })}

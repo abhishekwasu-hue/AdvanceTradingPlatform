@@ -1095,6 +1095,8 @@ TRIGGER_STALL_SECONDS = int(os.environ.get("TRIGGER_STALL_SECONDS", str(WORKER_C
 # READY-Q2 (owner 17 Dec): the least history the AMW A1 engine read of record gets - Daily and 1 hour bars handed in
 # (operational settings, never a reading rule). The read reaches back at least this many bars into the stored history;
 # when the source holds fewer, the read goes on with what is there and says so ("daily history N bars (< 500)").
+# READY-Q3 (owner 18 Dec "500 Daily bars setting"): AMW_ENGINE_DAILY_BARS is also the FIXED Daily window - the engine reads
+# exactly the last this-many Daily bars on every path (app.amw_a1.loader.DailyWindow), never a longer stored history.
 AMW_ENGINE_DAILY_BARS = int(os.environ.get("AMW_ENGINE_DAILY_BARS", "500"))
 AMW_ENGINE_HOURLY_BARS = int(os.environ.get("AMW_ENGINE_HOURLY_BARS", "1000"))
 # - WORKER_MAX_CONSECUTIVE_FAILURES: a deployment that fails this many cycles in a row is paused (not retried forever).

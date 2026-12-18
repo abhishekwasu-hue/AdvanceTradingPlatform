@@ -1268,7 +1268,7 @@ async def close_group(
     session: AsyncSession, legs: list[TradeRecord], prices: dict[int, float], reason: str, *,
     broker: BrokerInterface | None, user_id: int | None, underlying_price: float | None = None,
     reasons: dict[int, str] | None = None, send_all: bool = False, limit_band_pct: float | None = None,
-    on_send: Callable[[TradeRecord], None] | None = None, summary: bool = True,
+    on_send: Callable[[TradeRecord, datetime], None] | None = None, summary: bool = True,
 ) -> list[CloseOutcome]:
     """Shorts first (risk off), then the wings. `reasons` (M68 PR-3, TS1-097): a leg's own reason where it differs (the price
     source of a user-pressed exit, per leg); `reason` otherwise. Each leg books its own P&L. `underlying_price`: the quote the exit was
@@ -1286,8 +1286,10 @@ async def close_group(
     next pass); the guard above then holds the wings only while a short's exit was NOT sent (refused, failed, no
     session, no price, an earlier exit in an unknown state) - a short whose order is at the broker (sent now, or found
     still working) no longer holds them. `limit_band_pct`: the user's own
-    price protection for LIVE legs (a marketable limit; None = market orders as before). `on_send(leg)`: called right
-    before each leg is sent (the exit's record of the send time). Other callers: unchanged.
+    price protection for LIVE legs (a marketable limit; None = market orders as before). `on_send(leg, sent_at)`: the
+    exit's record of the send time - `sent_at` is read right BEFORE the leg is sent / booked (the same clock as its
+    booking, so never after it), and it is reported only for a leg this call really sent or booked: a leg found closed
+    already (booked by another pass or path in the meantime) is not reported as sent now. Other callers: unchanged.
 
     CLOSE-MSG: the legs send no message each; once every leg is closed ONE message for the position goes out
     (close_message.notify_position_closed). Not wholly closed: no "closed" summary - the legs that closed keep their own
@@ -1308,11 +1310,12 @@ async def close_group(
             leg_broker = broker if leg.mode == ExecutionMode.LIVE.value else None
             if leg.mode == ExecutionMode.LIVE.value and leg_broker is None:
                 leg_broker = await broker_for_trade(session, leg)
-            if on_send is not None:
-                on_send(leg)
+            sent_at = datetime.now(UTC)          # before the send / booking: never later than the leg's booked time
             extra = {"limit_band_pct": limit_band_pct, "defer_fill": True} if send_all else {}
             outcome = await close_position(session, leg, prices[leg.id], (reasons or {}).get(leg.id, reason), broker=leg_broker, user_id=user_id,
                                            underlying_price=underlying_price, notify_close=False, **extra)
+            if on_send is not None and (outcome.closed or outcome.exit_sent):
+                on_send(leg, sent_at)
         outcomes.append(outcome)
         sent = send_all and (outcome.exit_sent or outcome.exit_working)     # its order is at the broker now
         if is_short(leg) and not outcome.closed and leg.exit_time is None and stuck_short is None and not sent:

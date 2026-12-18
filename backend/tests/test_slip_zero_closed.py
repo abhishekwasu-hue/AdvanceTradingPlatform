@@ -128,3 +128,28 @@ def test_the_route_answers_the_callers_organisation_only_and_checks_the_period()
     assert ids == [mine]
     assert client.get("/api/positions/closed?period=year", headers=t["headers"]).status_code == 422
     assert client.get("/api/positions/closed").status_code == 401
+
+
+def test_the_card_shows_the_last_reading_before_the_stop_with_its_value(monkeypatch):
+    """The reading before the stop was crossed (time + the value it measured) and the first one beyond it, as recorded."""
+    t = _org()
+    _, _, done = _fire_paper(monkeypatch, t, "SZN", depth={})
+    slip = gx.slip_state(done)
+    slip["before"] = {"at": (NOW - timedelta(seconds=1.1)).isoformat(), "value": -2480.0}
+
+    async def go():
+        async with _session_factory() as session:
+            row = await session.get(GroupExitRecord, done.id)
+            row.slip_json = json.dumps(slip)
+            await session.commit()
+    _run(go())
+    card = _cards(t, "today", NOW + timedelta(minutes=5))["cards"][0]
+    assert card["times"]["before"] == (NOW - timedelta(seconds=1.1)).isoformat()
+    assert card["times"]["before_value"] == -2480.0 and card["times"]["crossed_value"] == -2700.0
+
+
+def test_no_reading_before_recorded_shows_none_never_a_made_up_value(monkeypatch):
+    t = _org()
+    _fire_paper(monkeypatch, t, "SZO", depth={})
+    card = _cards(t, "today", NOW + timedelta(minutes=5))["cards"][0]
+    assert card["times"]["before"] is None and card["times"]["before_value"] is None

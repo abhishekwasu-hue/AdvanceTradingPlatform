@@ -430,3 +430,94 @@ def test_close_group_other_callers_are_unchanged():
     params = inspect.signature(pm.close_group).parameters
     assert params["send_all"].default is False and params["limit_band_pct"].default is None
     assert inspect.signature(pm.close_position).parameters["defer_fill"].default is False
+
+
+# --- the exit's record: a send time never after the booking, every booked leg with its fill source -------------------------
+
+def _firing(t, tag):
+    """A combined exit that has just fired (ARMED -> FIRING, its fire record written), its legs still open."""
+    short, hedge = _spread(t, tag)
+    row = _arm(t, [short, hedge], measure=gx.MTM_INR, sl_value=2500.0)
+
+    async def go():
+        async with _session_factory() as session:
+            armed = await session.get(GroupExitRecord, row.id)
+            armed.last_value = -2700.0
+            await session.commit()
+            assert await trigger_engine._claim_group(session, armed, gx.SL, NOW, {"pass": "tick", "source": "tick", "age": 0.2},
+                                                     {"at": (NOW - timedelta(seconds=1)).isoformat(), "value": -2480.0})
+    _run(go())
+    return short, hedge, row.id
+
+
+@pytest.mark.parametrize("second_reads_short", [True, False])
+def test_two_passes_on_one_fired_exit_never_record_a_send_after_the_booking_or_a_leg_without_its_source(second_reads_short):
+    """The tick pass and the worker cycle run side by side: a pass that reaches the exit while the other one is closing its
+    legs (and holds the legs open in its own session) must not send / book them again from its older view, nor write over
+    the record of the pass that booked them (a send time after the booking; a booked leg without its fill source)."""
+    t = _org()
+    short, hedge, row_id = _firing(t, "SZK" if second_reads_short else "SZL")
+    tag = "SZK" if second_reads_short else "SZL"
+    table = {f"{tag}S": 115.0, f"{tag}H": 46.0}
+
+    async def first_price(symbol, exchange):
+        return table[symbol]
+
+    async def go():
+        async with _session_factory() as cycle:
+            row = await cycle.get(GroupExitRecord, row_id)
+            for i in (short, hedge):
+                await cycle.get(TradeRecord, i)             # this session holds both legs open, as the worker cycle's does
+            ran = []
+
+            async def second_price(symbol, exchange):
+                if not ran:                                 # the other pass closes the legs while this one reads its prices
+                    ran.append(1)
+                    async with _session_factory() as tick:
+                        await trigger_engine._close_group_legs(tick, await tick.get(GroupExitRecord, row_id),
+                                                               trigger_engine._Prices(first_price), None, NOW,
+                                                               trigger_engine.EngineReport())
+                if symbol == f"{tag}S" and not second_reads_short:
+                    raise LookupError("no quote")
+                return table[symbol]
+            await trigger_engine._close_group_legs(cycle, row, trigger_engine._Prices(second_price), None, NOW,
+                                                   trigger_engine.EngineReport())
+    _run(go())
+    if not second_reads_short:                              # a later pass with every price closes what is still open
+        async def later():
+            async with _session_factory() as session:
+                await trigger_engine._close_group_legs(session, await session.get(GroupExitRecord, row_id),
+                                                       trigger_engine._Prices(first_price), None, NOW, trigger_engine.EngineReport())
+        _run(later())
+    done = _get(GroupExitRecord, row_id)
+    assert done.status == gx.DONE
+    legs = gx.slip_state(done)["legs"]
+    for trade_id in (short, hedge):
+        rec, trade = legs[str(trade_id)], _get(TradeRecord, trade_id)
+        assert rec["booked_at"] and rec["fill_source"] == "LTP", rec           # every booked leg: its fill source
+        assert rec["fill_price"] == trade.exit_price and rec["reading"] == trade.exit_price
+        assert rec["sent_at"] and datetime.fromisoformat(rec["sent_at"]) <= datetime.fromisoformat(rec["booked_at"]), rec
+    assert legs[str(short)]["order_index"] == 0 and legs[str(hedge)]["order_index"] == 1          # the short first
+    card = gx.closed_card(done)
+    assert card["times"]["first_sent"] <= card["times"]["last_filled"]
+    assert card["times"]["before"] == {"at": (NOW - timedelta(seconds=1)).isoformat(), "value": -2480.0}
+
+
+def test_close_group_reports_a_send_only_for_a_leg_it_sent_and_reads_the_time_before_the_booking():
+    t = _org()
+    short, hedge = _spread(t, "SZM")
+
+    async def go():
+        async with _session_factory() as session:
+            legs = [await session.get(TradeRecord, i) for i in (short, hedge)]
+            async with _session_factory() as other:             # the short is booked elsewhere; this session still holds it open
+                await pm.close_position(other, await other.get(TradeRecord, short), 110.0, "Exit now", broker=None, user_id=None)
+            seen: list[tuple[int, datetime]] = []
+            await pm.close_group(session, legs, {short: 115.0, hedge: 46.0}, "Combined stop-loss", broker=None, user_id=None,
+                                 send_all=True, on_send=lambda leg, at: seen.append((leg.id, at)), summary=False)
+            return seen
+    seen = _run(go())
+    assert [i for i, _ in seen] == [hedge]                     # the short was not sent now: no send time for it
+    booked = _get(TradeRecord, hedge).exit_time
+    booked = booked if booked.tzinfo else booked.replace(tzinfo=UTC)
+    assert seen[0][1] <= booked

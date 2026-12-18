@@ -107,6 +107,57 @@ describe("LIVE-CHART: a new candle opens exactly on the 09:15 IST grid", () => {
   });
 });
 
+describe("LIVE-CHART: the forming intraday candle on the Terminal / Charts chart (owner defect 17 Dec)", () => {
+  /** 15m bars of a made-up session up to (and including) the bar that starts at `last` (closed bars, as the server sends). */
+  const fifteen = (last: string, n = 8): ChartBar[] => {
+    const end = Date.parse(ist(last));
+    return Array.from({ length: n }, (_, i) => {
+      const t = end - (n - 1 - i) * 900_000;
+      return { timestamp: new Date(t).toISOString(), open: 200 + i, high: 205 + i, low: 195 + i, close: 201 + i, volume: 500 + i };
+    });
+  };
+
+  it("bars up to 11:15 and a price stamped 11:44 IST: the forming 11:30 bar is drawn from the tick", () => {
+    const bars = fifteen("11:15");
+    const out = foldLive(bars, 25_569.7, iso("11:44:00"), "15min", "NSE", iso("11:44:01"));
+    expect(out).toHaveLength(bars.length + 1);
+    expect(out.slice(-1)[0]).toEqual({ timestamp: iso("11:30:00"), open: 25_569.7, high: 25_569.7, low: 25_569.7, close: 25_569.7, volume: 0 });
+  });
+
+  it("a price whose own stamp lags in the 11:15 bar but was read at 11:44 opens the 11:30 bar (not the 11:15 bar's close)", () => {
+    const bars = fifteen("11:15");
+    const out = foldLive(bars, 25_569.7, iso("11:27:00"), "15min", "NSE", iso("11:44:00"));
+    expect(out).toHaveLength(bars.length + 1);
+    expect(out.slice(-1)[0]).toMatchObject({ timestamp: iso("11:30:00"), open: 25_569.7, close: 25_569.7 });
+    expect(out[bars.length - 1]).toBe(bars[bars.length - 1]);                       // the closed 11:15 bar is untouched
+    // the next read moves the same forming bar
+    const moved = foldLive(out, 25_580, iso("11:27:00"), "15min", "NSE", iso("11:44:05"));
+    expect(moved).toHaveLength(out.length);
+    expect(moved.slice(-1)[0]).toMatchObject({ timestamp: iso("11:30:00"), open: 25_569.7, high: 25_580, close: 25_580 });
+  });
+
+  it("a later server refresh with closed bars only keeps the forming bar (the fold runs again on the new bars)", () => {
+    const live = { ltp: 25_569.7, at: iso("11:27:00"), readAt: iso("11:44:00") };
+    const first = foldLive(fifteen("11:15"), live.ltp, live.at, "15min", "NSE", live.readAt);
+    const refreshed = fifteen("11:15").map((b) => ({ ...b }));                        // new objects, still up to 11:15
+    const again = foldLive(refreshed, live.ltp, live.at, "15min", "NSE", live.readAt);
+    expect(again).toHaveLength(first.length);
+    expect(again.slice(-1)[0]).toEqual(first.slice(-1)[0]);
+  });
+
+  it("the read moves the bucket only inside today's session: yesterday's price and after-close reads open nothing new", () => {
+    const yesterday = fifteen("15:15");
+    // yesterday's close read this morning: no bar of today from it
+    expect(foldLive(yesterday, 300, ist("15:29:00"), "15min", "NSE", iso("09:20:00", "2026-10-20"))).toHaveLength(yesterday.length);
+    // a read after the close: the last bar still takes the closing price by its own stamp
+    const closing = foldLive(yesterday, 300, iso("15:29:58"), "15min", "NSE", iso("15:31:00"));
+    expect(closing).toHaveLength(yesterday.length);
+    expect(closing.slice(-1)[0]).toMatchObject({ timestamp: iso("15:15:00"), close: 300 });
+    // no read time given: the stamp alone, as before
+    expect(foldTick(fifteen("11:15"), 25_569.7, iso("11:27:00"), "15min").slice(-1)[0]).toMatchObject({ timestamp: iso("11:15:00"), close: 25_569.7 });
+  });
+});
+
 describe("LIVE-CHART: the Live / Delayed chip", () => {
   const quote = { stale: false, age_seconds: 1 };
   const base = { quote, receivedAt: 1_000_000, marketOpen: true, nowMs: 1_000_000, tickAt: null, streamLive: false, staleAfterMs: null };

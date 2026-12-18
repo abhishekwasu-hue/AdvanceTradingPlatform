@@ -80,13 +80,25 @@ export function sessionBarStart(atMs: number, tf: TimeframeId): number | null {
   return open + Math.floor((local - open) / bucket) * bucket - IST_OFFSET_MS;
 }
 
+/** The moment a live price belongs to: its own stamp, or the later read of it inside the session of the same IST day
+ * (see `foldTick`); a read after the close leaves the stamp, so the last bar still takes the closing price. */
+function priceMoment(stampMs: number, readMs: number, tf: TimeframeId): number {
+  if (!Number.isFinite(readMs) || !(readMs > stampMs) || !Number.isFinite(stampMs) || sessionBarStart(readMs, tf) === null) return stampMs;
+  const day = (ms: number) => Math.floor((ms + IST_OFFSET_MS) / DAY_MS);
+  return day(readMs) === day(stampMs) ? readMs : stampMs;
+}
+
 /** One tick into the intraday bars of an NSE-family chart: inside the newest bar it moves its close, high and low; on or
  * after the next 09:15-grid boundary it opens the new bar there (open = high = low = close = the price, volume 0 until
  * the next candle read brings the bar's volume); a tick outside the session, or older than the newest bar, changes
- * nothing. The bars before the newest stay the same objects (the chart then updates only the tail). Pure. */
-export function foldTick(bars: ChartBar[], ltp: number | null | undefined, at: string | null | undefined, tf: TimeframeId): ChartBar[] {
+ * nothing. The bars before the newest stay the same objects (the chart then updates only the tail).
+ * `readAt` (owner defect 17 Dec, "the candle must be visible while it is forming"): when the price was read. A price
+ * read later than its own stamp (an index's or a quote's last-trade time lags the read) is the price at the read, so the
+ * bar it belongs to is the read's - the forming candle opens on the boundary even while the stamp still sits in the
+ * previous bar. Only within the same IST day as the stamp: yesterday's close read this morning never opens today's bar. Pure. */
+export function foldTick(bars: ChartBar[], ltp: number | null | undefined, at: string | null | undefined, tf: TimeframeId, readAt?: string | null): ChartBar[] {
   if (bars.length === 0 || ltp == null || !Number.isFinite(ltp)) return bars;
-  const atMs = at ? Date.parse(at) : Date.now();
+  const atMs = priceMoment(at ? Date.parse(at) : Date.now(), readAt ? Date.parse(readAt) : NaN, tf);
   const start = sessionBarStart(atMs, tf);
   const last = bars[bars.length - 1];
   const lastMs = Date.parse(last.timestamp);
@@ -101,8 +113,8 @@ export function foldTick(bars: ChartBar[], ltp: number | null | undefined, at: s
 /** Folds a live last price into the bars. Intraday: on an NSE-family `exchange` the 09:15 IST grid (`foldTick`, LIVE-CHART),
  * elsewhere as before (`applyLivePrice`: the last bar moves or a new one starts). Day / week / month: only a bar the server marked `forming` moves, and no bar is ever started here,
  * so a completed bar (yesterday's, last week's) never takes today's price. Pure. */
-export function foldLive(bars: ChartBar[], ltp: number | null | undefined, at: string | null | undefined, tf: TimeframeId, exchange?: string): ChartBar[] {
-  if (!DAILY_OR_LONGER.has(tf)) return exchange && SESSION_EXCHANGES.has(exchange.trim().toUpperCase()) ? foldTick(bars, ltp, at, tf) : applyLivePrice(bars, ltp, at, tf);
+export function foldLive(bars: ChartBar[], ltp: number | null | undefined, at: string | null | undefined, tf: TimeframeId, exchange?: string, readAt?: string | null): ChartBar[] {
+  if (!DAILY_OR_LONGER.has(tf)) return exchange && SESSION_EXCHANGES.has(exchange.trim().toUpperCase()) ? foldTick(bars, ltp, at, tf, readAt) : applyLivePrice(bars, ltp, at, tf);
   const last = bars[bars.length - 1];
   if (!last?.forming || ltp == null || !Number.isFinite(ltp)) return bars;
   return [...bars.slice(0, -1), { ...last, close: ltp, high: Math.max(last.high, ltp), low: Math.min(last.low, ltp) }];

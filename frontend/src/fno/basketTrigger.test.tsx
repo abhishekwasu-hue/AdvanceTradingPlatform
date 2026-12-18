@@ -6,7 +6,7 @@ vi.mock("../ui/useFeatures", () => ({ useFeatures: () => ({ on: () => true, load
 import { ArmedTriggersV2, TriggerHistoryV2 } from "./BasketTriggerV2";
 import {
   armedLtpField, endedAt, historyIn, isFinished, istDay,
-  AT_ONCE_TEXT, changeDraftOf, changeMissing, changeRequest, defaultKind, defaultValidUntil, distanceOf, distanceTone, emptyDraft, firesAtOnce, triggerLine, levelFromLtp, triggerMissing, triggerRequest,
+  AT_ONCE_TEXT, changeDraftOf, changeMissing, changeRequest, defaultKind, defaultValidUntil, planApprovalOf, distanceOf, distanceTone, emptyDraft, firesAtOnce, triggerLine, levelFromLtp, triggerMissing, triggerRequest,
   type BasketTriggerView, type TriggerDraft,
 } from "./basketTrigger";
 import type { BasketLegAsk } from "./api";
@@ -142,7 +142,17 @@ describe("BSK-DEF: trigger defaults (owner 18 Dec)", () => {
     expect(defaultKind([leg("CE", "SELL", 25700), leg("PE", "SELL", 25600)])).toBeNull();     // a strangle
     expect(defaultKind([leg("CE", "SELL", 25700)])).toBeNull();
     expect(emptyDraft([leg("CE", "SELL", 25700), leg("CE", "BUY", 25850)], NOW).kind).toBe("CROSS_ABOVE");
-    expect(emptyDraft([], NOW).approval).toBe("AUTO");                         // owner: fire by itself by default
+    expect(emptyDraft([], NOW).approval).toBeNull();                            // Not set: no choice made for him
+    expect(emptyDraft([], NOW, "AUTO").approval).toBe("AUTO");                  // his setting "Place at once"
+  });
+
+  it("the fire / ask choice starts from his Trade settings > When a plan triggers", () => {
+    const view = (value: unknown, saved = true) => ({ sections: [{ fields: [{ key: "automation.plan_trigger_action", value, saved }] }] });
+    expect(planApprovalOf(view("AUTO"))).toBe("AUTO");
+    expect(planApprovalOf(view("APPROVAL"))).toBe("APPROVAL");
+    expect(planApprovalOf(view("AUTO", false))).toBeNull();
+    expect(planApprovalOf(view("X"))).toBeNull();
+    expect(planApprovalOf(null)).toBeNull();
   });
 
   it("the level starts at the index's last price, a whole point", () => {

@@ -8,9 +8,10 @@ import { INDICES, indexOf, useIndexTicks, type IndexName } from "../live/indexLt
 import type { LiveTick } from "../live/liveTicks";
 import type { BasketLegAsk, Product, StrategyExitsAsk } from "./api";
 import { newClientRef } from "./ticketModel";
+import { useTradeSettings } from "../settings/tradeSettings";
 import {
   AT_ONCE_TEXT, CHANGEABLE, endedAt, endedWords, historyIn, isFinished, istDay, KINDS, changeDraftOf, changeMissing, changeRequest, KIND_WORDS, LIVE_HINT, STATUS_TEXT, actionsFor, distanceOf, distanceTone, emptyDraft, firesAtOnce, indexLabel,
-  levelFromLtp, levelOf, statusTone, triggerLine, triggerMissing, triggerRequest, type BasketTriggerView, type ChangeDraft, type TriggerDraft,
+  levelFromLtp, levelOf, planApprovalOf, statusTone, triggerLine, triggerMissing, triggerRequest, type BasketTriggerView, type ChangeDraft, type TriggerDraft,
 } from "./basketTrigger";
 
 /**
@@ -35,7 +36,9 @@ export function BasketTriggerV2({ legs, product, exits, basketName, fetcher = re
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState<TriggerDraft>(() => emptyDraft(legs, Date.now()));
+  const myApproval = planApprovalOf(useTradeSettings(true));
+  const [draft, setDraft] = useState<TriggerDraft>(() => emptyDraft(legs, Date.now(), myApproval));
+  useEffect(() => { if (myApproval) setDraft((d) => (d.approval ? d : { ...d, approval: myApproval })); }, [myApproval]);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ tone: "done" | "warn"; text: string } | null>(null);
   const [items, setItems] = useState<BasketTriggerView[]>([]);
@@ -76,7 +79,7 @@ export function BasketTriggerV2({ legs, product, exits, basketName, fetcher = re
       setNote({ tone: "done", text: `Trigger saved: ${triggerLine({ underlying: draft.underlying as string, condition: { kind: draft.kind!, level: levelOf(draft.level)! },
         action: { type: "BASKET", basket_name: basketName, legs } })}.` });
       setOpen(false);
-      setDraft(emptyDraft(legs, Date.now()));
+      setDraft(emptyDraft(legs, Date.now(), myApproval));
       setLevelTyped(false);
       reload();
     } catch (e) {
@@ -118,7 +121,7 @@ export function BasketTriggerV2({ legs, product, exits, basketName, fetcher = re
           <button type="button" data-testid="trigger-open" onClick={() => {
             setNote(null);
             // BSK-DEF: each opening starts from the basket as it is now (its index, the strategy's condition, the live level)
-            if (!open) { setDraft(emptyDraft(legs, Date.now())); setLevelTyped(false); }
+            if (!open) { setDraft(emptyDraft(legs, Date.now(), myApproval)); setLevelTyped(false); }
             setOpen((o) => !o);
           }}
             className="h-11 rounded-control border border-border px-space-3 text-t14 font-medium text-fg hover:bg-surface-2">

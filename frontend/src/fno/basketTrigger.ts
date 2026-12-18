@@ -57,11 +57,17 @@ export function levelFromLtp(ltp: number | null | undefined): string {
   return ltp != null && Number.isFinite(ltp) && ltp > 0 ? String(Math.round(ltp)) : "";
 }
 
-export function emptyDraft(legs: readonly ShapeLeg[], now: number): TriggerDraft {
+/** BSK-DEF (owner 18 Dec: "Default trigger fire by itself"): the form starts on his own Trade settings > Automation >
+ * "When a plan triggers" (Place at once / Ask me first); Not set = no choice made for him. Pure. */
+export function planApprovalOf(view: { sections: { fields: { key: string; value: unknown; saved: boolean }[] }[] } | null | undefined): TriggerApproval | null {
+  const f = view?.sections.flatMap((s) => s.fields).find((x) => x.key.endsWith("plan_trigger_action") && x.saved);
+  return f?.value === "AUTO" || f?.value === "APPROVAL" ? f.value : null;
+}
+
+export function emptyDraft(legs: readonly ShapeLeg[], now: number, approval: TriggerApproval | null = null): TriggerDraft {
   const first = legs[0]?.underlying;
   const pre = INDICES.find((i) => i.underlying === first)?.underlying ?? null;
-  // BSK-DEF (owner 18 Dec: "Default trigger fire by itself"): the form starts on "Fire by itself"; "Ask me first" stays one tap
-  return { underlying: pre, kind: defaultKind(legs), level: "", validUntil: defaultValidUntil(now), approval: "AUTO" };
+  return { underlying: pre, kind: defaultKind(legs), level: "", validUntil: defaultValidUntil(now), approval };
 }
 
 const IST_MS = 330 * 60_000;

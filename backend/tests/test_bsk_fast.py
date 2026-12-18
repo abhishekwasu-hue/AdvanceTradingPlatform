@@ -83,3 +83,21 @@ def test_every_hub_stream_carries_the_listener():
     s.listeners = []
     hub.DataHub().attach(s, "test:bsk-fast", "upstox")
     assert trigger_fast.on_tick in s.listeners
+
+
+def test_bsk_feed_a_users_own_session_streams_his_armed_trigger_index(setup):
+    """BSK-FEED: with byob the organisation has no stream of its own - his own broker session must carry the index his
+    armed trigger watches (only his, never another user's), else the trigger never gets a tick and only waits."""
+    t, expiry, strike = setup
+    plan = _create(t, _body(expiry, strike, kind="CROSS_ABOVE", level=25000.0))
+
+    def watched(user_id):
+        async def go():
+            async with _session_factory() as session:
+                return await trigger_plans.watched_symbols(session, t["tenant_id"], user_id)
+        return asyncio.run(go())
+
+    assert ("NIFTY 50", "NSE") in watched(t["user_id"])
+    assert watched(t["user_id"] + 10_000) == set()                         # another user's session: not his trigger
+    client.post(f"/api/trigger-plans/{plan['id']}/pause", headers=t["headers"])
+    assert watched(t["user_id"]) == set()                                  # paused: no longer streamed

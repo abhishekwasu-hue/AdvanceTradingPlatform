@@ -581,10 +581,14 @@ async def ltp_reached(session: AsyncSession, row: TriggerPlanRecord, c: Conditio
     return hit
 
 
-async def watched_symbols(session: AsyncSession, tenant_id: int) -> set[tuple[str, str]]:
-    """BSK-TRIG: every ARMED index trigger's watch symbol stays in the organisation's live stream (no browser needed)."""
-    rows = await session.execute(select(TriggerPlanRecord.watch_symbol, TriggerPlanRecord.watch_exchange, TriggerPlanRecord.condition_json)
-                                 .where(TriggerPlanRecord.tenant_id == tenant_id, TriggerPlanRecord.status == ARMED))
+async def watched_symbols(session: AsyncSession, tenant_id: int, user_id: int | None = None) -> set[tuple[str, str]]:
+    """BSK-TRIG: every ARMED index trigger's watch symbol stays in the organisation's live stream (no browser needed).
+    BSK-FEED: with `user_id`, only that user's triggers - for his own broker session (byob), which streams the index then."""
+    query = (select(TriggerPlanRecord.watch_symbol, TriggerPlanRecord.watch_exchange, TriggerPlanRecord.condition_json)
+             .where(TriggerPlanRecord.tenant_id == tenant_id, TriggerPlanRecord.status == ARMED))
+    if user_id is not None:
+        query = query.where(TriggerPlanRecord.user_id == user_id)
+    rows = await session.execute(query)
     wanted: set[tuple[str, str]] = set()
     for symbol, exchange, cond in rows:
         try:

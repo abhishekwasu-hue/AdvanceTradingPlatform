@@ -528,6 +528,13 @@ class UserSessionFanIn:
                     positions.add((trade.symbol, venues[trade.id]))
                     if trade.underlying_symbol:
                         positions.add((trade.underlying_symbol, underlying_exchange(trade.underlying_symbol)))
+                try:
+                    # BSK-FEED: his armed index triggers stream through his own session too (with byob the organisation
+                    # has no stream of its own, so without this the trigger index never ticks and the trigger only waits)
+                    from app.execution import trigger_plans
+                    positions |= await trigger_plans.watched_symbols(db, record.tenant_id, record.user_id)
+                except Exception as exc:  # noqa: BLE001 - positions still stream; the trigger waits as before
+                    logger.warning("BYOB session %s: trigger symbols not read: %s", namespace, exc)
                 await self.symbols.replace(namespace, Priority.POSITION, sorted(positions), now)
                 await self.refresh(namespace, now)
             except Exception as exc:  # noqa: BLE001 - one user's session must never stop another's (or the worker)

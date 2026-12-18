@@ -608,10 +608,11 @@ def _label(row: TriggerPlanRecord) -> str:
 
 
 async def run(session: AsyncSession, tenant_id: int, prices: PriceFn, *, candles: CandleFn | None = None,
-              now: datetime | None = None, ticks: Ticks | None = None) -> dict[str, int]:
+              now: datetime | None = None, ticks: Ticks | None = None, only_ltp: bool = False) -> dict[str, int]:
     """One pass over the organisation's plans: expire the ended ones, finish every TRIGGERED plan (a restart or an earlier
     pass left it), then fire each ARMED plan whose condition is met - once. W-10: a plan waiting at his broker's GTT is
-    read from the broker instead (app/execution/broker_gtt.py; flag `broker_gtt`, OFF)."""
+    read from the broker instead (app/execution/broker_gtt.py; flag `broker_gtt`, OFF). BSK-FAST `only_ltp`: the fast
+    pass on a fresh index tick judges the ARMED index triggers only (everything else stays with the regular passes)."""
     from app.execution import broker_gtt
     now = _now(now)
     report = {"checked": 0, "triggered": 0, "expired": 0, "done": 0}
@@ -623,14 +624,18 @@ async def run(session: AsyncSession, tenant_id: int, prices: PriceFn, *, candles
             ticks = hub.tenant_live_ticks(tenant_id)
         except Exception:  # noqa: BLE001 - no live ticks: index triggers wait
             ticks = {}
+    statuses = (ARMED,) if only_ltp else (ARMED, PAUSED, TRIGGERED)
     ids = list(await session.scalars(select(TriggerPlanRecord.id).where(TriggerPlanRecord.tenant_id == tenant_id,
-                                                                     TriggerPlanRecord.status.in_((ARMED, PAUSED, TRIGGERED)))
+                                                                     TriggerPlanRecord.status.in_(statuses))
                                      .order_by(TriggerPlanRecord.id)))
     for row_id in ids:
         # each plan read afresh: the plan before it committed (the ticket, a proposal), which expires what was loaded
         row = await session.get(TriggerPlanRecord, row_id, populate_existing=True)
         if row is None:
             continue
+        if only_ltp and (row.status != ARMED or _utc(row.valid_until) <= now or condition_of(row).kind not in LTP_KINDS
+                         or broker_gtt.active(row)):
+            continue                                   # BSK-FAST: not an armed, valid index trigger - the regular pass
         try:
             if row.status in (ARMED, PAUSED) and _utc(row.valid_until) <= now:
                 await broker_gtt.on_plan_change(session, row, now)        # W-10: its broker GTT goes first

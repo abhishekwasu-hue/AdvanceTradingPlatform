@@ -366,6 +366,8 @@ ROUTE_TABLE: Dict[Tuple[str, str], str] = {
     ("GET", "/api/alerts/then"): "member",                   # review of X1b: every Then of the rules the caller sees, one read
     ("DELETE", "/api/alerts/telegram/link"): S_OWN_TELEGRAM,
     ("GET", "/api/alerts/telegram/link"): "member",
+    ("GET", "/api/alerts/telegram/choice"): "member: TG-CAT - the organisation's own Telegram channel's message choice (read only)",
+    ("PUT", "/api/alerts/telegram/choice"): "trader: TG-CAT - changes the organisation's own Telegram channel's message choice (its own channel row only)",
     ("POST", "/api/alerts/telegram/link-code"): S_OWN_TELEGRAM,
     # UX2 (#350): Connect Telegram with the platform bot - the caller's own state (read) and link start (a trader write)
     ("GET", "/api/alerts/telegram/connect"): "member",
@@ -559,6 +561,7 @@ ROUTE_TABLE: Dict[Tuple[str, str], str] = {
     ("GET", "/api/trigger-plans"): "member: M75 W-8 - the caller's own trigger plans only (trigger_plans.list_for_user: tenant and user)",
     ("POST", "/api/trigger-plans"): "trader: M75 W-8 - creates a plan owned by the caller in his own organisation",
     ("PUT", "/api/trigger-plans/{plan_id}"): "trader: M75 W-8 - edits one of the caller's own plans (trigger_plans.own: tenant and user); another member's reads as not found",
+    ("PATCH", "/api/trigger-plans/{plan_id}/trigger"): "trader: BSK-CHG - changes the index / condition / level of one of the caller's own basket triggers (trigger_plans.own: tenant and user); another member's reads as not found",
     ("POST", "/api/trigger-plans/dry-run"): "trader: M76 MP-12 - a read-only dry run of the caller's own saved plan (trigger_plans.own: tenant and user) or of his draft; writes nothing (rolled back)",
     ("POST", "/api/trigger-plans/{plan_id}/{action}"): "trader: M75 W-8 - pause / resume / cancel one of the caller's own plans (trigger_plans.own); another member's reads as not found",
     ("DELETE", "/api/studies/{study_id}"): S_OWN_STUDIES,

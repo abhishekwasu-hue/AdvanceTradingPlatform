@@ -87,9 +87,10 @@ export function triggerMissing(d: TriggerDraft, legCount: number, product: Produ
 
 /** POST /api/trigger-plans body. The legs go exactly as the Basket panel holds them (any index, whatever the trigger). */
 export function triggerRequest(d: TriggerDraft, basket: { name: string; legs: BasketLegAsk[]; product: Product; exits: StrategyExitsAsk | null },
-  clientRef: string): Record<string, unknown> {
+  clientRef: string, armedLtp: number | null = null): Record<string, unknown> {
   return {
     client_ref: clientRef,
+    ...armedLtpField(armedLtp),
     underlying: d.underlying,
     condition: { kind: d.kind, level: levelOf(d.level) },
     action: { type: "BASKET", basket_name: basket.name, legs: basket.legs, product: basket.product, exits: basket.exits },
@@ -142,4 +143,33 @@ export const STATUS_TEXT: Record<TriggerStatus, string> = {
 /** The actions the list offers in each state (the existing plan routes). */
 export function actionsFor(s: TriggerStatus): ("pause" | "resume" | "cancel")[] {
   return s === "ARMED" ? ["pause", "cancel"] : s === "PAUSED" ? ["resume", "cancel"] : [];
+}
+
+/** BSK-CHG (owner 18 Dec): "Change" on an armed / paused trigger - his index, condition and level (the basket stays). */
+export const CHANGEABLE: readonly TriggerStatus[] = ["ARMED", "PAUSED"];
+
+export interface ChangeDraft { underlying: IndexName | null; kind: TriggerKind | null; level: string }
+
+export function changeDraftOf(v: Pick<BasketTriggerView, "underlying" | "condition">): ChangeDraft {
+  return { underlying: indexOf(v.underlying)?.underlying ?? null, kind: v.condition.kind ?? null, level: String(v.condition.level ?? "") };
+}
+
+/** What is still Not set before the change can be saved; empty = can be saved. */
+export function changeMissing(d: ChangeDraft): string[] {
+  const out: string[] = [];
+  if (!d.underlying) out.push("Index");
+  if (!d.kind) out.push("Condition");
+  if (levelOf(d.level) == null) out.push("Level");
+  return out;
+}
+
+/** PATCH /api/trigger-plans/{id}/trigger body (validity and the basket are kept by the server). */
+export function changeRequest(d: ChangeDraft, armedLtp: number | null = null): Record<string, unknown> {
+  return { underlying: d.underlying, condition: { kind: d.kind, level: levelOf(d.level) }, ...armedLtpField(armedLtp) };
+}
+
+/** BSK-CROSS: the index price his screen shows as he arms - the server keeps only the side of his level it stood on, so a
+ * gap in the live feed never loses a cross (the trigger still fires only on a fresh live tick). Not sent without one. Pure. */
+export function armedLtpField(ltp: number | null | undefined): { armed_ltp?: number } {
+  return ltp != null && Number.isFinite(ltp) && ltp > 0 ? { armed_ltp: ltp } : {};
 }

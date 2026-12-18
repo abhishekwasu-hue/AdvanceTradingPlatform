@@ -160,7 +160,11 @@ async def _send_user(session: AsyncSession, user: User, wanted: List[str], now: 
             return sent
         channel, chat = target
         config = decrypt_config(channel)
-        brief = await build.build(session, me, kind, now)
+        from app.alerts import tg_filter
+        if not await tg_filter.allows(session, int(user.tenant_id), tg_filter.REPORTS):
+            brief = {"has_content": False}                 # TG-CAT: his Telegram choice; the period is marked as done
+        else:
+            brief = await build.build(session, me, kind, now)
         if brief["has_content"]:
             await send_telegram(config, render_html(brief, base), client, chat_id=chat,  # type: ignore[arg-type]
                                 reply_markup=open_button(base))

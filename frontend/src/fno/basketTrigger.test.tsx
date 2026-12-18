@@ -5,7 +5,8 @@ vi.mock("../ui/useFeatures", () => ({ useFeatures: () => ({ on: () => true, load
 
 import { ArmedTriggersV2 } from "./BasketTriggerV2";
 import {
-  AT_ONCE_TEXT, defaultValidUntil, distanceOf, distanceTone, emptyDraft, firesAtOnce, triggerLine, triggerMissing, triggerRequest,
+  armedLtpField,
+  AT_ONCE_TEXT, changeDraftOf, changeMissing, changeRequest, defaultValidUntil, distanceOf, distanceTone, emptyDraft, firesAtOnce, triggerLine, triggerMissing, triggerRequest,
   type BasketTriggerView, type TriggerDraft,
 } from "./basketTrigger";
 import type { BasketLegAsk } from "./api";
@@ -94,5 +95,47 @@ describe("Armed triggers list", () => {
     expect(html).toContain("Placed 2 of 2 legs (PAPER).");
     expect(html).not.toContain("trigger-pause-7");
     expect(renderToStaticMarkup(<ArmedTriggersV2 items={[]} ticks={{}} onAct={() => undefined} />)).toBe("");
+  });
+});
+
+describe("BSK-CHG: Change on a saved trigger", () => {
+  const item = (patch: Partial<BasketTriggerView> = {}): BasketTriggerView => ({
+    id: 9, underlying: "NIFTY", status: "ARMED", condition: { kind: "CROSS_ABOVE", level: 25000 },
+    action: { type: "BASKET", basket_name: "Bear call", legs: SENSEX_LEGS }, mode: "PAPER", last_price: 24950, feed_state: "live",
+    valid_until: "2026-12-17T10:00:00Z", ...patch,
+  });
+  const change = async () => true;
+
+  it("offers Change on armed and paused triggers only", () => {
+    expect(renderToStaticMarkup(<ArmedTriggersV2 items={[item()]} ticks={{}} onAct={() => undefined} onChange={change} />)).toContain("trigger-change-9");
+    expect(renderToStaticMarkup(<ArmedTriggersV2 items={[item({ status: "PAUSED" })]} ticks={{}} onAct={() => undefined} onChange={change} />)).toContain("trigger-change-9");
+    expect(renderToStaticMarkup(<ArmedTriggersV2 items={[item({ status: "DONE" })]} ticks={{}} onAct={() => undefined} onChange={change} />)).not.toContain("trigger-change-9");
+  });
+
+  it("the change form opens with the saved index, condition and level", () => {
+    const html = renderToStaticMarkup(<ArmedTriggersV2 items={[item()]} ticks={{}} onAct={() => undefined} onChange={change} editing={9} />);
+    expect(html).toContain('data-trigger-change="9"');
+    expect(html).toMatch(/aria-pressed="true"[^>]*data-testid="change-index-NIFTY"/);
+    expect(html).toContain('value="25000"');
+    expect(html).toContain("Save change");
+    expect(html).not.toContain("trigger-change-9");          // the buttons give way to the form
+  });
+
+  it("builds the PATCH body (index, condition, level only) and says what is missing", () => {
+    const d = changeDraftOf(item());
+    expect(d).toEqual({ underlying: "NIFTY", kind: "CROSS_ABOVE", level: "25000" });
+    expect(changeRequest({ ...d, underlying: "SENSEX", kind: "LT", level: "81000" }))
+      .toEqual({ underlying: "SENSEX", condition: { kind: "LT", level: 81000 } });
+    expect(changeMissing({ underlying: null, kind: null, level: "x" })).toEqual(["Index", "Condition", "Level"]);
+    expect(changeMissing(d)).toEqual([]);
+  });
+});
+
+describe("BSK-CROSS: the index price at arming", () => {
+  it("sends the live price shown as he arms, and nothing without one", () => {
+    expect(armedLtpField(25766.1)).toEqual({ armed_ltp: 25766.1 });
+    expect(armedLtpField(null)).toEqual({});
+    expect(armedLtpField(0)).toEqual({});
+    expect(changeRequest({ underlying: "NIFTY", kind: "CROSS_ABOVE", level: "25740" }, 25700)).toMatchObject({ armed_ltp: 25700 });
   });
 });

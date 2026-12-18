@@ -73,6 +73,18 @@ def _closed_circuit_breakers():
 
 
 @pytest.fixture(autouse=True)
+def _telegram_choice_market_closed(monkeypatch):
+    """TG-CAT: the "during market hours only signals and entries / exits" rule reads the exchange clock; tests never
+    depend on the wall clock (CI may run while the market is open). tests/test_tg_cat_*.py set the market state they test."""
+    from app.alerts import tg_filter
+
+    async def _closed(session, now=None):
+        return False
+    monkeypatch.setattr(tg_filter, "market_open", _closed)
+    yield
+
+
+@pytest.fixture(autouse=True)
 def _no_automatic_broker_login(request, monkeypatch):
     """BRK-1 B: the worker's automatic TOTP login (app/brokers/auto_login.py) logs stored broker accounts in. Worker tests
     never reach a broker that way; tests/test_brk1b_auto_login.py runs the real function against fake brokers."""

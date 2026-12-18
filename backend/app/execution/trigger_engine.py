@@ -1005,8 +1005,30 @@ def _record_legs(row: GroupExitRecord, slip: dict[str, Any], trades: list[TradeR
     row.slip_json = json.dumps(slip)
 
 
+_closing_groups: set[int] = set()      # combined exits whose legs a pass of this process is closing right now
+
+
 async def _close_group_legs(session: AsyncSession, row: GroupExitRecord, reader: _Prices, broker: BrokerInterface | None,
                             now: datetime, report: EngineReport) -> None:
+    """One pass at a time per combined exit (the 1-second tick pass and the worker cycle run side by side in the worker):
+    a second pass that reaches the same FIRING exit while another is closing its legs leaves it to that pass (the next
+    pass tries again if a leg is still open) - else it would send / book from its own older view of the legs and write
+    over the first pass's record (a send time after the booking, a booked leg without its fill source). The pass that
+    goes on re-reads the exit and its legs first (sessions keep loaded rows), so it never acts on an older view."""
+    if row.id in _closing_groups:
+        return
+    _closing_groups.add(row.id)
+    try:
+        await session.refresh(row)
+        if row.status != gx.FIRING:
+            return
+        await _close_group_legs_now(session, row, reader, broker, now, report)
+    finally:
+        _closing_groups.discard(row.id)
+
+
+async def _close_group_legs_now(session: AsyncSession, row: GroupExitRecord, reader: _Prices, broker: BrokerInterface | None,
+                                now: datetime, report: EngineReport) -> None:
     """Close every leg of a FIRING combined exit that is still open - sold legs first, then the hedges (a short whose exit
     could not be sent keeps its hedges open; close_group alerts). Legs closed already (this pass, an earlier pass, or
     before a restart) are skipped; each leg's own close claims it once, so nothing is closed twice.
@@ -1018,7 +1040,7 @@ async def _close_group_legs(session: AsyncSession, row: GroupExitRecord, reader:
     booking, fill price and fill source are recorded on the exit (`slip_json`)."""
     from app.execution import order_defaults
     from app.trading.position_monitor import close_group, venue_for
-    trades = [t for t in [await session.get(TradeRecord, i) for i in gx.trade_ids(row)] if t is not None]
+    trades = [t for t in [await session.get(TradeRecord, i, populate_existing=True) for i in gx.trade_ids(row)] if t is not None]
     still_open = [t for t in trades if t.exit_time is None]
     outcomes: list[Any] = []
     slip = gx.slip_state(row)
@@ -1054,8 +1076,8 @@ async def _close_group_legs(session: AsyncSession, row: GroupExitRecord, reader:
             spot = await reader.get(row.spot_symbol, row.spot_exchange)
         reason = "Combined stop-loss" if row.fired_kind == gx.SL else "Combined target"
 
-        def on_send(leg: TradeRecord) -> None:
-            sent.setdefault(leg.id, datetime.now(UTC).isoformat())
+        def on_send(leg: TradeRecord, sent_at: datetime) -> None:
+            sent.setdefault(leg.id, sent_at.isoformat())     # read before the leg was sent / booked (close_group)
             order.append(leg.id)
         outcomes = await close_group(session, still_open, prices, reason, broker=broker, user_id=row.user_id,
                                      underlying_price=spot, send_all=True, limit_band_pct=band, on_send=on_send,

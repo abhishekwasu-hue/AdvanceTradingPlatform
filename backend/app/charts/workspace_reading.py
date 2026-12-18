@@ -25,7 +25,6 @@ No look-ahead: everything is read from closed bars only (the caller cuts them); 
 """
 from __future__ import annotations
 
-import asyncio
 import time
 from collections import OrderedDict
 from collections.abc import Mapping, Sequence
@@ -295,6 +294,7 @@ async def engine_result(session: Any, user: Any, key: str, now: datetime) -> tup
     from app.engine_provider.contract import INTERFACE_VERSION, EngineResult
     from app.engine_provider.frames import merge_problems
     from app.platform.controls import flag_enabled
+    from app.workers import engine_runner
     engine = loader.load()
     if engine is None or not await flag_enabled(session, ENGINE_FLAG, user.tenant_id):
         return None
@@ -319,7 +319,7 @@ async def engine_result(session: Any, user: Any, key: str, now: datetime) -> tup
         result: Any = hit[1]
     else:
         try:
-            result = await asyncio.wait_for(asyncio.to_thread(engine.read, request), timeout=cfg.read_timeout_seconds)
+            result = await engine_runner.read_engine(engine, request, cfg)
         except Exception:  # noqa: BLE001 - a failing or slow read is "no engine reading now"
             return None
         if not isinstance(result, EngineResult) or result.interface != INTERFACE_VERSION or merge_problems(result, ()).data_problems:

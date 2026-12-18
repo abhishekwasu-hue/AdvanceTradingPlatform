@@ -151,6 +151,7 @@ class PlanBody(BaseModel):
 class CreateBody(PlanBody):
     underlying: str = Field(pattern=SYMBOL)
     client_ref: str = Field(pattern=r"^[A-Za-z0-9-]{8,64}$")
+    armed_ltp: float | None = Field(default=None, gt=0)          # BSK-CROSS: the index price his screen showed at arming
 
     @model_validator(mode="after")
     def _watch(self) -> CreateBody:
@@ -223,7 +224,7 @@ async def create_plan(body: CreateBody, user: User = Depends(require_trader), se
     try:
         row = await tp.create(session, user, client_ref=body.client_ref, name=body.name, underlying=name, watch_symbol=symbol,
                               watch_exchange=exchange, condition=cond, orders=orders, approval=body.approval, valid_until=until,
-                              action=action, mode=body.mode)
+                              action=action, mode=body.mode, armed_ltp=body.armed_ltp)
     except tp.PlanError as exc:
         await session.rollback()
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -240,6 +241,33 @@ async def edit_plan(plan_id: int, body: PlanBody, user: User = Depends(require_t
     try:
         row = await tp.edit(session, user, plan_id, condition=cond, orders=orders, approval=body.approval, valid_until=until, name=body.name,
                             action=action, mode=body.mode)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail="Not found") from exc
+    except tp.PlanError as exc:
+        await session.rollback()
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    await session.commit()
+    return tp.view(row)
+
+
+class ChangeBody(BaseModel):
+    """BSK-CHG: a basket trigger's index, condition and level (and, if sent, its validity); the basket is kept as saved."""
+    model_config = ConfigDict(extra="forbid")
+    underlying: str = Field(pattern=SYMBOL)
+    condition: ConditionBody
+    valid_until: datetime | None = None
+    armed_ltp: float | None = Field(default=None, gt=0)          # BSK-CROSS: the index price his screen showed
+
+
+@router.patch("/{plan_id}/trigger", dependencies=[Depends(plan_rate_limit)])
+async def change_trigger(plan_id: int, body: ChangeBody, user: User = Depends(require_trader),
+                         session: AsyncSession = Depends(get_session)) -> dict[str, Any]:
+    await _enabled(session, user)
+    name, symbol, exchange = _underlying(body.underlying)
+    until = body.valid_until if body.valid_until is None or body.valid_until.tzinfo else body.valid_until.replace(tzinfo=UTC)
+    try:
+        row = await tp.change_trigger(session, user, plan_id, condition=body.condition.condition(), valid_until=until,
+                                      watch=(name, symbol, exchange), armed_ltp=body.armed_ltp)
     except LookupError as exc:
         raise HTTPException(status_code=404, detail="Not found") from exc
     except tp.PlanError as exc:

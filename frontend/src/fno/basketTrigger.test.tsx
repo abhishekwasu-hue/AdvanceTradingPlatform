@@ -5,7 +5,7 @@ vi.mock("../ui/useFeatures", () => ({ useFeatures: () => ({ on: () => true, load
 
 import { ArmedTriggersV2 } from "./BasketTriggerV2";
 import {
-  AT_ONCE_TEXT, changeDraftOf, changeMissing, changeRequest, defaultValidUntil, distanceOf, distanceTone, emptyDraft, firesAtOnce, triggerLine, triggerMissing, triggerRequest,
+  AT_ONCE_TEXT, changeDraftOf, changeMissing, changeRequest, defaultKind, defaultValidUntil, distanceOf, distanceTone, emptyDraft, firesAtOnce, triggerLine, levelFromLtp, triggerMissing, triggerRequest,
   type BasketTriggerView, type TriggerDraft,
 } from "./basketTrigger";
 import type { BasketLegAsk } from "./api";
@@ -127,5 +127,26 @@ describe("BSK-CHG: Change on a saved trigger", () => {
       .toEqual({ underlying: "SENSEX", condition: { kind: "LT", level: 81000 } });
     expect(changeMissing({ underlying: null, kind: null, level: "x" })).toEqual(["Index", "Condition", "Level"]);
     expect(changeMissing(d)).toEqual([]);
+  });
+});
+
+describe("BSK-DEF: trigger defaults (owner 18 Dec)", () => {
+  const leg = (right: "CE" | "PE", side: "BUY" | "SELL", strike: number): BasketLegAsk =>
+    ({ underlying: "NIFTY", expiry: "2026-12-24", strike, right, side, lots: 5, price: 50, stop_loss: null, iv: null });
+
+  it("a bear call spread starts crosses above, a bull put spread crosses below, anything else empty", () => {
+    expect(defaultKind([leg("CE", "SELL", 25700), leg("CE", "BUY", 25850)])).toBe("CROSS_ABOVE");
+    expect(defaultKind([leg("PE", "SELL", 25600), leg("PE", "BUY", 25450)])).toBe("CROSS_BELOW");
+    expect(defaultKind([leg("CE", "BUY", 25700), leg("CE", "SELL", 25850)])).toBeNull();      // bull call (a debit spread)
+    expect(defaultKind([leg("CE", "SELL", 25700), leg("PE", "SELL", 25600)])).toBeNull();     // a strangle
+    expect(defaultKind([leg("CE", "SELL", 25700)])).toBeNull();
+    expect(emptyDraft([leg("CE", "SELL", 25700), leg("CE", "BUY", 25850)], NOW).kind).toBe("CROSS_ABOVE");
+  });
+
+  it("the level starts at the index's last price, a whole point", () => {
+    expect(levelFromLtp(25660.25)).toBe("25660");
+    expect(levelFromLtp(25660.75)).toBe("25661");
+    expect(levelFromLtp(null)).toBe("");
+    expect(levelFromLtp(0)).toBe("");
   });
 });

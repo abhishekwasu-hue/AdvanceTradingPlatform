@@ -37,10 +37,30 @@ export function legsUnderlying(legs: readonly Pick<BasketLegAsk, "underlying">[]
   return names.length ? names.join(" + ") : null;
 }
 
-export function emptyDraft(legs: readonly Pick<BasketLegAsk, "underlying">[], now: number): TriggerDraft {
+type ShapeLeg = Pick<BasketLegAsk, "underlying"> & Partial<Pick<BasketLegAsk, "right" | "side" | "strike">>;
+
+/** BSK-DEF (owner 18 Dec): the condition his strategy starts with - a bear call spread (sell a call, buy a higher call)
+ * starts "Crosses above", a bull put spread (sell a put, buy a lower put) "Crosses below"; any other basket starts empty.
+ * Only a starting choice: he can pick any condition. Pure. */
+export function defaultKind(legs: readonly ShapeLeg[]): TriggerKind | null {
+  if (legs.length !== 2) return null;
+  const sold = legs.find((l) => l.side === "SELL");
+  const bought = legs.find((l) => l.side === "BUY");
+  if (!sold || !bought || sold.right !== bought.right || sold.strike == null || bought.strike == null) return null;
+  if (sold.right === "CE" && bought.strike > sold.strike) return "CROSS_ABOVE";
+  if (sold.right === "PE" && bought.strike < sold.strike) return "CROSS_BELOW";
+  return null;
+}
+
+/** BSK-DEF: the level box starts at the index's last price (a whole point), for him to raise or lower. Pure. */
+export function levelFromLtp(ltp: number | null | undefined): string {
+  return ltp != null && Number.isFinite(ltp) && ltp > 0 ? String(Math.round(ltp)) : "";
+}
+
+export function emptyDraft(legs: readonly ShapeLeg[], now: number): TriggerDraft {
   const first = legs[0]?.underlying;
   const pre = INDICES.find((i) => i.underlying === first)?.underlying ?? null;
-  return { underlying: pre, kind: null, level: "", validUntil: defaultValidUntil(now), approval: null };
+  return { underlying: pre, kind: defaultKind(legs), level: "", validUntil: defaultValidUntil(now), approval: null };
 }
 
 const IST_MS = 330 * 60_000;

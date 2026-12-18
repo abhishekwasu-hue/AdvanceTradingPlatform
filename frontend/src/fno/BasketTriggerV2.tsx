@@ -10,7 +10,7 @@ import type { BasketLegAsk, Product, StrategyExitsAsk } from "./api";
 import { newClientRef } from "./ticketModel";
 import {
   AT_ONCE_TEXT, CHANGEABLE, KINDS, changeDraftOf, changeMissing, changeRequest, KIND_WORDS, LIVE_HINT, STATUS_TEXT, actionsFor, distanceOf, distanceTone, emptyDraft, firesAtOnce, indexLabel,
-  levelOf, statusTone, triggerLine, triggerMissing, triggerRequest, type BasketTriggerView, type ChangeDraft, type TriggerDraft,
+  levelFromLtp, levelOf, statusTone, triggerLine, triggerMissing, triggerRequest, type BasketTriggerView, type ChangeDraft, type TriggerDraft,
 } from "./basketTrigger";
 
 /**
@@ -61,6 +61,12 @@ export function BasketTriggerV2({ legs, product, exits, basketName, fetcher = re
   const missing = useMemo(() => triggerMissing(draft, legs.length, product, Date.now()), [draft, legs.length, product]);
   const atOnce = firesAtOnce(draft.kind, levelOf(draft.level), now.ltp);
   const set = (patch: Partial<TriggerDraft>) => { setNote(null); setDraft((d) => ({ ...d, ...patch })); };
+  // BSK-DEF (owner 18 Dec): the level starts at the picked index's last price until he types his own (a new index refills it)
+  const [levelTyped, setLevelTyped] = useState(false);
+  const startLevel = levelFromLtp(now.ltp);
+  useEffect(() => {
+    if (open && !levelTyped && startLevel && draft.level !== startLevel && draft.level === "") setDraft((d) => ({ ...d, level: startLevel }));
+  }, [open, levelTyped, startLevel, draft.level]);
 
   async function save() {
     if (missing.length || product === null) return;
@@ -71,6 +77,7 @@ export function BasketTriggerV2({ legs, product, exits, basketName, fetcher = re
         action: { type: "BASKET", basket_name: basketName, legs } })}.` });
       setOpen(false);
       setDraft(emptyDraft(legs, Date.now()));
+      setLevelTyped(false);
       reload();
     } catch (e) {
       setNote({ tone: "warn", text: e instanceof Error ? e.message : String(e) });
@@ -108,7 +115,12 @@ export function BasketTriggerV2({ legs, product, exits, basketName, fetcher = re
       <div className="flex flex-wrap items-center justify-between gap-space-2">
         <h3 className="text-t14 font-semibold text-fg">{canAdd ? "Entry on trigger" : "Your triggers"}</h3>
         {canAdd && (
-          <button type="button" data-testid="trigger-open" onClick={() => { setNote(null); setOpen((o) => !o); }}
+          <button type="button" data-testid="trigger-open" onClick={() => {
+            setNote(null);
+            // BSK-DEF: each opening starts from the basket as it is now (its index, the strategy's condition, the live level)
+            if (!open) { setDraft(emptyDraft(legs, Date.now())); setLevelTyped(false); }
+            setOpen((o) => !o);
+          }}
             className="h-11 rounded-control border border-border px-space-3 text-t14 font-medium text-fg hover:bg-surface-2">
             {open ? "Close" : "Entry on trigger"}
           </button>
@@ -122,7 +134,7 @@ export function BasketTriggerV2({ legs, product, exits, basketName, fetcher = re
             <div className="grid grid-cols-3 gap-space-2">
               {INDICES.map((i) => (
                 <button key={i.underlying} type="button" aria-pressed={draft.underlying === i.underlying} data-testid={`trigger-index-${i.underlying}`}
-                  onClick={() => set({ underlying: i.underlying })}
+                  onClick={() => { if (!levelTyped) set({ underlying: i.underlying, level: "" }); else set({ underlying: i.underlying }); }}
                   className={`h-11 min-w-0 truncate rounded-control border px-space-2 text-t13 font-medium ${draft.underlying === i.underlying ? "border-brand bg-brand/10 text-brand" : "border-border text-fg"}`}>
                   {i.label}
                 </button>
@@ -146,7 +158,7 @@ export function BasketTriggerV2({ legs, product, exits, basketName, fetcher = re
             <label className="space-y-space-1">
               <span className="text-t12 font-medium text-fg-muted">Level</span>
               <input data-testid="trigger-level" inputMode="decimal" className={`${FIELD} font-tabular`} value={draft.level} placeholder="Enter the index level"
-                onChange={(e) => set({ level: e.target.value })} />
+                onChange={(e) => { setLevelTyped(true); set({ level: e.target.value }); }} />
             </label>
             <label className="space-y-space-1">
               <span className="text-t12 font-medium text-fg-muted">Valid until</span>

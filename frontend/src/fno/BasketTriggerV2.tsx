@@ -9,8 +9,8 @@ import type { LiveTick } from "../live/liveTicks";
 import type { BasketLegAsk, Product, StrategyExitsAsk } from "./api";
 import { newClientRef } from "./ticketModel";
 import {
-  AT_ONCE_TEXT, KINDS, KIND_WORDS, LIVE_HINT, STATUS_TEXT, actionsFor, distanceOf, distanceTone, emptyDraft, firesAtOnce, indexLabel,
-  levelOf, statusTone, triggerLine, triggerMissing, triggerRequest, type BasketTriggerView, type TriggerDraft,
+  AT_ONCE_TEXT, CHANGEABLE, KINDS, changeDraftOf, changeMissing, changeRequest, KIND_WORDS, LIVE_HINT, STATUS_TEXT, actionsFor, distanceOf, distanceTone, emptyDraft, firesAtOnce, indexLabel,
+  levelOf, statusTone, triggerLine, triggerMissing, triggerRequest, type BasketTriggerView, type ChangeDraft, type TriggerDraft,
 } from "./basketTrigger";
 
 /**
@@ -88,17 +88,34 @@ export function BasketTriggerV2({ legs, product, exits, basketName, fetcher = re
     }
   }
 
+  async function change(planId: number, d: ChangeDraft): Promise<boolean> {
+    try {
+      await fetcher(`/trigger-plans/${planId}/trigger`, { method: "PATCH", body: JSON.stringify(changeRequest(d)) });
+      setNote({ tone: "done", text: "Trigger changed." });
+      reload();
+      return true;
+    } catch (e) {
+      setNote({ tone: "warn", text: e instanceof Error ? e.message : String(e) });
+      return false;
+    }
+  }
+
+  // BSK-CHG: with no legs the panel still lists his saved triggers (the new-trigger form needs a leg).
+  const canAdd = legs.length > 0;
+  if (!canAdd && !items.length && !note) return null;
   return (
     <section data-basket-trigger aria-label="Entry on trigger" className="space-y-space-3 border-t border-border px-space-4 py-space-3">
       <div className="flex flex-wrap items-center justify-between gap-space-2">
-        <h3 className="text-t14 font-semibold text-fg">Entry on trigger</h3>
-        <button type="button" data-testid="trigger-open" onClick={() => { setNote(null); setOpen((o) => !o); }}
-          className="h-11 rounded-control border border-border px-space-3 text-t14 font-medium text-fg hover:bg-surface-2">
-          {open ? "Close" : "Entry on trigger"}
-        </button>
+        <h3 className="text-t14 font-semibold text-fg">{canAdd ? "Entry on trigger" : "Your triggers"}</h3>
+        {canAdd && (
+          <button type="button" data-testid="trigger-open" onClick={() => { setNote(null); setOpen((o) => !o); }}
+            className="h-11 rounded-control border border-border px-space-3 text-t14 font-medium text-fg hover:bg-surface-2">
+            {open ? "Close" : "Entry on trigger"}
+          </button>
+        )}
       </div>
 
-      {open && (
+      {open && canAdd && (
         <div data-trigger-form className="space-y-space-3 rounded-panel border border-border bg-surface-2 p-space-3">
           <fieldset className="space-y-space-1">
             <legend className="text-t12 font-medium text-fg-muted">Index that triggers</legend>
@@ -166,16 +183,18 @@ export function BasketTriggerV2({ legs, product, exits, basketName, fetcher = re
 
       {note && <p role="status" className={`text-t13 ${note.tone === "warn" ? "text-warn" : "text-fg"}`}>{note.text}</p>}
 
-      <ArmedTriggersV2 items={items} ticks={ticks} onAct={(planId, a) => { void act(planId, a); }} />
+      <ArmedTriggersV2 items={items} ticks={ticks} onAct={(planId, a) => { void act(planId, a); }} onChange={change} />
     </section>
   );
 }
 
 /** The "Armed triggers" list: each basket trigger in words (the trigger index and the legs' index, both named), the live
  * index price and its distance from the level (green above / red below), the status and feed chips, its actions. */
-export function ArmedTriggersV2({ items, ticks, onAct }: {
+export function ArmedTriggersV2({ items, ticks, onAct, onChange, editing: editingAt = null }: {
   items: readonly BasketTriggerView[]; ticks: Partial<Record<IndexName, LiveTick>>; onAct: (planId: number, action: "pause" | "resume" | "cancel") => void;
+  onChange?: (planId: number, d: ChangeDraft) => Promise<boolean>; editing?: number | null;
 }) {
+  const [editing, setEditing] = useState<number | null>(editingAt);
   if (!items.length) return null;
   return (
         <div data-armed-triggers className="space-y-space-2">
@@ -204,8 +223,14 @@ export function ArmedTriggersV2({ items, ticks, onAct }: {
                     )}
                   </div>
                   {v.result_words && <p data-trigger-result className="text-t13 text-fg">{v.result_words}</p>}
-                  {actionsFor(v.status).length > 0 && (
+                  {(actionsFor(v.status).length > 0 || (onChange && CHANGEABLE.includes(v.status))) && editing !== v.id && (
                     <div className="flex flex-wrap gap-space-2">
+                      {onChange && CHANGEABLE.includes(v.status) && (
+                        <button type="button" data-testid={`trigger-change-${v.id}`} onClick={() => { setEditing(v.id); }}
+                          className="h-11 rounded-control border border-brand px-space-3 text-t13 font-medium text-brand hover:bg-surface-2">
+                          Change
+                        </button>
+                      )}
                       {actionsFor(v.status).map((a) => (
                         <button key={a} type="button" data-testid={`trigger-${a}-${v.id}`} onClick={() => { onAct(v.id, a); }}
                           className="h-11 rounded-control border border-border px-space-3 text-t13 font-medium text-fg hover:bg-surface-2">
@@ -214,10 +239,73 @@ export function ArmedTriggersV2({ items, ticks, onAct }: {
                       ))}
                     </div>
                   )}
+                  {editing === v.id && onChange && (
+                    <ChangeTriggerV2 view={v} ticks={ticks} onCancel={() => { setEditing(null); }}
+                      onSave={async (d) => { if (await onChange(v.id, d)) setEditing(null); }} />
+                  )}
                 </li>
               );
             })}
           </ul>
         </div>
+  );
+}
+
+/** BSK-CHG: the inline "Change" form of one armed / paused trigger - index, condition, level. The basket, the validity and
+ * his fire / ask choice stay as saved; the trigger is armed afresh from the change. */
+export function ChangeTriggerV2({ view, ticks, onSave, onCancel }: {
+  view: BasketTriggerView; ticks: Partial<Record<IndexName, LiveTick>>; onSave: (d: ChangeDraft) => Promise<void>; onCancel: () => void;
+}) {
+  const [d, setD] = useState<ChangeDraft>(() => changeDraftOf(view));
+  const [busy, setBusy] = useState(false);
+  const missing = changeMissing(d);
+  const t = d.underlying ? ticks[d.underlying] : undefined;
+  const atOnce = firesAtOnce(d.kind, levelOf(d.level), t?.ltp);
+  const set = (patch: Partial<ChangeDraft>) => { setD((x) => ({ ...x, ...patch })); };
+  return (
+    <div data-trigger-change={view.id} className="space-y-space-3 rounded-panel border border-border bg-surface-2 p-space-3">
+      <fieldset className="space-y-space-1">
+        <legend className="text-t12 font-medium text-fg-muted">Index that triggers</legend>
+        <div className="grid grid-cols-3 gap-space-2">
+          {INDICES.map((i) => (
+            <button key={i.underlying} type="button" aria-pressed={d.underlying === i.underlying} data-testid={`change-index-${i.underlying}`}
+              onClick={() => set({ underlying: i.underlying })}
+              className={`h-11 min-w-0 truncate rounded-control border px-space-2 text-t13 font-medium ${d.underlying === i.underlying ? "border-brand bg-brand/10 text-brand" : "border-border text-fg"}`}>
+              {i.label}
+            </button>
+          ))}
+        </div>
+        {t && (
+          <p className="text-t13 text-fg-muted">
+            {indexLabel(d.underlying as string)} now <span className="font-tabular font-semibold text-fg">{formatPrice(t.ltp)}</span>
+          </p>
+        )}
+      </fieldset>
+      <div className="grid grid-cols-1 gap-space-3 sm:grid-cols-2">
+        <div className="space-y-space-1">
+          <span className="text-t12 font-medium text-fg-muted">Condition</span>
+          <Combobox label="Condition" value={d.kind ?? ""} placeholder="Choose a condition"
+            options={KINDS.map((k) => ({ value: k, label: KIND_WORDS[k] }))}
+            onChange={(v) => set({ kind: (v || null) as ChangeDraft["kind"] })} dataAttrs={{ "data-testid": "change-kind" }} />
+        </div>
+        <label className="space-y-space-1">
+          <span className="text-t12 font-medium text-fg-muted">Level</span>
+          <input data-testid="change-level" inputMode="decimal" className={`${FIELD} font-tabular`} value={d.level} placeholder="Enter the index level"
+            onChange={(e) => set({ level: e.target.value })} />
+        </label>
+      </div>
+      {atOnce && <p role="status" className="text-t13 font-medium text-warn">{AT_ONCE_TEXT}</p>}
+      {missing.length > 0 && <p className="text-t13 text-fg-muted">Set: {missing.join(", ")}</p>}
+      <div className="flex flex-wrap gap-space-2">
+        <button type="button" data-testid={`change-save-${view.id}`} disabled={busy || missing.length > 0}
+          onClick={() => { setBusy(true); void onSave(d).finally(() => { setBusy(false); }); }}
+          className="h-11 rounded-control bg-brand px-space-3 text-t14 font-semibold text-on-brand disabled:opacity-50">
+          {busy ? "Saving..." : "Save change"}
+        </button>
+        <button type="button" onClick={onCancel} className="h-11 rounded-control border border-border px-space-3 text-t14 font-medium text-fg hover:bg-surface-2">
+          Keep as is
+        </button>
+      </div>
+    </div>
   );
 }

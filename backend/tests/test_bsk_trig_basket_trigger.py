@@ -310,3 +310,55 @@ def test_result_words_are_the_fire_note():
     assert tp.basket_words(action, {"settled": True, "placed": 2}) == "Basket Bear call: 2 of 2 leg(s) placed"
     assert tp.basket_words(action, {"settled": True, "placed": 0, "reasons": ["Margin short"]}) == \
         "Basket Bear call: nothing placed - Margin short"
+
+
+# --- BSK-CHG (owner 18 Dec): "Change" on an armed / paused basket trigger ---------------------------------------------------
+
+def test_change_moves_index_condition_and_level_and_keeps_the_basket(setup):
+    t, expiry, strike = setup
+    plan = _create(t, _body(expiry, strike, kind="CROSS_ABOVE", level=25000.0))
+    before = _plan(plan["id"])
+    out = client.patch(f"/api/trigger-plans/{plan['id']}/trigger", headers=t["headers"],
+                       json={"underlying": "SENSEX", "condition": {"kind": "LT", "level": 81000.0}})
+    assert out.status_code == 200, out.text
+    got = out.json()
+    assert got["underlying"] == "SENSEX" and got["watch_symbol"] == "SENSEX" and got["watch_exchange"] == "BSE"
+    assert got["condition"]["kind"] == "LT" and got["condition"]["level"] == 81000.0 and got["status"] == "ARMED"
+    assert got["action"] == json.loads(before.action_json)                       # legs, product, exits: unchanged
+    assert got["approval"] == before.approval and got["valid_until"] == trigger_plans._utc(before.valid_until).isoformat()
+    assert got["armed_side"] is None and got["last_price"] is None              # armed afresh
+
+
+def test_change_keeps_a_paused_trigger_paused_and_refuses_a_finished_one(setup):
+    t, expiry, strike = setup
+    plan = _create(t, _body(expiry, strike))
+    client.post(f"/api/trigger-plans/{plan['id']}/pause", headers=t["headers"])
+    out = client.patch(f"/api/trigger-plans/{plan['id']}/trigger", headers=t["headers"],
+                       json={"underlying": "NIFTY 50", "condition": {"kind": "CROSS_BELOW", "level": 24800.0}})
+    assert out.status_code == 200 and out.json()["status"] == "PAUSED" and out.json()["condition"]["level"] == 24800.0
+    client.post(f"/api/trigger-plans/{plan['id']}/cancel", headers=t["headers"])
+    gone = client.patch(f"/api/trigger-plans/{plan['id']}/trigger", headers=t["headers"],
+                        json={"underlying": "NIFTY 50", "condition": {"kind": "GT", "level": 25100.0}})
+    assert gone.status_code == 422 and "can no longer be edited" in gone.json()["detail"]
+
+
+def test_change_refuses_a_non_index_and_a_non_ltp_condition(setup):
+    t, expiry, strike = setup
+    plan = _create(t, _body(expiry, strike))
+    bad = client.patch(f"/api/trigger-plans/{plan['id']}/trigger", headers=t["headers"],
+                       json={"underlying": "RELIANCE", "condition": {"kind": "GT", "level": 2500.0}})
+    assert bad.status_code == 422
+    price = client.patch(f"/api/trigger-plans/{plan['id']}/trigger", headers=t["headers"],
+                         json={"underlying": "NIFTY 50", "condition": {"kind": "PRICE", "level": 25000.0, "side": "ABOVE", "mode": "TOUCH"}})
+    assert price.status_code == 422
+    assert _plan(plan["id"]).underlying == "NIFTY"                               # nothing changed
+
+
+def test_another_member_cannot_change_his_trigger(setup):
+    t, expiry, strike = setup
+    plan = _create(t, _body(expiry, strike))
+    other = _org_tenant("bsk-other")
+    _flag(trigger_plans.FLAG, other["tenant_id"])
+    out = client.patch(f"/api/trigger-plans/{plan['id']}/trigger", headers=other["headers"],
+                       json={"underlying": "NIFTY 50", "condition": {"kind": "GT", "level": 1.0}})
+    assert out.status_code == 404

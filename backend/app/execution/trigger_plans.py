@@ -370,14 +370,19 @@ async def cancel(session: AsyncSession, user: User, plan_id: int, now: datetime 
 
 async def edit(session: AsyncSession, user: User, plan_id: int, *, condition: Condition, orders: list[PlanOrder], approval: str | None,
                valid_until: datetime | None, name: str | None, now: datetime | None = None, action: dict[str, Any] | None = None,
-               mode: str | None = None) -> TriggerPlanRecord:
-    """Changes an armed or paused plan (all of it, his own values again); it is armed afresh from now."""
+               mode: str | None = None, watch: tuple[str, str, str] | None = None) -> TriggerPlanRecord:
+    """Changes an armed or paused plan (all of it, his own values again); it is armed afresh from now. `watch` (BSK-CHG:
+    underlying, watch symbol, exchange) moves an index trigger to another index; not sent = the plan's own index."""
     now = _now(now)
     row = await own(session, user, plan_id)
     if row.status not in EDITABLE:
         raise PlanError(f"This plan is {STATUS_WORDS[row.status].lower()}: it can no longer be edited.")
-    if condition.kind in LTP_KINDS and row.underlying not in INDEX_TRIGGERS:
+    underlying = watch[0] if watch is not None else row.underlying
+    if condition.kind in LTP_KINDS and underlying not in INDEX_TRIGGERS:
         raise PlanError(INDEX_ONLY)
+    if watch is not None and condition.kind not in LTP_KINDS:
+        raise PlanError("Only an index trigger can move to another index.")
+    moved = {"underlying": watch[0], "watch_symbol": watch[1], "watch_exchange": watch[2].upper()} if watch is not None else {}
     chosen = await _check(session, user, condition, orders, approval, valid_until, now, action, mode)
     if valid_until is None:                            # _check already refused a missing validity
         raise ValueError("Set until when the plan stays armed.")
@@ -385,12 +390,27 @@ async def edit(session: AsyncSession, user: User, plan_id: int, *, condition: Co
     if not await _move(session, row, EDITABLE, row.status, now, condition_json=json.dumps(asdict(condition)),
                        orders_json=json.dumps([asdict(o) for o in orders]), approval=chosen, valid_until=_utc(valid_until),
                        name=name or None, armed_at=now, action_json=json.dumps(action) if action is not None else None,
-                       mode=PAPER, armed_side=None, last_price=None, last_checked_at=None, feed_note_at=None):
+                       mode=PAPER, armed_side=None, last_price=None, last_checked_at=None, feed_note_at=None, **moved):
         raise PlanError("This plan changed meanwhile: open it again.")
     from app.execution import broker_gtt
     if not broker_gtt.active(row):
         row.results_json = None                   # armed afresh: an earlier broker answer does not carry over
     return row
+
+
+async def change_trigger(session: AsyncSession, user: User, plan_id: int, *, condition: Condition, valid_until: datetime | None,
+                         watch: tuple[str, str, str] | None = None, now: datetime | None = None) -> TriggerPlanRecord:
+    """BSK-CHG (owner 18 Dec): "Change" on an armed or paused basket trigger - his index, condition, level and validity are
+    replaced; the basket (legs, product, exits), his fire / ask choice and the name stay exactly as saved. Armed afresh."""
+    row = await own(session, user, plan_id)
+    action = action_of(row)
+    if action is None:
+        raise PlanError("Only a basket trigger can be changed here.")
+    if condition.kind not in LTP_KINDS:
+        raise PlanError("Choose crosses above / below, greater than or less than.")
+    return await edit(session, user, plan_id, condition=condition, orders=[], approval=row.approval,
+                      valid_until=valid_until if valid_until is not None else _utc(row.valid_until), name=row.name, now=now,
+                      action=action, mode=getattr(row, "mode", None) or PAPER, watch=watch)
 
 
 async def _gtt_down(session: AsyncSession, row: TriggerPlanRecord, now: datetime) -> None:

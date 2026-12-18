@@ -143,3 +143,26 @@ export const STATUS_TEXT: Record<TriggerStatus, string> = {
 export function actionsFor(s: TriggerStatus): ("pause" | "resume" | "cancel")[] {
   return s === "ARMED" ? ["pause", "cancel"] : s === "PAUSED" ? ["resume", "cancel"] : [];
 }
+
+/** BSK-CHG (owner 18 Dec): "Change" on an armed / paused trigger - his index, condition and level (the basket stays). */
+export const CHANGEABLE: readonly TriggerStatus[] = ["ARMED", "PAUSED"];
+
+export interface ChangeDraft { underlying: IndexName | null; kind: TriggerKind | null; level: string }
+
+export function changeDraftOf(v: Pick<BasketTriggerView, "underlying" | "condition">): ChangeDraft {
+  return { underlying: indexOf(v.underlying)?.underlying ?? null, kind: v.condition.kind ?? null, level: String(v.condition.level ?? "") };
+}
+
+/** What is still Not set before the change can be saved; empty = can be saved. */
+export function changeMissing(d: ChangeDraft): string[] {
+  const out: string[] = [];
+  if (!d.underlying) out.push("Index");
+  if (!d.kind) out.push("Condition");
+  if (levelOf(d.level) == null) out.push("Level");
+  return out;
+}
+
+/** PATCH /api/trigger-plans/{id}/trigger body (validity and the basket are kept by the server). */
+export function changeRequest(d: ChangeDraft): Record<string, unknown> {
+  return { underlying: d.underlying, condition: { kind: d.kind, level: levelOf(d.level) } };
+}

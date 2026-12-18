@@ -8,7 +8,7 @@ stream; the route shapes; and the trigger index is independent of the legs (a NI
 import asyncio
 import json
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
 
 import pytest
 from sqlalchemy import delete, select, update
@@ -184,7 +184,9 @@ def test_fires_once_under_two_concurrent_passes(setup):
 
 def test_a_stale_tick_never_fires_and_sends_one_delayed_note(setup, monkeypatch):
     t, expiry, strike = setup
-    monkeypatch.setattr(trigger_plans, "market_window", lambda now: True)     # an open market (operational window)
+    async def _open(session, now, exchange):
+        return True
+    monkeypatch.setattr(trigger_plans, "market_window", _open)     # an open market (operational window)
     plan = _create(t, _body(expiry, strike, kind="GT"))
     armed = _plan(plan["id"]).armed_at
     later = (armed if armed.tzinfo else armed.replace(tzinfo=UTC)) + timedelta(seconds=60)
@@ -199,6 +201,29 @@ def test_a_stale_tick_never_fires_and_sends_one_delayed_note(setup, monkeypatch)
     _pass(t["tenant_id"], _ticks(24900.0, now=at), now=at)                     # a fresh tick: live again, not met
     row = _plan(plan["id"])
     assert row.status == "ARMED" and row.feed_note_at is None and row.last_price == 24900.0
+
+
+def test_no_delayed_note_on_an_exchange_holiday(setup, monkeypatch):
+    t, expiry, strike = setup
+    from app.market_data import calendar as cal
+    day = datetime.now(UTC).astimezone(trigger_plans.IST).date() + timedelta(days=1)
+    while day.weekday() >= 5:
+        day += timedelta(days=1)
+    at = datetime.combine(day, time(11, 0), tzinfo=trigger_plans.IST).astimezone(UTC)   # a weekday inside the session hours
+    plan = _create(t, _body(expiry, strike, kind="GT", valid_until=(at + timedelta(days=1)).isoformat()))
+
+    async def _holiday(session, exchange="NSE", year=None):
+        return {day}
+    monkeypatch.setattr(cal, "family_holidays", _holiday)
+    _pass(t["tenant_id"], _ticks(25100.0, age=60, now=at), now=at)            # stale tick on a holiday: no note
+    assert _plan(plan["id"]).feed_note_at is None
+    assert _notes(t["user_id"], trigger_plans.FEED_DELAYED_TITLE) == []
+
+    async def _none(session, exchange="NSE", year=None):
+        return set()
+    monkeypatch.setattr(cal, "family_holidays", _none)
+    _pass(t["tenant_id"], _ticks(25100.0, age=60, now=at), now=at)            # the same instant on a trading day: one note
+    assert _plan(plan["id"]).feed_note_at is not None
 
 
 # --- the basket --------------------------------------------------------------------------------------------------------------

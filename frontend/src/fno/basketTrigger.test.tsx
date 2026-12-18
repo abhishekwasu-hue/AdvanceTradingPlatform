@@ -141,6 +141,7 @@ describe("BSK-DEF: trigger defaults (owner 18 Dec)", () => {
     expect(defaultKind([leg("CE", "SELL", 25700), leg("PE", "SELL", 25600)])).toBeNull();     // a strangle
     expect(defaultKind([leg("CE", "SELL", 25700)])).toBeNull();
     expect(emptyDraft([leg("CE", "SELL", 25700), leg("CE", "BUY", 25850)], NOW).kind).toBe("CROSS_ABOVE");
+    expect(emptyDraft([], NOW).approval).toBe("AUTO");                         // owner: fire by itself by default
   });
 
   it("the level starts at the index's last price, a whole point", () => {

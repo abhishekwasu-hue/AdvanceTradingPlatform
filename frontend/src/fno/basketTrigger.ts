@@ -60,7 +60,8 @@ export function levelFromLtp(ltp: number | null | undefined): string {
 export function emptyDraft(legs: readonly ShapeLeg[], now: number): TriggerDraft {
   const first = legs[0]?.underlying;
   const pre = INDICES.find((i) => i.underlying === first)?.underlying ?? null;
-  return { underlying: pre, kind: defaultKind(legs), level: "", validUntil: defaultValidUntil(now), approval: null };
+  // BSK-DEF (owner 18 Dec: "Default trigger fire by itself"): the form starts on "Fire by itself"; "Ask me first" stays one tap
+  return { underlying: pre, kind: defaultKind(legs), level: "", validUntil: defaultValidUntil(now), approval: "AUTO" };
 }
 
 const IST_MS = 330 * 60_000;

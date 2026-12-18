@@ -551,10 +551,11 @@ def ltp_hit(kind: str, level: float, previous: float | None, price: float) -> bo
     return previous > level >= price                 # CROSS_BELOW
 
 
-def market_window(now: datetime) -> bool:
-    """Operational only (the delayed note): a weekday between 09:15 and 15:30 IST."""
-    ist = now.astimezone(IST)
-    return ist.weekday() < 5 and "09:15" <= ist.strftime("%H:%M") < "15:30"
+async def market_window(session: AsyncSession, now: datetime, exchange: str | None) -> bool:
+    """Operational only (the delayed note): the exchange's regular session is open by the app's calendar (weekday, not an
+    exchange holiday, inside the session hours) - the same check the worker makes every cycle."""
+    from app.market_data.calendar import market_session_status
+    return (await market_session_status(session, now, exchange or "NSE")).is_open
 
 
 async def ltp_reached(session: AsyncSession, row: TriggerPlanRecord, c: Condition, ticks: Ticks | None, now: datetime) -> bool | None:
@@ -563,7 +564,8 @@ async def ltp_reached(session: AsyncSession, row: TriggerPlanRecord, c: Conditio
     price = fresh_tick(ticks, row.watch_symbol, row.watch_exchange, now)
     if price is None:
         since = _utc(row.last_checked_at or row.armed_at)
-        if row.feed_note_at is None and market_window(now) and (now - since).total_seconds() > FEED_DELAY_SECONDS:
+        if (row.feed_note_at is None and (now - since).total_seconds() > FEED_DELAY_SECONDS
+                and await market_window(session, now, row.watch_exchange)):
             row.feed_note_at = now
             await _notify(session, row, f"{FEED_DELAYED_TITLE}: {_label(row)}",
                           f"No live {row.underlying} price is coming in, so your trigger waits. It never fires on a delayed "

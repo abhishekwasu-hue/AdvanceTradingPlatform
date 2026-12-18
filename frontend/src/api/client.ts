@@ -182,6 +182,7 @@ import type {
 } from "../types";
 import type { AlertEventRow, AlertRule, AlertRuleInput, DeadLetter, EmailOptOut, NotificationPolicy, TelegramLinkCode } from "../alerts/rules";
 import type { TelegramConnectState } from "../alerts/telegramConnect";
+import type { TelegramChoice, TelegramChoiceInput } from "../alerts/telegramMessages";
 import type { ThenBody, ThenIntent, ThenTemplate } from "../screener/then/model";
 import type { BetaCohort } from "../beta/rollout";
 import type { StrategyDraft } from "../copilot/strategyDraft";
@@ -1263,6 +1264,10 @@ export const api = {
   telegramLinkCode: () => request<TelegramLinkCode>("/alerts/telegram/link-code", { method: "POST" }),
   // UX2 fix 5: Connect Telegram with the platform's bot (app/alerts/platform_bot_routes.py).
   telegramConnectState: () => request<TelegramConnectState>("/alerts/telegram/connect"),
+  // TG-CAT: which kinds of message go to Telegram, and the market-hours switch (app/alerts/platform_bot_routes.py).
+  telegramChoice: () => request<TelegramChoice>("/alerts/telegram/choice"),
+  telegramSaveChoice: (body: TelegramChoiceInput) =>
+    request<TelegramChoice>("/alerts/telegram/choice", { method: "PUT", body: JSON.stringify(body) }),
   telegramConnectStart: () => request<{ url: string; expires_at: string }>("/alerts/telegram/connect", { method: "POST" }),
   telegramUnlink: () => request<{ linked: boolean }>("/alerts/telegram/link", { method: "DELETE" }),
   listEmailOptOuts: () => request<EmailOptOut[]>("/alerts/email-opt-outs"),

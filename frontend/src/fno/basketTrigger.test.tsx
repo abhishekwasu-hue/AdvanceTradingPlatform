@@ -5,6 +5,7 @@ vi.mock("../ui/useFeatures", () => ({ useFeatures: () => ({ on: () => true, load
 
 import { ArmedTriggersV2 } from "./BasketTriggerV2";
 import {
+  armedLtpField,
   AT_ONCE_TEXT, changeDraftOf, changeMissing, changeRequest, defaultValidUntil, distanceOf, distanceTone, emptyDraft, firesAtOnce, triggerLine, triggerMissing, triggerRequest,
   type BasketTriggerView, type TriggerDraft,
 } from "./basketTrigger";
@@ -127,5 +128,14 @@ describe("BSK-CHG: Change on a saved trigger", () => {
       .toEqual({ underlying: "SENSEX", condition: { kind: "LT", level: 81000 } });
     expect(changeMissing({ underlying: null, kind: null, level: "x" })).toEqual(["Index", "Condition", "Level"]);
     expect(changeMissing(d)).toEqual([]);
+  });
+});
+
+describe("BSK-CROSS: the index price at arming", () => {
+  it("sends the live price shown as he arms, and nothing without one", () => {
+    expect(armedLtpField(25766.1)).toEqual({ armed_ltp: 25766.1 });
+    expect(armedLtpField(null)).toEqual({});
+    expect(armedLtpField(0)).toEqual({});
+    expect(changeRequest({ underlying: "NIFTY", kind: "CROSS_ABOVE", level: "25740" }, 25700)).toMatchObject({ armed_ltp: 25700 });
   });
 });

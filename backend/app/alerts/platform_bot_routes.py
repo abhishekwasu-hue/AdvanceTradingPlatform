@@ -13,9 +13,10 @@
 """
 from __future__ import annotations
 
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.alerts import platform_bot
@@ -109,3 +110,54 @@ async def platform_register(user: User = Depends(require_role()), _mfa: Any = De
 
 
 __all__ = ["router"]
+
+
+# --- TG-CAT (owner 18 Dec): which Telegram messages he wants ---------------------------------------------------------------
+
+NO_TELEGRAM_CHANNEL = "Connect Telegram first; then choose which messages it brings."
+
+
+class TelegramChoice(BaseModel):
+    categories: Optional[List[str]] = Field(default=None, max_length=10)
+    trading_hours_only: bool = True
+
+
+def _choice_view(choice: Dict[str, Any]) -> Dict[str, Any]:
+    from app.alerts import tg_filter
+    ticked = choice["categories"]
+    return {"categories": [{"key": k, "label": v, "on": ticked is None or k in ticked, "trading": k in tg_filter.TRADING}
+                           for k, v in tg_filter.CATEGORIES.items()],
+            "trading_hours_only": choice["trading_hours_only"]}
+
+
+@router.get("/api/alerts/telegram/choice")
+async def telegram_choice(user: User = Depends(get_current_user), session: AsyncSession = Depends(get_session)) -> Dict[str, Any]:
+    from app.alerts import tg_filter
+    from app.secrets_store.envelope import ensure_tenant_key
+    await ensure_tenant_key(session, user.tenant_id)
+    record = await platform_bot.telegram_channel(session, user.tenant_id)
+    return {"connected": record is not None, **_choice_view(await tg_filter.tenant_choice(session, user.tenant_id))}
+
+
+@router.put("/api/alerts/telegram/choice", dependencies=[Depends(require_scope("alerts:write"))])
+async def set_telegram_choice(body: TelegramChoice, user: User = Depends(require_trader),
+                              session: AsyncSession = Depends(get_session)) -> Dict[str, Any]:
+    from app.alerts import tg_filter
+    from app.alerts.channels import decrypt_raw, encrypt_config, parse_config
+    from app.secrets_store.envelope import ensure_tenant_key
+    try:
+        cats = tg_filter.clean_categories(body.categories)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    await ensure_tenant_key(session, user.tenant_id)
+    record = await platform_bot.telegram_channel(session, user.tenant_id)
+    if record is None:
+        raise HTTPException(status_code=409, detail=NO_TELEGRAM_CHANNEL)
+    raw = decrypt_raw(record)
+    raw["categories"], raw["trading_hours_only"] = cats, body.trading_hours_only
+    record.encrypted_config = encrypt_config(parse_config(record.channel_type, raw), user.tenant_id)
+    off = [k for k in tg_filter.CATEGORIES if cats is not None and k not in cats]
+    await write_audit_log(session, user.tenant_id, user.id, "telegram_choice",
+                          f"Telegram categories off: {', '.join(off) or 'none'}; trading hours only: {body.trading_hours_only}"[:500])
+    await session.commit()
+    return {"connected": True, **_choice_view(tg_filter.choice_of(raw))}

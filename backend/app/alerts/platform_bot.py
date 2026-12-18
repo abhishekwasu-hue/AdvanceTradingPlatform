@@ -184,6 +184,12 @@ async def consume(session: AsyncSession, code: str, chat_id: str, from_id: str,
         row.status, row.code_hash = "revoked", None
         return None, "own_bot"
     config = TelegramConfig(chat_id=chat_id, platform_bot=True)
+    if record is not None:                                # TG-CAT: a reconnect keeps his ticked categories and hours rule
+        try:
+            old = decrypt_raw(record)
+            config = config.model_copy(update={k: old[k] for k in ("categories", "trading_hours_only") if k in old})
+        except Exception:  # noqa: BLE001 - an unreadable old config: the new link starts with the defaults
+            pass
     if record is None:
         record = AlertChannelRecord(tenant_id=row.tenant_id, channel_type=AlertChannelType.TELEGRAM.value, created_by=row.user_id,
                                     encrypted_config=encrypt_config(config, row.tenant_id), enabled=True,

@@ -264,6 +264,22 @@ def render_text(notification: NotificationRecord) -> Tuple[str, str]:
     return plain, html_body
 
 
+async def _telegram_choice_gate(session: AsyncSession, channel: AlertChannelRecord, notification: NotificationRecord) -> None:
+    """TG-CAT: the trader's ticked Telegram categories and the trading-hours rule (app/alerts/tg_filter). A message he
+    did not choose is SUPPRESSED with the reason (it stays in the app's Notifications); EMERGENCY always goes."""
+    from app.alerts import tg_filter
+    try:
+        choice = tg_filter.choice_of(decrypt_raw(channel))
+    except Exception:  # noqa: BLE001 - an unreadable config fails later in the send with its own error
+        return
+    if choice["categories"] is None and not choice["trading_hours_only"]:
+        return
+    category = tg_filter.category_of(notification.event_type, notification.metadata_json)
+    is_open = await tg_filter.market_open(session) if choice["trading_hours_only"] else False
+    if not tg_filter.wanted(choice, category, market_open=is_open, severity=notification.severity):
+        raise DeliverySkipped("telegram_choice", tg_filter.reason(choice, category, market_open=is_open))
+
+
 # --- senders -----------------------------------------------------------------------------------
 
 async def send_telegram(config: TelegramConfig, html_text: str, client: Optional[httpx.AsyncClient] = None, chat_id: Optional[str] = None,
@@ -925,6 +941,8 @@ async def dispatch_pending(
 
 async def _send_one(session: AsyncSession, channel: AlertChannelRecord, notification: NotificationRecord, delivery: AlertDeliveryRecord,
                     client: Optional[httpx.AsyncClient], idempotency_key: Optional[str]) -> None:
+    if channel.channel_type == AlertChannelType.TELEGRAM.value:
+        await _telegram_choice_gate(session, channel, notification)
     if not await _telegram_proposal_buttons(session, channel, notification, client) \
             and not await _telegram_oi_buttons(session, channel, notification, client):
         await send_via_channel(channel, notification, client, await alert_context(session, notification), address=delivery.address,

@@ -37,6 +37,9 @@ export interface StrategyExitForm {
   by: string;
   /** True while every value is still the one from the user's own saved defaults. */
   fromDefaults: boolean;
+  /** BSK-DEF (owner 18 Dec): the combined ₹ stop-loss is typed per lot (`perLot`) and multiplied by the lots (`applyLots`). */
+  perLotOn?: boolean;
+  perLot?: string;
 }
 
 /** One more measure's saved stop-loss / target (SX-MULTI). */
@@ -54,6 +57,8 @@ export interface StrategyExitDefaults {
   trail_by: number | null;
   /** SX-MULTI: the other measures' own levels. */
   more?: SavedLevels[];
+  /** BSK-DEF: his combined ₹ stop-loss per lot (multiplied by the lots when the section is filled). */
+  sl_per_lot?: number | null;
 }
 
 export const STRATEGY_MEASURES: { key: StrategyMeasure; label: string; hint: string }[] = [
@@ -74,7 +79,23 @@ const MEASURE_KEYS = STRATEGY_MEASURES.map((m) => m.key);
 const measureName = (m: StrategyMeasure) => (m === "SPOT" ? "spot level" : m === "MTM_INR" ? "combined ₹" : "% of net premium");
 
 /** The legs the section reads: side and underlying only. */
-export interface ExitLeg { side: "BUY" | "SELL"; underlying: string }
+export interface ExitLeg { side: "BUY" | "SELL"; underlying: string; lots?: number | null }
+
+/** BSK-DEF: the strategy's lots - the largest leg's lots (a spread's legs carry the same lots); null when none typed. Pure. */
+export function strategyLots(legs: readonly ExitLeg[]): number | null {
+  const lots = legs.map((l) => (typeof l.lots === "number" && Number.isFinite(l.lots) && l.lots >= 1 ? l.lots : 0));
+  const top = lots.length ? Math.max(...lots) : 0;
+  return top >= 1 ? top : null;
+}
+
+/** BSK-DEF: with "per lot" on, the combined ₹ stop-loss = his per-lot amount x the lots ("" until both are known). Pure. */
+export function applyLots(f: StrategyExitForm, lots: number | null): StrategyExitForm {
+  if (!f.perLotOn) return f;
+  const per = Number((f.perLot ?? "").replace(/[₹,\s]/g, ""));
+  const ok = (f.perLot ?? "").trim() !== "" && Number.isFinite(per) && per > 0 && lots != null;
+  const sl = ok ? String(Math.round(per * (lots as number) * 100) / 100) : "";
+  return sl === f.levels.MTM_INR.sl ? f : withLevels(f, "MTM_INR", { sl });
+}
 
 /** T-D2: a spread (two or more legs on one underlying with a sold leg). M68 PR-3: no longer picks the measure. Pure. */
 export function isSpread(legs: readonly ExitLeg[]): boolean {
@@ -85,7 +106,7 @@ const noLevels = (): Record<StrategyMeasure, ExitLevels> => ({ SPOT: { sl: "", t
 
 export function emptyForm(legs: readonly ExitLeg[]): StrategyExitForm {
   void legs;                                     // M68 PR-3 (TS1-031): nothing pre-chosen - the section asks
-  return { levels: noLevels(), measure: "", trailKind: "NONE", after: "", lock: "", step: "", by: "", fromDefaults: false };
+  return { levels: noLevels(), measure: "", trailKind: "NONE", after: "", lock: "", step: "", by: "", fromDefaults: false, perLotOn: false, perLot: "" };
 }
 
 /** A form with one measure's levels set (the shape every caller had before SX-MULTI). Pure. */
@@ -113,6 +134,8 @@ export function readExitDefaults(raw: unknown): StrategyExitDefaults | null {
     trail_after: posNum(r.trail_after), trail_lock: zeroNum(r.trail_lock), trail_step: posNum(r.trail_step), trail_by: posNum(r.trail_by),
   };
   if (more.length) out.more = more;
+  const perLot = posNum(r.sl_per_lot);
+  if (perLot !== null) out.sl_per_lot = perLot;
   return Object.values(out).some((v) => v !== null && v !== undefined) ? out : null;
 }
 
@@ -123,10 +146,12 @@ export function prefillForm(d: StrategyExitDefaults | null | undefined, legs: re
   const levels = noLevels();
   if (d.measure) levels[d.measure] = { sl: text(d.sl_value), target: text(d.target_value) };
   for (const m of d.more ?? []) levels[m.measure] = { sl: text(m.sl_value), target: text(m.target_value) };
-  return {
+  const perLot = typeof d.sl_per_lot === "number" && d.sl_per_lot > 0 ? d.sl_per_lot : null;
+  return applyLots({
     levels, measure: d.measure ?? "", trailKind: d.trail_kind ?? "NONE",
     after: text(d.trail_after), lock: text(d.trail_lock), step: text(d.trail_step), by: text(d.trail_by), fromDefaults: true,
-  };
+    perLotOn: perLot !== null, perLot: text(perLot),
+  }, strategyLots(legs));
 }
 
 function amount(s: string): number | null {
@@ -156,9 +181,14 @@ export function defaultsOfForm(f: StrategyExitForm): StrategyExitDefaults {
   const kind = f.trailKind === "NONE" ? null : f.trailKind;
   const filled = filledMeasures(f);
   const first = trailMeasure(f) ?? filled[0] ?? (f.measure || null);
-  const more = filled.filter((m) => m !== first).map((m) => ({ measure: m, sl_value: amount(f.levels[m].sl), target_value: amount(f.levels[m].target) }));
+  // BSK-DEF: a per-lot combined ₹ stop-loss is saved as the per-lot amount (the total depends on the lots each time)
+  const perLot = f.perLotOn ? amount(f.perLot ?? "") : null;
+  const slOf = (m: StrategyMeasure) => (m === "MTM_INR" && perLot !== null ? null : amount(f.levels[m].sl));
+  const more = filled.filter((m) => m !== first).map((m) => ({ measure: m, sl_value: slOf(m), target_value: amount(f.levels[m].target) }))
+    .filter((x) => x.sl_value !== null || x.target_value !== null);
   return {
-    measure: first, sl_value: first ? amount(f.levels[first].sl) : null, target_value: first ? amount(f.levels[first].target) : null, trail_kind: kind,
+    ...(perLot !== null ? { sl_per_lot: perLot } : {}),
+    measure: first, sl_value: first ? slOf(first) : null, target_value: first ? amount(f.levels[first].target) : null, trail_kind: kind,
     trail_after: kind && kind !== "TRAIL" ? amount(f.after) : null,
     trail_lock: kind === "LOCK" || kind === "LOCK_TRAIL" ? zeroAmount(f.lock) : null,
     trail_step: kind === "TRAIL" || kind === "LOCK_TRAIL" ? amount(f.step) : null,

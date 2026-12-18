@@ -7,7 +7,7 @@ import panelSource from "./BasketPanelV2.tsx?raw";
 import sectionSource from "./StrategyExitsV2.tsx?raw";
 import sheetSource from "./CombinedExitV2.tsx?raw";
 import {
-  defaultsOfForm, emptyForm, exitErrors, exitSentence, exitWords, exitsAsk, exitsAsks, hasExits, isSpread, prefillForm, readExitDefaults, trailFields,
+  applyLots, defaultsOfForm, emptyForm, strategyLots, exitErrors, exitSentence, exitWords, exitsAsk, exitsAsks, hasExits, isSpread, prefillForm, readExitDefaults, trailFields,
   withLevels,
   type ExitLeg, type StrategyExitForm,
 } from "./strategyExits";
@@ -201,5 +201,30 @@ describe("F4 / F7: one UI per concept, one short line and the rest in Details", 
     expect(outside).toContain("Optional.");
     expect(outside).not.toContain("never back");
     expect(outside).not.toContain("Leave it empty");
+  });
+});
+
+describe("BSK-DEF: combined ₹ stop-loss per lot (owner 18 Dec)", () => {
+  const legs = (lots: number | null) => [{ side: "SELL" as const, underlying: "NIFTY", lots }, { side: "BUY" as const, underlying: "NIFTY", lots }];
+
+  it("his saved per-lot amount is multiplied by the strategy's lots", () => {
+    const d = readExitDefaults({ measure: "MTM_INR", sl_per_lot: 500 });
+    expect(d?.sl_per_lot).toBe(500);
+    const f = prefillForm(d, legs(5));
+    expect(f.perLotOn).toBe(true);
+    expect(f.levels.MTM_INR.sl).toBe("2500");
+    expect(exitsAsks(f)[0]).toMatchObject({ measure: "MTM_INR", sl_value: 2500 });
+    expect(applyLots(f, 3).levels.MTM_INR.sl).toBe("1500");              // the lots change: the total follows
+    expect(applyLots(f, null).levels.MTM_INR.sl).toBe("");              // no lots yet: no total
+    expect(strategyLots(legs(null))).toBeNull();
+  });
+
+  it("saving with per lot on stores the per-lot amount, not the total", () => {
+    const f = applyLots({ ...emptyForm(legs(5)), perLotOn: true, perLot: "500" }, 5);
+    const saved = defaultsOfForm(f);
+    expect(saved.sl_per_lot).toBe(500);
+    expect(saved.measure).toBe("MTM_INR");
+    expect(saved.sl_value).toBeNull();
+    expect(defaultsOfForm(withLevels(emptyForm(legs(5)), "MTM_INR", { sl: "2500" })).sl_per_lot).toBeUndefined();
   });
 });

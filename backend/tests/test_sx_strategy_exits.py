@@ -305,3 +305,14 @@ def test_one_exit_per_measure_and_more_needs_the_first(condor):  # noqa: F811 - 
     alone = {**two, "exits": None, "more_exits": [{"measure": "SPOT", "sl_value": 3000}]}
     assert client.post("/api/paper/fno/basket/execute", headers=t["headers"], json=alone).status_code == 422
     assert _exits_of(t["tenant_id"]) == [] and _trades(t["tenant_id"]) == []
+
+
+def test_bsk_def_per_lot_stop_loss_is_a_saved_default():
+    """BSK-DEF (owner 18 Dec): his combined ₹ stop-loss per lot is stored as typed; zero / negative is refused."""
+    import pytest as _pt
+    from pydantic import ValidationError
+
+    from app.me.prefs import StrategyExitPrefs
+    assert StrategyExitPrefs(measure="MTM_INR", sl_per_lot=500).sl_per_lot == 500
+    with _pt.raises(ValidationError):
+        StrategyExitPrefs(sl_per_lot=0)

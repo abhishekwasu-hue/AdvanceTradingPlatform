@@ -46,7 +46,7 @@ import { useTradeSettings } from "../settings/tradeSettings";
 import { IncompleteV2, SmartConfirmV2 } from "./SmartExecutionV2";
 import { ExitSentenceV2, StrategyExitsV2 } from "./StrategyExitsV2";
 import {
-  defaultsOfForm, exitErrors, exitSentence, exitsAsks, prefillForm, saveExitDefaults, useExitDefaults, type StrategyExitForm,
+  applyLots, defaultsOfForm, exitErrors, strategyLots, exitSentence, exitsAsks, prefillForm, saveExitDefaults, useExitDefaults, type StrategyExitForm,
 } from "./strategyExits";
 import { PRODUCT_UNSET_TEXT, basketBlockedBy, moneyText, newClientRef, sideWord } from "./ticketModel";
 import { Combobox } from "../ui/Combobox";
@@ -165,7 +165,8 @@ export default function BasketPanelV2({ open, onClose, chain, store = defaultBas
   const [exitVersion, setExitVersion] = useState<number | null>(null);
   const [exitNote, setExitNote] = useState<string | null>(null);
   const confirmBox = useConfirm();   // UI-28 U3.3: the in-app confirm (never the browser's)
-  const exitForm = exitTyped ?? prefillForm(exitDefaults?.value, legs);
+  // BSK-DEF: a per-lot combined ₹ stop-loss follows the lots (his own per-lot amount x the strategy's lots)
+  const exitForm = applyLots(exitTyped ?? prefillForm(exitDefaults?.value, legs), strategyLots(legs));
   const idPrefix = useId();
   // 8b-d: the user's own risk budget for the risk line (information only: Execute reads only the server's checks).
   const budget = useRiskBudget(open && legs.length > 0);
@@ -490,7 +491,7 @@ export default function BasketPanelV2({ open, onClose, chain, store = defaultBas
                 ) : null} />, blocked: liveIsOff(mode, liveState) } : undefined}
               whatif={whatifOn ? { view: payoffView, onView: setPayoffView } : undefined}
               exits={(
-                <StrategyExitsV2 form={exitForm} legCount={legs.length} saveNote={exitNote} onSaveDefaults={() => { void saveExits(); }}
+                <StrategyExitsV2 form={exitForm} legCount={legs.length} lots={strategyLots(legs)} saveNote={exitNote} onSaveDefaults={() => { void saveExits(); }}
                   onChange={(patch) => { setExitNote(null); setExitTyped({ ...exitForm, ...patch }); }} />
               )}
               compare={tool === "compare" ? (

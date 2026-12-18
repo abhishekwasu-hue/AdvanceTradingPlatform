@@ -87,9 +87,10 @@ export function triggerMissing(d: TriggerDraft, legCount: number, product: Produ
 
 /** POST /api/trigger-plans body. The legs go exactly as the Basket panel holds them (any index, whatever the trigger). */
 export function triggerRequest(d: TriggerDraft, basket: { name: string; legs: BasketLegAsk[]; product: Product; exits: StrategyExitsAsk | null },
-  clientRef: string): Record<string, unknown> {
+  clientRef: string, armedLtp: number | null = null): Record<string, unknown> {
   return {
     client_ref: clientRef,
+    ...armedLtpField(armedLtp),
     underlying: d.underlying,
     condition: { kind: d.kind, level: levelOf(d.level) },
     action: { type: "BASKET", basket_name: basket.name, legs: basket.legs, product: basket.product, exits: basket.exits },
@@ -163,6 +164,12 @@ export function changeMissing(d: ChangeDraft): string[] {
 }
 
 /** PATCH /api/trigger-plans/{id}/trigger body (validity and the basket are kept by the server). */
-export function changeRequest(d: ChangeDraft): Record<string, unknown> {
-  return { underlying: d.underlying, condition: { kind: d.kind, level: levelOf(d.level) } };
+export function changeRequest(d: ChangeDraft, armedLtp: number | null = null): Record<string, unknown> {
+  return { underlying: d.underlying, condition: { kind: d.kind, level: levelOf(d.level) }, ...armedLtpField(armedLtp) };
+}
+
+/** BSK-CROSS: the index price his screen shows as he arms - the server keeps only the side of his level it stood on, so a
+ * gap in the live feed never loses a cross (the trigger still fires only on a fresh live tick). Not sent without one. Pure. */
+export function armedLtpField(ltp: number | null | undefined): { armed_ltp?: number } {
+  return ltp != null && Number.isFinite(ltp) && ltp > 0 ? { armed_ltp: ltp } : {};
 }

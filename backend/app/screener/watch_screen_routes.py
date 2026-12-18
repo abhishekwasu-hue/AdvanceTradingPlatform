@@ -379,11 +379,12 @@ async def _deliver(session: AsyncSession, user: User, body: CheckBody, screen_na
     if not telegram:
         return
     try:
+        from app.alerts import tg_filter
         from app.alerts.channels import decrypt_config
         from app.alerts.dispatcher import send_telegram
         from app.rhythm.deliver import destination
         target = await destination(session, user)
-        if target is not None:
+        if target is not None and await tg_filter.allows(session, user.tenant_id, tg_filter.WATCH):
             text = f"<b>{html.escape(title)}</b>\n{html.escape(message)}\n<i>Information from your own screen; not a recommendation.</i>"
             await send_telegram(decrypt_config(target[0]), text, None, chat_id=target[1])  # type: ignore[arg-type]
     except Exception as exc:  # noqa: BLE001 - the alert stays in the app; Telegram is best effort

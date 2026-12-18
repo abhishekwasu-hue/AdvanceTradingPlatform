@@ -598,6 +598,9 @@ async def _deliver_telegram(session: AsyncSession, row: VisionReportRecord, owne
                                                                    AlertChannelRecord.channel_type == "TELEGRAM"))
     if link is None or not link.chat_id or channel is None or not channel.enabled:
         return
+    from app.alerts import tg_filter
+    if not await tg_filter.allows(session, owner.tenant_id, tg_filter.ALERTS):
+        return                                             # TG-CAT: his Telegram choice (the report stays in the app)
     token = ""
     try:
         await ensure_tenant_key(session, owner.tenant_id)

@@ -102,7 +102,9 @@ async def _save_marks(session: AsyncSession, user: User, row: UserPrefsRecord | 
 async def _send(session: AsyncSession, user: User, prefs: dict[str, Any], title: str, lines: list[str],
                 client: httpx.AsyncClient | None) -> bool:
     sent = False
-    if prefs.get("telegram"):
+    from app.alerts import tg_filter
+    # TG-CAT: his Telegram choice (the e-mail below is unchanged)
+    if prefs.get("telegram") and await tg_filter.allows(session, int(user.tenant_id), tg_filter.REPORTS):
         from app.alerts.channels import decrypt_config
         from app.alerts.dispatcher import send_telegram
         from app.rhythm.build import Me

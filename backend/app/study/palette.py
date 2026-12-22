@@ -32,6 +32,8 @@ TOKENS_LIGHT: dict[str, Rgb] = {
     "down-tint": (254, 242, 242),
     "warn": (180, 83, 9),
     "brand": (37, 99, 235),
+    "info": (3, 105, 161),
+    "accent-2": (124, 58, 237),
 }
 
 # the same tokens with `data-cvd="on"` (red-green colour blindness: profit blue, loss orange); unchanged ones repeat
@@ -42,6 +44,7 @@ TOKENS_LIGHT_CVD: dict[str, Rgb] = {
     "up-tint": (235, 245, 255),
     "down-tint": (255, 244, 232),
     "warn": (110, 90, 10),
+    "info": (71, 85, 105),
 }
 
 AREA_FILL_ALPHA = 0.16
@@ -77,6 +80,8 @@ class Palette:
     seller_edge: Rgb
     warn: Rgb
     brand: Rgb
+    wave_count: Rgb          # ENG-COUNT R5: the count's own wave labels (prompt section 10: the current degree, violet)
+    wave_inner: Rgb          # the next lower degree: inner waves and the forming wave's sub-count (light blue)
 
 
 def palette(*, cvd: bool = False) -> Palette:
@@ -91,7 +96,7 @@ def palette(*, cvd: bool = False) -> Palette:
         buyer_band_broken=blend(t["up"], AREA_BROKEN_FILL_ALPHA, bg),
         seller_band_broken=blend(t["down"], AREA_BROKEN_FILL_ALPHA, bg),
         buyer_edge=blend(t["up"], AREA_EDGE_ALPHA, bg), seller_edge=blend(t["down"], AREA_EDGE_ALPHA, bg),
-        warn=t["warn"], brand=t["brand"],
+        warn=t["warn"], brand=t["brand"], wave_count=t["accent-2"], wave_inner=t["info"],
     )
 
 

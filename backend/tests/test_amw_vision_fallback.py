@@ -686,3 +686,17 @@ def test_the_note_names_the_top_count_trend_once_and_each_timeframe_own_structur
     assert not any(x.startswith("Other timeframes") for x in lines)
     own = FB.note_text(FB.engine_answer(READING, tf="15m", as_of=T0, last=120.0), frames[:1], label="", kind=None)
     assert "Trend (15 min count): up" in own.splitlines()                     # no context: the frame's own timeframe
+
+
+def test_the_note_names_each_timeframes_count_and_never_leaves_one_silent():
+    """ENG-COUNT R1 / R4: one "Count (<timeframe>): ..." line per timeframe from the engine's count line; a timeframe
+    without one says UNVERIFIED (never a silent blank)."""
+    frames = [FB.EngineFrame(tf="1d", reading={"count_note": "Count: double three · removed: impulse (R-I3 broken)"}),
+              FB.EngineFrame(tf="15m", reading={"count_note": "Count: double three · forming wave: double three (w) (x) (y)"}),
+              FB.EngineFrame(tf="5m", reading={})]
+    assert FB.count_lines(frames) == ["Count (Daily): double three · removed: impulse (R-I3 broken)",
+                                      "Count (15 min): double three · forming wave: double three (w) (x) (y)",
+                                      "Count (5 min): UNVERIFIED - no count line from the engine"]
+    obj = FB.engine_answer({"status": "PRIMARY", "trend": "up"}, tf="15m", as_of=T0, last=100.0)
+    lines = FB.note_text(obj, frames, label="", kind="no_credit").splitlines()
+    assert "Count (Daily): double three · removed: impulse (R-I3 broken)" in lines

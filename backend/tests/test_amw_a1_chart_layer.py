@@ -362,7 +362,7 @@ def test_the_reading_of_the_charts_own_timeframe_only_as_plain_json(org, monkeyp
         "key_lows": [{"at": "2026-11-02T04:05:00Z", "price": 100.0}],
         "context": {"timeframe": "1d", "pattern": "zigzag", "leg": "B"},
         "pending": None, "next_note": None, "area": None, "unresolved": None,
-        "count_invalidation": None, "move": None, "move_points": [], "review_note": None,
+        "count_invalidation": None, "move": None, "move_points": [], "review_note": None, "count_note": None,
         "sr_levels": [], "trend_lines": [], "trade_map": [],                          # "sell below 104" fails the word check
         "checklist": [], "plan_b": None}
     AC.cache_clear()

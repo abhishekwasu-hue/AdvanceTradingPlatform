@@ -143,15 +143,19 @@ def test_the_plan_layer_uses_the_same_drawing():
 # ------------------------------------------------------------------ the PNG
 def _texts(monkeypatch):
     from PIL import ImageDraw
-    seen = {"text": [], "chips": [], "candles": []}
+    seen = {"text": [], "chips": [], "candles": [], "boxes": []}
     real_text, real_chip, real_rect = ImageDraw.ImageDraw.text, ImageDraw.ImageDraw.rounded_rectangle, ImageDraw.ImageDraw.rectangle
 
     def text(self, xy, t, *a, **kw):
         seen["text"].append(str(t))
+        if kw.get("stroke_width"):                     # ENG-COUNT R5: a wave label - bold coloured text, no box
+            x0, y0, x1, y1 = self.textbbox(xy, t, font=kw.get("font"), anchor=kw.get("anchor"),
+                                           stroke_width=kw["stroke_width"])
+            seen["chips"].append(EC.Box(x0, y0, x1 - x0, y1 - y0))
         return real_text(self, xy, t, *a, **kw)
 
     def chip(self, box, *a, **kw):
-        seen["chips"].append(EC.Box(box[0], box[1], box[2] - box[0], box[3] - box[1]))
+        seen["boxes"].append(EC.Box(box[0], box[1], box[2] - box[0], box[3] - box[1]))
         return real_chip(self, box, *a, **kw)
 
     def rect(self, box, *a, **kw):
@@ -174,6 +178,7 @@ def test_the_png_shows_no_guide_text_and_no_label_overprints_another_or_a_candle
     assert {"A", "B", "C?", "Invalidation", "Deciding level", "Buyer area", "Seller area"} <= set(seen["text"])
     chips = seen["chips"]
     assert len(chips) == 3
+    assert seen["boxes"] == []                                           # ENG-COUNT R5: no box around a wave label
     assert not any(a.hits(b) for i, a in enumerate(chips) for b in chips[i + 1:])
     bodies = [c for c in seen["candles"] if c.w < 40]
     assert bodies and not any(c.hits(b) for c in chips for b in bodies)
@@ -456,3 +461,6 @@ def test_plan_drawing_adds_inner_and_provisional_from_the_reading():
                           {"at": at(3), "price": 103.0, "label": "1?", "degree": 1, "kind": "provisional"}]}
     dr = drawing(bars, drawables, reading, plan=True)
     assert {(x["text"], x["kind"]) for x in dr.labels} == {("C", None), ("a", "inner"), ("1?", "provisional")}
+    # ENG-COUNT R4: the new move after the count (move_points) is drawn with it, as the "?" layer
+    moved = drawing(bars, drawables, {**reading, "move_points": [{"at": at(4), "price": 104.0, "label": "b"}]}, plan=True)
+    assert ("b", "provisional") in {(x["text"], x["kind"]) for x in moved.labels}

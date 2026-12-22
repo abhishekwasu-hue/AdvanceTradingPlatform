@@ -176,6 +176,13 @@ describe("AMW P13: zones, strip and words", () => {
     expect(stripOf({ ...READING, review_note: "Review: PASS" }, { above: null, below: null }, price).text).toContain(" · Review: PASS");
     expect(stripOf(READING, { above: null, below: null }, price).text).not.toContain("Review:");
   });
+  it("ENG-COUNT: the engine's count line goes in the details (never the strip); none without it", () => {
+    const note = "Count: double three · removed: impulse (R-I3 broken)";
+    const got = stripOf({ ...READING, count_note: note }, { above: null, below: null }, price);
+    expect(got.details).toContain(note);
+    expect(got.text).not.toContain("Count:");
+    expect(stripOf(READING, { above: null, below: null }, price).details.some((d) => d.startsWith("Count:"))).toBe(false);
+  });
   it("owner G0 round 2b: 'WAIT: zone visit' only with a zone shown; no next level says why", () => {
     const visit = { ...READING, pending: "zone visit" };
     expect(stripOf(visit, { above: null, below: null }, price).text).not.toContain("WAIT");

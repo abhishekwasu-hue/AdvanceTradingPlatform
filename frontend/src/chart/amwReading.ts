@@ -69,6 +69,7 @@ export interface AmwReading {
   move_points?: { at: string; price: number; label: string }[];
   /** AMW-SELFREVIEW: the engine's own review of this reading ("Review: PASS" / "Review: FIX - ..."). */
   review_note?: string | null;
+  count_note?: string | null;
   /** AMW-MAP: at most 3 support / resistance levels, 4 trend lines and the 7 steps of the trade map. */
   sr_levels?: AmwSRLevel[];
   trend_lines?: AmwTrendLine[];
@@ -364,6 +365,7 @@ export function stripOf(r: AmwReading, zones: { above: AmwZone | null; below: Am
   }
   const review = reviewWords(r.review_note);                         // AMW-SELFREVIEW: the engine's own review line
   if (review) parts.push(review);
+  if (r.count_note?.startsWith("Count: ")) details.push(r.count_note);  // ENG-COUNT: the drawn count's rule check
   const steps = (r.trade_map ?? []).filter((s) => typeof s?.step === "string" && s.step);
   const map = steps.length ? steps.map((s) => `${s.step} ${STEP_MARK[stepState(s.ok)]}`).join(" · ") : null;
   const mapSteps = steps.filter((s) => s.text).map((s) => `${STEP_MARK[stepState(s.ok)]} ${s.step}: ${s.text}`);

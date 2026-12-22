@@ -316,6 +316,19 @@ def review_words(note: Any) -> str | None:
     return None
 
 
+def count_lines(frames: Sequence[EngineFrame]) -> list[str]:
+    """ENG-COUNT R1 / R3 / R4 (owner 22 Dec): one "Count (<timeframe>): ..." line per timeframe from the engine's own count
+    line - the drawn count's rule check, the counts a rule removed, the forming wave's sub-count; a timeframe whose
+    reading carries none says "UNVERIFIED - no count line from the engine"."""
+    out = []
+    for f in frames:
+        note = (f.reading or {}).get("count_note") if isinstance(f.reading, Mapping) else None
+        text = str(note)[len("Count: "):] if isinstance(note, str) and note.startswith("Count: ") else \
+            "UNVERIFIED - no count line from the engine"
+        out.append(f"Count ({TF_WORDS.get(f.tf, f.tf)}): {text}")
+    return out
+
+
 def plan_words(pending: Any) -> tuple[str, list[str]] | None:
     """(READY / WAIT / NO TRADE, the engine's words after it - for WAIT each missing step) from the reading's pending text;
     None when it carries none of the three words."""
@@ -407,6 +420,7 @@ def note_text(obj: Mapping[str, Any], frames: Sequence[EngineFrame], *, label: s
     lines += plan_status_lines(obj)
     if review_words(eng.get("review")):               # AMW-SELFREVIEW: the engine's own review of the read of record
         lines.append(review_words(eng.get("review")))
+    lines += count_lines(frames)                       # ENG-COUNT R1 / R4: each timeframe's count, never a silent blank
     q = obj.get("q") or {}
     if own is not None and own.plan:                   # PAR-D1: the levels as the plan chart draws them (the engine's own)
         from app.amw_vision.engine_chart import plan_levels

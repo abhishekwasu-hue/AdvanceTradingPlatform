@@ -341,6 +341,7 @@ MAX_LEG_NOTE_CHARS = 60
 # whole (labels, levels and area lost with it).
 MAX_PENDING_CHARS = 240
 MAX_REVIEW_NOTE_CHARS = 160      # AMW-SELFREVIEW: "Review: PASS" / "Review: FIX - <what was fixed>"
+MAX_COUNT_NOTE_CHARS = 280       # ENG-COUNT: "Count: <the drawn count's rule check> · removed: ... · forming wave: ..."
 MAX_MOVE_LEGS = 5                          # G0 round 5 fix 2: the new move's legs named in Details
 MAX_MOVE_POINTS = 6                        # G0 round 6 fix 2: the new move's pivots drawn on the chart
 # AMW-MAP (owner: "S/R and trend lines must be drawn"; "which label, which step" must be clear): the count's inner
@@ -547,6 +548,8 @@ class ChartReading:
     `invalidation` is the plan's (the correction's end) and this is the corrective count's own (Details only).
     review_note: AMW-SELFREVIEW - the engine's own review of this reading in one line ("Review: PASS" /
     "Review: FIX - <what it fixed>"); information only.
+    count_note: ENG-COUNT (owner 22 Dec) - the drawn count's rule check in one line ("Count: leading diagonal, expanding:
+    kept (...)" / "Count: UNVERIFIED - <reason>"), the counts a rule removed and the forming wave's sub-count; information.
     sr_levels / trend_lines / trade_map: AMW-MAP - at most MAX_SR_LEVELS support / resistance levels, MAX_TREND_LINES
     trend lines and MAX_TRADE_STEPS steps of the trade map (Trend -> Decision).
     checklist / plan_b: AMW-CHECK - at most MAX_CHECKLIST_ITEMS checklist items (each id once) and plan B (or None).
@@ -591,6 +594,7 @@ class ChartReading:
     move_legs: tuple[str, ...] = ()
     move_points: tuple[CountLabel, ...] = ()
     review_note: str | None = None
+    count_note: str | None = None
     sr_levels: tuple[SRLevel, ...] = ()
     trend_lines: tuple[TrendLine, ...] = ()
     trade_map: tuple[TradeStep, ...] = ()
@@ -664,6 +668,10 @@ class ChartReading:
             _short(self.review_note, "ChartReading.review_note", MAX_REVIEW_NOTE_CHARS)
             if not self.review_note.startswith("Review: "):
                 raise ContractViolation('ChartReading.review_note starts with "Review: "')
+        if self.count_note is not None:
+            _short(self.count_note, "ChartReading.count_note", MAX_COUNT_NOTE_CHARS)
+            if not self.count_note.startswith("Count: "):
+                raise ContractViolation('ChartReading.count_note starts with "Count: "')
         for name in ("b_pct", "invalidation", "deciding_level", "alternate_b_pct", "count_invalidation"):
             if getattr(self, name) is not None:
                 _price(getattr(self, name), f"ChartReading.{name}")

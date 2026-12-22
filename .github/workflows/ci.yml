@@ -208,7 +208,9 @@ jobs:
       - name: Audit Python dependencies for known vulnerabilities (pip-audit)
         run: |
           pip install pip-audit
-          pip-audit --disable-pip -r requirements.lock
+          # Owner decision (ENG-COUNT, 22 Dec): CVE-2026-137940 in pillow 13.0.0 has no fixed release yet - ignored until
+          # one exists; remove this flag and bump Pillow when it does.
+          pip-audit --disable-pip -r requirements.lock --ignore-vuln CVE-2026-137940
 
   # Z10-a (U3 G2): the no-look-ahead harness over every shipped bar function, in parallel with the main backend run.
   backend-lookahead:

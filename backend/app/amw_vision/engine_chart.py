@@ -57,6 +57,7 @@ PAD, LEVEL_WIDTH, WAVE_WIDTH = 6, 3, 3
 INNER_PX, SR_WIDTH, TREND_WIDTH = 22, 2, 2
 SR_WORDS = {"support": "Support", "resistance": "Resistance"}
 LOW_LINES = ("up", "channel_lower")               # the Terminal's support-coloured trend lines; the others: resistance
+LABEL_STROKE = 1                                  # ENG-COUNT R5: the wave labels' bold weight (pixels of outline)
 KIND_ORDER = (None, "inner", "provisional")       # label placement order: the count first (the Terminal's DROP_ORDER)
 _IST = timezone(timedelta(hours=5, minutes=30))
 
@@ -203,7 +204,9 @@ def count_labels(reading: Mapping[str, Any] | None, bars: Sequence[Any]) -> list
     high / low, searched back from that close to the previous drawn label's candle. MAP-Q10: a label no shown candle
     holds is left out (never drawn at a price where no candle is). kind: None (the count), "inner", "provisional"."""
     got = []
-    for x in (reading or {}).get("labels") or []:
+    # ENG-COUNT R4: the new move after the count (its pivots, current degree) is drawn with the count, as the "?" layer
+    moves = [dict(x, kind="provisional", degree=1) for x in (reading or {}).get("move_points") or []]
+    for x in list((reading or {}).get("labels") or []) + moves:
         t, price, text = _when(x.get("at")), _f(x.get("price")), str(x.get("label") or "").strip()
         i = bar_index(bars, t) if t is not None else None
         if i is not None and price is not None and text:
@@ -329,7 +332,8 @@ def _plan_drawing(bars: list, drawables: Sequence[Mapping[str, Any]], reading: M
     seen = {(_when(x["at"]), x["label"]) for x in own}
     extra = [x for x in (reading or {}).get("labels") or [] if x.get("kind") in KIND_ORDER[1:]
              and (_when(x.get("at")), str(x.get("label") or "").strip()) not in seen]
-    labels = count_labels({"labels": own + extra}, bars)   # MAP-Q11: the plan
+    labels = count_labels({"labels": own + extra,          # MAP-Q11: the plan
+                           "move_points": (reading or {}).get("move_points") or []}, bars)
     # items carry the count only (the engine leaves the inner / "?" labels for this app to draw from the reading)
     prices = [b.low for b in bars] + [b.high for b in bars] + [x["price"] for x in lv]
     prices += [a["low"] for a in areas] + [a["high"] for a in areas]
@@ -449,20 +453,27 @@ def render(fr: Any, n: int, title: str, tf_words: str) -> bytes:
     order = sorted(dr.labels, key=lambda lab: KIND_ORDER.index(lab.get("kind")))   # the count first, then inner, then "?"
     for lab in order:                                  # above a high / below a low, never on a candle or another label
         inner = lab.get("kind") == "inner"
-        font, colour = (inner_f, pal.text_muted) if inner else (label_f, pal.text if lab.get("kind") is None else pal.text_muted)
+        # ENG-COUNT R5 (owner 22 Dec): bold coloured text by degree, no boxes - the count's own labels in the count
+        # colour, the lower degree (inner waves, the forming wave's sub-count, the "?" count) in the inner colour
+        font, colour = (inner_f, pal.wave_inner) if inner else (label_f, pal.wave_count if lab.get("kind") is None
+                                                                  else pal.wave_inner)
         lh = (INNER_PX if inner else LABEL_PX) + 2 * PAD
         w = font.getlength(lab["text"]) + 2 * PAD
         x = min(max(px0 + 2, X(lab["bar"]) - w / 2), px0 + pw - w - 2)
         high = lab["at"] == "high"
         under = [c for c in candles if c.x < x + w and x < c.x + c.w] + [Box(x, Y(lab["price"]), w, 0)]
         y = min(c.y for c in under) - lh - 4 if high else max(c.y + c.h for c in under) + 4
-        spot = _free(Box(x, y, w, lh), taken, py0 + 2, py0 + ph - 2, lh / 2, 6, -1 if high else 1)
+        spot = None
+        for dx in (0.0, -w, w, -2 * w, 2 * w):          # ENG-COUNT: beside its pivot when the space over it is taken
+            xx = min(max(px0 + 2, x + dx), px0 + pw - w - 2)
+            spot = _free(Box(xx, y, w, lh), taken, py0 + 2, py0 + ph - 2, lh / 2, 6, -1 if high else 1)
+            if spot is not None:
+                break
         if spot is None:
             continue
         taken.append(spot)
-        d.rounded_rectangle((spot.x, spot.y, spot.x + spot.w, spot.y + spot.h), radius=4, fill=pal.background,
-                            outline=pal.border if inner else colour)
-        d.text((spot.x + PAD, spot.y + lh / 2), lab["text"], font=font, fill=colour, anchor="lm")
+        d.text((spot.x + PAD, spot.y + lh / 2), lab["text"], font=font, fill=colour, anchor="lm",
+               stroke_width=LABEL_STROKE, stroke_fill=colour)      # bold: the glyph outlined in its own colour
     gutter: list[Box] = []                             # level and area labels right of the candles
     gx = px0 + pw + 10
     items = [(level_lines(lv), Y(lv["price"]), level_colour[lv["kind"]]) for lv in dr.levels]

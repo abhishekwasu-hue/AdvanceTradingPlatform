@@ -215,6 +215,7 @@ def reading_json(r: Any) -> dict[str, Any]:
             "move_points": ([{"at": _iso(x.at), "price": float(x.price), "label": x.label} for x in r.move_points]
                             if all(_text(x.label) for x in getattr(r, "move_points", ())) else []),
             "review_note": _text(getattr(r, "review_note", None)),     # AMW-SELFREVIEW: the engine's own review line
+            "count_note": _text(getattr(r, "count_note", None)),       # ENG-COUNT: the drawn count's rule check
             # AMW-MAP: support / resistance, trend lines (two points, drawn extended right) and the trade map's steps (a
             # step's text that fails the word check is left out; the step and its state stay)
             "sr_levels": [{"kind": x.kind, "price": float(x.price), "touches": int(x.touches),

@@ -238,3 +238,15 @@ def test_amw_check_checklist_plan_b_and_sr_note_are_accepted_frozen_and_optional
 def test_amw_check_bad_values_are_refused(bad):
     with pytest.raises(c.ContractViolation):
         bad()
+
+
+def test_the_engine_count_line_is_a_short_count_text():
+    """ENG-COUNT: the drawn count's rule check line ("Count: ...") is accepted up to MAX_COUNT_NOTE_CHARS; longer, empty
+    or another text is refused; a reading without it stays valid."""
+    assert _reading().count_note is None
+    line = "Count: double three · removed: impulse (R-I3 broken); leading diagonal (R-D1 broken)"
+    assert _reading(count_note=line).count_note == line
+    assert _reading(count_note="Count: " + "x" * (c.MAX_COUNT_NOTE_CHARS - 7)).count_note
+    for bad in ("Count: " + "x" * (c.MAX_COUNT_NOTE_CHARS - 6), "", "double three"):
+        with pytest.raises(c.ContractViolation):
+            _reading(count_note=bad)

@@ -6,7 +6,7 @@ vi.mock("../ui/useFeatures", () => ({ useFeatures: () => ({ on: () => true, load
 import { ArmedTriggersV2, TriggerHistoryV2 } from "./BasketTriggerV2";
 import {
   armedLtpField, endedAt, historyIn, isFinished, istDay,
-  AT_ONCE_TEXT, changeDraftOf, changeMissing, changeRequest, defaultKind, defaultValidUntil, planApprovalOf, distanceOf, distanceTone, emptyDraft, firesAtOnce, triggerLine, levelFromLtp, triggerMissing, triggerRequest,
+  AT_ONCE_TEXT, changeDraftOf, changeMissing, changeRequest, defaultKind, defaultValidUntil, planApprovalOf, productStartOf, distanceOf, distanceTone, emptyDraft, firesAtOnce, triggerLine, levelFromLtp, triggerMissing, triggerRequest,
   type BasketTriggerView, type TriggerDraft,
 } from "./basketTrigger";
 import type { BasketLegAsk } from "./api";
@@ -153,6 +153,17 @@ describe("BSK-DEF: trigger defaults (owner 18 Dec)", () => {
     expect(planApprovalOf(view("AUTO", false))).toBeNull();
     expect(planApprovalOf(view("X"))).toBeNull();
     expect(planApprovalOf(null)).toBeNull();
+  });
+
+  it("BSK-DEF (owner 23 Dec): none saved = the owner's start, Fire by itself and NRML; his saved choice wins", () => {
+    const field = (name: string, value: unknown, saved: boolean, start: unknown) =>
+      ({ key: `x.${name}`, value, saved, default: start, default_by: "owner" });
+    const view = (...fields: ReturnType<typeof field>[]) => ({ sections: [{ fields }] });
+    expect(planApprovalOf(view(field("plan_trigger_action", null, false, "AUTO")))).toBe("AUTO");
+    expect(planApprovalOf(view(field("plan_trigger_action", "APPROVAL", true, "AUTO")))).toBe("APPROVAL");
+    expect(productStartOf(view(field("product", null, false, "NRML")))).toBe("NRML");
+    expect(productStartOf(view(field("product", "MIS", true, "NRML")))).toBe("MIS");
+    expect(productStartOf(null)).toBeNull();
   });
 
   it("the level starts at the index's last price, a whole point", () => {

@@ -54,7 +54,8 @@ test.describe("Settings › Trade settings 1440", () => {
     // charges, brokerage, slippage - every one Not set: no ₹10,00,000, no ₹20, no 0.02 %).
     // M68 PR-3: Exits (six) and the entry window in Automation (two) are wired too.
     await expect(sectionAt(page, "order_defaults").locator("[data-input]")).toHaveCount(7);
-    await expect(sectionAt(page, "order_defaults").locator("[data-field] [data-value]")).toHaveText(Array(7).fill("Not set"));
+    await expect(sectionAt(page, "order_defaults").locator("[data-field] [data-value]")).toHaveText(                     // BSK-DEF: Product says the owner's start
+      ["Not set", "Not set · starts NRML (carry forward)", ...Array(5).fill("Not set")]);
     await expect(sectionAt(page, "paper_account").locator("[data-input]")).toHaveCount(4);
     await expect(sectionAt(page, "paper_account").locator("[data-field] [data-value]")).toHaveText(Array(4).fill("Not set"));
     await expect(sectionAt(page, "position_size").locator("[data-input]")).toHaveCount(6);
@@ -67,7 +68,8 @@ test.describe("Settings › Trade settings 1440", () => {
     // scanner's Auto PAPER on) and the new-entry window (two), every one Not set
     await expect(sectionAt(page, "exits").locator("[data-input]")).toHaveCount(6);
     await expect(sectionAt(page, "automation").locator("[data-input]")).toHaveCount(11);              // M75 W-8 + W-10: When a plan triggers, Simple price plans
-    await expect(sectionAt(page, "automation").locator("[data-field] [data-value]")).toHaveText(Array(11).fill("Not set"));
+    await expect(sectionAt(page, "automation").locator("[data-field] [data-value]")).toHaveText(                         // BSK-DEF: When a plan triggers says the owner's start
+      ["Not set", "Not set · starts Place at once", ...Array(9).fill("Not set")]);
     await expect(page.locator("[data-input]")).toHaveCount(57);      // M75 W-8 + W-10: two Automation fields
     await expect(page.locator("[data-save]")).toHaveCount(7);                      // one Save per wired section
     await expect(page.getByText("Advanced (admin)")).toHaveCount(0);

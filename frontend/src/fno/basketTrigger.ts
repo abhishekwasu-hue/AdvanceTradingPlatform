@@ -57,11 +57,27 @@ export function levelFromLtp(ltp: number | null | undefined): string {
   return ltp != null && Number.isFinite(ltp) && ltp > 0 ? String(Math.round(ltp)) : "";
 }
 
-/** BSK-DEF (owner 18 Dec: "Default trigger fire by itself"): the form starts on his own Trade settings > Automation >
- * "When a plan triggers" (Place at once / Ask me first); Not set = no choice made for him. Pure. */
-export function planApprovalOf(view: { sections: { fields: { key: string; value: unknown; saved: boolean }[] }[] } | null | undefined): TriggerApproval | null {
-  const f = view?.sections.flatMap((s) => s.fields).find((x) => x.key.endsWith("plan_trigger_action") && x.saved);
-  return f?.value === "AUTO" || f?.value === "APPROVAL" ? f.value : null;
+type SettingsLike = { sections: { fields: { key: string; value: unknown; saved: boolean; default?: unknown; default_by?: string | null }[] }[] } | null | undefined;
+
+/** His saved Trade settings value, else the owner's starting value for that field (`default_by: owner`), else null. Pure. */
+export function startValueOf(view: SettingsLike, name: string): unknown {
+  const f = view?.sections.flatMap((s) => s.fields).find((x) => x.key.endsWith(`.${name}`));
+  if (!f) return null;
+  return f.saved ? f.value : f.default_by === "owner" ? f.default ?? null : null;
+}
+
+/** BSK-DEF (owner 18 + 23 Dec: "Default trigger fire by itself"): the form starts on his own Trade settings > Automation >
+ * "When a plan triggers" (Place at once / Ask me first); with none saved, the owner's start (Fire by itself). Pure. */
+export function planApprovalOf(view: SettingsLike): TriggerApproval | null {
+  const v = startValueOf(view, "plan_trigger_action");
+  return v === "AUTO" || v === "APPROVAL" ? v : null;
+}
+
+/** BSK-DEF (owner: "Order type NRML"): the basket's starting product when his trading defaults hold none - his Trade
+ * settings > Product, else the owner's start (NRML). Pure. */
+export function productStartOf(view: SettingsLike): Product | null {
+  const v = startValueOf(view, "product");
+  return v === "MIS" || v === "NRML" ? v : null;
 }
 
 export function emptyDraft(legs: readonly ShapeLeg[], now: number, approval: TriggerApproval | null = null): TriggerDraft {

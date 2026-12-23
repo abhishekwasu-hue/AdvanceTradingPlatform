@@ -32,7 +32,9 @@ export function effectiveValue(f: TradeField): unknown {
 /** "Not set", or for a warning switch "Not set · starts On" (the owner's starting state, M76 amendment 2). */
 export function unsavedWords(f: TradeField): string {
   if (f.kind === "switch" && typeof f.default === "boolean") return `${NOT_SET} · starts ${f.default ? "On" : "Off"}`;
-  return NOT_SET;
+  // BSK-DEF: a choice with the owner's starting value (Product NRML, When a plan triggers: Place at once)
+  const start = f.kind === "choice" && f.default_by === "owner" ? f.choices.find((c) => c.value === f.default) : undefined;
+  return start ? `${NOT_SET} · starts ${start.label}` : NOT_SET;
 }
 
 export interface TradeSection { id: string; title: string; fields: TradeField[]; today: { label: string; path: string } | null }

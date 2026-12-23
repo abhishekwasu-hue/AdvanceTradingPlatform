@@ -4,7 +4,7 @@ import { dataOf, usePolled } from "../dashboard/useDashboardData";
 import { DirectionChip } from "../ui/DirectionChip";
 import { LiveBadge } from "../ui/PaperBadge";
 import { Signed } from "../ui/Signed";
-import { formatDateTimeIST, formatLots, formatPrice, formatTimeIST } from "../ui/format";
+import { formatDateTimeIST, formatINR, formatLots, formatPrice, formatTimeIST } from "../ui/format";
 import {
   NOT_RECORDED, PERIODS, cardTitle, closedApi, fillSourceText, firedText, splitRows, stopMovedText, stopSetText, timeRows,
   type ClosedCard, type ClosedPeriod,
@@ -95,6 +95,12 @@ export function ClosedCardV2({ card, dated = false }: { card: ClosedCard; dated?
           {card.net_pnl === null ? <NotRecorded /> : <Signed value={card.net_pnl} kind="money" paise className="text-t15 font-semibold" />}
         </div>
       </div>
+      {card.gross !== null && card.charges !== null && (   /* owner 23 Dec: the net is after charges - show both parts */
+        <p className="mt-px flex flex-wrap justify-end gap-x-space-3 text-t12 text-fg-muted" data-net-parts>
+          <span>Gross <Signed value={card.gross} kind="money" paise /></span>
+          <span>Charges <Signed value={-card.charges} kind="money" paise /></span>
+        </p>
+      )}
 
       <dl className="mt-space-2 grid grid-cols-2 gap-x-space-3 gap-y-space-2 sm:grid-cols-3">
         <Fact label="Your stop" testId="stop">{stopSetText(card)}{moved && <span className="text-t12 text-fg-muted"> ({moved})</span>}</Fact>
@@ -112,7 +118,10 @@ export function ClosedCardV2({ card, dated = false }: { card: ClosedCard; dated?
               <DirectionChip side={l.direction === "SHORT" ? "short" : "long"} />
               <span className="font-tabular text-fg-muted">{formatLots(l.quantity, l.lot_size)} · {formatPrice(l.entry_price)} → {formatPrice(l.exit_price)}</span>
             </span>
-            {l.pnl === null ? <NotRecorded /> : <Signed value={l.pnl} kind="money" paise className="text-t13" />}
+            <span className="flex items-baseline gap-space-2">
+              {card.kind !== "single" && l.charges !== null && l.pnl !== null && <span className="text-t12 text-fg-muted" data-leg-charges>charges {formatINR(l.charges, { paise: true })}</span>}
+              {l.pnl === null ? <NotRecorded /> : <Signed value={l.pnl} kind="money" paise className="text-t13" />}
+            </span>
           </li>
         ))}
       </ul>

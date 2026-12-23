@@ -57,8 +57,8 @@
      "scope": "user",
      "value": null,
      "saved": false,
-     "default": null,
-     "default_by": null
+     "default": "NRML",
+     "default_by": "owner"
     },
     {
      "key": "order_defaults.order_type",
@@ -1676,8 +1676,8 @@
      "scope": "user",
      "value": null,
      "saved": false,
-     "default": null,
-     "default_by": null
+     "default": "AUTO",
+     "default_by": "owner"
     },
     {
      "key": "automation.plan_broker_gtt",

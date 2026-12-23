@@ -88,13 +88,17 @@ PR6_NOT_WIRED = {"automation.approval_exit_minutes", "automation.window_start", 
                  "automation.reentry_max"}
 
 
+OWNER_STARTS = {"order_defaults.product": ("NRML", "owner"), "automation.plan_trigger_action": ("AUTO", "owner")}
+
+
 def test_registry_fields_are_well_formed_and_wired_by_their_pr():
     for f in ts.FIELDS:
         assert f.label and f.help and f.label[0].isupper(), f.key
         if f.order == "M76":                                                   # M76: wired by MP-2 (the check service reads them)
             assert f.section == "warnings" and f.flag == "trade_warnings" and f.wired is M76_WIRED and not f.fact or f.fact, f.key
             continue
-        assert f.order == "M68" and f.default is None and f.default_by is None, f.key   # M68: never a default
+        # M68: never a default - except the owner's own starting values (BSK-DEF, owner 18 + 23 Dec), marked `default_by: owner`
+        assert f.order == "M68" and (f.default, f.default_by) == OWNER_STARTS.get(f.key, (None, None)), f.key
         # PR-1 / 2 / 5 / 6 / 7 wired; PR-4 Options (all but the hedge and the strike finder, which nothing reads yet); PR-3 Exits
         # and the new-entry window; later PRs the rest
         assert f.wired is ((f.pr in (1, 2, 4, 5, 6, 7) and not f.fact and f.key not in PR4_NOT_WIRED | PR6_NOT_WIRED)

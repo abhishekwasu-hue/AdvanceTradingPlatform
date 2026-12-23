@@ -34,6 +34,7 @@ import { StrategyCompareV2 } from "./CompareV2";
 import { RiskLineV2, useRiskBudget } from "./InsightsV2";
 import { InPlaceLink } from "../inplace/InPlaceLink";
 import { useInPlaceOpen } from "../inplace/context";
+import { productStartOf } from "./basketTrigger";
 import { riskLine, type RiskBudget, type RiskLine } from "./insights";
 import { eventLine, legLiquidity, liquidityLine, marginLine } from "./riskParts";
 import { RiskChecksV2, useEventRisk } from "./RiskPartsV2";
@@ -118,10 +119,12 @@ export default function BasketPanelV2({ open, onClose, chain, store = defaultBas
 }) {
   const legs = useBasket(store);
   // Owner fix T1-5: the product starts from his own trading defaults (Settings -> My trading defaults), not a fixed MIS;
-  // MIS only while he saved none (the line under the choice says so). His own pick in this basket stays.
+  // His own pick in this basket stays.
   const features = useFeatures();
   const openInPlace = useInPlaceOpen();
-  const savedProduct = ticketPrefill(useTradingDefaults(open && features.on("ui_v2"), fetcher)).product ?? null;
+  // BSK-DEF (owner 23 Dec): none there = his Trade settings > Product, else the owner's start (NRML).
+  const settingsProduct = productStartOf(useTradeSettings(open && features.on("ui_v2")));
+  const savedProduct = ticketPrefill(useTradingDefaults(open && features.on("ui_v2"), fetcher)).product ?? settingsProduct;
   const [product, setProductState] = useState<Product | null>(savedProduct);
   const picked = useRef(false);
   useEffect(() => { if (savedProduct && !picked.current) setProductState(savedProduct); }, [savedProduct]);

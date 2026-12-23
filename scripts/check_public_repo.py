@@ -245,8 +245,8 @@ ALLOWED_TEST_DATA: Dict[str, str] = {
     "frontend/e2e/fixtures/pine_translate.json": "07eb55c6730fa1938f28e4d49e51c359c7adf00ea67c5fb4c0c0a935201a5cfd",
     "frontend/e2e/fixtures/copilot_chat_v2.json": "955da5c8261704f6ef4342e607dab0fa450505643b2e4a6480b5024332c906a8",
     # M68 PR-0: Settings > Trade settings - the registry's own replies (backend/app/me/trade_settings.py view(); synthetic)
-    "frontend/e2e/fixtures/trade-settings-user.json": "fcebc1b3e4b08bb16ce8a7b8a675b47d258fdb6d535324f82e33f40d8644e147",
-    "frontend/e2e/fixtures/trade-settings-admin.json": "b70e693057645c7c207e76c0be719635f91dd06c3ff219dc4b6e3b08cbd9bb05",
+    "frontend/e2e/fixtures/trade-settings-user.json": "cc385796e3ff79feb418e0ae912bb70ffd3042acc97daabbfe50e292510fadb6",
+    "frontend/e2e/fixtures/trade-settings-admin.json": "734e6f86d0f1390088c60d19a16b9df280b216d685b7919c0a6e1a02479730eb",
     "frontend/e2e/fixtures/sd-zones-proof.json": "963e450447bea58d01ddcf4e13731b7e2f2f2381824c8fe715343489c8a6023a",   # M97 PR-4: made-up bars + their zones (backend/scripts/m97_proof_fixture.py)
 }
 

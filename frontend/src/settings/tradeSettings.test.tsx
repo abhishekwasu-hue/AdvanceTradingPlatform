@@ -154,6 +154,10 @@ describe("M76 MP-1: warning switches start from the owner's state, shown beside 
     expect(unsavedWords(sw({ default: null, default_by: null }))).toBe("Not set");
     expect(effectiveValue(sw({ default: null }))).toBeNull();
     expect(unsavedWords(sw({ kind: "number", default: undefined }))).toBe("Not set");
+    // BSK-DEF (owner 23 Dec): a choice with the owner's start says it
+    const choice = sw({ key: "order_defaults.product", kind: "choice", default: "NRML", default_by: "owner",
+      choices: [{ value: "MIS", label: "MIS (intraday)" }, { value: "NRML", label: "NRML (carry forward)" }] });
+    expect(unsavedWords(choice)).toBe("Not set · starts NRML (carry forward)");
   });
 });
 

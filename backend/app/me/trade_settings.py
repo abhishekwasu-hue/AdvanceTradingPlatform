@@ -99,7 +99,8 @@ class SettingField:
     flag: str | None = None                       # M68 PR-6: shown / saved only while this feature flag is on for him
     order: str = "M68"                               # the owner order the field belongs to (its `pr` is that order's PR)
     # M76 MP-1: the starting state the OWNER chose for a warning switch (amendment 2), used while the trader saved none.
-    # The saved marker is unchanged: `saved` is still only what he saved himself. None for every M68 field.
+    # The saved marker is unchanged: `saved` is still only what he saved himself. BSK-DEF: also the owner's starting
+    # Product (NRML) and "When a plan triggers" (Place at once) - a form starts there; nothing else reads it.
     default: Any = None
     default_by: Literal["owner"] | None = None
 
@@ -202,7 +203,8 @@ FIELDS: tuple[SettingField, ...] = (
        choices=(("INTRADAY", "Intraday"), ("SWING", "Carry forward")), today="bot form holding; strategy_deployments.holding", wired=True),
     _f(O, "product", "Product", "choice", "The broker product for a futures or options order.", 1, 1, 2, 4,
        choices=(("MIS", "MIS (intraday)"), ("NRML", "NRML (carry forward)")), term="mis",
-       today="trading_defaults.ticket.product; saved basket product", wired=True),
+       today="trading_defaults.ticket.product; saved basket product", wired=True,
+       default="NRML", default_by="owner"),   # BSK-DEF (owner, 18 + 23 Dec): "Order type NRML" is the starting value
     _f(O, "order_type", "Order type", "choice", "How an order is sent to the market.", 1, 1, 2, 3, 10, 12,
        choices=(("MARKET", "Market"), ("LIMIT", "Limit"), ("SL", "SL (stop-limit)"), ("SL-M", "SL-M (stop at market)"),
                 ("PROTECTED_LIMIT", "Limit with price protection")), term="sl",
@@ -379,10 +381,11 @@ FIELDS: tuple[SettingField, ...] = (
        "ticket's Place into a request you approve.", 6, 60, 61,
        choices=(("AUTO", "Placed automatically"), ("APPROVAL", "Ask me first")), today="trading_defaults.entry_mode; bot entry_mode",
        wired=True),
-    # M75 W-8 (M75Q-2): a trigger plan's own choice wins; Not set here = the plan form asks (no AiAlgoDesk default).
+    # M75 W-8 (M75Q-2): a trigger plan's own choice wins. BSK-DEF: with none saved the plan form starts on the owner's start.
     _f(A, "plan_trigger_action", "When a plan triggers", "choice",
        "Whether a trigger plan places its orders at once or asks you first. A plan can choose for itself.", 6, 60,
-       choices=(("AUTO", "Place at once"), ("APPROVAL", "Ask me first")), wired=True),
+       choices=(("AUTO", "Place at once"), ("APPROVAL", "Ask me first")), wired=True,
+       default="AUTO", default_by="owner"),   # BSK-DEF (owner, 18 + 23 Dec): "Default trigger fire by itself"
     # M75 W-10 (M75Q-1 / TM-23): his own opt-in; Not set = AiAlgoDesk's trigger engine. LIVE accounts only, flag `broker_gtt`.
     _f(A, "plan_broker_gtt", "Simple price plans", "choice",
        "Whether a simple price plan waits at your broker as a GTT order (it then fires even while AiAlgoDesk is down) or in "

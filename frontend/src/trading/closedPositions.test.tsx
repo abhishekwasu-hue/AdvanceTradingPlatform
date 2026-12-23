@@ -141,6 +141,20 @@ describe("Closed positions: the rendered card", () => {
     expect(html).not.toContain("data-not-recorded");
   });
 
+  it("owner 23 Dec: the net is after charges - the card shows Gross and Charges beside it, and each leg's charges", () => {
+    const html = renderToStaticMarkup(<ul><ClosedCardV2 card={RECORDED} /></ul>);
+    expect(html).toContain("data-net-parts");
+    const parts = text(html.slice(html.indexOf("data-net-parts"), html.indexOf("data-legs")));
+    expect(parts).toContain("Gross");
+    expect(parts).toContain("−₹2,640.00");
+    expect(parts).toContain("Charges");
+    expect(parts).toContain("−₹104.64");
+    expect(html.match(/data-leg-charges/g)).toHaveLength(2);
+    expect(text(html)).toContain("charges ₹70.95");
+    const none = renderToStaticMarkup(<ul><ClosedCardV2 card={{ ...RECORDED, gross: null, charges: null }} /></ul>);
+    expect(none).not.toContain("data-net-parts");
+  });
+
   it("an older exit says what is not recorded and shows no made-up part", () => {
     const t = text(renderToStaticMarkup(<ul><ClosedCardV2 card={OLD} /></ul>));
     expect(t).toContain("This exit has no detailed record");

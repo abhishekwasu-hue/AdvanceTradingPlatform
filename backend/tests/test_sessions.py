@@ -57,26 +57,23 @@ def test_refresh_rotates_and_reuse_revokes_the_session():
     # request) rotates once more instead of killing the session; the token issued in between is retired.
     reuse = client.post("/api/auth/refresh", json={"refresh_token": first_refresh})
     assert reuse.status_code == 200
-    third_refresh = reuse.json()["refresh_token"]
+    # ADR-0028 decision 1 (changed on purpose): the retired in-between token is now reuse - it revokes the session,
+    # so even the grace rotation's access token stops at once.
     assert client.post("/api/auth/refresh", json={"refresh_token": second_refresh}).status_code == 401
-    assert client.get("/api/auth/me", headers=_headers(reuse.json()["access_token"])).status_code == 200
+    assert client.get("/api/auth/me", headers=_headers(reuse.json()["access_token"])).status_code == 401
     # After the grace window a replay is what it always was: two holders of one credential -> session dies.
-    import asyncio
-    from datetime import datetime, timedelta, timezone
-
     from sqlalchemy import update
 
-    from app.db.models import UserSessionRecord
-    from tests.test_auth_api import _session_factory
+    later = client.post("/api/auth/login", json={"email": "sess-rot@example.com", "password": "S3cur3Pass!"}).json()
+    rotated_again = client.post("/api/auth/refresh", json={"refresh_token": later["refresh_token"]})
+    assert rotated_again.status_code == 200
 
     async def age():
         async with _session_factory() as s:
             await s.execute(update(UserSessionRecord).values(last_used_at=datetime.now(timezone.utc) - timedelta(minutes=5)))
             await s.commit()
-    rotated_again = client.post("/api/auth/refresh", json={"refresh_token": third_refresh})
-    assert rotated_again.status_code == 200
     asyncio.run(age())
-    assert client.post("/api/auth/refresh", json={"refresh_token": third_refresh}).status_code == 401
+    assert client.post("/api/auth/refresh", json={"refresh_token": later["refresh_token"]}).status_code == 401
     assert client.post("/api/auth/refresh", json={"refresh_token": rotated_again.json()["refresh_token"]}).status_code == 401
     assert client.get("/api/auth/me", headers=_headers(rotated_again.json()["access_token"])).status_code == 401
     assert client.post("/api/auth/refresh", json={"refresh_token": "garbage"}).status_code == 401

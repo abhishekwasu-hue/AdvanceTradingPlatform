@@ -175,6 +175,13 @@ class UserSessionRecord(Base):
     revoke_reason: Mapped[str | None] = mapped_column(String(100), nullable=True)
     # Set when this session completed a TOTP/backup-code check (at login or by step-up).
     mfa_verified_at: Mapped[datetime | None] = mapped_column(_TZ_DATETIME, nullable=True)
+    # ADR-0028 decision 1: SHA-256 of the session's token family id (every refresh token is `<family>.<secret>`), so a
+    # retired secret under a live family is caught at any depth; NULL for a row made before the change.
+    token_family: Mapped[str | None] = mapped_column(String(64), nullable=True, unique=True, index=True)
+    # The token a grace-window rotation retired (overwritten each time, never unique: two tabs must not hit a constraint).
+    grace_superseded_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # ADR-0028 decision 6: "web" or "native" (the Android app, from B1); every row so far is "web".
+    client_kind: Mapped[str] = mapped_column(String(16), nullable=False, default="web", server_default="web")
 
 
 class ViewSessionRecord(Base):

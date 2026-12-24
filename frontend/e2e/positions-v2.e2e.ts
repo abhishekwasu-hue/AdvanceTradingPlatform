@@ -351,7 +351,7 @@ for (const size of [{ width: 360, height: 800, phone: true }, { width: 1440, hei
       await expect(combined.locator("[data-fact='stop']")).toContainText("Combined loss ₹1,500");
       await expect(combined.locator("[data-fact='fired']")).toContainText("−₹1,560.00");
       await expect(combined.locator("[data-col='net']")).toContainText("−₹1,640.50");
-      await expect(combined.locator("[data-fact='slippage']")).toContainText("−₹140.50");
+      await expect(combined.locator("[data-fact='slippage']")).toContainText("−₹75.00");
       await expect(block.locator("[data-closed-card='trade-190'] [data-fact='stop']")).toContainText("No stop");
       await combined.locator("[data-exit-detail] > summary").click();
       await expect(combined.locator("[data-part='software']")).toContainText("₹0.00");
@@ -368,7 +368,7 @@ for (const size of [{ width: 360, height: 800, phone: true }, { width: 1440, hei
       await old.locator("[data-exit-detail] > summary").click();
       await expect(old.locator("[data-not-recorded]")).toBeVisible();
       await expect(old.locator("[data-part='software']")).toContainText("Not recorded");
-      await expect(old.locator("[data-part='total']")).toContainText("−₹801.20");
+      await expect(old.locator("[data-part='total']")).toContainText("−₹735.00");
       if (size.phone) await expectPhoneLayout(page);
       if (process.env.SLIP_SHOTS) await shot(page, block, `closed-week-${size.width}`);
       await block.locator("[data-period='all']").click();

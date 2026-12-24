@@ -132,7 +132,7 @@ export const CLOSED_RECORDED = {
   stop: { measure: "MTM_INR", set: 1500, in_force: -1500, trailed: false, target: null, check: "TOUCH", spot_symbol: null },
   fired_value: -1560, net_pnl: -1640.5, gross: -1575, charges: 65.5,
   slippage: { recorded: true, unit: "INR", stop: -1500, first_cross: -1560, fired: -1560, booked_gross: -1575, charges: 65.5, net: -1640.5,
-    market: -60, software: 0, fill: -15, slippage: -140.5, fill_label: "fill model" },
+    market: -60, software: 0, fill: -15, slippage: -75, fill_label: "fill model" },
   times: { ...NO_TIMES, crossed: "2026-10-19T05:02:11.200+00:00", fired: "2026-10-19T05:02:11.200+00:00", crossed_pass: "tick", fired_pass: "tick",
     tick_age: 0.3, first_sent: "2026-10-19T05:02:11.230+00:00", last_sent: "2026-10-19T05:02:11.250+00:00", last_filled: "2026-10-19T05:02:11.640+00:00" },
   closed_at: "2026-10-19T05:02:11.640+00:00",
@@ -147,7 +147,7 @@ export const CLOSED_RECORDED = {
 const CLOSED_OLD = {
   ...CLOSED_RECORDED, key: "exit-38", fired_value: -2210, net_pnl: -2301.2, gross: -2235, charges: 66.2,
   slippage: { recorded: false, unit: "INR", stop: -1500, first_cross: null, fired: -2210, booked_gross: -2235, charges: 66.2, net: -2301.2,
-    market: null, software: null, fill: null, slippage: -801.2, fill_label: "fill model" },
+    market: null, software: null, fill: null, slippage: -735, fill_label: "fill model" },
   times: { ...NO_TIMES, fired: "2026-10-16T08:12:53.258+00:00", last_filled: "2026-10-16T08:12:53.990+00:00" },
   closed_at: "2026-10-16T08:12:53.990+00:00",
   legs: CLOSED_RECORDED.legs.map((l) => ({ ...l, trade_id: l.trade_id - 20, sent_at: null, fill_source: null, exit_time: "2026-10-16T08:12:53.990+00:00",

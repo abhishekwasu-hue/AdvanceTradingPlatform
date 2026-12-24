@@ -6,7 +6,8 @@
   the user set (measure + value), the value it fired at, the realised NET P&L and - from the exit's own record
   (`slip_json`, written by the engine since SLIP-ZERO, PR #1331) - "Slippage = realised - set stop" split into the
   market's move before the first reading beyond the stop, AiAlgoDesk's own reading delay ("software"), the fill (PAPER:
-  the fill model; LIVE: "broker / market", never mixed into the software figure) and the charges, plus the times
+  the fill model; LIVE: "broker / market", never mixed into the software figure) - the charges are shown with the NET
+  P&L, never as slippage (owner 24 Dec) - plus the times
   crossed / fired / sent / filled and each leg's fill source;
 - legs placed together (one strategy structure, `leg_group_id`, or one manual basket, `group_meta.basket_group`) are
   one card;
@@ -144,9 +145,10 @@ def combined_card(row: GroupExitRecord, trades: dict[int, TradeRecord]) -> dict[
     else:
         split = _no_split(legs, totals)
         stop_signed = gx.stop_now(row)
-        if row.measure == gx.MTM_INR and stop_signed is not None and totals["net"] is not None:
+        if row.measure == gx.MTM_INR and stop_signed is not None and totals["gross"] is not None:
             split.update({"unit": "INR", "stop": _r(stop_signed), "fired": _r(_f(row.fired_value)),
-                          "slippage": _r(totals["net"] - stop_signed)})     # realised - set stop: both stored facts
+                          # realised before charges - set stop: both stored facts (owner 24 Dec: charges are not slippage)
+                          "slippage": _r(totals["gross"] - stop_signed)})
     stop = slip.get("stop") or {}
     fired = slip.get("fired") or {}
     cross = slip.get("first_cross") or {}

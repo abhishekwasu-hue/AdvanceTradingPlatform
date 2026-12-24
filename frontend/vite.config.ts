@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
-import { APP_ID, NATIVE_BUILD_MARKER, resolveNativeBuild } from "./scripts/mobile-rules.mjs";
+import { APP_ID, NATIVE_BUILD_MARKER, nativeContentSecurityPolicy, resolveNativeBuild } from "./scripts/mobile-rules.mjs";
 
 /** PW1: stamps public/sw.js (copied to the build as-is) with a build id - a hash of the emitted file names, which
  * change whenever any code or style changes. A new id makes the browser install the new worker, and the page then
@@ -81,6 +81,16 @@ function atpNativeBuildMarker(marker: { kind: string; apiOrigin: string; appId: 
   };
 }
 
+/** ADR-0028: the app's bundle carries the CSP as a meta tag (scripts/mobile-rules.mjs nativeContentSecurityPolicy). */
+function atpNativeCsp(apiBase: string): Plugin {
+  const policy = nativeContentSecurityPolicy(apiBase);
+  return {
+    name: "atp-native-csp",
+    apply: "build",
+    transformIndexHtml: () => [{ tag: "meta", attrs: { "http-equiv": "Content-Security-Policy", content: policy }, injectTo: "head-prepend" }],
+  };
+}
+
 export default defineConfig(({ mode }) => {
   // The Android build reads ATP_ANDROID_BUILD, VITE_API_BASE_URL and ATP_APP_DOMAIN from the process environment only
   // (not .env files), exactly as `cap sync` does (capacitor.config.ts), so the two can never disagree. A bad value stops here.
@@ -90,7 +100,7 @@ export default defineConfig(({ mode }) => {
       react(),
       atpServiceWorker(),
       atpFontPreload(),
-      ...(native ? [atpNativeBuildMarker({ kind: native.kind, apiOrigin: native.apiBase, appId: native.appId })] : []),
+      ...(native ? [atpNativeBuildMarker({ kind: native.kind, apiOrigin: native.apiBase, appId: native.appId }), atpNativeCsp(native.apiBase)] : []),
     ],
     define: {
       __APP_VERSION__: JSON.stringify(appVersion()),

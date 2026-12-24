@@ -142,3 +142,25 @@ export function resolveNativeBuild(env, appId) {
     debuggable: kind === "debug",
   };
 }
+
+/**
+ * ADR-0028 / plan §3.2: the Content-Security-Policy of the app's bundle, as a meta tag (the app has no server to send a
+ * header). The same policy as the web (frontend/nginx.conf, deploy/Caddyfile), except that 'self' is the app origin, so
+ * the API origin is listed for connect-src and img-src; frame-ancestors has no effect in a meta tag and is left out.
+ */
+export function nativeContentSecurityPolicy(apiBase) {
+  const api = String(apiBase ?? "").trim();
+  if (!/^https:\/\/[a-z0-9.-]+$/i.test(api)) throw new Error(`The app's CSP needs an https API origin, not "${api}".`);
+  return [
+    "default-src 'self'",
+    "script-src 'self' https://challenges.cloudflare.com",
+    "frame-src 'self' https://challenges.cloudflare.com",
+    "style-src 'self' 'unsafe-inline'",
+    `img-src 'self' data: blob: ${api}`,
+    "font-src 'self' data:",
+    `connect-src 'self' ${api}`,
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ].join("; ");
+}

@@ -407,7 +407,7 @@ FLAG_GROUP: dict[str, str] = {
     "daily_rhythm": "alerts",
     "alerts_stale_guard": "alerts",
     "alerts_reliable_outbox": "alerts",
-    "native_app_signin": "platform",
+    "native_app_signin": "accounts",
     "mobile_push": "alerts",
     "alerts_whatsapp_dlt": "alerts",
     "alert_webhooks": "alerts",

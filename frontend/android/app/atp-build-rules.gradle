@@ -9,7 +9,13 @@ gradle.taskGraph.whenReady { graph ->
     def appTasks = graph.allTasks.findAll { it.project == project }
     def wantsRelease = appTasks.any { it.name ==~ /^(assemble|bundle|package|sign|install)\w*Release\w*$/ }
     def wantsDebug = appTasks.any { it.name ==~ /^(assemble|bundle|package|install)\w*Debug\w*$/ }
-    if (!wantsRelease && !wantsDebug) return
+    def wantsInternal = appTasks.any { it.name ==~ /^(assemble|bundle|package|sign|install)\w*Internal\w*$/ }
+    if (!wantsRelease && !wantsDebug && !wantsInternal) return
+    if (wantsInternal && ["ATP_SIGNING_STORE_FILE", "ATP_SIGNING_STORE_PASSWORD", "ATP_SIGNING_KEY_ALIAS",
+                          "ATP_SIGNING_KEY_PASSWORD"].any { !System.getenv(it) }) {
+        throw new GradleException("Refused: the internal build signs in to production, so it is signed only with the " +
+            "non-public internal key (ADR-0028 decision 10). Run it from the android-internal CI job, which has the key.")
+    }
     if (wantsRelease && android.defaultConfig.applicationId == TEMPORARY_APP_ID) {
         throw new GradleException("Refused: a release build cannot use the temporary package id ${TEMPORARY_APP_ID} " +
             "(MA-6: it is never published). Set the final id (tech.aialgodesk.app) first.")
@@ -23,6 +29,9 @@ gradle.taskGraph.whenReady { graph ->
     if (wantsDebug && made.kind != "debug") {
         throw new GradleException("Refused: a debuggable build cannot carry a '${made.kind}' web bundle " +
             "(${made.apiOrigin}); ADR-0028 decision 10. Rebuild the web files with ATP_ANDROID_BUILD=debug.")
+    }
+    if (wantsInternal && made.kind != "internal") {
+        throw new GradleException("Refused: an internal build needs an 'internal' web bundle, not '${made.kind}'.")
     }
     if (wantsRelease && made.kind != "release") {
         throw new GradleException("Refused: a release build needs a 'release' web bundle, not '${made.kind}'.")

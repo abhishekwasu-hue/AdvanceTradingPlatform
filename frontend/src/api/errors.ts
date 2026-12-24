@@ -109,6 +109,9 @@ export const REASON_SENTENCES: Readonly<Record<string, string>> = {
   no_broker: "Connect your broker on the Broker page first: even a trading bot on paper reads live prices through your broker.",
   broker_login_needed: "Your broker login is not active. Log in again on the Broker page, then try again.",
   broker_account_off: "This broker account is switched off. Switch it on on the Broker page, then try again.",
+  // ADR-0028: sign-in from the Android app (the server sends these as the bare detail).
+  native_app_signin_disabled: "Sign-in from the app is switched off for your organisation. Use AiAlgoDesk in your browser: your positions and exits are all there.",
+  finish_on_web: "Finish this on the website (create the account, accept the invitation or reset the password there), then sign in here.",
   duplicate_active_bot: "Nothing new was started: this strategy already runs for this symbol in your organisation. Stop that bot first, or pick another strategy or symbol.",
 };
 
@@ -143,7 +146,7 @@ export async function apiErrorFrom(response: Response): Promise<ApiError> {
   // error for code that branches on them). REV-H1: a named machine reason shows its own sentence.
   const code = readableCode(body);
   let message = featureOff ? COMING_SOON_MESSAGE : status === 404 && BARE_NOT_FOUND.test(detail) ? NOT_AVAILABLE_MESSAGE
-    : reasonSentence(code) ?? detail;
+    : reasonSentence(code) ?? reasonSentence(detail) ?? detail;
   if (!message) {
     message = status >= 500 ? SERVER_ERROR_MESSAGE : GENERIC[status] ?? `The request failed (error ${status}).`;
   }

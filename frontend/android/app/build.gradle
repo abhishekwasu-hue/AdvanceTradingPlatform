@@ -17,7 +17,29 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        // ADR-0028 decision 10: the internal build (the owner's phone, it signs in to production) is signed only with a
+        // non-public key that lives in the CI environment's secrets; nothing about it is in git. The CI job writes the
+        // keystore to a temporary file and passes these four variables; atp-build-rules.gradle refuses the build
+        // without them (never a fallback to the shared debug key).
+        atpInternal {
+            def store = System.getenv("ATP_SIGNING_STORE_FILE")
+            if (store) {
+                storeFile file(store)
+                storePassword System.getenv("ATP_SIGNING_STORE_PASSWORD")
+                keyAlias System.getenv("ATP_SIGNING_KEY_ALIAS")
+                keyPassword System.getenv("ATP_SIGNING_KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
+        // ADR-0028 decision 10: not debuggable, the real API origin, never published; tech.aialgodesk.app.
+        internal {
+            initWith release
+            debuggable false
+            matchingFallbacks = ['release']
+            signingConfig signingConfigs.atpInternal
+        }
         debug {
             // MA-6: a debug build installs beside a release build (tech.aialgodesk.app.debug).
             applicationIdSuffix ".debug"

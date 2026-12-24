@@ -128,9 +128,16 @@ def test_grace_replay_on_a_native_session_notifies():
             await s.execute(update(UserSessionRecord).where(UserSessionRecord.id == sid).values(client_kind="native"))
             await s.commit()
     _run(native())
-    t2 = _run(_rotate(t1))
-    assert _run(_rotate(t1)) is not None
-    assert _run(_rotate(t2.refresh_token)) is None
+
+    async def on(_tenant: int) -> bool:
+        return True
+
+    async def app_rotate(token: str):
+        async with _session_factory() as s:
+            return await sess.rotate_refresh_token(s, token, channel=sess.NATIVE, native_enabled=on)
+    t2 = _run(app_rotate(t1))
+    assert _run(app_rotate(t1)) is not None
+    assert _run(app_rotate(t2.refresh_token)) is None
     assert _run(_counts("adr28-native@example.com", sid)) == (1, 1)
 
 

@@ -2,8 +2,8 @@
 
 The Android app is a Capacitor shell around the same React build as the web app (`docs/design/MOBILE_APP_PLAN.md`
 §3). This page covers slice **B1**: the shell, its build rules, the CI debug APK and how Abhi installs it (MA-9).
-Sign-in from the app comes in a later PR (ADR-0028); until then **every APK this page produces is a layout smoke test
-that cannot reach a server**.
+Sign-in from the app (ADR-0028, accepted by the owner on 24 Dec) comes only with the **internal** APK below; every
+**debug** APK stays a layout smoke test that cannot reach a server.
 
 ## What is pinned
 
@@ -29,7 +29,7 @@ One set of rules (`frontend/scripts/mobile-rules.mjs`) is read by `capacitor.con
 | Kind | Debuggable | API origin | Bridge logging / WebView debugging | Package id |
 | --- | --- | --- | --- | --- |
 | `debug` (default) | yes | the placeholder `https://atp-not-configured.invalid`, which never resolves (`VITE_API_BASE_URL` must be unset; `ATP_APP_DOMAIN` is ignored) | on | `tech.aialgodesk.app.debug` |
-| `internal` (sign-in PR) | no | `VITE_API_BASE_URL` if set, else `https://<ATP_APP_DOMAIN>` if set, else `https://aialgodesk.tech` | off (`loggingBehavior: "none"`, `webContentsDebuggingEnabled: false`) | `tech.aialgodesk.app` |
+| `internal` (CI job `android-internal`) | no | `VITE_API_BASE_URL` if set, else `https://<ATP_APP_DOMAIN>` if set, else `https://aialgodesk.tech` | off (`loggingBehavior: "none"`, `webContentsDebuggingEnabled: false`) | `tech.aialgodesk.app` |
 | `release` (B4) | no | as `internal` | off | `tech.aialgodesk.app` (MA-6); the old temporary id is refused |
 
 The default production origin is `PRODUCTION_API_ORIGIN` in `frontend/scripts/mobile-rules.mjs` (MA-6, owner
@@ -86,8 +86,32 @@ and on demand (Actions → Android → Run workflow). It uses no secrets:
    `atp-native-build.json` names the placeholder origin;
 4. uploads `atp-debug-<version>.apk` as the artifact **`atp-android-debug-apk`** (kept 7 days) and writes a run summary.
 
-The production-pointing build (kind `internal`, not debuggable, signed with a non-public key from a protected
-environment) is added with the sign-in PR, after ADR-0028 is accepted.
+## The internal APK that signs in (ADR-0028 decision 10)
+
+Job `android-internal`, **only on demand** (Actions → Android → Run workflow), in the protected GitHub environment
+`android-internal`. It builds kind `internal` (not debuggable, the real API origin, `tech.aialgodesk.app`), puts the
+CSP meta tag into the bundle, signs with the **internal key** from that environment's secrets, checks the APK (final
+id, not debuggable, bundled origin, not a debug signer) and uploads **`atp-android-internal-apk`** (kept 7 days).
+Gradle refuses `assembleInternal` without the key (never a fallback to the shared debug key).
+
+One-time setup by the owner:
+
+1. **The internal key.** On any computer with Docker (the VPS works), in an empty folder, one command that asks for
+   the two passwords itself (nothing is typed on the command line):
+   `docker run --rm -it -v "$PWD":/k eclipse-temurin:21-jdk keytool -genkeypair -keystore /k/atp-internal.jks -alias atp-internal -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=AiAlgoDesk internal"`
+   then `base64 -w0 atp-internal.jks` prints the text for the first secret. Keep the `.jks` file and its passwords
+   private (a lost key only means uninstall and sign in once again).
+2. **The environment.** GitHub → Settings → Environments → New environment `android-internal`; Required reviewers:
+   yourself; four secrets: `ATP_INTERNAL_KEYSTORE_B64` (the base64 text), `ATP_INTERNAL_STORE_PASSWORD`,
+   `ATP_INTERNAL_KEY_ALIAS` (`atp-internal`), `ATP_INTERNAL_KEY_PASSWORD`.
+3. **The server.** `NATIVE_APP_ORIGINS=https://localhost` in `/opt/atp/.env`, deploy, then in the admin console's feature flags turn
+   `native_app_signin` on for your organisation only.
+4. **The phone.** Run the job, approve it, download the artifact, uninstall any debug build (another signature), install.
+   Sign in; Account › Sessions shows the app. A restarted app asks for sign-in again until B3 (fingerprint and the
+   phone's secure storage).
+
+Switching `native_app_signin` off stops every app sign-in and refresh at once; the app then says so and links to the
+website, where positions and exits stay reachable.
 
 ## Install the debug APK on your phone (MA-9)
 

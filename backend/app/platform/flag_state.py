@@ -246,6 +246,7 @@ FLAG_STATUS: dict[str, FlagStatus] = {
     "why_no_trade": _ready(),
     "bot_vision_button": _setup("The Vision button: each user's own AI key (and Vision on) for the AI reading; a linked Telegram chat for the photo", AI, ("ai_key",)),
     "copilot_agent": _setup("AI key with tool use", AI, ("ai_key",)),
+    "ai_analyst": _setup("AI key with tool use", AI, ("ai_key",)),
     "copilot_memory": _ready("Each user saves his own on Settings › AI", AI),
     "copilot_languages": _setup("AI key with tool use", AI, ("ai_key",)),
     "copilot_ticket": _decision("Ticket preparation: the order said on by default; it ships off until you turn it on"),

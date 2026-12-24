@@ -50,6 +50,15 @@ describe("CT-1 C10 the options", () => {
     expect(copilotPath("M&M")).toBe("/copilot?symbol=M%26M");
   });
 
+  it("AI-TA A1: the Copilot link keeps the chart's timeframe, so the answer reads the chart on screen", () => {
+    expect(copilotPath("NIFTY", "15m")).toBe("/copilot?symbol=NIFTY&tf=15m");
+    expect(copilotPath(undefined, "15m")).toBe("/copilot");
+    const withChart: AskAiPageContext = { ...charts, analyze: { symbol: "NIFTY", timeframe: "1h" } };
+    expect(askAiOptions(withChart, ALL, "charts").find((o) => o.id === "copilot")?.to).toBe("/copilot?symbol=NIFTY&tf=1h");
+    const otherChart: AskAiPageContext = { ...charts, analyze: { symbol: "BANKNIFTY", timeframe: "1h" } };
+    expect(askAiOptions(otherChart, ALL, "charts").find((o) => o.id === "copilot")?.to).toBe("/copilot?symbol=NIFTY");
+  });
+
   it("the context chips: symbol, timeframe, expiry", () => {
     expect(contextChips(charts)).toEqual(["NIFTY", "15 min"]);
     expect(contextChips(chain)).toEqual(["NIFTY", "Expiry 3 Nov"]);

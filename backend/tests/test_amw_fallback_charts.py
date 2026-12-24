@@ -14,6 +14,11 @@ from app.signals.language import is_clean
 T0 = datetime(2030, 1, 8, 4, 0, tzinfo=UTC)
 
 
+
+def _note(*a, **k):
+    """TG-READ: the note's lines without their colour / step marks (what each line says)."""
+    return "\n".join(FB.unmarked(x) for x in FB.note_text(*a, **k).splitlines())
+
 def _bars(n=40, minutes=5):
     out = []
     for i in range(n):
@@ -205,21 +210,21 @@ def _obj(reading):
 
 
 def test_the_note_keeps_no_area_and_names_the_live_areas_it_draws():
-    text = FB.note_text(_obj(READING), [_frame()], label="VISION LIVE", kind=None)
+    text = _note(_obj(READING), [_frame()], label="VISION LIVE", kind=None)
     assert "Area: none on the engine read - nothing to trade from it." in text
-    assert ("Live areas on the 5 min chart (information only): Buyer area 94 - 96 (nearest below) · "
+    assert ("Live areas on the 5 min chart (information only):\nBuyer area 94 - 96 (nearest below)\n"
             "Seller area 106 - 108 (nearest above)") in text
     assert "dead" not in text.lower() and "swap" not in text.lower() and is_clean(text)
 
 
 def test_the_note_has_no_area_line_when_nothing_live_is_drawn():
-    text = FB.note_text(_obj(READING), [_frame(drawables=[DEAD, BROKEN, SWAP, *GUIDES])], label="", kind=None)
+    text = _note(_obj(READING), [_frame(drawables=[DEAD, BROKEN, SWAP, *GUIDES])], label="", kind=None)
     assert "Live areas" not in text and "Area: none on the engine read" in text
 
 
 def test_the_note_with_a_reading_area_keeps_it_and_adds_the_live_areas():
     r = {**READING, "area": {"side": "demand", "low": 94.0, "high": 96.0}}
-    text = FB.note_text(_obj(r), [_frame(reading=r)], label="", kind=None)
+    text = _note(_obj(r), [_frame(reading=r)], label="", kind=None)
     assert "Area (buyer side): 94 - 96" in text and "Buyer area 94 - 96 (nearest below)" in text and is_clean(text)
 
 
@@ -303,34 +308,34 @@ def _plan_obj(reading=PLAN_READING, tf="15m"):
 def test_the_note_has_the_plan_wait_line_its_missing_steps_and_matches_the_charts():
     frames = [_plan_frame(tf="15m", drawables=[d for d in PLAN if d["concept"] == "wave"]),
               _plan_frame(tf="5m", drawables=PLAN)]
-    text = FB.note_text(_plan_obj(), frames, label="VISION LIVE", kind=None)
+    text = _note(_plan_obj(), frames, label="VISION LIVE", kind=None)
     assert "Read of record: AMW A1 engine, 15 min" in text
     assert "Plan (15 min): WAIT" in text
-    assert ("Missing: no area · correction pattern not near completion · "
-            "no commitment candle closing up out of the area yet") in text
+    assert ("Missing: no area\nMissing: correction pattern not near completion\n"
+            "Missing: no commitment candle closing up out of the area yet") in text
     assert "Area: none on the engine read - nothing to trade from it." in text
     assert "Invalidation: 93" in text and "Deciding level: 109" in text                 # the two levels the 15 min chart draws
-    assert "Areas on the other charts (information only): 5 min Demand area 94 - 96 · 5 min REZ 94.5 - 95.2" in text
+    assert "Areas on the other charts (information only):\n5 min Demand area 94 - 96\n5 min REZ 94.5 - 95.2" in text
     assert "decides 108" not in text and is_clean(text)                                # only the plan words of the pending
 
 
 def test_the_note_levels_are_the_drawn_ones_only():
     frames = [_plan_frame(tf="15m", drawables=[d for d in PLAN if d["label"] != "Decides"])]
-    text = FB.note_text(_plan_obj(), frames, label="", kind=None)
+    text = _note(_plan_obj(), frames, label="", kind=None)
     assert "Invalidation: 93" in text and "Deciding level" not in text                # outside the relevance: not drawn
 
 
 def test_the_note_ready_and_no_trade_lines():
     ready = {**PLAN_READING, "pending": "READY: commitment candle closed up out of the area",
              "area": {"side": "demand", "low": 94.0, "high": 96.0}}
-    text = FB.note_text(_plan_obj(ready), [_plan_frame(tf="15m")], label="", kind=None)
+    text = _note(_plan_obj(ready), [_plan_frame(tf="15m")], label="", kind=None)
     assert "Plan (15 min): READY - commitment candle closed up out of the area" in text and "Missing" not in text
     assert "Area (buyer side): 94 - 96" in text and is_clean(text)
     stop = {**PLAN_READING, "pending": "NO TRADE: a close beyond the rule level ended this plan"}
-    assert "Plan (15 min): NO TRADE - a close beyond the rule level ended this plan" in FB.note_text(
+    assert "Plan (15 min): NO TRADE - a close beyond the rule level ended this plan" in _note(
         _plan_obj(stop), [], label="", kind=None)
     assert FB.plan_words("close beyond the deciding level") is None
-    assert "Reading waits for: close beyond the deciding level" in FB.note_text(
+    assert "Reading waits for: close beyond the deciding level" in _note(
         _plan_obj({**PLAN_READING, "pending": "close beyond the deciding level"}), [], label="", kind=None)
 
 
@@ -464,3 +469,20 @@ def test_plan_drawing_adds_inner_and_provisional_from_the_reading():
     # ENG-COUNT R4: the new move after the count (move_points) is drawn with it, as the "?" layer
     moved = drawing(bars, drawables, {**reading, "move_points": [{"at": at(4), "price": 104.0, "label": "b"}]}, plan=True)
     assert ("b", "provisional") in {(x["text"], x["kind"]) for x in moved.labels}
+
+
+def test_tg_read_the_note_goes_step_by_step_with_levels_last_and_colour_marks():
+    """TG-READ (owner 24 Dec): trend -> count -> area -> correction / commitment -> checks -> levels last; each line
+    marked by meaning; the tag stays the first line."""
+    frames = [_plan_frame(tf="15m"), _plan_frame(tf="5m", drawables=PLAN)]
+    raw = FB.note_text(_plan_obj(), frames, label="VISION LIVE", kind="no_credit")
+    lines = raw.splitlines()
+    assert lines[0] == f"{FB.TAG} · VISION LIVE"
+    steps = [x for x in lines if x[:1] in "123456" and "\u20e3" in x[:3]]
+    assert steps == ["1\ufe0f\u20e3 Trend and structure", "2\ufe0f\u20e3 Wave count", "3\ufe0f\u20e3 Area",
+                     "4\ufe0f\u20e3 Correction and commitment", "5\ufe0f\u20e3 Levels"]        # no checks here: numbered in order
+    assert any(x.startswith("🟡 Plan (15 min): WAIT") for x in lines)
+    assert any(x.startswith("❌ Invalidation: 93") for x in lines)
+    assert lines[-1].startswith("🧪 PAPER only") and is_clean(raw)
+    assert FB.direction_mark("higher highs / higher lows") == "🟢" and FB.direction_mark("lower highs / lower lows") == "🔴"
+    assert FB.direction_mark("range") == "🟡" and FB.direction_mark("no structure yet") == "⚪"

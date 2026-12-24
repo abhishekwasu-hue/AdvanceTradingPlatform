@@ -399,8 +399,44 @@ def structure_words(reading: Mapping[str, Any] | None) -> str:
     return "range"
 
 
+# TG-READ (owner 24 Dec): the note step by step - trend -> count -> area -> correction / commitment -> checklist -> levels
+# last - each line marked by meaning (green up / buyer, red down / seller, yellow wait / range). Plain text (the note is
+# sent without parse mode), so the colour is the mark at the start of a line.
+UP_MARK, DOWN_MARK, WAIT_MARK, NONE_MARK, COUNT_MARK = "🟢", "🔴", "🟡", "⚪", "🔵"
+STEP_MARKS = ("1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣")
+STATUS_MARK = {"READY": UP_MARK, "WAIT": WAIT_MARK, "NO TRADE": DOWN_MARK}
+
+
+def direction_mark(words: str) -> str:
+    """The colour mark of a direction / structure phrase: up words green, down words red, range yellow, none white."""
+    w = str(words or "").lower()
+    if not w or "no structure" in w or "none" in w or "unverified" in w:
+        return NONE_MARK
+    if "higher highs" in w or w.startswith("up") or "buyer" in w or "demand" in w:
+        return UP_MARK
+    if "lower highs" in w or w.startswith("down") or "seller" in w or "supply" in w:
+        return DOWN_MARK
+    return WAIT_MARK
+
+
+def unmarked(line: str) -> str:
+    """A note line without its colour / step mark and indent (what the line says)."""
+    words = line.strip()
+    head, _, rest = words.partition(" ")
+    return rest if head and rest and not any(ch.isalnum() for ch in head.replace("\ufe0f", "").replace("\u20e3", "")) else words
+
+
+def _section(lines: list[str], title: str, rows: Sequence[str]) -> None:
+    """Adds one step with its rows (a step with no rows is left out; the shown steps are numbered in order)."""
+    rows = [r for r in rows if r]
+    if rows:
+        shown = sum(1 for x in lines if x[:1].isdigit() and "\u20e3" in x[:3])
+        lines += ["", f"{STEP_MARKS[min(shown, len(STEP_MARKS) - 1)]} {title}"] + list(rows)
+
+
 def note_text(obj: Mapping[str, Any], frames: Sequence[EngineFrame], *, label: str, kind: str | None) -> str:
-    """The engine read's one Telegram note in structure words (signals, not advice: no call words, no single entry price)."""
+    """The engine read's one Telegram note in structure words (signals, not advice: no call words, no single entry price),
+    laid out step by step with colour marks (TG-READ)."""
     from app.amw_vision.watcher import ist
     from app.signals.language import is_clean
     eng = obj.get("engine") or {}
@@ -409,42 +445,79 @@ def note_text(obj: Mapping[str, Any], frames: Sequence[EngineFrame], *, label: s
     p = plans[0] if plans else None
     at = _when(eng.get("as_of"))
     own = next((f for f in frames if f.tf == tf), None)
-    lines = [" · ".join(x for x in (TAG, label) if x)]
+    lines = [" · ".join(x for x in (TAG, label) if x)]       # the tag first, as on every engine note
     if kind:
-        lines.append(f"AI read not available: {plain(kind)}.")
-    lines.append(f"Read of record: AMW A1 engine, {TF_WORDS.get(tf, tf)}" + (f", as of {ist(at):%d %b %H:%M} IST" if at else ""))
-    if eng.get("trend"):                               # MAP-Q9: the trend word is the top count's (the engine's shared one)
+        lines.append(f"⚠️ AI read not available: {plain(kind)}.")
+    lines.append(f"🕒 Read of record: AMW A1 engine, {TF_WORDS.get(tf, tf)}" + (f", as of {ist(at):%d %b %H:%M} IST" if at else ""))
+    # 1 - trend: the top count's trend, then each timeframe's own swing structure (MAP-Q9)
+    trend: list[str] = []
+    if eng.get("trend"):
         ctx = ((own.reading if own is not None else None) or {}).get("context")
         top = str((ctx.get("timeframe") if isinstance(ctx, Mapping) else None) or tf)
-        lines.append(f"Trend ({TF_WORDS.get(top, top)} count): {eng['trend']}")
-    lines += plan_status_lines(obj)
-    if review_words(eng.get("review")):               # AMW-SELFREVIEW: the engine's own review of the read of record
-        lines.append(review_words(eng.get("review")))
-    lines += count_lines(frames)                       # ENG-COUNT R1 / R4: each timeframe's count, never a silent blank
+        trend.append(f"{direction_mark(str(eng['trend']))} Trend ({TF_WORDS.get(top, top)} count): {eng['trend']}")
+    for f in frames:
+        words = structure_words(f.reading)
+        trend.append(f"{direction_mark(words)} {TF_WORDS.get(f.tf, f.tf)}: {words}")
+    _section(lines, "Trend and structure", trend)
+    # 2 - the wave count per timeframe (ENG-COUNT R1 / R4)
+    counts = []
+    for ln in count_lines(frames):
+        counts.append(f"{NONE_MARK if 'UNVERIFIED' in ln.partition(': ')[2][:12] else COUNT_MARK} {ln}")
+    _section(lines, "Wave count", counts)
+    # 3 - the area of the plan of record, and the other charts' areas (information only)
+    areas = []
+    if p:
+        side = "buyer" if p["side"] == "buy" else "seller"
+        areas.append(f"{direction_mark(side)} Area ({side} side): {_n(p['area']['low'])} - {_n(p['area']['high'])}")
+    else:
+        areas.append(f"{NONE_MARK} Area: none on the engine read - nothing to trade from it.")
+    near = chart_area_line(frames, tf) if own is not None and own.plan else live_area_line(own)
+    if near:
+        head, _, rest = near.partition(": ")
+        areas.append(f"ℹ️ {head}:")
+        areas += [f"   {direction_mark(x)} {x}" for x in rest.split(" · ") if x]
+    _section(lines, "Area", areas)
+    # 4 - correction and commitment: READY / WAIT / NO TRADE and each missing step on its own line
+    status = []
+    for ln in plan_status_lines(obj):
+        if ln.startswith("Missing: "):
+            status += [f"⏳ Missing: {x}" for x in ln[len("Missing: "):].split(" · ") if x]
+        else:
+            got = plan_words(eng.get("pending"))
+            status.append(f"{STATUS_MARK.get(got[0], WAIT_MARK) if got else WAIT_MARK} {ln}")
+    _section(lines, "Correction and commitment", status)
+    # 5 - the engine's own checks
+    checks = []
+    chk = checklist_line(eng.get("checklist"))
+    if chk:
+        checks.append(f"{'✅' if ' · open: ' not in chk else '⚠️'} {chk}")
+    rev = review_words(eng.get("review"))             # AMW-SELFREVIEW: the engine's own review of the read of record
+    if rev:
+        checks.append(f"{'✅' if rev.startswith('Review: PASS') else '⚠️'} {rev}")
+    _section(lines, "Checks", checks)
+    # 6 - levels last (PAR-D1: as the plan chart draws them, the engine's own)
     q = obj.get("q") or {}
-    if own is not None and own.plan:                   # PAR-D1: the levels as the plan chart draws them (the engine's own)
+    if own is not None and own.plan:
         from app.amw_vision.engine_chart import plan_levels
         drawn = {x["kind"]: x["price"] for x in plan_levels(own.drawables)}
         inval, dec = drawn.get("invalidation"), drawn.get("deciding")
     else:
         inval, dec = (p or {}).get("invalidation") if p else None, q.get("deciding")
+    levels = []
     if p:
-        lines.append(f"Area ({'buyer' if p['side'] == 'buy' else 'seller'} side): {_n(p['area']['low'])} - {_n(p['area']['high'])}")
-    else:
-        lines.append("Area: none on the engine read - nothing to trade from it.")
+        side = "buyer" if p["side"] == "buy" else "seller"
+        levels.append(f"{direction_mark(side)} Area: {_n(p['area']['low'])} - {_n(p['area']['high'])}")
     if inval is not None:
-        lines.append(f"Invalidation: {_n(inval)}")
-    if p and p.get("projections"):
-        lines.append("Next levels: " + " · ".join(_n(x) for x in p["projections"]))
+        levels.append(f"❌ Invalidation: {_n(inval)}")
     if dec is not None:
-        lines.append(f"Deciding level: {_n(dec)}")
-    near = chart_area_line(frames, tf) if own is not None and own.plan else live_area_line(own)
-    if near:
-        lines.append(near)
-    if frames:                                         # MAP-Q9: each timeframe's own swing structure
-        lines.append("Structure: " + " · ".join(f"{TF_WORDS.get(f.tf, f.tf)} {structure_words(f.reading)}" for f in frames))
-    lines += [x for x in (checklist_line(eng.get("checklist")), plan_b_line(eng.get("plan_b"))) if x]
-    lines.append("PAPER only while the AI read is not available. Corrections are saved for the next AI read.")
+        levels.append(f"⚖️ Deciding level: {_n(dec)}")
+    if p and p.get("projections"):
+        levels.append("➡️ Next levels: " + " · ".join(_n(x) for x in p["projections"]))
+    b = plan_b_line(eng.get("plan_b"))
+    if b:
+        levels.append(f"↩️ {b}")
+    _section(lines, "Levels", levels)
+    lines += ["", "🧪 PAPER only while the AI read is not available. Corrections are saved for the next AI read."]
     text = "\n".join(lines)
     return text if is_clean(text) else "\n".join(x for x in lines if is_clean(x))
 

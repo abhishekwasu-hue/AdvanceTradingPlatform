@@ -2,7 +2,7 @@
 
 **Amended 2026-10-21: MA-6 is tech.aialgodesk.app.**
 
-**Date:** 2026-10-20 · **Status:** proposed (mobile B1, with B3 for storage; revised after two security review rounds of
+**Date:** 2026-10-20 · **Status:** accepted by the owner on 2026-12-24 (MOB, "ADR-0028 approved, build the sign-in"); was proposed (mobile B1, with B3 for storage; revised after two security review rounds of
 PR #290) · **Phase:** mobile Phase B
 
 Plan: `docs/design/MOBILE_APP_PLAN.md` (PR #289), §4.3 "Sign-in, cookies and CORS in the app", §5.2 (device rows,

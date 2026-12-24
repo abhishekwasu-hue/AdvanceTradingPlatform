@@ -121,7 +121,7 @@ class TokenResponse(BaseModel):
     # challenge token to present to /auth/mfa/verify together with the authenticator code.
     access_token: str = ""
     token_type: str = "bearer"
-    refresh_token: Optional[str] = None
+    refresh_token: Optional[str] = Field(None, max_length=128)     # ADR-0028 17.2: a token is 87 characters
     expires_in: Optional[int] = None
     mfa_required: bool = False
     mfa_token: Optional[str] = None

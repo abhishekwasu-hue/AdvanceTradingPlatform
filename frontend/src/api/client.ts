@@ -254,12 +254,21 @@ export async function tryRefresh(): Promise<boolean> {
     refreshInFlight = (async () => {
       try {
         const legacy = takeLegacyRefreshToken();
-        const response = await fetch(`${BASE}/auth/refresh`, {
+        const init: RequestInit = {
           method: "POST",
           credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(legacy ? { refresh_token: legacy } : {}),
-        });
+        };
+        // ADR-0028 17.3: a network error before any answer is retried once at once with the same token - the server
+        // never saw it, or rotates it again inside its grace window - so a lost answer never turns into a "used
+        // twice" sign-out later.
+        let response: Response;
+        try {
+          response = await fetch(`${BASE}/auth/refresh`, init);
+        } catch {
+          response = await fetch(`${BASE}/auth/refresh`, init);
+        }
         if (!response.ok) {
           // 401 = cookie missing/revoked: logged out. 429 (shared office IP reloading at once) is transient:
           // keep whatever access token is in memory and let the caller retry later.

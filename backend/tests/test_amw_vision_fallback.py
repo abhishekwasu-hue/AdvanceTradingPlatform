@@ -31,6 +31,11 @@ BUSY = {"ok": False, "note": "AMW vision NIFTY: model call failed (RateLimitErro
 OK = {"ok": True, "json": {"q": {"plans": []}}, "calls": 1, "cost_usd": 1.0, "charts": []}
 
 
+
+def _note(*a, **k):
+    """TG-READ: the note's lines without their colour / step marks (what each line says)."""
+    return "\n".join(FB.unmarked(x) for x in FB.note_text(*a, **k).splitlines())
+
 def _run(coro):
     return asyncio.run(coro)
 
@@ -343,9 +348,9 @@ def test_the_15m_reading_is_the_plan_of_record_with_its_ready_wait_words(monkeyp
     plan = _run(go())
     assert plan["json"]["engine"]["timeframe"] == "15m"
     assert plan["levels"]["areas"] == [{"plan": 0, "side": "buy", "low": 101.0, "high": 104.0}]
-    (note,) = [n for n in _notes(P) if n.startswith(FB.TAG)]
+    (note,) = ["\n".join(FB.unmarked(x) for x in n.splitlines()) for n in _notes(P) if n.startswith(FB.TAG)]
     assert "Read of record: AMW A1 engine, 15 min" in note and "Plan (15 min): WAIT" in note
-    assert "Missing: price has not reached the area · no commitment candle closing up out of the area yet" in note
+    assert "Missing: price has not reached the area\nMissing: no commitment candle closing up out of the area yet" in note
     assert is_clean(note)
 
 
@@ -562,7 +567,7 @@ def test_an_engine_trade_now_without_a_credit_structure_is_refused(monkeypatch):
 def test_an_engine_reading_without_an_area_has_no_plan_and_no_trade():
     obj = FB.engine_answer({"status": "NONE", "trend": "range"}, tf="5m", as_of=T0, last=100.0, trade_now=True)
     assert obj["q"]["plans"] == [] and obj["decision"]["action"] == "WAIT"
-    assert "Area: none on the engine read" in FB.note_text(obj, [], label="", kind="no_credit")
+    assert "Area: none on the engine read" in _note(obj, [], label="", kind="no_credit")
 
 
 def test_engine_frames_reads_each_vision_timeframe_the_engine_counts_on_without_the_bot_switch(monkeypatch):
@@ -609,7 +614,7 @@ def test_the_engine_note_carries_the_engine_review_line_of_the_read_of_record():
     obj = FB.engine_answer({"status": "NONE", "trend": "up", "pending": "WAIT: no area",
                             "review_note": "Review: FIX - R9 trend note 1D; R9 trend note 15m"},
                            tf="15m", as_of=T0, last=100.0)
-    lines = FB.note_text(obj, [], label="", kind="no_credit").splitlines()
+    lines = _note(obj, [], label="", kind="no_credit").splitlines()
     assert "Review: FIX (2 fixed)" in lines and not any("R9" in x for x in lines)
     assert lines.index("Review: FIX (2 fixed)") > lines.index("Plan (15 min): WAIT")
     assert [FB.review_words(x) for x in ("Review: PASS", "Review: FIX", "Review: not run", None)] == \
@@ -617,7 +622,7 @@ def test_the_engine_note_carries_the_engine_review_line_of_the_read_of_record():
     # REV-DRAW (owner 16 Dec, REV-Q2): a review whose only fix reworded a note says so
     assert FB.review_words("Review: PASS (note reworded)") == "Review: PASS (note reworded)"
     plain = FB.engine_answer({"status": "NONE", "trend": "up"}, tf="15m", as_of=T0, last=100.0)
-    assert not any(x.startswith("Review:") for x in FB.note_text(plain, [], label="", kind="no_credit").splitlines())
+    assert not any(x.startswith("Review:") for x in _note(plain, [], label="", kind="no_credit").splitlines())
 
 
 def test_amw_check_the_engine_note_names_only_the_failing_checklist_items_and_plan_b_on_its_own_line():
@@ -630,7 +635,7 @@ def test_amw_check_the_engine_note_names_only_the_failing_checklist_items_and_pl
                           "projections": [98.0], "missing": ["weakening", "commitment candle"]}}
     obj = FB.engine_answer(reading, tf="15m", as_of=T0, last=100.0)
     assert obj["q"]["plans"] == [] and obj["engine"]["plan_b"]["setup"] == "S6"   # plan B is never plan A
-    lines = FB.note_text(obj, [], label="", kind="no_credit").splitlines()
+    lines = _note(obj, [], label="", kind="no_credit").splitlines()
     assert "Checklist: 1 of 3 pass · open: C14 weakening, C15 commitment candle" in lines
     b = "Counter-trend (book setup S6): WAIT - missing weakening, commitment candle · Invalidation 112 · Next levels 98 · PAPER only"
     assert b in lines and "104" not in b
@@ -638,12 +643,12 @@ def test_amw_check_the_engine_note_names_only_the_failing_checklist_items_and_pl
         "Counter-trend (book setup S2): READY · PAPER only"
     assert FB.checklist_line([{"id": "C1", "state": "pass"}]) == "Checklist: 1 of 1 pass"
     assert FB.checklist_line(None) is None and FB.plan_b_line(None) is None and FB.plan_b_line({"state": "GO"}) is None
-    plain = FB.note_text(FB.engine_answer({"status": "NONE", "trend": "up"}, tf="15m", as_of=T0, last=100.0), [], label="",
+    plain = _note(FB.engine_answer({"status": "NONE", "trend": "up"}, tf="15m", as_of=T0, last=100.0), [], label="",
                          kind="no_credit")
     assert "Checklist" not in plain and "Counter-trend" not in plain
     dirty = FB.engine_answer({**reading, "plan_b": {**reading["plan_b"], "missing": ["sell signal"]}}, tf="15m", as_of=T0,
                              last=100.0)
-    assert "Counter-trend" not in FB.note_text(dirty, [], label="", kind="no_credit")
+    assert "Counter-trend" not in _note(dirty, [], label="", kind="no_credit")
 
 
 # ------------------------------------------------------------------ AMW-TG (MAP-Q9): the trend word and each timeframe's structure
@@ -679,12 +684,12 @@ def test_the_note_names_the_top_count_trend_once_and_each_timeframe_own_structur
               for f in _frames()]
     frames = [replace(f, reading={**f.reading, "key_highs": []}) if f.tf == "1h" else f for f in frames]
     obj = FB.engine_answer(r15, tf="15m", as_of=T0, last=120.0)
-    lines = FB.note_text(obj, frames, label="", kind="no_credit").splitlines()
+    lines = _note(obj, frames, label="", kind="no_credit").splitlines()
     assert "Trend (Daily count): up" in lines and "Trend: up" not in lines
-    assert ("Structure: Daily higher highs / higher lows · 1 hour no structure yet · 15 min higher highs / higher lows · "
-            "5 min lower highs / lower lows") in lines
+    assert ["Daily: higher highs / higher lows", "1 hour: no structure yet", "15 min: higher highs / higher lows",
+            "5 min: lower highs / lower lows"] == [x for x in lines if x.split(":")[0] in ("Daily", "1 hour", "15 min", "5 min")]
     assert not any(x.startswith("Other timeframes") for x in lines)
-    own = FB.note_text(FB.engine_answer(READING, tf="15m", as_of=T0, last=120.0), frames[:1], label="", kind=None)
+    own = _note(FB.engine_answer(READING, tf="15m", as_of=T0, last=120.0), frames[:1], label="", kind=None)
     assert "Trend (15 min count): up" in own.splitlines()                     # no context: the frame's own timeframe
 
 
@@ -698,5 +703,5 @@ def test_the_note_names_each_timeframes_count_and_never_leaves_one_silent():
                                       "Count (15 min): double three · forming wave: double three (w) (x) (y)",
                                       "Count (5 min): UNVERIFIED - no count line from the engine"]
     obj = FB.engine_answer({"status": "PRIMARY", "trend": "up"}, tf="15m", as_of=T0, last=100.0)
-    lines = FB.note_text(obj, frames, label="", kind="no_credit").splitlines()
+    lines = _note(obj, frames, label="", kind="no_credit").splitlines()
     assert "Count (Daily): double three · removed: impulse (R-I3 broken)" in lines

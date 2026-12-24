@@ -506,12 +506,14 @@ def slip_split(row: GroupExitRecord) -> dict[str, Any] | None:
     """The realised result against the stop the user set, split (owner order SLIP-ZERO item 1 / 4), once every leg is
     booked. Sign: realised minus set - a negative part cost the user. For a ₹ MTM measure (`unit` INR):
 
-        net = stop + market + software + fill - charges
+        gross = stop + market + software + fill      (slippage = gross - stop; owner 24 Dec: charges are not slippage)
+        net   = gross - charges
         market   = value at first crossing - stop        (the move before the engine's first reading beyond it)
         software = value at fire - value at first crossing   (AiAlgoDesk's own reading delay)
         fill     = booked gross - value at fire            (PAPER: the fill model - bid / ask and his own slippage;
                                                             LIVE: "broker / market" - spread, queue, partial fills)
-        charges  = booked gross - net (the legs' charges as booked: statutory + his own brokerage)
+        charges  = booked gross - net (the legs' charges as booked: statutory + his own brokerage) - shown with the net
+                   P&L (Gross / Charges), never as a part of the slippage
 
     For a net-premium or spot measure the stop is not in rupees: `software` is in the measure's own unit, `fill` is in
     rupees against the ₹ MTM of the legs' fire readings, and `market` / `slippage` are None (not computable)."""
@@ -540,7 +542,7 @@ def slip_split(row: GroupExitRecord) -> dict[str, Any] | None:
         if stop is not None and cross is not None:
             out["market"] = _r(cross - stop)
         if stop is not None:
-            out["slippage"] = _r(net - stop)
+            out["slippage"] = _r(gross - stop)       # owner 24 Dec: realised before charges - stop (charges apart)
     elif fired_mtm is not None:
         out["fill"] = _r(gross - fired_mtm)
     return out

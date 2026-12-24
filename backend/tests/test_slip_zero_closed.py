@@ -54,8 +54,8 @@ def test_a_fired_combined_exit_is_one_card_with_its_stop_fire_net_and_a_split_th
     split = card["slippage"]
     assert split["recorded"] is True and split["software"] == 0.0 and split["fill_label"] == "fill model"
     assert round(split["stop"] + split["market"] + split["software"] + split["fill"] - split["charges"], 2) == card["net_pnl"]
-    assert split["slippage"] == round(card["net_pnl"] - (-2500.0), 2)
-    assert round(split["market"] + split["software"] + split["fill"] - split["charges"], 2) == split["slippage"]
+    assert split["slippage"] == round(card["gross"] - (-2500.0), 2)       # owner 24 Dec: charges are not slippage
+    assert round(split["market"] + split["software"] + split["fill"], 2) == split["slippage"]
     assert [leg["trade_id"] for leg in card["legs"]] == [short, hedge]          # the sold leg first, as sent
     assert [leg["fill_source"] for leg in card["legs"]] == ["ASK", "BID"]
     assert card["times"]["crossed"] and card["times"]["fired"] and card["times"]["first_sent"] and card["times"]["last_filled"]
@@ -82,7 +82,8 @@ def test_an_exit_fired_before_the_record_shows_what_exists_and_nothing_made_up()
     assert card["title"] == "Strategy exit" and card["stop"]["set"] == 2500.0 and card["fired_value"] == -3217.5
     assert card["net_pnl"] == -3384.51 and card["charges"] == 167.01            # the owner's 14 Dec exit, Step 0 numbers
     split = card["slippage"]
-    assert split["recorded"] is False and split["slippage"] == -884.51          # realised - set stop: both stored
+    # realised before charges - set stop: both stored (owner 24 Dec: the charges 167.01 are not slippage)
+    assert split["recorded"] is False and split["slippage"] == round(-884.51 + 167.01, 2)
     assert split["market"] is None and split["software"] is None and split["fill"] is None     # never invented
     assert card["times"]["crossed"] is None and card["times"]["fired"] == at.isoformat()
     assert all(leg["fill_source"] is None for leg in card["legs"])

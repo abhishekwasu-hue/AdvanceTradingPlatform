@@ -242,7 +242,8 @@ def test_paper_fill_buys_back_at_the_ask_sells_at_the_bid_and_the_split_adds_up(
     net = round(s.pnl + h.pnl, 2)
     assert split["net"] == net
     assert round(split["stop"] + split["market"] + split["software"] + split["fill"] - split["charges"], 2) == net
-    assert split["slippage"] == round(net - (-2500.0), 2)
+    assert split["slippage"] == round(net + split["charges"] - (-2500.0), 2)   # before charges (owner 24 Dec)
+    assert round(split["market"] + split["software"] + split["fill"], 2) == split["slippage"]
     card = gx.view(done)["closed"]
     assert card["exit_reason"] == "Combined stop-loss" and card["stop_set"]["value"] == 2500.0 and card["net_pnl"] == net
     assert [leg["trade_id"] for leg in card["legs"]] == [short, hedge] and card["times"]["fired"]["pass"] == "tick"

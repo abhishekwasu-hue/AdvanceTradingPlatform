@@ -25,7 +25,7 @@ const RECORDED: ClosedCard = {
   stop: { measure: "MTM_INR", set: 2500, in_force: -2500, trailed: false, target: null, check: "TOUCH", spot_symbol: null },
   fired_value: -2610, net_pnl: -2744.64, gross: -2640, charges: 104.64,
   slippage: { recorded: true, unit: "INR", stop: -2500, first_cross: -2610, fired: -2610, booked_gross: -2640, charges: 104.64, net: -2744.64,
-    market: -110, software: 0, fill: -30, slippage: -244.64, fill_label: "fill model" },
+    market: -110, software: 0, fill: -30, slippage: -140, fill_label: "fill model" },   // before charges (owner 24 Dec)
   times: { crossed: "2026-12-14T06:34:53.258+00:00", fired: "2026-12-14T06:34:53.258+00:00", crossed_pass: "tick", fired_pass: "tick", tick_age: 0.4,
     before: null, first_sent: "2026-12-14T06:34:53.300+00:00", last_sent: "2026-12-14T06:34:53.320+00:00", last_filled: "2026-12-14T06:34:53.992+00:00" },
   closed_at: "2026-12-14T06:34:53.992+00:00",
@@ -37,7 +37,7 @@ const RECORDED: ClosedCard = {
 const OLD: ClosedCard = {
   ...RECORDED, key: "exit-3", fired_value: -3217.5, net_pnl: -3384.51,
   slippage: { recorded: false, unit: "INR", stop: -2500, first_cross: null, fired: -3217.5, booked_gross: -3217.5, charges: 167.01, net: -3384.51,
-    market: null, software: null, fill: null, slippage: -884.51, fill_label: "fill model" },
+    market: null, software: null, fill: null, slippage: -717.5, fill_label: "fill model" },
   times: { crossed: null, fired: "2026-12-14T06:34:53.258+00:00", crossed_pass: null, fired_pass: null, tick_age: null, before: null,
     first_sent: null, last_sent: null, last_filled: "2026-12-14T06:34:53.992+00:00" },
   legs: RECORDED.legs.map((l) => ({ ...l, fill_source: null, sent_at: null })),
@@ -71,9 +71,10 @@ describe("Closed positions: the card's words and numbers", () => {
     expect(firedText(SINGLE)).toBe(NOT_RECORDED);
   });
 
-  it("the split adds up to realised - set stop, the broker / market part on its own row", () => {
+  it("the split adds up to realised before charges - set stop, the broker / market part on its own row", () => {
     const rows = splitRows(RECORDED.slippage);
-    expect(rows.map((r) => r.value)).toEqual([-110, 0, -30, -104.64]);
+    expect(rows.map((r) => r.value)).toEqual([-110, 0, -30]);              // owner 24 Dec: charges are not slippage
+    expect(rows.map((r) => r.key)).not.toContain("charges");
     expect(splitAddsUp(RECORDED.slippage)).toBe(true);
     const live = splitRows({ ...RECORDED.slippage, fill_label: "broker / market" });
     expect(live[2].label).toBe("Broker / market (after the order reached the exchange)");
@@ -81,7 +82,7 @@ describe("Closed positions: the card's words and numbers", () => {
   });
 
   it("an older exit: the parts not stored are not recorded, the total is realised - set stop", () => {
-    expect(splitRows(OLD.slippage).map((r) => r.value)).toEqual([null, null, null, -167.01]);
+    expect(splitRows(OLD.slippage).map((r) => r.value)).toEqual([null, null, null]);
     expect(splitAddsUp(OLD.slippage)).toBeNull();
     expect(timeRows(OLD.times).map((t) => t.at)).toEqual([NOT_RECORDED, NOT_RECORDED, "12:04:53.258", NOT_RECORDED, "12:04:53.992"]);
     expect(timeRows(OLD.times, "MTM_INR").map((t) => t.value)).toEqual([null, null, null, null, null]);   // nothing made up
@@ -158,7 +159,7 @@ describe("Closed positions: the rendered card", () => {
   it("an older exit says what is not recorded and shows no made-up part", () => {
     const t = text(renderToStaticMarkup(<ul><ClosedCardV2 card={OLD} /></ul>));
     expect(t).toContain("This exit has no detailed record");
-    expect(t).toContain("−₹884.51");
+    expect(t).toContain("−₹717.50");
     expect(t.match(/Not recorded/g)?.length).toBeGreaterThanOrEqual(5);
   });
 

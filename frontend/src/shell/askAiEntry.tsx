@@ -90,9 +90,12 @@ export function analyzeTimeframe(chartTf: string | null | undefined): string | u
   return ({ "5min": "5m", "15min": "15m", "60min": "1h", day: "1d" } as Record<string, string>)[chartTf ?? ""];
 }
 
-/** The Copilot's address with the symbol on screen. */
-export function copilotPath(symbol?: string): string {
-  return symbol ? `/copilot?symbol=${encodeURIComponent(symbol)}` : "/copilot";
+/** The Copilot's address with the symbol on screen and (AI-TA A1) the chart's timeframe, so the answer reads that chart. */
+export function copilotPath(symbol?: string, timeframe?: string): string {
+  if (!symbol) return "/copilot";
+  const q = new URLSearchParams({ symbol });
+  if (timeframe) q.set("tf", timeframe);
+  return `/copilot?${q.toString()}`;
 }
 
 /**
@@ -118,7 +121,7 @@ export function askAiOptions(ctx: AskAiPageContext | null, on: (flag: string) =>
     out.push({ id: "analyze", label: "Analyze a chart image", hint: "Upload a screenshot of any chart", to: "/chart-analyze" });
   }
   if (on("ai_copilot") && current !== "copilot") {
-    out.push({ id: "copilot", label: symbol ? `Ask the Copilot about ${symbol}` : "Open the Copilot", hint: "Questions in your own words", to: copilotPath(symbol) });
+    out.push({ id: "copilot", label: symbol ? `Ask the Copilot about ${symbol}` : "Open the Copilot", hint: "Questions in your own words", to: copilotPath(symbol, ctx?.analyze?.symbol === symbol ? ctx?.analyze?.timeframe : undefined) });
   }
   return out;
 }

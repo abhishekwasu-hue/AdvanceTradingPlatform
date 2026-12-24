@@ -465,6 +465,11 @@ FEATURE_FLAGS: Dict[str, str] = {
     # gaps with their lifecycle and level memory, computed from the shared lake bars and stored as-of. Reference data only.
     # Z7a-3: also the chart layer (<= 6 bands) and the ScreenQL zone functions (NearZone, ZoneRole, ZoneState,
     # ZoneStrength). OFF: the layer answers 503, the functions are hidden and refused, zone alert rules pause.
+    # AI-TA (owner order 24 Dec, docs/design/AI_TA_AUDIT.md): the Copilot as a technical analyst - the planner's
+    # technical-analysis snapshot tool (get_ta_snapshot: structure, S/R, trend lines, legs, liquidity, candles, RSI and
+    # divergence, volume - all from AiAlgoDesk's own readers) and the analyst method in its prompt. Information only, places no
+    # orders. OFF: the tool is not offered and the prompt is as before.
+    "ai_analyst": "AI analyst: the Copilot reads charts as a technical analyst (top-down structure, areas, trend lines, candles, RSI divergence, volume; information only, places no orders)",
     "market_zones": "Market zones: nightly demand / supply, order-block, S/R and gap zones with lifecycle and level memory, the chart layer and the ScreenQL zone functions (read-only, places no orders)",
     # MO4 slice 2 (ATP_SESSION_GROWTH_MASTER.md PART 2 items 4 and 6; needs `ui_v2`): the Sector & index view at /markets
     # (every index and sector of the system watchlists with its day / week / month move, breadth, strongest and weakest

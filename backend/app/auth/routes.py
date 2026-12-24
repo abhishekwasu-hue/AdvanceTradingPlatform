@@ -174,7 +174,7 @@ class SessionResponse(BaseModel):
     created_at: str
     last_used_at: str
     expires_at: str
-    client_kind: str = "web"                                # ADR-0028: "native" = the ATP app
+    client_kind: str = "web"                                # ADR-0028: "native" = the Android app
 
 
 class UserResponse(BaseModel):

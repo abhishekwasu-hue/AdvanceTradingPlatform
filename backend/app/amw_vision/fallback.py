@@ -33,6 +33,7 @@ Nothing here blocks or changes an order or an exit (ADR-0004); the AI is never i
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import html
 import logging
 import re
@@ -156,6 +157,7 @@ class EngineFrame:
     note: str | None = None
     plan: bool = False                   # read with PLAN_SETTINGS: `drawables` are the plan's drawables only
     gaps: tuple = ()                     # AMW-CHECK engine proof: the missing-bar stretches of this read (DataGap)
+    price_gaps: tuple = ()               # TG-READ: the Daily frame's unfilled price gaps (engine_chart.price_gaps)
 
 
 async def signal_timeframe(s: Any, tid: int) -> str:
@@ -168,6 +170,19 @@ async def signal_timeframe(s: Any, tid: int) -> str:
         return str(R.DEFAULTS["signal_timeframe"])
 
 
+async def _zone_settings(s: Any, user: Any, key: str) -> Any:
+    """His zone settings for the instrument (gap_min_pct for the Daily gaps); the platform settings when they cannot be
+    read now."""
+    from app.price_action.zones import store
+    try:
+        return await store.settings_for(s, int(user.tenant_id), key)
+    except Exception as exc:  # noqa: BLE001 - a settings problem never stops the read
+        with contextlib.suppress(Exception):
+            await s.rollback()
+        logger.info("zone settings not read (%s) - the platform settings are used", exc.__class__.__name__)
+        return store.platform_settings()
+
+
 async def engine_frames(s: Any, user: Any, now: datetime, tfs: Sequence[str] | None = None
                         ) -> tuple[list[EngineFrame], str | None, str]:
     """(one EngineFrame per timeframe the engine read, a plain problem when none could be read, the signal timeframe).
@@ -176,6 +191,7 @@ async def engine_frames(s: Any, user: Any, now: datetime, tfs: Sequence[str] | N
     from app.ai.tools.copilot import lake_key
     from app.amw_a1 import chart as C
     from app.amw_a1 import loader
+    from app.amw_vision import engine_chart as EC
     from app.amw_vision import supply as D
     from app.amw_vision.live import INSTRUMENT
     from app.engine_provider.contract import INTERFACE_VERSION, EngineResult
@@ -188,6 +204,7 @@ async def engine_frames(s: Any, user: Any, now: datetime, tfs: Sequence[str] | N
     cfg = replace(cfg, engine_settings=settings)
     have = C.engine_timeframes(engine, settings)
     watch = R.Watch(key=lake_key(INSTRUMENT), exchange="NSE", broker_symbol=INSTRUMENT, name=INSTRUMENT)
+    zone_settings = await _zone_settings(s, user, lake_key(INSTRUMENT))
     out: list[EngineFrame] = []
     for tf in tfs or D.TIMEFRAMES:
         if tf not in have:
@@ -209,9 +226,12 @@ async def engine_frames(s: Any, user: Any, now: datetime, tfs: Sequence[str] | N
             continue
         frame = request.frames.get(tf)
         signals = () if result.data_problems else tuple(x for x in result.signals if x.timeframe == tf)
-        out.append(EngineFrame(tf=tf, bars=tuple(frame.bars) if frame is not None else (), as_of=request.as_of,
+        bars = tuple(frame.bars) if frame is not None else ()
+        price_gaps = tuple(EC.price_gaps(bars, request.as_of, zone_settings)) if tf == EC.GAP_TIMEFRAME else ()
+        out.append(EngineFrame(tf=tf, bars=bars, as_of=request.as_of,
                                drawables=C.drawables_of(result, tf), reading=C.reading_of(result, tf), signals=signals,
-                               note="; ".join(x for x in (C.gaps_reason(gaps) if gaps else None, C.history_note(request)) if x) or None, plan=True, gaps=tuple(gaps or ())))
+                               note="; ".join(x for x in (C.gaps_reason(gaps) if gaps else None, C.history_note(request)) if x) or None, plan=True, gaps=tuple(gaps or ()),
+                               price_gaps=price_gaps))
     return out, (None if out else "the engine could not read the NIFTY bars now"), cfg.signal_timeframe
 
 
@@ -280,7 +300,7 @@ def layer_item(fr: EngineFrame, n: int) -> dict:
     low and the same drawing as the Telegram chart (`engine_chart.drawing`: the reading of record's count labels at their
     bars and its wave lines (not extended), the live areas only, the invalidation and deciding levels)."""
     from app.amw_vision.engine_chart import clip_index, drawing
-    dr = drawing(list(fr.bars)[-n:], fr.drawables, fr.reading, fr.plan)
+    dr = drawing(list(fr.bars)[-n:], fr.drawables, fr.reading, fr.plan, gaps=fr.price_gaps)
     return {"bars": [[b.start.isoformat(), b.high, b.low] for b in dr.bars], "own_only": True,   # timeframes never merged
             "labels": [dict(x) for x in dr.labels],
             "lines": [{**x, "kind": "wave", "family": "elliott", "extend": False} for x in dr.lines],
@@ -290,7 +310,10 @@ def layer_item(fr: EngineFrame, n: int) -> dict:
                        "proximal": a["high"] if a["side"] == "buyer" else a["low"],
                        "distal": a["low"] if a["side"] == "buyer" else a["high"],
                        "from_bar": clip_index(dr.bars, a["at"]) or 0}          # clipped to the first shown bar, never dropped
-                      for a in dr.areas],
+                      for a in dr.areas]
+            + [{"kind": "gap", "side": g["kind"], "proximal": g["high"] if g["kind"] == "up" else g["low"],
+                "distal": g["low"] if g["kind"] == "up" else g["high"], "from_bar": clip_index(dr.bars, g["at"]) or 0}
+               for g in dr.gaps],                                          # TG-READ: the Daily unfilled gaps
             "levels": [{"kind": x["kind"], "price": x["price"]} for x in dr.levels]}
 
 

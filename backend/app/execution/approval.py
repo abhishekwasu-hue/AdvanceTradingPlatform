@@ -71,6 +71,12 @@ ORIGIN_MANUAL = "manual"
 # on a plan he APPROVED, checked there). Only that module sets it, only for its own strategy id, never with a deployment.
 ORIGIN_VISION = "vision"
 VISION_STRATEGY = "amw_vision"
+# PLAN-FIRE (owner 24 Dec: "Fire by itself" was the default, yet the trigger fired and placed nothing; M75Q-2, DECISIONS
+# 1 Nov: "a trigger plan's own choice wins ... the org's approval-only flag overrides place at once"): a trigger plan that
+# he set to "Place at once" places by itself. His Trade settings > New entries ("Ask me first") is for his bots, alerts and
+# API signals - not for a plan that carries its own choice; only the organisation's approval-only flag still turns the fire
+# into a proposal. Only app/execution/trigger_plans.py sets it, never with a deployment.
+ORIGIN_PLAN = "plan"
 TARGET_RULES = ("TARGET_1_REACHED", "TARGET_2_REACHED")
 
 SOURCE_AMW_A1 = "amw_a1"            # the AMW A1 bot (app/workers/amw_a1_bot.py SOURCE): no deployment row
@@ -165,6 +171,10 @@ async def gate_refusal(session: AsyncSession, tenant_id: int, *, deployment_id: 
         return None
     if origin == ORIGIN_VISION and deployment_id is None and approval_action_id is None:
         return None                                   # owner AT-Q1: approval-only mode is not for the vision path
+    if origin == ORIGIN_PLAN and deployment_id is None and approval_action_id is None:
+        if await flag_on(session, tenant_id):             # M75Q-2: the organisation's approval-only flag still wins
+            return "Approval-only mode: an entry needs an approved proposal - this one came without one"
+        return None                                   # PLAN-FIRE: his plan's own "Place at once" is his decision
     if not await required(session, tenant_id, deployment, user_id):
         if deployment is not None and approval_action_id is None:
             # M68 PR-6 (TS1-060): a bot with no entry mode of its own and none in its owner's Trade settings places nothing.

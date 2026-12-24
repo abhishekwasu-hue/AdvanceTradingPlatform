@@ -229,6 +229,8 @@ export function ArmedTriggersV2({ items, ticks, onAct, onChange, editing: editin
                     <Chip tone={statusTone(v.status)} name="trigger-status">{v.status_words ?? STATUS_TEXT[v.status]}</Chip>
                     <Chip tone={feedLive ? "neutral" : "warn"} variant="outline" name="trigger-feed">{feedLive ? "Live" : "Delayed"}</Chip>
                     <Chip tone="neutral" variant="outline">{v.mode}</Chip>
+                    {/* PLAN-FIRE (owner 24 Dec): what this trigger does when it fires, on the card itself */}
+                    {v.approval && <Chip tone={v.approval === "AUTO" ? "info" : "warn"} variant="outline" name="trigger-approval">{v.approval === "AUTO" ? "Fires by itself" : "Asks you first"}</Chip>}
                   </div>
                   <div className="flex flex-wrap items-center gap-x-space-3 gap-y-space-1 text-t13 text-fg-muted">
                     <span>Now <span className="font-tabular font-semibold text-fg">{formatPrice(p.ltp)}</span></span>

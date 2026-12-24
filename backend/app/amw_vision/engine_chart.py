@@ -33,6 +33,12 @@ lines through their two points, extended to the last bar (as the Terminal extend
 shown bars and the chart's price span; the inner (sub-wave) labels smaller and lighter, the provisional ("?") labels
 lighter. The count's own labels are placed first, then the inner, then the provisional ones (the Terminal's drop order),
 each by the same no-overlap rule - a label with no free spot is left out.
+
+TG-READ (owner): the Daily frame's UNFILLED price gaps (`price_gaps`: the zones detector's gap between two consecutive
+bars, at least the zones setting `gap_min_pct`, on the closed bars up to the read's as_of) are drawn as a neutral "Gap"
+band from the gap's bar to the right edge, its unfilled remainder only (later bars that traded into it shrink it; one
+traded through is gone). The gutter labels are placed in price order (top line first) and a crowded label is only
+pushed down, away from the one above it, so the labels read in the same order as their lines.
 """
 from __future__ import annotations
 
@@ -49,6 +55,8 @@ DEAD_STYLE = "light"                              # the engine's grey "no longer
 LEVEL_WORDS = {"invalidation": "Invalidation", "deciding": "Deciding level"}
 PLAN_LEVELS = {"invalid": "invalidation", "decides": "deciding"}     # the engine's plan level labels (PAR-D1)
 SIDE_WORDS = {"buyer": "Buyer area", "seller": "Seller area"}
+GAP_WORDS = "Gap"
+GAP_TIMEFRAME = "1d"                              # TG-READ: gaps are marked on the Daily frame only
 NOTHING = "the engine has no drawing on this timeframe"
 # display geometry only (pixels); never a trading value
 PNG_W, PNG_H, HEAD_H, AXIS_H, GUTTER_W = 1080, 1350, 110, 52, 290   # portrait: fills a phone screen
@@ -277,6 +285,32 @@ def trend_lines(reading: Mapping[str, Any] | None, bars: Sequence[Any], history:
     return out
 
 
+def price_gaps(bars: Sequence[Any], as_of: datetime | None = None, settings: Any = None) -> list[dict]:
+    """The unfilled price gaps of these bars ({kind "up" / "down", low, high, at}): the zones detector's gaps
+    (`find_overnight_gaps`, size at least the zones setting `gap_min_pct`) on the closed bars up to `as_of` only (no
+    look-ahead), each cut to the part no later bar has traded into; a gap a later bar traded through is left out."""
+    import pandas as pd
+
+    from app.price_action.zones.detect import UP_GAP, find_overnight_gaps
+    shown = [b for b in bars if as_of is None or b.end <= as_of]
+    if len(shown) < 2:
+        return []
+    df = pd.DataFrame({"timestamp": [b.start for b in shown], "open": [b.open for b in shown],
+                       "high": [b.high for b in shown], "low": [b.low for b in shown], "close": [b.close for b in shown]})
+    out = []
+    for g in find_overnight_gaps(df, settings):
+        i, lo, hi = int(g["formed_bar"]), float(g["zone_low"]), float(g["zone_high"])
+        later = shown[i + 1:]
+        if g["zone_type"] == UP_GAP:                    # below the price: later lows eat it from the top
+            hi = min([hi] + [b.low for b in later])
+        else:                                           # above the price: later highs eat it from the bottom
+            lo = max([lo] + [b.high for b in later])
+        if hi > lo:
+            out.append({"kind": "up" if g["zone_type"] == UP_GAP else "down", "low": lo, "high": hi,
+                        "at": shown[i].start})
+    return out
+
+
 @dataclass
 class Drawing:
     """One timeframe's drawing on its shown bars."""
@@ -289,19 +323,25 @@ class Drawing:
     hi: float
     sr: list = field(default_factory=list)          # MAP-Q11: support / resistance within the shown bars' span
     trends: list = field(default_factory=list)      # MAP-Q11: the valid trend lines
+    gaps: list = field(default_factory=list)        # TG-READ: the Daily frame's unfilled price gaps on the price span
 
     @property
     def empty(self) -> bool:
-        return not (self.labels or self.areas or self.levels or self.sr or self.trends)
+        return not (self.labels or self.areas or self.levels or self.sr or self.trends or self.gaps)
 
 
 def drawing(bars: Sequence[Any], drawables: Sequence[Mapping[str, Any]], reading: Mapping[str, Any] | None,
-            plan: bool = False, history: Sequence[Any] | None = None) -> Drawing:
+            plan: bool = False, history: Sequence[Any] | None = None, gaps: Sequence[Mapping[str, Any]] | None = None
+            ) -> Drawing:
     """What is drawn on these shown bars (see the module text). `plan`: the frame was read with the plan drawables.
-    `history`: every bar of the frame (the shown bars are its last ones), for the trend lines' points."""
+    `history`: every bar of the frame (the shown bars are its last ones), for the trend lines' points. `gaps`: the
+    frame's unfilled price gaps (`price_gaps`); those whose range lies on the chart's price span are drawn."""
     bars = list(bars)
     dr = _plan_drawing(bars, drawables, reading) if plan else _live_drawing(bars, drawables, reading)
     dr.sr, dr.trends = sr_levels(reading, bars), trend_lines(reading, bars, history)
+    if bars:
+        lo, hi = min([dr.lo] + [b.low for b in bars]), max([dr.hi] + [b.high for b in bars])
+        dr.gaps = sorted((dict(g) for g in gaps or [] if g["high"] >= lo and g["low"] <= hi), key=lambda g: -g["high"])
     return dr
 
 
@@ -389,6 +429,25 @@ def _free(want: Box, taken: Sequence[Box], top: float, bottom: float, step: floa
     return None
 
 
+def gutter_boxes(want: Sequence[tuple[float, float, float]], x: float, top: float, bottom: float) -> list[Box | None]:
+    """The gutter spot of each label (`want`: its line's y, width, height), in the input order: labels are stacked in
+    the order of their lines' y (the top line's label on top), each centred on its line where there is room; a label
+    that would overlap the one above it is pushed down only, and when the stack runs past the bottom it is pushed back up
+    as a whole - so the labels' vertical order always equals their lines' order. A label that still has no room above
+    the top edge is left out (None)."""
+    order = sorted(range(len(want)), key=lambda k: want[k][0])
+    ys: dict[int, float] = {}
+    floor = top
+    for k in order:                                    # top-down: never above the label over it
+        ys[k] = max(want[k][0] - want[k][2] / 2, floor)
+        floor = ys[k] + want[k][2]
+    ceil = bottom
+    for k in reversed(order):                          # bottom-up: never past the bottom or into the label under it
+        ys[k] = min(ys[k], ceil - want[k][2])
+        ceil = ys[k]
+    return [Box(x, ys[k], want[k][1], want[k][2]) if ys[k] >= top else None for k in range(len(want))]
+
+
 def render(fr: Any, n: int, title: str, tf_words: str) -> bytes:
     """The engine read of one timeframe as a phone-readable PNG (see the module text)."""
     from PIL import Image, ImageDraw
@@ -396,7 +455,8 @@ def render(fr: Any, n: int, title: str, tf_words: str) -> bytes:
     from app.study import fonts
     from app.study.palette import palette
     pal = palette()
-    dr = drawing(list(fr.bars)[-n:], fr.drawables, fr.reading, bool(getattr(fr, "plan", False)), history=list(fr.bars))
+    dr = drawing(list(fr.bars)[-n:], fr.drawables, fr.reading, bool(getattr(fr, "plan", False)), history=list(fr.bars),
+                 gaps=getattr(fr, "price_gaps", None))
     img = Image.new("RGB", (PNG_W, PNG_H), pal.background)
     d = ImageDraw.Draw(img, "RGBA")
     title_f, line_f, label_f, small_f, inner_f = (fonts.regular(px) for px in (TITLE_PX, LINE_PX, LABEL_PX, SMALL_PX, INNER_PX))
@@ -420,6 +480,14 @@ def render(fr: Any, n: int, title: str, tf_words: str) -> bytes:
     def Y(p: float) -> float:
         return py0 + (hi - p) / (hi - lo) * ph
 
+    def gap_y(g: Mapping[str, Any]) -> tuple[float, float]:   # a gap band's top / bottom, clipped to the plot
+        return max(float(py0), Y(g["high"])), min(float(py0 + ph), Y(g["low"]))
+
+    for g in dr.gaps:                                  # TG-READ: an unfilled gap, from its bar to the right edge
+        i0 = clip_index(dr.bars, g["at"])
+        x0 = X(i0) - slot / 2 if i0 is not None else px0
+        top, bot = gap_y(g)
+        d.rectangle((x0, top, px0 + pw, bot), fill=(*pal.text_muted, 30), outline=(*pal.text_muted, 170), width=1)
     for a in dr.areas:                                 # each area as the engine drew it, never merged
         i0 = clip_index(dr.bars, a["at"])
         x0 = X(i0) - slot / 2 if i0 is not None else px0
@@ -474,12 +542,14 @@ def render(fr: Any, n: int, title: str, tf_words: str) -> bytes:
         taken.append(spot)
         d.text((spot.x + PAD, spot.y + lh / 2), lab["text"], font=font, fill=colour, anchor="lm",
                stroke_width=LABEL_STROKE, stroke_fill=colour)      # bold: the glyph outlined in its own colour
-    gutter: list[Box] = []                             # level and area labels right of the candles
     gx = px0 + pw + 10
     items = [(level_lines(lv), Y(lv["price"]), level_colour[lv["kind"]]) for lv in dr.levels]
     items += [(area_lines(a), (Y(a["high"]) + Y(a["low"])) / 2, pal.buyer if a["side"] == "buyer" else pal.seller)
               for a in dr.areas]
     items += [((SR_WORDS[v["kind"]], _price(v["price"])), Y(v["price"]), side_colour[v["kind"]]) for v in dr.sr]
+    items += [((GAP_WORDS, f"{_price(g['low'])} - {_price(g['high'])}"), (gap_y(g)[0] + gap_y(g)[1]) / 2, pal.text_muted)
+              for g in dr.gaps]
+    sized = []
     for text, y, colour in items:                      # the name, then the price(s)
         w = max(small_f.getlength(t) for t in text) + 2 * PAD
         if gx + w > PNG_W - 4 and " - " in text[-1]:   # a wide range goes on two lines (low -, high), never left out
@@ -488,14 +558,15 @@ def render(fr: Any, n: int, title: str, tf_words: str) -> bytes:
             w = max(small_f.getlength(t) for t in text) + 2 * PAD
         if gx + w > PNG_W - 4:
             continue
-        sh = len(text) * SMALL_PX + (len(text) + 1) * PAD
-        spot = _free(Box(gx, y - sh / 2, w, sh), gutter, py0 + 2, py0 + ph - 2, sh / 2, 6)
+        sized.append((text, y, colour, w, len(text) * SMALL_PX + (len(text) + 1) * PAD))
+    gutter = gutter_boxes([(y, w, sh) for _, y, _, w, sh in sized], gx, py0 + 2, py0 + ph - 2)
+    for (text, y, colour, _, sh), spot in zip(sized, gutter, strict=True):
         if spot is None:
             continue
-        gutter.append(spot)
         d.line((px0 + pw, y, spot.x, spot.y + sh / 2), fill=colour, width=1)
         for k, t in enumerate(text):
             d.text((spot.x + PAD, spot.y + PAD + k * (SMALL_PX + PAD)), t, font=small_f, fill=colour, anchor="la")
+    gutter = [g for g in gutter if g is not None]
     _axes(d, dr, pal, small_f, X, Y, lo, hi, gx, gutter, py0, ph, str(getattr(fr, "tf", "")))
     return _png(img)
 
@@ -543,4 +614,5 @@ def _png(img: Any) -> bytes:
 
 __all__ = ["LIVE_STATES", "on_own_side", "NOTHING", "live_area", "live_areas", "nearest", "levels", "count_labels", "count_lines", "drawing",
            "Drawing", "area_text", "level_text", "render", "clip_index", "plan_area", "plan_areas", "plan_levels",
-           "plan_reading", "area_name", "sr_levels", "trend_lines"]
+           "plan_reading", "area_name", "sr_levels", "trend_lines", "price_gaps", "gutter_boxes", "GAP_WORDS",
+           "GAP_TIMEFRAME"]

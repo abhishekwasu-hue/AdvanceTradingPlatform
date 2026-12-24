@@ -276,6 +276,8 @@ def draw_of(tfs: Mapping[str, Any], tf: str) -> dict[str, Any] | None:
                 continue
             prox, dist = (hi, lo) if _side(x.get("side")) == "buyer" else (lo, hi)
         k = str(x.get("kind") or "").lower()
+        if k == "gap":                         # TG-READ: a Telegram-only gap band; the plan layer has no gap style yet
+            continue
         kind = k if k in ("demand", "supply", "rez") else "plan_area"
         role = "demand" if kind == "demand" else "supply" if kind == "supply" else _side(x.get("side"))
         role = {"buyer": "demand", "seller": "supply"}.get(str(role), role)

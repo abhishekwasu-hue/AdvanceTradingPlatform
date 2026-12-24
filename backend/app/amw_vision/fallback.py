@@ -494,7 +494,7 @@ def read_id(frames: Sequence[EngineFrame]) -> str | None:
     header so the live note and the proof can be matched."""
     import hashlib
     parts = [f"{f.tf}:{f.as_of.isoformat() if f.as_of else ''}:{f.version or ''}" for f in frames]
-    return hashlib.sha1("|".join(parts).encode()).hexdigest()[:8] if parts else None
+    return hashlib.sha1("|".join(parts).encode(), usedforsecurity=False).hexdigest()[:8] if parts else None
 
 
 SETTING_WORDS = {"typical_move_points": "typical move (points)", "horizon_sessions": "horizon (sessions)",

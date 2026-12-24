@@ -63,7 +63,7 @@ def _new_token(family: str) -> str:
 
 def reuse_message(client_kind: str) -> str:
     where = "on your phone" if client_kind == "native" else "in a browser"
-    return (f"ATP signed you out {where} because its sign-in was used twice. This can happen after a lost connection; "
+    return (f"AiAlgoDesk signed you out {where} because its sign-in was used twice. This can happen after a lost connection; "
             "if it happens again or you did not expect it, change your password.")
 
 

@@ -92,7 +92,7 @@ export function firedText(c: Pick<ClosedCard, "fired_value" | "stop">): string {
 
 export interface SplitRow { key: "market" | "software" | "fill" | "charges"; label: string; value: number | null; note: string }
 
-/** "Slippage = realised - set stop" in its parts (owner order item 1 / 4). The broker / market part after the order
+/** "Slippage = realised before charges - set stop" (owner 24 Dec: charges are not slippage) in its parts (owner order item 1 / 4). The broker / market part after the order
  * reached the exchange (LIVE) is its own row, never inside the software figure. `value` null: "Not recorded". Pure. */
 export function splitRows(s: ClosedSplit): SplitRow[] {
   const rupees = s.unit === "INR";
@@ -102,7 +102,7 @@ export function splitRows(s: ClosedSplit): SplitRow[] {
     { key: "software", label: "Software delay (first reading beyond the stop to the exit firing)", value: rupees ? s.software : null, note: "AiAlgoDesk" },
     { key: "fill", label: live ? "Broker / market (after the order reached the exchange)" : "Fill (paper bid / ask and your own slippage setting)",
       value: s.fill, note: live ? "broker / market" : "fill model" },
-    { key: "charges", label: "Charges", value: s.charges === null ? null : -s.charges, note: "charges" },
+    // owner 24 Dec: charges are not slippage - they show with the net P&L (Gross / Charges), not in this split
   ];
 }
 

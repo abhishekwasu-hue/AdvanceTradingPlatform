@@ -196,6 +196,7 @@ def test_every_tool_is_audited_for_scope():
         # market reads: the asker's own credential only (F15), or the page's own read for the same user
         "get_candles", "get_quote", "get_option_chain", "get_market_regime", "run_backtest", "backtest_draft",
         "get_option_chain_analyses", "build_screen", "run_screen", "explain_results",
+        "get_ta_snapshot",                                           # AI-TA A2: the chart layer's own read for the same user + his own bars
         # shared reference / organisation settings (no member's rows): market memory, news, the context panel, the lake
         # layers, the organisation's risk limits
         "get_market_snapshot", "get_news", "get_market_context", "get_chart_structure", "get_market_zones", "get_risk_limits",

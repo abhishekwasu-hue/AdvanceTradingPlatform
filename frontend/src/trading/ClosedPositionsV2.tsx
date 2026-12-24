@@ -132,7 +132,7 @@ export function ClosedCardV2({ card, dated = false }: { card: ClosedCard; dated?
           {!split.recorded && <p className="text-fg-muted" data-not-recorded>This exit has no detailed record: parts not stored show as &ldquo;{NOT_RECORDED}&rdquo;.</p>}
           {anyPart && (
             <div>
-              <p className="font-semibold text-fg">Slippage = realised − your stop</p>
+              <p className="font-semibold text-fg">Slippage = realised before charges − your stop</p>
               <dl className="mt-space-1 divide-y divide-subtle" data-split>
                 {rows.map((r) => (
                   <div key={r.key} className="flex items-baseline justify-between gap-space-3 py-space-1" data-part={r.key}>

@@ -113,6 +113,7 @@ def registry() -> Dict[str, Tool]:
         proposals,
         read,
         screener,
+        ta_snapshot,
     )
     return dict(_REGISTRY)
 

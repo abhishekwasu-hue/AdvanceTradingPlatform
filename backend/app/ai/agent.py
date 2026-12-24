@@ -75,6 +75,29 @@ Rules:
    tool call in `cards` and the platform draws its table from that result. At most 3 cards."""
 
 PROMPT_VERSION = version_of("agent", SYSTEM)
+
+# AI-TA A3 (owner order 24 Dec, docs/design/AI_TA_AUDIT.md): the analyst method - added before rule 6 only while
+# get_ta_snapshot is offered (flag `ai_analyst`), so the pinned prompt above (and its eval baseline) is unchanged when off.
+ANALYST_METHOD = """   Chart / technical-analysis questions (get_ta_snapshot is offered): read like a technical analyst, top-down and only
+   from tool results. Call get_ta_snapshot for the chart timeframe, and for the next higher timeframe when the question
+   is about direction; call get_amw_a1_read (when offered) for the wave count and get_market_zones for the stored areas.
+   Read in this order: trend (higher timeframe first, its protected level) -> the nearest buyer / seller area and
+   support / resistance -> the current leg: impulse or correction, and whether the correction shows weakening momentum
+   (an RSI divergence, smaller legs, trend line touches) -> a commitment candle (the candle patterns on the newest bars)
+   -> liquidity and volume as supporting evidence. Name agreement between readings (confluence) and any conflict.
+   Write the "text" in these short sections, each a few plain lines, leaving out a section the tools did not read:
+   Trend / Areas and levels / Patterns / Candles / Scenarios. Scenarios: two at most, each in structure words ("a close
+   back above the falling trend line would ...", "a break below the area would ..."), and one line on what would change
+   this view. Never an entry, stop or target, never a call to act.
+"""
+
+
+def with_analyst(system: str) -> str:
+    """The planner prompt with the analyst method before rule 6 (unchanged when rule 6 is not found)."""
+    marker = "6. A propose_* tool"
+    return system.replace(marker, ANALYST_METHOD + marker, 1) if marker in system else system
+
+
 # M72 PR-8: an answer after these reviews his own trading - it passes the journal's advice check on every line
 COACH_TOOLS = frozenset({"get_coach_week", "get_weekly_review", "get_journal_entries"})
 
@@ -325,9 +348,12 @@ async def run_agent(provider: Any, ctx: ToolContext, question: str, *, lang: str
     asked = resolve(lang, question)                     # CH-1: "auto" -> the question's own language
     system = with_tone(system_for(SYSTEM, asked), tone)  # CH-1: the analyst register (chat), else the plain one
     lang = filter_lang(asked)
-    prompt_version = PROMPT_VERSION if system == SYSTEM else version_of("agent", system)
     allowed_proposals = await available(ctx, proposals.allowed_for(question, lang))      # N3 S9: flagged tools only while on
-    tools = specs(await available(ctx, names("read", agent=True)) + allowed_proposals)
+    offered = await available(ctx, names("read", agent=True))
+    if "get_ta_snapshot" in offered:                    # AI-TA A3: the analyst method, only with its tool (flag ai_analyst)
+        system = with_analyst(system)
+    prompt_version = PROMPT_VERSION if system == SYSTEM else version_of("agent", system)
+    tools = specs(offered + allowed_proposals)
     kinds = {n: t.kind for n, t in registry().items()}
     rules_only = {n for n, t in registry().items() if not t.agent}      # CP6-2: never run for the model, even when it names one
     run = AgentRunRecord(tenant_id=ctx.tenant_id, user_id=ctx.user.id, question_sha256=_sha(question), prompt_version=prompt_version,
@@ -489,4 +515,4 @@ async def run_agent(provider: Any, ctx: ToolContext, question: str, *, lang: str
     return answer
 
 
-__all__ = ["run_agent", "admin_limits", "set_admin_limits", "LIMIT_BOUNDS", "AgentLimits", "AgentAnswer", "Parsed", "parse_answer", "summary", "PROMPT_VERSION", "SYSTEM"]
+__all__ = ["run_agent", "admin_limits", "set_admin_limits", "LIMIT_BOUNDS", "AgentLimits", "AgentAnswer", "Parsed", "parse_answer", "summary", "PROMPT_VERSION", "SYSTEM", "ANALYST_METHOD", "with_analyst"]

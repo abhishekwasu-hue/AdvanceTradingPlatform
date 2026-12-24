@@ -26,7 +26,7 @@ HISTORY_LIMIT = 50
 # Attempts the platform itself refused before checking anything. They are recorded (the history shows them)
 # but never counted as failures: otherwise an attacker hammering an address would keep extending the owner's
 # wait with requests that were never evaluated.
-REFUSED_REASONS = ("locked", "delayed", "captcha")
+REFUSED_REASONS = ("locked", "delayed", "captcha", "native_disabled")   # ADR-0028: never a failure
 
 
 @dataclass

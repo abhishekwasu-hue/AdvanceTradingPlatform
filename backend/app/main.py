@@ -80,6 +80,7 @@ from app.core.config import (
     APP_VERSION,
     ENVIRONMENT,
     MAX_REQUEST_BODY_BYTES,
+    NATIVE_APP_ORIGINS,
     api_docs_enabled,
     tables_created_at_startup,
     validate_production_config,
@@ -378,13 +379,16 @@ app.add_middleware(_SecurityHeaders)
 app.add_middleware(ObservabilityMiddleware)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=ALLOWED_ORIGINS,
+    # ADR-0028 decision 7: the app origin(s) too (empty by default); credentials are never allowed (a test pins it).
+    allow_origins=ALLOWED_ORIGINS + NATIVE_APP_ORIGINS,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
     # OC1: a cross-origin page (the Android app) may read these response headers - the request id support asks for, and
     # the data tier of a refused market-data read ("C": not live on this plan).
     # A4: X-Step-Up too, so the app can ask for the authenticator code when an admin change needs a fresh check.
-    expose_headers=["X-Request-ID", "X-Data-Tier", "X-Step-Up"],
+    expose_headers=["X-Request-ID", "X-Data-Tier", "X-Step-Up", "X-Content-SHA256", "X-Export-Rows", "X-Audit-Chain-Intact",
+                    "Content-Disposition"],
 )
 
 

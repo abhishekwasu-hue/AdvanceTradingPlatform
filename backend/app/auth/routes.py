@@ -10,12 +10,22 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.admin.bootstrap import is_configured_super_admin
 from app.audit.log import write_audit_log
-from app.auth import captcha, mfa, verification
+from app.auth import captcha, mfa, native, verification
 from app.auth.dependencies import current_session_id, get_current_user
 from app.auth.lockout import HISTORY_LIMIT, is_new_device, recent_failures, record_login_event, refusal
 from app.auth.passwords import MAX_LENGTH, MIN_LENGTH, password_problem
 from app.auth.security import hash_password, hash_password_async, verify_password_async
-from app.auth.sessions import IssuedTokens, revoke_all_sessions, revoke_session, rotate_refresh_token, session_is_live, start_session
+from app.auth.sessions import (
+    NATIVE,
+    WEB,
+    IssuedTokens,
+    NativeSignInDisabled,
+    revoke_all_sessions,
+    revoke_session,
+    rotate_refresh_token,
+    session_is_live,
+    start_session,
+)
 from app.core.config import ENVIRONMENT, HARDENED_ENVIRONMENTS, REFRESH_COOKIE_NAME, REFRESH_TOKEN_DAYS, REFRESH_TOKEN_IN_BODY
 from app.core.enums import NotificationSeverity, NotificationType, UserRole
 from app.core.rate_limit import allow as rate_allow
@@ -143,6 +153,9 @@ def _set_refresh_cookie(response: Optional[Response], refresh_token: Optional[st
 
 
 def _token_response(issued: IssuedTokens, response: Optional[Response] = None) -> TokenResponse:
+    if issued.session.client_kind == NATIVE:
+        # ADR-0028 decision 4: an app session's refresh token travels only in the body; no cookie is ever set.
+        return TokenResponse(access_token=issued.access_token, refresh_token=issued.refresh_token, expires_in=issued.expires_in)
     _set_refresh_cookie(response, issued.refresh_token)
     return TokenResponse(access_token=issued.access_token, refresh_token=issued.refresh_token if REFRESH_TOKEN_IN_BODY else None,
                          expires_in=issued.expires_in)
@@ -161,6 +174,7 @@ class SessionResponse(BaseModel):
     created_at: str
     last_used_at: str
     expires_at: str
+    client_kind: str = "web"                                # ADR-0028: "native" = the ATP app
 
 
 class UserResponse(BaseModel):
@@ -234,6 +248,7 @@ async def register(request: RegisterRequest, http_request: Request, response: Re
     user as its OWNER. Teammates join an existing tenant through an owner's invite instead
     (app/team/routes.py + /api/auth/invite/{token}/accept), never through this endpoint.
     """
+    native.refuse_in_app(http_request)                     # ADR-0028: an account is created on the web
     from app.auth.signup_access import signup_mode
     # Sign-up access order: Closed - only a beta invite code (itself an invitation, S3) opens the form; Code / Open as before.
     mode = await signup_mode(session, flag_enabled)
@@ -348,6 +363,12 @@ async def login(request: LoginRequest, http_request: Request, response: Response
         await session.commit()
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Wrong email or password.")
 
+    if native.is_native(http_request) and not await native.allowed(session, user.tenant_id):
+        # ADR-0028 decision 3/4: the app is switched off for this organisation - no challenge, no audit row, no session,
+        # and the event is not a failure (REFUSED_REASONS).
+        await record_login_event(session, email=email, user=user, success=False, reason="native_disabled", request=http_request)
+        await session.commit()
+        raise native.disabled()
     if user.mfa_enabled:
         # Password is right; the session only starts once the authenticator code checks out.
         await write_audit_log(session, user.tenant_id, user.id, "user_login_mfa_challenge")
@@ -360,9 +381,13 @@ async def login(request: LoginRequest, http_request: Request, response: Response
 async def _complete_login(session: AsyncSession, user: User, http_request: Request, method: str, response: Optional[Response] = None) -> TokenResponse:
     """Shared tail of a successful login (password-only, or after the MFA step): new-device
     alert, login event, audit, session."""
+    app_login = native.is_native(http_request)
+    if app_login and not await native.allowed(session, user.tenant_id):
+        raise native.disabled()                             # ADR-0028: a guard before the login event and the session
     new_device = await is_new_device(session, user, http_request)
     await record_login_event(session, email=user.email, user=user, success=True, reason=method, request=http_request)
-    issued = await start_session(session, user, http_request, mfa_verified=method.startswith("mfa"))
+    issued = await start_session(session, user, http_request, mfa_verified=method.startswith("mfa"),
+                                 client_kind=NATIVE if app_login else WEB)
     # LD-7: the audit row last, right before the commit. Its append takes the audit chain's lock (one for the whole table,
     # held until the transaction ends), so every login of every process queues on it; with the session row and the token
     # written first, the lock covers only the audit read, its insert and the commit. Under a login wave on 2 CPUs the
@@ -477,6 +502,7 @@ async def invite_info(token: str, session: AsyncSession = Depends(get_session)) 
 async def accept_invite(token: str, request: AcceptInviteRequest, http_request: Request, response: Response, session: AsyncSession = Depends(get_session)) -> TokenResponse:
     """Creates the invitee's account inside the inviting tenant with the invited role and logs
     them in. The email is fixed by the invite - the invitee only chooses a password."""
+    native.refuse_in_app(http_request)                     # ADR-0028: finished on the web, before any write
     record = await _invite_by_token(session, token)
     if record is None:
         raise HTTPException(status_code=404, detail="Unknown invitation")
@@ -528,11 +554,20 @@ async def join_by_invite(
 async def refresh(request: RefreshRequest, http_request: Request, response: Response, session: AsyncSession = Depends(get_session)) -> TokenResponse:
     """Exchanges a refresh token for a new access + refresh pair (the old refresh token stops
     working). Reusing an already-rotated token revokes the session: log in again."""
-    presented = request.refresh_token or http_request.cookies.get(REFRESH_COOKIE_NAME)
+    app = native.is_native(http_request)
+    # ADR-0028 decision 5.1: the app's token comes only from the body (any cookie is ignored); the web as before.
+    presented = request.refresh_token if app else (request.refresh_token or http_request.cookies.get(REFRESH_COOKIE_NAME))
     if not presented:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="No refresh token (cookie or body)")
-    issued = await rotate_refresh_token(session, presented, http_request)
+    try:
+        issued = await rotate_refresh_token(session, presented, http_request, channel=NATIVE if app else WEB,
+                                            native_enabled=lambda tenant_id: native.allowed(session, tenant_id))
+    except NativeSignInDisabled:
+        await session.rollback()                            # nothing was written: the same token works once it is on
+        raise native.disabled() from None
     if issued is None:
+        if app:
+            return JSONResponse(status_code=status.HTTP_401_UNAUTHORIZED, content={"detail": "Refresh token is invalid, expired or revoked"})
         # Headers set on `response` are dropped when the handler raises; build the 401 explicitly so the stale
         # cookie is cleared and not re-sent on every later request.
         failed = JSONResponse(status_code=status.HTTP_401_UNAUTHORIZED, content={"detail": "Refresh token is invalid, expired or revoked"})
@@ -598,7 +633,7 @@ async def list_sessions(
         SessionResponse(
             id=r.id, current=r.id == session_id, ip_address=r.ip_address, user_agent=r.user_agent,
             created_at=_as_utc(r.created_at).isoformat(), last_used_at=_as_utc(r.last_used_at).isoformat(),
-            expires_at=_as_utc(r.expires_at).isoformat(),
+            expires_at=_as_utc(r.expires_at).isoformat(), client_kind=r.client_kind or WEB,
         )
         for r in rows if session_is_live(r)                # A4: past the absolute cap is not a live device either
     ]
@@ -758,6 +793,7 @@ async def _linked_labels(session: AsyncSession, user_id: int) -> list[str]:
 @router.post("/password/reset/{token}", response_model=TokenResponse, dependencies=[Depends(login_rate_limit)])
 async def reset_password(token: str, request: ResetPasswordRequest, http_request: Request, response: Response, session: AsyncSession = Depends(get_session)) -> TokenResponse:
     """Sets the new password, burns the link, ends every existing session and logs the user in."""
+    native.refuse_in_app(http_request)                     # ADR-0028: before the link is burned
     record = await _reset_by_token(session, token)
     if record is None:
         raise HTTPException(status_code=404, detail="Unknown reset link")
@@ -789,6 +825,13 @@ async def change_password(
 ) -> TokenResponse:
     """Requires the current password. Every *other* session is ended; this one continues with
     a fresh token pair."""
+    # ADR-0028: the kind comes from the current session row, never from the Origin header.
+    current_kind = WEB
+    if session_id is not None:
+        row = await session.get(UserSessionRecord, session_id)
+        current_kind = (row.client_kind if row is not None else None) or WEB
+    if current_kind == NATIVE and not await native.allowed(session, user.tenant_id):
+        raise native.disabled()                             # before any write: change it on the web
     await release_connection(session)                       # LD-7: reads only so far; no pool connection held during bcrypt
     if not await verify_password_async(request.current_password, user.hashed_password):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Current password is incorrect")
@@ -802,7 +845,7 @@ async def change_password(
         current = await session.get(UserSessionRecord, session_id)
         if current is not None:
             await revoke_session(session, current, "password changed (rotated)")
-    issued = await start_session(session, user, http_request)
+    issued = await start_session(session, user, http_request, client_kind=current_kind)
     await session.commit()
     return _token_response(issued, response)
 
@@ -861,6 +904,8 @@ async def mfa_verify_login(request: MfaVerifyRequest, http_request: Request, res
     if refused:
         raise HTTPException(status_code=refused.status_code, detail=refused.reason,
                             headers={"Retry-After": str(refused.retry_after)} if refused.retry_after else None)
+    if native.is_native(http_request) and not await native.allowed(session, user.tenant_id):
+        raise native.disabled()                             # ADR-0028: before verify_code, which can spend a backup code
     ok, method = await mfa.verify_code(session, user, request.code)
     if not ok:
         await record_login_event(session, email=user.email, user=user, success=False, reason="mfa_failed", request=http_request)

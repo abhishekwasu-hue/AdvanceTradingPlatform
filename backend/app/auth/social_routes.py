@@ -36,7 +36,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.admin.bootstrap import is_configured_super_admin
 from app.audit.log import write_audit_log
-from app.auth import mfa, social
+from app.auth import mfa, native, social
 from app.auth.dependencies import get_current_user
 from app.auth.lockout import record_login_event, refusal
 from app.auth.routes import (
@@ -451,6 +451,7 @@ async def confirm_link(request: LinkConfirmRequest, http_request: Request, respo
                        session: AsyncSession = Depends(get_session)) -> TokenResponse:
     """SL-2: the account's own password (and its two-factor code when it has one) confirms the link; then the person is
     signed in. A wrong password counts toward the account's lockout like a wrong password at /login."""
+    native.refuse_in_app(http_request)                     # ADR-0028: finished on the web, before any read or write
     pending = social.decode_pending(request.token, kind="link")
     user = await _pending_user(session, pending) if pending else None
     if pending is None or user is None or not user.is_active or await social.pending_used(pending):
@@ -502,6 +503,7 @@ async def complete_signup(request: CompleteSignupRequest, http_request: Request,
     it - nothing is created and nobody is signed in now (202 `check_email`); /auth/social/verify makes the account and
     links the provider once the link is opened. An address an account already uses answers 409 `link_required` with a
     link step (that account's password confirms)."""
+    native.refuse_in_app(http_request)                     # ADR-0028: finished on the web, before any read or write
     pending = social.decode_pending(request.token, kind="signup")
     if pending is None or await social.pending_used(pending):
         raise HTTPException(status_code=400, detail=EXPIRED)
@@ -597,6 +599,7 @@ async def verify_signup(request: VerifyRequest, http_request: Request, response:
                         session: AsyncSession = Depends(get_session)) -> TokenResponse:
     """Review blocker 1: the mailed link was opened - the address is proven. Only now is the account made (the same
     sign-up path, the terms and beta code given on the finish step) and the provider linked; then the person is in."""
+    native.refuse_in_app(http_request)                     # ADR-0028: finished on the web, before any read or write
     pending = social.decode_pending(request.token, kind="verify")
     if pending is None or not pending.email or await social.pending_used(pending):
         raise HTTPException(status_code=400, detail="This link is no longer valid. Sign up again.")

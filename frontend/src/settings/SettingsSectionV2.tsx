@@ -13,6 +13,7 @@ import TelegramConnectV2 from "../alerts/TelegramConnectV2";
 import TelegramMessagesV2 from "../alerts/TelegramMessagesV2";
 import PhonePushV2 from "../alerts/PhonePushV2";
 import SignedWebhooksV2 from "../alerts/SignedWebhooksV2";
+import { AppVersionRow } from "../native/AppVersionRow";
 import { isNativeApp } from "../native/platform";
 import RhythmTelegramV2 from "../rhythm/RhythmTelegramV2";
 import DailyReportTelegramV2 from "../dailyReport/DailyReportTelegramV2";
@@ -182,6 +183,7 @@ export function HelpSection() {
           <div id="tips" className="flex scroll-mt-20 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between" data-tips-row>
             <TipsButtonsV2 className="self-start sm:self-auto" />
           </div>
+          <AppVersionRow />
         </div>
       </Card>
     </div>

@@ -167,6 +167,7 @@ FLAG_STATUS: dict[str, FlagStatus] = {
     "live_push": _setup("Broker with a live price stream (Upstox or Zerodha)", BROKER, ("broker",)),
     "market_zones": _ready(),
     "markets_view": _ready("Reads the nightly market data download"),
+    "native_app_signin": _setup("NATIVE_APP_ORIGINS on the server and the internal Android build", HOST),
     "mobile_push": _setup("Phone-notification key on the server and the Android app published", HOST),
     # Runner S8: S3-S7 in one stack and PAPER parity with the worker passes (docs/design/RUNNER_PARITY.md). Still OFF by
     # default (DEFAULT_OFF_FLAGS): the owner turns it on.

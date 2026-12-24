@@ -6,7 +6,7 @@ name: Android
 #
 # A debuggable APK never points at production (ADR-0028 decision 10): this job always builds against the `.invalid`
 # placeholder origin, so the APK is a layout smoke test that cannot reach any server and says so on screen. The
-# production-pointing internal build (not debuggable, non-public signing key, ATP_APP_DOMAIN) comes with the sign-in PR.
+# production-pointing internal build (not debuggable, non-public signing key, ATP_APP_DOMAIN) is the android-internal job.
 on:
   push:
     branches: ["main", "claude/**"]
@@ -122,4 +122,121 @@ jobs:
             echo "- **Layout smoke test only.** Built against the placeholder \`https://atp-not-configured.invalid\`: it cannot reach any server or sign in (a debuggable APK never points at production, ADR-0028 decision 10)."
             echo "- ATP_APP_DOMAIN variable set: ${DOMAIN_SET} (internal and release builds use it, default https://aialgodesk.tech; debug builds never do)."
             echo "- Install: download the \`atp-android-debug-apk\` artifact below, unzip it, open the APK on the phone (docs/mobile/BUILD.md)."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # ADR-0028 decision 10 (owner approved 24 Dec): the internal APK for the owner's phone - NOT debuggable, the real API
+  # origin (https://<ATP_APP_DOMAIN>, default https://aialgodesk.tech), signed with the non-public internal key. Only on
+  # demand (Actions tab, "Run workflow"), only in the protected `android-internal` environment (the owner is its required
+  # reviewer), and the keystore never leaves the runner's temporary folder. Never published.
+  android-internal:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: android-internal
+    permissions:
+      contents: read
+    env:
+      ATP_ANDROID_BUILD: internal
+      VITE_API_BASE_URL: ""
+      ATP_APP_DOMAIN: ${{ vars.ATP_APP_DOMAIN }}
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: gradle/actions/wrapper-validation@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Mobile config lint
+        run: npm run check:mobile
+
+      - name: Build the app's web bundle (internal)
+        run: npm run build:android
+
+      - name: Copy it into the Android project (cap sync)
+        run: npx cap sync android
+
+      - name: The bundle matches this build (kind, API origin, package id)
+        run: npm run check:mobile -- --bundle
+
+      - name: Write the internal keystore to the runner's temporary folder
+        env:
+          KEYSTORE_B64: ${{ secrets.ATP_INTERNAL_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::The android-internal environment has no ATP_INTERNAL_KEYSTORE_B64 secret (docs/mobile/BUILD.md, internal build)."
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/atp-internal.jks"
+
+      - name: Assemble the internal APK
+        id: apk
+        env:
+          ATP_SIGNING_STORE_PASSWORD: ${{ secrets.ATP_INTERNAL_STORE_PASSWORD }}
+          ATP_SIGNING_KEY_ALIAS: ${{ secrets.ATP_INTERNAL_KEY_ALIAS }}
+          ATP_SIGNING_KEY_PASSWORD: ${{ secrets.ATP_INTERNAL_KEY_PASSWORD }}
+        run: |
+          export ATP_SIGNING_STORE_FILE="$RUNNER_TEMP/atp-internal.jks"
+          name="$(node -p "require('./package.json').version")+$(git rev-parse --short HEAD)"
+          echo "version_name=$name" >> "$GITHUB_OUTPUT"
+          cd android
+          ./gradlew assembleInternal --no-daemon \
+            -PatpVersionCode="${{ github.run_number }}" -PatpVersionName="$name"
+
+      - name: Remove the keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/atp-internal.jks"
+
+      # The APK really is the final id, NOT debuggable, with the production bundle inside, and not signed with a debug key.
+      - name: Check the APK (package id, not debuggable, bundled origin, signer)
+        run: |
+          apk=android/app/build/outputs/apk/internal/app-internal.apk
+          tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          "$tools/aapt2" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
+          head -3 "$RUNNER_TEMP/badging.txt"
+          grep -q "package: name='tech.aialgodesk.app'" "$RUNNER_TEMP/badging.txt"
+          if grep -q "application-debuggable" "$RUNNER_TEMP/badging.txt"; then echo "::error::internal APK is debuggable"; exit 1; fi
+          unzip -p "$apk" assets/public/atp-native-build.json | tee "$RUNNER_TEMP/marker.json"
+          grep -q '"kind": "internal"' "$RUNNER_TEMP/marker.json"
+          if grep -q "atp-not-configured.invalid" "$RUNNER_TEMP/marker.json"; then echo "::error::placeholder origin"; exit 1; fi
+          "$tools/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/signer.txt"
+          if grep -qi "CN=Android Debug" "$RUNNER_TEMP/signer.txt"; then echo "::error::signed with a debug key"; exit 1; fi
+          mkdir -p "$RUNNER_TEMP/out"
+          cp "$apk" "$RUNNER_TEMP/out/atp-internal-${{ steps.apk.outputs.version_name }}.apk"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: atp-android-internal-apk
+          path: ${{ runner.temp }}/out/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Summary
+        if: always()
+        env:
+          VERSION_NAME: ${{ steps.apk.outputs.version_name }}
+        run: |
+          {
+            echo "## Android internal APK"
+            echo
+            echo "- Package \`tech.aialgodesk.app\`, version \`${VERSION_NAME:-?}\`, build ${{ github.run_number }}. Not debuggable; signed with the internal key."
+            echo "- Signs in to the real server only when the server has NATIVE_APP_ORIGINS=https://localhost and the flag native_app_signin is on for the organisation."
+            echo "- A debug build installed before has another signature: uninstall it first (docs/mobile/BUILD.md)."
           } >> "$GITHUB_STEP_SUMMARY"

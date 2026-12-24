@@ -27,7 +27,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit.log import write_audit_log
-from app.auth import captcha
+from app.auth import captcha, native
 from app.auth.dependencies import current_session_id, ensure_admin_write_step_up, require_mfa_session, require_role
 from app.core import config as app_config
 from app.core.rate_limit import rate_limit
@@ -194,6 +194,7 @@ async def accept_invitation(token: str, body: InvitationAccept, http_request: Re
     """Creates the person's OWN new organisation through the one sign-up path, whatever the access setting is (the
     admin approved this address); no beta code. Single use. The address counts as verified when the link was mailed."""
     from app.auth.routes import _enforce_password_policy, _token_response, self_signup_account
+    native.refuse_in_app(http_request)                     # ADR-0028: finished on the web, before any read or write
     record = await _by_token(session, token)
     if record is None or invitation_state(record) != "pending":
         raise HTTPException(status_code=status.HTTP_410_GONE, detail=INVALID_LINK)

@@ -130,3 +130,22 @@ describe("mobile build rules", () => {
     expect(nativeBuildProblems({ kind: "debug", appId: "ATP", apiBase: "" }).join()).toMatch(/not a valid Android application id/);
   });
 });
+
+describe("the app's Content-Security-Policy (ADR-0028)", () => {
+  it("is the web policy with the API origin added for connect-src and img-src", async () => {
+    const { nativeContentSecurityPolicy } = await import("../scripts/mobile-rules.mjs");
+    const csp = nativeContentSecurityPolicy("https://aialgodesk.tech");
+    expect(csp).toContain("connect-src 'self' https://aialgodesk.tech");
+    expect(csp).toContain("img-src 'self' data: blob: https://aialgodesk.tech");
+    expect(csp).toContain("object-src 'none'");
+    expect(csp).toContain("script-src 'self' https://challenges.cloudflare.com");
+    expect(csp).not.toContain("unsafe-eval");
+    expect(csp).not.toContain("frame-ancestors");
+  });
+  it("refuses an origin that is not https or carries a path", async () => {
+    const { nativeContentSecurityPolicy } = await import("../scripts/mobile-rules.mjs");
+    for (const bad of ["http://aialgodesk.tech", "https://aialgodesk.tech/api", "", "https://a b"]) {
+      expect(() => nativeContentSecurityPolicy(bad)).toThrow();
+    }
+  });
+});

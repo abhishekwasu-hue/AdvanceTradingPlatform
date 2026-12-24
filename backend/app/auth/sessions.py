@@ -15,7 +15,7 @@ import hmac
 import re
 import secrets
 from datetime import datetime, timedelta, timezone
-from typing import Optional, Tuple
+from typing import Awaitable, Callable, Optional, Tuple
 
 from fastapi import Request
 from sqlalchemy import select, update
@@ -75,14 +75,25 @@ def client_info(request: Optional[Request]) -> Tuple[Optional[str], Optional[str
     return ip, (agent[:300] if agent else None)
 
 
-def session_cap(created_at: datetime) -> datetime:
-    """A4 (review R5 c): the moment a session ends however often it is refreshed (`SESSION_MAX_DAYS` after sign-in)."""
-    return _as_utc(created_at) + timedelta(days=config.SESSION_MAX_DAYS)
+NATIVE = "native"
+WEB = "web"
 
 
-def _next_expiry(created_at: datetime, now: datetime) -> datetime:
+class NativeSignInDisabled(Exception):
+    """ADR-0028 decision 3: the kill switch is off for this organisation - refused with 403, nothing changed."""
+
+
+def session_cap(created_at: datetime, client_kind: str = WEB) -> datetime:
+    """A4 (review R5 c): the moment a session ends however often it is refreshed (`SESSION_MAX_DAYS` after sign-in;
+    an app session `NATIVE_SESSION_MAX_DAYS`, ADR-0028 decision 6)."""
+    days = config.NATIVE_SESSION_MAX_DAYS if client_kind == NATIVE else config.SESSION_MAX_DAYS
+    return _as_utc(created_at) + timedelta(days=days)
+
+
+def _next_expiry(created_at: datetime, now: datetime, client_kind: str = WEB) -> datetime:
     """The sliding refresh window, never past the absolute cap."""
-    return min(now + timedelta(days=REFRESH_TOKEN_DAYS), session_cap(created_at))
+    days = config.NATIVE_REFRESH_TOKEN_DAYS if client_kind == NATIVE else REFRESH_TOKEN_DAYS
+    return min(now + timedelta(days=days), session_cap(created_at, client_kind))
 
 
 class IssuedTokens:
@@ -95,8 +106,17 @@ class IssuedTokens:
 
 async def start_session(
     session: AsyncSession, user: User, request: Optional[Request] = None, *, mfa_verified: bool = False,
+    client_kind: Optional[str] = None,
 ) -> IssuedTokens:
-    """Creates the session row and issues both tokens. Does not commit."""
+    """Creates the session row and issues both tokens. Does not commit.
+
+    ADR-0028: a caller that knows the client passes `client_kind`. Without it, an app request is refused here as a last
+    stop (every flow that is not app-aware is finished on the web), so no app request ever gets a web cookie session."""
+    if client_kind is None:
+        from app.auth import native
+
+        native.refuse_in_app(request)
+        client_kind = WEB
     family = secrets.token_urlsafe(16)
     refresh_token = _new_token(family)
     ip, agent = client_info(request)
@@ -104,7 +124,8 @@ async def start_session(
     record = UserSessionRecord(
         user_id=user.id, tenant_id=user.tenant_id, refresh_token_hash=hash_refresh_token(refresh_token),
         token_family=hash_family(family),
-        ip_address=ip, user_agent=agent, created_at=now, last_used_at=now, expires_at=_next_expiry(now, now),
+        ip_address=ip, user_agent=agent, created_at=now, last_used_at=now, expires_at=_next_expiry(now, now, client_kind),
+        client_kind=client_kind,
         mfa_verified_at=now if mfa_verified else None,
     )
     session.add(record)
@@ -116,7 +137,7 @@ def session_is_live(record: Optional[UserSessionRecord], now: Optional[datetime]
     if record is None or record.revoked_at is not None:
         return False
     now = now or _utcnow()
-    if record.created_at is not None and session_cap(record.created_at) <= now:
+    if record.created_at is not None and session_cap(record.created_at, record.client_kind or WEB) <= now:
         return False                                    # A4: past the absolute cap, whatever expires_at says
     return _as_utc(record.expires_at) > now
 
@@ -142,12 +163,29 @@ async def _reuse_detected(session: AsyncSession, record: UserSessionRecord, *, g
                  severity=NotificationSeverity.WARNING, user_id=record.user_id)
 
 
+async def _wrong_channel(session: AsyncSession, record: UserSessionRecord, channel: str) -> None:
+    """ADR-0028 decision 5.3: a session refreshes only through the channel it was made on. No real client crosses (the
+    web never holds an app token, the app never a web one), so a crossing is a stolen token: revoke, audit, tell."""
+    from app.notifications.service import notify  # local: the notification fan-out imports far more than auth needs
+
+    await revoke_session(session, record, "refresh token on the wrong channel")
+    await write_audit_log(session, record.tenant_id, record.user_id, "refresh_token_wrong_channel",
+                          f"session={record.id} client={record.client_kind or WEB} channel={channel}")
+    await session.commit()
+    await notify(session, record.tenant_id, NotificationType.SECURITY, title=REUSE_TITLE,
+                 message=reuse_message(record.client_kind or WEB), severity=NotificationSeverity.WARNING, user_id=record.user_id)
+
+
 async def rotate_refresh_token(
-    session: AsyncSession, refresh_token: str, request: Optional[Request] = None,
+    session: AsyncSession, refresh_token: str, request: Optional[Request] = None, *, channel: str = WEB,
+    native_enabled: Optional[Callable[[int], Awaitable[bool]]] = None,
 ) -> Optional[IssuedTokens]:
     """Exchanges a valid refresh token for a new pair. Returns None when the token is unknown,
     expired or revoked. A token that was already rotated (reuse) revokes the session and returns
-    None - the legitimate client will be asked to log in again, which is the safe outcome."""
+    None - the legitimate client will be asked to log in again, which is the safe outcome.
+
+    ADR-0028 decision 5, in order and with no write before the rotation: lookup, channel binding, reuse, then the kill
+    switch (`native_enabled(tenant_id)` false for an app session raises NativeSignInDisabled: the token is not used up)."""
     if not refresh_token or len(refresh_token) > MAX_REFRESH_TOKEN_LENGTH:
         return None
     token_hash = hash_refresh_token(refresh_token)
@@ -160,6 +198,9 @@ async def rotate_refresh_token(
         record = await session.scalar(select(UserSessionRecord).where(UserSessionRecord.token_family == hash_family(family)).with_for_update())
         if record is None or not session_is_live(record):
             return None                                 # unknown family, or a session already ended: plain 401
+        if (record.client_kind or WEB) != channel:
+            await _wrong_channel(session, record, channel)
+            return None
         if _same(token_hash, record.refresh_token_hash):
             pass
         elif _same(token_hash, record.previous_token_hash) and _within_grace(record):
@@ -181,8 +222,13 @@ async def rotate_refresh_token(
             record, grace = reused, True
         if not session_is_live(record):
             return None
+        if (record.client_kind or WEB) != channel:
+            await _wrong_channel(session, record, channel)
+            return None
     else:
         return None                                     # not a token this server issues: no lookup at all
+    if channel == NATIVE and (native_enabled is None or not await native_enabled(record.tenant_id)):
+        raise NativeSignInDisabled()                    # decision 3: nothing rotated, the same token works once it is on
     user = await session.get(User, record.user_id)
     if user is None or not user.is_active:
         return None
@@ -203,7 +249,7 @@ async def rotate_refresh_token(
     record.refresh_token_hash = hash_refresh_token(new_token)
     now = _utcnow()
     record.last_used_at = now
-    record.expires_at = _next_expiry(record.created_at or now, now)
+    record.expires_at = _next_expiry(record.created_at or now, now, record.client_kind or WEB)
     ip, agent = client_info(request)
     if ip:
         record.ip_address = ip

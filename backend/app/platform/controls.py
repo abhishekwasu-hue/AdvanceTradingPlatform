@@ -480,6 +480,10 @@ FEATURE_FLAGS: Dict[str, str] = {
     # B8 (readiness, docs/design/MOBILE_PUSH.md): phone notifications to the Android app (FCM) for signals, approvals,
     # exits and renew reminders, each opening its screen. OFF: the device routes answer 404 (X-Feature-Disabled) and no
     # phone delivery is queued. Also needs the server's FCM key (FCM_SERVICE_ACCOUNT_JSON_BASE64). Places no orders.
+    # ADR-0028 (owner approved 24 Dec): sign-in from the Android app. A KILL SWITCH, read for the user's own organisation:
+    # OFF refuses every app sign-in AND every app refresh with 403 native_app_signin_disabled (the token is kept, nothing
+    # rotates). Needs NATIVE_APP_ORIGINS on the server; with that empty no request is ever an app request.
+    "native_app_signin": "Sign-in from the Android app (app sessions: short, capped, shown in your session list)",
     "mobile_push": "Phone notifications in the Android app (signals, approvals, exits, renew reminders), each opening its screen",
     # M45 MA-1 (docs/design/M45_MULTI_ACCOUNT.md): the user's own broker accounts as Primary / Secondary (one Primary per
     # user across brokers, optional Secondary groups) and simulated PAPER accounts. OFF: /api/accounts/mine answers 404

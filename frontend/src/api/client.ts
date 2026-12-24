@@ -188,6 +188,7 @@ import type { BetaCohort } from "../beta/rollout";
 import type { StrategyDraft } from "../copilot/strategyDraft";
 
 import { API_V1 } from "./base";
+import { isNativeApp } from "../native/platform";
 import { ApiError, NETWORK_MESSAGE, apiErrorFrom } from "./errors";
 import { currentView, setView } from "./viewState";
 import type { LegalAckBody, LegalAcceptanceStatus, LegalDocument, LegalSlug, LegalSummary } from "../legal/legal";
@@ -217,6 +218,13 @@ const BASE = API_V1;
 const LEGACY_TOKEN_KEY = "atp_token";
 const LEGACY_REFRESH_KEY = "atp_refresh";
 let accessToken: string | null = null;
+// ADR-0028 B1: the app's refresh token, in JS memory only (a restarted app asks for sign-in again; B3 moves it into
+// the phone's secure storage). The web never holds one here: its refresh token is the HttpOnly cookie.
+let nativeRefreshToken: string | null = null;
+
+/** ADR-0028 decision 3: the app's sign-in is switched off for this organisation (403). The token is kept. */
+export const NATIVE_SIGNIN_OFF_EVENT = "atp:native-signin-off";
+export const NATIVE_SIGNIN_OFF = "native_app_signin_disabled";
 
 export function getToken(): string | null {
   return accessToken;
@@ -233,12 +241,14 @@ function takeLegacyRefreshToken(): string | null {
   }
 }
 
-export function setToken(token: string, _refreshToken?: string | null): void {
+export function setToken(token: string, refreshToken?: string | null): void {
   accessToken = token;
+  if (isNativeApp() && refreshToken) nativeRefreshToken = refreshToken;
 }
 
 export function clearToken(): void {
   accessToken = null;
+  nativeRefreshToken = null;
   takeLegacyRefreshToken();
 }
 
@@ -253,6 +263,7 @@ export async function tryRefresh(): Promise<boolean> {
   if (!refreshInFlight) {
     refreshInFlight = (async () => {
       try {
+        if (isNativeApp()) return await nativeRefresh();
         const legacy = takeLegacyRefreshToken();
         const init: RequestInit = {
           method: "POST",
@@ -290,6 +301,46 @@ export async function tryRefresh(): Promise<boolean> {
   return refreshInFlight;
 }
 
+/**
+ * ADR-0028 B1: the app refreshes with its token in the body and no cookie (`credentials: "omit"`); the server tells an
+ * app request by its Origin. A network error is retried once at once (17.3). 403 native_app_signin_disabled keeps the
+ * token (it works again when the switch is back on); 401 means signed out.
+ */
+async function nativeRefresh(): Promise<boolean> {
+  const token = nativeRefreshToken;
+  if (!token) return false;
+  const init: RequestInit = {
+    method: "POST",
+    credentials: "omit",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ refresh_token: token }),
+  };
+  let response: Response;
+  try {
+    response = await fetch(`${BASE}/auth/refresh`, init);
+  } catch {
+    response = await fetch(`${BASE}/auth/refresh`, init);
+  }
+  if (!response.ok) {
+    if (response.status === 403) {
+      const detail = await response.json().then((b: { detail?: unknown }) => b?.detail, () => undefined);
+      if (detail === NATIVE_SIGNIN_OFF) {
+        window.dispatchEvent(new Event(NATIVE_SIGNIN_OFF_EVENT));
+        return false;
+      }
+    }
+    if (response.status !== 429) {
+      accessToken = null;
+      nativeRefreshToken = null;
+    }
+    return false;
+  }
+  const body = (await response.json()) as TokenResponse;
+  accessToken = body.access_token;
+  if (body.refresh_token) nativeRefreshToken = body.refresh_token;
+  return true;
+}
+
 /** UI2-1: GET /system/features gives up after this long (see myFeatures). */
 export const FEATURES_TIMEOUT_MS = 10_000;
 
@@ -307,7 +358,7 @@ async function rawRequest(path: string, init?: RequestInit): Promise<Response> {
   const token = getToken();
   return send(`${BASE}${path}`, {
     ...init,
-    credentials: "same-origin",
+    credentials: isNativeApp() ? "omit" : "same-origin",     // ADR-0028: the app never sends cookies
     headers: {
       "Content-Type": "application/json",
       ...(token ? { Authorization: `Bearer ${token}` } : {}),

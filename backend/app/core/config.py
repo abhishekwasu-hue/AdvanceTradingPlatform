@@ -2,6 +2,7 @@ import logging
 import os
 from datetime import time as _clock_time
 from typing import List, Optional
+from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 
@@ -165,6 +166,51 @@ ALLOWED_ORIGINS = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "*").spl
 # "/" - a same-origin redirect, correct for the docker-compose setup where nginx serves the UI
 # and proxies /api. For the split dev setup (Vite on :5173, API on :8000) set it to the Vite URL.
 FRONTEND_URL = os.environ.get("FRONTEND_URL", "/")
+
+# ADR-0028 (owner approved 24 Dec): sign-in from the Android app. A request is "native" only when its Origin is exactly
+# one of these (default: none, so nothing is ever native); such a session gets its refresh token in the body, never a
+# cookie, slides NATIVE_REFRESH_TOKEN_DAYS and ends NATIVE_SESSION_MAX_DAYS after sign-in. The Android value is
+# https://localhost. Change it as a transition: add the new origin first, remove the old one only after every install
+# has updated (a session's refresh from an origin no longer listed is the wrong channel and revokes it).
+NATIVE_APP_ORIGINS = [o.strip() for o in os.environ.get("NATIVE_APP_ORIGINS", "").split(",") if o.strip()]
+NATIVE_REFRESH_TOKEN_DAYS = _env_int_in("NATIVE_REFRESH_TOKEN_DAYS", 14, 1, 365)
+NATIVE_SESSION_MAX_DAYS = _env_int_in("NATIVE_SESSION_MAX_DAYS", 30, 1, 365)
+
+
+def normalise_origin(value: str) -> Optional[str]:
+    """`scheme://host[:port]` in lower case without the default port or a trailing slash; None for anything that is
+    not a bare http(s) origin (a path, query, fragment, user info, `*`, `null`)."""
+    text = value.strip()
+    if text.endswith("/"):
+        text = text[:-1]
+    try:
+        parts = urlsplit(text)
+        port = parts.port
+    except ValueError:
+        return None
+    if parts.scheme.lower() not in ("http", "https") or not parts.hostname or parts.path or parts.query or parts.fragment \
+            or parts.username is not None or parts.password is not None or "#" in text or "?" in text:
+        return None
+    scheme = parts.scheme.lower()
+    default = 443 if scheme == "https" else 80
+    return f"{scheme}://{parts.hostname.lower()}" + (f":{port}" if port and port != default else "")
+
+
+def native_origin_problems(native: List[str], allowed_origins: List[str], frontend_url: str) -> List[str]:
+    """ADR-0028 decision 2: the app origins that would let a web page receive a body refresh token."""
+    problems: List[str] = []
+    web = {normalise_origin(o) for o in allowed_origins}
+    if frontend_url.lower().startswith(("http://", "https://")):     # a relative FRONTEND_URL (the default "/") is skipped
+        front = urlsplit(frontend_url)
+        web.add(normalise_origin(f"{front.scheme}://{front.netloc}"))
+    web.discard(None)
+    for entry in native:
+        norm = normalise_origin(entry)
+        if norm is None or norm.startswith("http://"):
+            problems.append(f"NATIVE_APP_ORIGINS entry {entry!r} must be a bare https:// origin (no *, null, path, query or user info).")
+        elif norm in web:
+            problems.append(f"NATIVE_APP_ORIGINS entry {entry!r} is a web origin (ALLOWED_ORIGINS / FRONTEND_URL): the web must never get a body token.")
+    return problems
 
 # Comma-separated emails that are platform administrators (SUPER_ADMIN). Promoted at startup and
 # on registration; never demoted automatically. Keep this to the people who operate the platform.
@@ -523,7 +569,8 @@ def tables_created_at_startup(environment: str) -> bool:
 
 
 def config_problems(*, environment: str, jwt_secret: str, secrets_key: Optional[str], allowed_origins: List[str], metrics_token: str,
-                    email_verification_required: bool, smtp_host: str) -> List[str]:
+                    email_verification_required: bool, smtp_host: str, native_app_origins: Optional[List[str]] = None,
+                    frontend_url: str = "/") -> List[str]:
     """The insecure-configuration findings for `environment` (empty outside the hardened ones)."""
     if environment not in HARDENED_ENVIRONMENTS:
         return []
@@ -541,6 +588,7 @@ def config_problems(*, environment: str, jwt_secret: str, secrets_key: Optional[
         problems.append("METRICS_TOKEN is not set - GET /metrics (counts of orders, logins, tenants) would be public.")
     if email_verification_required and not smtp_host:
         problems.append("EMAIL_VERIFICATION_REQUIRED is on but PLATFORM_SMTP_HOST is unset - nobody could ever verify.")
+    problems += native_origin_problems(native_app_origins or [], allowed_origins, frontend_url)
     return problems
 
 
@@ -554,7 +602,8 @@ def validate_production_config() -> None:
         environment=ENVIRONMENT, jwt_secret=JWT_SECRET_KEY, secrets_key=SECRETS_ENCRYPTION_KEY, allowed_origins=ALLOWED_ORIGINS,
         metrics_token=METRICS_TOKEN,
         email_verification_required=os.environ.get("EMAIL_VERIFICATION_REQUIRED", "").strip().lower() in {"1", "true", "yes"},
-        smtp_host=os.environ.get("PLATFORM_SMTP_HOST", "").strip(),
+        smtp_host=os.environ.get("PLATFORM_SMTP_HOST", "").strip(), native_app_origins=NATIVE_APP_ORIGINS,
+        frontend_url=FRONTEND_URL,
     )
     problems += broker_oauth_redirect_problems(ENVIRONMENT, BROKER_OAUTH_REDIRECT_BASE_URL)
     if problems:

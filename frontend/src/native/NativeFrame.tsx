@@ -4,6 +4,8 @@ import { API_ORIGIN } from "../api/base";
 import { NATIVE_SIGNIN_OFF_EVENT } from "../api/client";
 import { REASON_SENTENCES } from "../api/errors";
 import { Button } from "../components/primitives";
+import { useConfirm } from "../ui/ConfirmDialog";
+import { LEAVE_TEXT, LEAVE_TITLE } from "./backButton";
 import { appVersions, versionLine } from "./version";
 
 /** A debug build's API origin is the `.invalid` placeholder (scripts/mobile-rules.mjs): it can never reach a server. */
@@ -55,6 +57,16 @@ export default function NativeFrame({ children }: { children: ReactNode }) {
     window.addEventListener(NATIVE_SIGNIN_OFF_EVENT, on);
     return () => window.removeEventListener(NATIVE_SIGNIN_OFF_EVENT, on);
   }, []);
+  const { ask, dialog } = useConfirm();
+  useEffect(() => {
+    // Mobile B1: the Android back button - closes a dialog, goes back a screen, asks before leaving at Home.
+    let stop: (() => void) | null = null;
+    let live = true;
+    void import("./backButton").then((m) => m.startBackButton(() => ask(LEAVE_TITLE, LEAVE_TEXT, "Leave")))
+      .then((s) => { if (live) stop = s; else s(); }, () => undefined);
+    return () => { live = false; stop?.(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- started once; `ask` only opens this frame's dialog
+  }, []);
   useEffect(() => {
     // B8: App Links and notification taps open their screen (src/native/links.ts; allow-listed paths only).
     let stop: (() => void) | null = null;
@@ -72,6 +84,7 @@ export default function NativeFrame({ children }: { children: ReactNode }) {
   return (
     <>
       {children}
+      {dialog}
       {signinOff && <SigninOffNotice onClose={() => setSigninOff(false)} />}
       {open && (
         <div

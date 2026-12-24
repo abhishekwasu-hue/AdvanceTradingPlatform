@@ -42,7 +42,8 @@ export type VisionLineFamily = "elliott" | "trendline" | "channel_upper" | "chan
 export interface VisionDrawLine { t1: string; p1: number; t2: string; p2: number; extend: boolean; kind: string; value_at_last_bar: number | null;
   family?: VisionLineFamily; touches?: number | null; valid?: boolean }
 export interface VisionDrawZone { kind: "plan_area" | "demand" | "supply" | "rez"; proximal: number; distal: number; from_time: string | null; role: "demand" | "supply" | null }
-export type VisionLevelKind = "sl" | "t1" | "t2" | "t3" | "invalid" | "decides" | "exp_open" | "level" | "support" | "resistance";
+export type VisionLevelKind = "sl" | "t1" | "t2" | "t3" | "invalid" | "decides" | "exp_open" | "level" | "support" | "resistance"
+  | "trigger";                                     // TG-GRADE: the plan of record's trigger
 export interface VisionDrawLevel { kind: VisionLevelKind; price: number; touches?: number }
 export interface VisionDraw { tf: string; labels: VisionDrawLabel[]; lines: VisionDrawLine[]; zones: VisionDrawZone[]; levels: VisionDrawLevel[]; last_time: string | null }
 export interface VisionPlanReply {
@@ -232,7 +233,8 @@ export function degreeOf(degree: string): "larger" | "current" | "forming" {
 }
 
 const LEVEL_WORD: Record<VisionLevelKind, string> = { sl: "SL", t1: "T1", t2: "T2", t3: "T3", invalid: "Invalid", decides: "Decides",
-                                                      exp_open: "Exp. open ~", level: "Level", support: "S", resistance: "R" };
+                                                      exp_open: "Exp. open ~", level: "Level", support: "S", resistance: "R",
+                                                      trigger: "Trigger" };
 const CLASSIC_WORDS = new Set(["line", "trendline", "trend line", "channel", "channel_upper", "channel_lower", "support", "resistance", "tl"]);
 /** Owner 11 Dec (8f): support / lower channel line green, resistance / upper line red; a trend line by its slope (an up line is
  * support); an Elliott line keeps the wave-line colour. */
@@ -335,7 +337,7 @@ export function visionPlan(d: VisionDraw | null | undefined, candles: readonly B
   for (const lv of d.levels ?? []) {
     const up = Number.isFinite(lastClose) ? lv.price >= lastClose : true;
     const color = lv.kind === "sl" || lv.kind === "invalid" ? palette.invalid : lv.kind === "decides" ? palette.trade_stop
-      : lv.kind === "exp_open" ? palette.trade_entry : lv.kind === "level" ? palette.key : up ? palette.zone_demand : palette.zone_supply;
+      : lv.kind === "exp_open" || lv.kind === "trigger" ? palette.trade_entry : lv.kind === "level" ? palette.key : up ? palette.zone_demand : palette.zone_supply;
     const word = LEVEL_WORD[lv.kind] ?? LEVEL_WORD.level;
     if (lv.kind === "support" || lv.kind === "resistance") {               // 8f: a horizontal S/R across the window
       const c = lv.kind === "support" ? palette.zone_demand : palette.zone_supply;

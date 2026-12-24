@@ -364,7 +364,7 @@ def test_the_reading_of_the_charts_own_timeframe_only_as_plain_json(org, monkeyp
         "pending": None, "next_note": None, "area": None, "unresolved": None,
         "count_invalidation": None, "move": None, "move_points": [], "review_note": None, "count_note": None,
         "sr_levels": [], "trend_lines": [], "trade_map": [],                          # "sell below 104" fails the word check
-        "checklist": [], "plan_b": None}
+        "checklist": [], "plan_b": None, "tree_line": None, "grade": None, "zones": []}
     AC.cache_clear()
     assert _layer(a, tf="1h")["reading"]["labels"] == [{"at": "2026-11-02T04:00:00Z", "price": 90.0, "label": "A", "degree": 0}]
     AC.cache_clear()

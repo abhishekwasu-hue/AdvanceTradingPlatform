@@ -396,3 +396,11 @@ Closed by the owner (DECISIONS 2026-12-10 "Internal names stay ATP"): only the d
 | FB-Q4 | During the outage a REVISE / LOCAL read and the 08:00 FULL | each tries the AI as a FULL read (D3); the 08:00 FULL is never skipped while the AI is out; a correction is saved and its REVISE runs after the first AI read that works | live.run_job / tick | open |
 | AI-TA-1 | AI-TA: which model for chart-analysis answers (cost vs depth). | Provisional: chart-analysis questions on the strong tier (Opus-class, medium effort); every other Copilot question stays on the fast tier. | `ai/providers.py` TASK_TIERS | open |
 | AI-TA-2 | SEBI circular 8 May 2026 sets a 30-day lag (from 1 Jul 2026) for price data used in education; CLAUDE.md says learning examples use charts older than 3 months. | Provisional: keep 3 months (stricter, still compliant); the owner decides whether to change the policy text. | CLAUDE.md section 3 | open |
+
+## TG-READ (owner order 24 Dec) - provisional defaults
+
+| ID | Question | Default (used until the owner says otherwise) |
+| --- | --- | --- |
+| TG-Q1 | "Entry and exit levels at the end": the signal-language guard drops lines with entry / exit / stop / target words. | The last step "Levels" lists the engine's own levels in structure words: Area (range), Invalidation, Deciding level, Next levels, the counter-trend line. No entry / exit words. |
+| TG-Q2 | 15-minute minor waves: the engine's forming-wave sub-count stops at "fewer than two legs" because it never counts on its finest swing set (private engine, `after_count`). | Engine change (needs the owner's yes): when every swing reading has fewer than three legs after the start, also try the finest swing set. First a before / after proof on the real 15-minute bars, then the change. |
+| TG-Q3 | Support / resistance: at most 3 levels in total (not per side), only inside the relevance range (about ±2 %), from the working-degree swings. | ATP side now: labels in price order; a touches tag ("3x"). Engine side (needs the owner's yes): at least one level per side within the same cap; the relevance range stays his setting. |

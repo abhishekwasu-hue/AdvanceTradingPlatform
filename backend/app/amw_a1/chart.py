@@ -194,7 +194,8 @@ def reading_json(r: Any) -> dict[str, Any]:
     return {"status": r.status, "trend": r.trend, "larger": larger, "wave": wave,
             "labels": [{"at": _iso(x.at), "price": float(x.price), "label": x.label, "degree": x.degree,
                         **({"beside": x.beside} if _text(getattr(x, "beside", None)) else {}),
-                        **({"kind": x.kind} if getattr(x, "kind", None) else {})}
+                        **({"kind": x.kind} if getattr(x, "kind", None) else {}),
+                        **({"pivot_id": x.pivot_id} if getattr(x, "pivot_id", None) else {})}
                        for x in r.labels if _text(x.label)],
             "invalidation": _num(r.invalidation), "next": [float(v) for v in r.next_levels],
             "deciding_level": _num(r.deciding_level), "alternate": alternate, "reasons": list(r.reasons),
@@ -228,7 +229,37 @@ def reading_json(r: Any) -> dict[str, Any]:
             # AMW-CHECK (CHK-Q1..Q3): the checklist (an item whose text fails the word check keeps its id and state, with
             # empty text) and plan B - the counter-trend plan on its own READY / WAIT line, never mixed with plan A
             "checklist": [{"id": x.id, "state": x.state, "text": _text(x.text) or ""} for x in getattr(r, "checklist", ())],
-            "plan_b": plan_b_json(getattr(r, "plan_b", None))}
+            "plan_b": plan_b_json(getattr(r, "plan_b", None)),
+            # TG-GRADE (order 14): the one count tree line, the plan of record (decision chart) and the fresh zones
+            "tree_line": _text(getattr(r, "tree_line", None)),
+            "grade": grade_json(getattr(r, "grade", None)),
+            "zones": [{"kind": z.kind, "low": float(z.low), "high": float(z.high), "strength": z.strength}
+                      for z in getattr(r, "zones", ())]}
+
+
+def grade_json(g: Any) -> dict[str, Any] | None:
+    """TG-GRADE: the plan of record as plain JSON (None without one). Prices as numbers; a text that fails the word
+    check is left out (its numbers stay)."""
+    if g is None:
+        return None
+    return {"side": g.side, "state": g.state,
+            "area": {"low": float(g.area_low), "high": float(g.area_high), "line": _text(g.area_line)}
+            if g.area_low is not None else None,
+            "context": {"low": float(g.context_low), "high": float(g.context_high), "timeframe": g.context_timeframe}
+            if g.context_low is not None else None,
+            "trigger": {"price": _num(g.trigger_price), "rule": _text(g.trigger_rule), "planned": bool(g.trigger_planned)},
+            "entry": {"price": _num(g.entry_price), "rule": _text(g.entry_rule)},
+            "sl": {"price": _num(g.sl_price), "points": _num(g.sl_points)}, "invalid": _num(g.invalid),
+            "targets": [{"name": t.name, "formula": t.formula, "price": float(t.price), "points": _num(t.points)}
+                        for t in g.targets],
+            "r_multiple": _num(g.r_multiple), "horizon": {"verdict": g.horizon_verdict, "reason": _text(g.horizon_reason)},
+            "option": ({"structure": g.option_structure, "sold": _num(g.option_sold_strike),
+                        "bought": _num(g.option_bought_strike), "note": _text(g.option_note)}
+                       if g.option_structure else None),
+            "confluence": _text(g.confluence), "missing": [x for x in (_text(n) for n in g.missing) if x],
+            "review": {"result": g.review_result, "items": [x for x in (_text(n) for n in g.review_items) if x]},
+            "settings": [{"name": x.name, "value": x.value, "provisional": x.provisional} for x in g.settings],
+            "cases": [x for x in (_text(n) for n in getattr(g, "cases", ())) if x]}
 
 
 def plan_b_json(b: Any) -> dict[str, Any] | None:

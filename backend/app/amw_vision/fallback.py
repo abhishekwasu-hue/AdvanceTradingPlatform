@@ -158,6 +158,7 @@ class EngineFrame:
     plan: bool = False                   # read with PLAN_SETTINGS: `drawables` are the plan's drawables only
     gaps: tuple = ()                     # AMW-CHECK engine proof: the missing-bar stretches of this read (DataGap)
     price_gaps: tuple = ()               # TG-READ: the Daily frame's unfilled price gaps (engine_chart.price_gaps)
+    version: str | None = None           # TG-GRADE section 11: the engine version that read it (deploy parity)
 
 
 async def signal_timeframe(s: Any, tid: int) -> str:
@@ -201,6 +202,12 @@ async def engine_frames(s: Any, user: Any, now: datetime, tfs: Sequence[str] | N
         return [], "the AMW A1 engine is not installed", str(R.DEFAULTS["signal_timeframe"])
     cfg = await C.runner_settings(s, user)
     settings = {**dict(cfg.engine_settings), **PLAN_SETTINGS}     # PAR-D1 / D5: the plan drawables + the plan READY signal
+    try:                                                           # the read never fails on his settings' read
+        grade = grade_settings(await C.stored_settings(s, user.tenant_id))
+    except Exception:  # noqa: BLE001
+        grade = {}
+    if grade:
+        settings["grade_settings"] = grade                         # TG-GRADE section 2: only what he set
     cfg = replace(cfg, engine_settings=settings)
     have = C.engine_timeframes(engine, settings)
     watch = R.Watch(key=lake_key(INSTRUMENT), exchange="NSE", broker_symbol=INSTRUMENT, name=INSTRUMENT)
@@ -231,12 +238,25 @@ async def engine_frames(s: Any, user: Any, now: datetime, tfs: Sequence[str] | N
         out.append(EngineFrame(tf=tf, bars=bars, as_of=request.as_of,
                                drawables=C.drawables_of(result, tf), reading=C.reading_of(result, tf), signals=signals,
                                note="; ".join(x for x in (C.gaps_reason(gaps) if gaps else None, C.history_note(request)) if x) or None, plan=True, gaps=tuple(gaps or ()),
-                               price_gaps=price_gaps))
+                               price_gaps=price_gaps, version=str(result.version)))
     return out, (None if out else "the engine could not read the NIFTY bars now"), cfg.signal_timeframe
 
 
 def _f(x: Any) -> float | None:
     return float(x) if isinstance(x, (int, float)) and not isinstance(x, bool) else None
+
+
+GRADE_KEYS = {"typical_move": "typical_move_points", "horizon_sessions": "horizon_sessions"}
+
+
+def grade_settings(raw: Any) -> dict:
+    """TG-GRADE (order 14, section 2): the owner settings the plan of record uses, from his stored vision settings - only
+    the ones he actually set (a code default is never passed as his: the engine then flags its provisional value)."""
+    from app.amw_vision.supply import VISION_KEY
+    v = raw.get(VISION_KEY) if isinstance(raw, Mapping) else None
+    if not isinstance(v, Mapping):
+        return {}
+    return {name: v[key] for key, name in GRADE_KEYS.items() if v.get(key) not in (None, "")}
 
 
 def side_word(x: Any) -> str | None:
@@ -314,7 +334,10 @@ def layer_item(fr: EngineFrame, n: int) -> dict:
             + [{"kind": "gap", "side": g["kind"], "proximal": g["high"] if g["kind"] == "up" else g["low"],
                 "distal": g["low"] if g["kind"] == "up" else g["high"], "from_bar": clip_index(dr.bars, g["at"]) or 0}
                for g in dr.gaps],                                          # TG-READ: the Daily unfilled gaps
-            "levels": [{"kind": x["kind"], "price": x["price"]} for x in dr.levels]}
+            "levels": [{"kind": x["kind"], "price": x["price"]} for x in dr.levels]
+            # TG-GRADE section 8: the plan's levels, dashed while planned (the Terminal draws them as the PNG does)
+            + [{"kind": f"grade_{x['kind']}", "price": x["price"], "text": x["text"], "solid": x["solid"]}
+               for x in dr.grade]}                       # all of them: the Terminal scales its own price axis
 
 
 def chart_png(fr: EngineFrame, n: int, title: str) -> bytes | None:
@@ -426,7 +449,7 @@ def structure_words(reading: Mapping[str, Any] | None) -> str:
 # last - each line marked by meaning (green up / buyer, red down / seller, yellow wait / range). Plain text (the note is
 # sent without parse mode), so the colour is the mark at the start of a line.
 UP_MARK, DOWN_MARK, WAIT_MARK, NONE_MARK, COUNT_MARK = "🟢", "🔴", "🟡", "⚪", "🔵"
-STEP_MARKS = ("1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣")
+STEP_MARKS = ("1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣")
 STATUS_MARK = {"READY": UP_MARK, "WAIT": WAIT_MARK, "NO TRADE": DOWN_MARK}
 
 
@@ -457,6 +480,102 @@ def _section(lines: list[str], title: str, rows: Sequence[str]) -> None:
         lines += ["", f"{STEP_MARKS[min(shown, len(STEP_MARKS) - 1)]} {title}"] + list(rows)
 
 
+def grade_frame(frames: Sequence[EngineFrame]) -> tuple[EngineFrame, Mapping[str, Any]] | None:
+    """TG-GRADE: the decision chart's frame and its plan of record (the first reading that carries one)."""
+    for f in frames:
+        g = (f.reading or {}).get("grade") if isinstance(f.reading, Mapping) else None
+        if isinstance(g, Mapping) and g.get("state"):
+            return f, g
+    return None
+
+
+def read_id(frames: Sequence[EngineFrame]) -> str | None:
+    """TG-GRADE section 11: a short id of this read (engine version + the bars' as-of per timeframe), printed in the note
+    header so the live note and the proof can be matched."""
+    import hashlib
+    parts = [f"{f.tf}:{f.as_of.isoformat() if f.as_of else ''}:{f.version or ''}" for f in frames]
+    return hashlib.sha1("|".join(parts).encode(), usedforsecurity=False).hexdigest()[:8] if parts else None
+
+
+SETTING_WORDS = {"typical_move_points": "typical move (points)", "horizon_sessions": "horizon (sessions)",
+                 "sl_buffer_points": "risk-level buffer (points)", "commitment_timeframe": "commitment chart",
+                 "commitment_rule": "commitment rule", "refine_timeframe": "refine chart", "rsi_period": "RSI period",
+                 "spread_width": "spread width", "strike_step": "strike step", "expiry_rule": "expiry",
+                 "cluster_tolerance": "cluster tolerance", "sr_tolerance_pct": "S/R tolerance %"}
+STATE_MARK = {"WATCH": WAIT_MARK, "ARMED": WAIT_MARK, "READY": UP_MARK, "IN TRADE": UP_MARK, "DONE": NONE_MARK,
+              "VOID": DOWN_MARK}
+
+
+def _pts(x: Any) -> str:
+    v = _f(x)
+    return "" if v is None else f"{v:,.0f} pts"
+
+
+def grade_sections(lines: list[str], f: EngineFrame, g: Mapping[str, Any]) -> None:
+    """TG-GRADE section 9, steps 3-7: the area of record (+ the measurements that meet there, the context area), the state
+    with its missing step and trigger, the plan (entry rule, risk points, T1 / T2 with formula and points, the horizon
+    verdict), the option block and the review. Information only: the levels of the user's own plan, PAPER."""
+    words = TF_WORDS.get(f.tf, f.tf)
+    side = "buyer" if g.get("side") == "up" else "seller"
+    area, ctx = g.get("area") or None, g.get("context") or None
+    rows = []
+    if area:
+        rows.append(f"{direction_mark(side)} Area of record ({words}, {side} side): {_n(area['low'])} - {_n(area['high'])}")
+        if area.get("line"):
+            rows.append(f"   🎯 Meets: {area['line']}")
+    else:
+        rows.append(f"{NONE_MARK} Area of record: none near price on the {words} chart")
+    if g.get("confluence") and " · " in g["confluence"]:     # the confluence adds REZ / S/R / lines to the area
+        rows.append(f"   ℹ️ {g['confluence']}")
+    if ctx:
+        ctf = TF_WORDS.get(str(ctx.get("timeframe") or ""), str(ctx.get("timeframe") or ""))
+        rows.append(f"ℹ️ Context area ({ctf}, not a trade): {_n(ctx['low'])} - {_n(ctx['high'])}")
+    _section(lines, "Area", rows)
+    trig = g.get("trigger") or {}
+    state = str(g.get("state"))
+    rows = [f"{STATE_MARK.get(state, WAIT_MARK)} State ({words}): {state}"]
+    rows += [f"⏳ Missing: {x}" for x in g.get("missing") or []]
+    if _f(trig.get("price")) is not None:
+        rows.append(f"🔔 Trigger {'(planned) ' if trig.get('planned') else ''}{'>' if g.get('side') == 'up' else '<'}"
+                    f"{_n(trig['price'])}" + (f" - {trig['rule']}" if trig.get("rule") else ""))
+    _section(lines, "State and trigger", rows)
+    entry, risk = g.get("entry") or {}, g.get("sl") or {}
+    rows = []
+    if entry.get("rule"):
+        rows.append(f"▶️ Entry: {entry['rule']}" + (f" ({_n(entry['price'])})" if _f(entry.get("price")) is not None else ""))
+    if _f(risk.get("price")) is not None:
+        rows.append(f"🛡️ Risk level: {_n(risk['price'])}" + (f" ({_pts(risk.get('points'))})" if _f(risk.get("points")) else ""))
+    if _f(g.get("invalid")) is not None:
+        rows.append(f"❌ Count invalid beyond: {_n(g['invalid'])}")
+    for t in (g.get("targets") or [])[:2]:
+        rows.append(f"🏁 {t['name']}: {_n(t['price'])}" + (f" ({_pts(t.get('points'))})" if _f(t.get("points")) else "")
+                    + f" - {t['formula']}")
+    if _f(g.get("r_multiple")) is not None:
+        rows.append(f"   ℹ️ T1 = {float(g['r_multiple']):.1f} R (information)")
+    hz = g.get("horizon") or {}
+    if hz.get("verdict"):
+        rows.append(f"{UP_MARK if hz['verdict'] == 'trade' else WAIT_MARK} Horizon: {hz['verdict']}"
+                    + (f" - {hz['reason']}" if hz.get("reason") else ""))
+    rows += [f"🔀 Case: {x}" for x in g.get("cases") or []]
+    _section(lines, "Plan (information, PAPER)", rows)
+    opt = g.get("option") or None
+    if opt:
+        legs = " / ".join(x for x in (f"short {_n(opt['sold'])}" if _f(opt.get("sold")) is not None else "",
+                                       f"long {_n(opt['bought'])}" if _f(opt.get("bought")) is not None else "") if x)
+        _section(lines, "Option block", [f"🧩 {opt['structure']}" + (f": {legs}" if legs else "")
+                                         + (f" · {opt['note']}" if opt.get("note") else "")])
+    rev = g.get("review") or {}
+    provisional = [f"{SETTING_WORDS.get(x['name'], x['name'].replace('_', ' '))} {x['value']}"
+                   for x in g.get("settings") or [] if x.get("provisional")]
+    rows = []
+    if rev.get("result"):
+        rows.append(f"{'✅' if rev['result'] == 'PASS' or rev['result'].endswith('fixed') else '⚠️'} Review: {rev['result']}")
+        rows += [f"   ⚠️ {x}" for x in rev.get("items") or []]
+    if provisional:
+        rows.append("⚙️ Settings not given (provisional used): " + ", ".join(provisional))
+    _section(lines, "Review", rows)
+
+
 def note_text(obj: Mapping[str, Any], frames: Sequence[EngineFrame], *, label: str, kind: str | None) -> str:
     """The engine read's one Telegram note in structure words (signals, not advice: no call words, no single entry price),
     laid out step by step with colour marks (TG-READ)."""
@@ -471,7 +590,11 @@ def note_text(obj: Mapping[str, Any], frames: Sequence[EngineFrame], *, label: s
     lines = [" · ".join(x for x in (TAG, label) if x)]       # the tag first, as on every engine note
     if kind:
         lines.append(f"⚠️ AI read not available: {plain(kind)}.")
-    lines.append(f"🕒 Read of record: AMW A1 engine, {TF_WORDS.get(tf, tf)}" + (f", as of {ist(at):%d %b %H:%M} IST" if at else ""))
+    version = next((f.version for f in frames if f.version), None)
+    rid = read_id(frames)
+    lines.append(f"🕒 Read of record: AMW A1 engine{' ' + version if version else ''}, {TF_WORDS.get(tf, tf)}"
+                 + (f", as of {ist(at):%d %b %H:%M} IST" if at else "") + (f" · read {rid}" if rid and version else ""))
+    graded = grade_frame(frames)
     # 1 - trend: the top count's trend, then each timeframe's own swing structure (MAP-Q9)
     trend: list[str] = []
     if eng.get("trend"):
@@ -484,9 +607,18 @@ def note_text(obj: Mapping[str, Any], frames: Sequence[EngineFrame], *, label: s
     _section(lines, "Trend and structure", trend)
     # 2 - the wave count per timeframe (ENG-COUNT R1 / R4)
     counts = []
-    for ln in count_lines(frames):
+    tree = next((f.reading.get("tree_line") for f in frames if isinstance(f.reading, Mapping) and f.reading.get("tree_line")),
+                None)
+    if tree:                                          # TG-GRADE: one count tree, one line
+        counts.append(f"{COUNT_MARK} {tree}")
+    for ln in ([] if tree else count_lines(frames)):
         counts.append(f"{NONE_MARK if 'UNVERIFIED' in ln.partition(': ')[2][:12] else COUNT_MARK} {ln}")
     _section(lines, "Wave count", counts)
+    if graded is not None:                            # TG-GRADE: steps 3-7 from the plan of record
+        grade_sections(lines, *graded)
+        lines += ["", "🧪 PAPER only. Levels are information from your own settings; you decide every trade."]
+        text = "\n".join(lines)
+        return text if is_clean(text) else "\n".join(x for x in lines if is_clean(x))
     # 3 - the area of the plan of record, and the other charts' areas (information only)
     areas = []
     if p:

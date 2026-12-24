@@ -43,7 +43,7 @@ def test_the_result_field_is_optional():
 
 @pytest.mark.parametrize("kw", [
     {"at": datetime(2030, 1, 7, 4, 0)},                         # naive time
-    {"degree": 2}, {"degree": True}, {"label": ""}, {"label": "x" * 19}, {"price": float("nan")}, {"price": "100"},
+    {"degree": 4}, {"degree": True}, {"label": ""}, {"label": "x" * 19}, {"price": float("nan")}, {"price": "100"},
 ])
 def test_a_bad_count_label_is_refused(kw):
     with pytest.raises(c.ContractViolation):

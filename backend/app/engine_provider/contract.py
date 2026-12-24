@@ -330,7 +330,9 @@ READING_REASONS = ("margin", "inval_side", "trend_mismatch", "target_passed", "c
                    "trend_disagree")   # G0 round 7 F4: the larger EW structure and the price structure differ (Q112)
 READING_AREA_SIDES = ("demand", "supply")   # G0 round 3 fix 4: the action area on the trend side only
 NEXT_NOTES = ("passed", "none")             # G0 round 2b fix 5: why there is no next level (every projection passed / none)
-COUNT_DEGREES = (0, 1)                      # 0 = the larger structure, 1 = the forming leg
+# 0 = the larger structure, 1 = the forming leg; TG-GRADE (order 14): 2 = the legs of each degree-1 leg (15m), 3 = the
+# forming leaf's legs (5m) - one count tree, one pivot set across the timeframes
+COUNT_DEGREES = (0, 1, 2, 3)
 MAX_LABEL_CHARS = 18
 MAX_NEXT_LEVELS = 2
 MAX_KEY_POINTS = 2
@@ -364,6 +366,20 @@ MAX_CHECK_TEXT_CHARS = 160
 PLAN_B_STATES = ("READY", "WAIT")
 MAX_PLAN_B_PROJECTIONS = 3
 MAX_PLAN_B_MISSING = len(TRADE_STEPS)
+# TG-GRADE (owner order 14): the count as one tree line, the 15m plan of record (area of record, state, trigger, entry,
+# SL, T1-T3 with their formula and points - information, never an order), the option block, the review and the settings
+# used (provisional when the owner gave none); each chart's nearest fresh zone a side.
+GRADE_STATES = ("WATCH", "ARMED", "READY", "IN TRADE", "DONE", "VOID")
+GRADE_VERDICTS = ("trade", "context, not a trade")
+GRADE_TARGET_NAMES = ("T1", "T2", "T3")
+GRADE_ZONE_KINDS = ("demand", "supply")
+GRADE_ZONE_STRENGTHS = ("strong", "weaker")
+MAX_TREE_LINE_CHARS = 200
+MAX_GRADE_TEXT_CHARS = 160
+MAX_GRADE_SETTINGS = 14
+MAX_GRADE_REVIEW_ITEMS = 6
+MAX_GRADE_ZONES = 2
+MAX_PIVOT_ID_CHARS = 12
 
 
 def _price(value: Any, what: str) -> None:
@@ -389,9 +405,13 @@ class CountLabel:
     # AMW-MAP: None | "inner" (a sub-wave label of a completed leg) | "provisional" (e.g. "1?" after a last wave that may
     # be complete or still extending) - LABEL_KINDS.
     kind: str | None = None
+    # TG-GRADE: the pivot this label sits on ("p12"); the same id on every chart = the same turn (one pivot set)
+    pivot_id: str | None = None
 
     def __post_init__(self) -> None:
         _aware(self.at, "CountLabel.at")
+        if self.pivot_id is not None:
+            _short(self.pivot_id, "CountLabel.pivot_id", MAX_PIVOT_ID_CHARS)
         if self.kind is not None and self.kind not in LABEL_KINDS:
             raise ContractViolation(f"CountLabel.kind must be one of {LABEL_KINDS} or None")
         _price(self.price, "CountLabel.price")
@@ -528,6 +548,141 @@ class PlanB:
             _short(note, "PlanB.missing", MAX_LEG_NOTE_CHARS)
 
 
+def _opt_price(obj: Any, names: tuple[str, ...], what: str) -> None:
+    for name in names:
+        if getattr(obj, name) is not None:
+            _price(getattr(obj, name), f"{what}.{name}")
+
+
+@dataclass(frozen=True)
+class GradeTarget:
+    """TG-GRADE D6: one projection ahead of the plan - its name (GRADE_TARGET_NAMES), book formula ("5 = 1"), price
+    and points from the entry (None before an entry price exists). Information only."""
+    name: str
+    formula: str
+    price: float
+    points: float | None = None
+
+    def __post_init__(self) -> None:
+        if self.name not in GRADE_TARGET_NAMES:
+            raise ContractViolation(f"GradeTarget.name must be one of {GRADE_TARGET_NAMES}")
+        _short(self.formula, "GradeTarget.formula", 40)
+        _opt_price(self, ("price", "points"), "GradeTarget")
+
+
+@dataclass(frozen=True)
+class GradeSetting:
+    """TG-GRADE section 2: one owner setting the read used - its name, value as text ("" = not given) and whether the
+    value is provisional (the owner has not set it)."""
+    name: str
+    value: str
+    provisional: bool = False
+
+    def __post_init__(self) -> None:
+        _short(self.name, "GradeSetting.name", 40)
+        if not isinstance(self.value, str) or len(self.value) > 80:
+            raise ContractViolation("GradeSetting.value must be a text of at most 80 characters")
+        if not isinstance(self.provisional, bool):
+            raise ContractViolation("GradeSetting.provisional must be true or false")
+
+
+@dataclass(frozen=True)
+class GradeZone:
+    """TG-GRADE C1: this chart's nearest fresh zone on one side - demand / supply, its range and strength."""
+    kind: str
+    low: float
+    high: float
+    strength: str
+
+    def __post_init__(self) -> None:
+        if self.kind not in GRADE_ZONE_KINDS:
+            raise ContractViolation(f"GradeZone.kind must be one of {GRADE_ZONE_KINDS}")
+        if self.strength not in GRADE_ZONE_STRENGTHS:
+            raise ContractViolation(f"GradeZone.strength must be one of {GRADE_ZONE_STRENGTHS}")
+        _opt_price(self, ("low", "high"), "GradeZone")
+        if not self.low <= self.high:
+            raise ContractViolation("GradeZone.low must not be above high")
+
+
+@dataclass(frozen=True)
+class GradePlan:
+    """TG-GRADE (order 14, stage D): the plan of record on the decision chart. side up / down; state GRADE_STATES;
+    the area of record (from the forming correction, with the measurements that meet there) and the context area (the
+    larger chart's area); trigger (price + rule; planned = drawn dashed until it is real), the entry rule, SL (price +
+    points), the level that voids the count; T1-T3; R of T1 (information); the horizon verdict; the option block
+    (structure + strikes; credit only with a chain); the missing steps; the review result; the settings used."""
+    side: str
+    state: str
+    area_low: float | None = None
+    area_high: float | None = None
+    area_line: str | None = None
+    context_low: float | None = None
+    context_high: float | None = None
+    context_timeframe: str | None = None
+    trigger_price: float | None = None
+    trigger_rule: str | None = None
+    trigger_planned: bool = True
+    entry_rule: str | None = None
+    entry_price: float | None = None
+    sl_price: float | None = None
+    sl_points: float | None = None
+    invalid: float | None = None
+    targets: tuple[GradeTarget, ...] = ()
+    r_multiple: float | None = None
+    horizon_verdict: str | None = None
+    horizon_reason: str | None = None
+    option_structure: str | None = None
+    option_sold_strike: float | None = None
+    option_bought_strike: float | None = None
+    option_note: str | None = None
+    confluence: str | None = None
+    missing: tuple[str, ...] = ()
+    review_result: str | None = None
+    review_items: tuple[str, ...] = ()
+    settings: tuple[GradeSetting, ...] = ()
+    # B7 / B8: the plan's cases in one line each (e.g. "complete at its low so far ...: T1 ... - 5 = 1", "deeper ...")
+    cases: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        if len(self.cases) > 2:
+            raise ContractViolation("GradePlan.cases holds at most 2 notes")
+        for note in self.cases:
+            _short(note, "GradePlan.cases", MAX_GRADE_TEXT_CHARS)
+        if self.side not in LARGER_DIRECTIONS:
+            raise ContractViolation(f"GradePlan.side must be one of {LARGER_DIRECTIONS}")
+        if self.state not in GRADE_STATES:
+            raise ContractViolation(f"GradePlan.state must be one of {GRADE_STATES}")
+        _opt_price(self, ("area_low", "area_high", "context_low", "context_high", "trigger_price", "entry_price",
+                          "sl_price", "sl_points", "invalid", "r_multiple", "option_sold_strike",
+                          "option_bought_strike"), "GradePlan")
+        for lo, hi in (("area_low", "area_high"), ("context_low", "context_high")):
+            a, b = getattr(self, lo), getattr(self, hi)
+            if (a is None) != (b is None) or (a is not None and not a <= b):
+                raise ContractViolation(f"GradePlan.{lo} and {hi} come together, low first")
+        if self.horizon_verdict is not None and self.horizon_verdict not in GRADE_VERDICTS:
+            raise ContractViolation(f"GradePlan.horizon_verdict must be one of {GRADE_VERDICTS} or None")
+        if not isinstance(self.trigger_planned, bool):
+            raise ContractViolation("GradePlan.trigger_planned must be true or false")
+        if self.context_timeframe is not None:
+            _short(self.context_timeframe, "GradePlan.context_timeframe", 4)
+        for name in ("area_line", "trigger_rule", "entry_rule", "horizon_reason", "option_note", "confluence",
+                     "review_result"):
+            if getattr(self, name) is not None:
+                _short(getattr(self, name), f"GradePlan.{name}", MAX_GRADE_TEXT_CHARS)
+        if self.option_structure is not None:
+            _short(self.option_structure, "GradePlan.option_structure", 40)
+        names = [t.name for t in self.targets]
+        if len(self.targets) > len(GRADE_TARGET_NAMES) or not all(isinstance(t, GradeTarget) for t in self.targets) \
+                or len(set(names)) != len(names):
+            raise ContractViolation("GradePlan.targets holds T1-T3 once each")
+        if len(self.missing) > MAX_TRADE_STEPS or len(self.review_items) > MAX_GRADE_REVIEW_ITEMS:
+            raise ContractViolation("GradePlan.missing / review_items hold too many notes")
+        for note in self.missing + self.review_items:
+            _short(note, "GradePlan note", MAX_GRADE_TEXT_CHARS)
+        if len(self.settings) > MAX_GRADE_SETTINGS or not all(isinstance(x, GradeSetting) for x in self.settings):
+            raise ContractViolation(f"GradePlan.settings holds at most {MAX_GRADE_SETTINGS} GradeSetting values")
+
+
 @dataclass(frozen=True)
 class ChartReading:
     """Optional (AMW P13): the engine's reading of one timeframe's chart.
@@ -600,9 +755,20 @@ class ChartReading:
     trade_map: tuple[TradeStep, ...] = ()
     checklist: tuple[ChecklistItem, ...] = ()
     plan_b: PlanB | None = None
+    # TG-GRADE (order 14): the one count tree as a line ("D: 4? of ... · 1h: (y)? of 4 · 15m: c? of (y)"), the plan of
+    # record (the decision chart's reading only) and this chart's nearest fresh zone a side.
+    tree_line: str | None = None
+    grade: GradePlan | None = None
+    zones: tuple[GradeZone, ...] = ()
 
     def __post_init__(self) -> None:
         _short(self.timeframe, "ChartReading.timeframe", 4)
+        if self.tree_line is not None:
+            _short(self.tree_line, "ChartReading.tree_line", MAX_TREE_LINE_CHARS)
+        if self.grade is not None and not isinstance(self.grade, GradePlan):
+            raise ContractViolation("ChartReading.grade must be a GradePlan or None")
+        if len(self.zones) > MAX_GRADE_ZONES or not all(isinstance(z, GradeZone) for z in self.zones):
+            raise ContractViolation(f"ChartReading.zones holds at most {MAX_GRADE_ZONES} GradeZone values")
         for name, cls, cap in (("sr_levels", SRLevel, MAX_SR_LEVELS), ("trend_lines", TrendLine, MAX_TREND_LINES),
                                ("trade_map", TradeStep, MAX_TRADE_STEPS),
                                ("checklist", ChecklistItem, MAX_CHECKLIST_ITEMS)):

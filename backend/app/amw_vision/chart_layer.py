@@ -47,7 +47,8 @@ TF_MINUTES = {"5m": 5, "15m": 15, "1h": 60, "1d": 1440}
 TF_ALIASES = {"5m": "5m", "5min": "5m", "15m": "15m", "15min": "15m", "1h": "1h", "60m": "1h", "1d": "1d", "d": "1d",
               "1day": "1d", "day": "1d"}
 LEVEL_TAGS = {"sl": "sl", "t1": "t1", "t2": "t2", "t3": "t3", "void": "invalid", "invalid": "invalid", "decides": "decides",
-              "deciding": "decides"}
+              "deciding": "decides",
+              "risk": "sl", "trigger": "trigger"}           # TG-GRADE: the plan of record's levels (engine_chart.grade_levels)
 KIND_LEVELS = {"invalidation": "invalid", "deciding": "decides", "support": "support", "resistance": "resistance"}
 SR_KINDS = ("support", "resistance")                                      # prompt v2.9 (owner 11 Dec): horizontal S/R
 LINE_FAMILIES = ("elliott", "trendline", "channel_upper", "channel_lower")

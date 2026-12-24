@@ -219,6 +219,8 @@ def count_labels(reading: Mapping[str, Any] | None, bars: Sequence[Any]) -> list
         i = bar_index(bars, t) if t is not None else None
         if i is not None and price is not None and text:
             kind = x.get("kind") if x.get("kind") in KIND_ORDER else None
+            if kind is None and isinstance(x.get("degree"), int) and x["degree"] >= 2:
+                kind = "inner"                       # TG-GRADE: degrees 2 / 3 of the tree in the inner style
             got.append((i, price, text, x.get("degree"), kind))
     out: list[dict] = []
     for i, price, text, degree, kind in sorted(got, key=lambda g: g[0]):
@@ -324,10 +326,11 @@ class Drawing:
     sr: list = field(default_factory=list)          # MAP-Q11: support / resistance within the shown bars' span
     trends: list = field(default_factory=list)      # MAP-Q11: the valid trend lines
     gaps: list = field(default_factory=list)        # TG-READ: the Daily frame's unfilled price gaps on the price span
+    grade: list = field(default_factory=list)       # TG-GRADE section 8: the plan's levels (Trigger, Risk, T1, T2, Invalid)
 
     @property
     def empty(self) -> bool:
-        return not (self.labels or self.areas or self.levels or self.sr or self.trends or self.gaps)
+        return not (self.labels or self.areas or self.levels or self.sr or self.trends or self.gaps or self.grade)
 
 
 def drawing(bars: Sequence[Any], drawables: Sequence[Mapping[str, Any]], reading: Mapping[str, Any] | None,
@@ -339,10 +342,72 @@ def drawing(bars: Sequence[Any], drawables: Sequence[Mapping[str, Any]], reading
     bars = list(bars)
     dr = _plan_drawing(bars, drawables, reading) if plan else _live_drawing(bars, drawables, reading)
     dr.sr, dr.trends = sr_levels(reading, bars), trend_lines(reading, bars, history)
+    if bars and isinstance(reading, Mapping) and (reading.get("grade") or reading.get("zones") or reading.get("tree_line")):
+        _grade_drawing(dr, bars, reading)
     if bars:
         lo, hi = min([dr.lo] + [b.low for b in bars]), max([dr.hi] + [b.high for b in bars])
         dr.gaps = sorted((dict(g) for g in gaps or [] if g["high"] >= lo and g["low"] <= hi), key=lambda g: -g["high"])
     return dr
+
+
+GRADE_WORDS = {"trigger": "Trigger", "risk": "Risk", "t1": "T1", "t2": "T2", "invalid": "Invalid"}
+ZONE_WORDS = {"demand": "Demand zone", "supply": "Supply zone"}
+SOLID_STATES = ("READY", "IN TRADE", "DONE")       # section 8 D8: planned levels dashed (WATCH / ARMED), real ones solid
+
+
+def grade_levels(g: Mapping[str, Any]) -> list[dict]:
+    """TG-GRADE section 8: the plan of record's levels - {kind, price, text, solid}. The trigger carries its side
+    (">" above for an up plan); planned levels are dashed until the plan is READY."""
+    solid = str(g.get("state") or "") in SOLID_STATES
+    up = g.get("side") == "up"
+    out = []
+    trig = g.get("trigger") or {}
+    if _f(trig.get("price")) is not None:
+        out.append({"kind": "trigger", "price": float(trig["price"]), "solid": solid and not trig.get("planned"),
+                    "text": f"Trigger {'>' if up else '<'}{_price(float(trig['price']))}"})
+    risk = g.get("sl") or {}
+    if _f(risk.get("price")) is not None:
+        out.append({"kind": "risk", "price": float(risk["price"]), "solid": solid, "text": f"Risk {_price(float(risk['price']))}"})
+    for t in (g.get("targets") or [])[:2]:
+        out.append({"kind": t["name"].lower(), "price": float(t["price"]), "solid": solid,
+                    "text": f"{t['name']} {_price(float(t['price']))}"})
+    if _f(g.get("invalid")) is not None:
+        out.append({"kind": "invalid", "price": float(g["invalid"]), "solid": True,
+                    "text": f"Invalid {_price(float(g['invalid']))}"})
+    return out
+
+
+def _grade_drawing(dr: Drawing, bars: list, reading: Mapping[str, Any]) -> None:
+    """TG-GRADE (order 14, section 8): with the one count tree the chart shows the area of record and this chart's
+    nearest fresh zone a side, never a far zone (F10): an area outside the shown candles' price span is left off the
+    chart (the note names the context area). The plan's levels are drawn; one beyond the span is pinned at the edge
+    with an arrow (the 15m chart is not squeezed to fit a far T2)."""
+    lo, hi = min(b.low for b in bars), max(b.high for b in bars)
+    g = reading.get("grade") if isinstance(reading.get("grade"), Mapping) else None
+    areas = [a for a in dr.areas if a["high"] >= lo and a["low"] <= hi]
+    if g and isinstance(g.get("area"), Mapping):
+        a = g["area"]
+        side = "buyer" if g.get("side") == "up" else "seller"
+        areas = [x for x in areas if not (x["low"] <= a["high"] and x["high"] >= a["low"])]   # the record area replaces it
+        areas.append({"side": side, "low": float(a["low"]), "high": float(a["high"]), "at": bars[0].start,
+                      "label": "Area"})
+    for z in reading.get("zones") or []:
+        if z["high"] >= lo - (hi - lo) and z["low"] <= hi + (hi - lo):
+            areas.append({"side": "buyer" if z["kind"] == "demand" else "seller", "low": float(z["low"]),
+                          "high": float(z["high"]), "at": bars[0].start, "label": ZONE_WORDS[z["kind"]]})
+    dr.areas = sorted(areas, key=lambda a: -a["high"])
+    prices = [lo, hi] + [a["low"] for a in dr.areas] + [a["high"] for a in dr.areas]
+    near_lo, near_hi = min(prices), max(prices)
+    dr.levels = [x for x in dr.levels if near_lo - (hi - lo) <= x["price"] <= near_hi + (hi - lo)]
+    prices += [x["price"] for x in dr.levels]
+    if g:
+        room = hi - lo
+        for lv in grade_levels(g):
+            inside = near_lo - room / 2 <= lv["price"] <= near_hi + room / 2
+            dr.grade.append({**lv, "edge": None if inside else ("top" if lv["price"] > near_hi else "bottom")})
+            if inside:
+                prices.append(lv["price"])
+    dr.lo, dr.hi = min(prices), max(prices)
 
 
 def _live_drawing(bars: list, drawables: Sequence[Mapping[str, Any]], reading: Mapping[str, Any] | None) -> Drawing:
@@ -508,6 +573,19 @@ def render(fr: Any, n: int, title: str, tf_words: str) -> bytes:
         start = X(lv["from_bar"]) - slot / 2 if lv.get("from_bar") is not None else px0
         for x in range(int(start), int(px0 + pw), 18):
             d.line((x, y, min(x + 10, px0 + pw), y), fill=level_colour[lv["kind"]], width=LEVEL_WIDTH)
+    up_plan = any(a.get("label") == "Area" and a["side"] == "buyer" for a in dr.areas)
+    grade_colour = {"trigger": pal.brand, "risk": pal.warn, "invalid": pal.warn,
+                    "t1": pal.buyer if up_plan else pal.seller, "t2": pal.buyer if up_plan else pal.seller}
+
+    def grade_y(lv: Mapping[str, Any]) -> float:
+        return float(py0 + 6) if lv["edge"] == "top" else float(py0 + ph - 6) if lv["edge"] == "bottom" else Y(lv["price"])
+    for lv in dr.grade:                                # TG-GRADE section 8: dashed while planned, solid once READY
+        y, c = grade_y(lv), grade_colour[lv["kind"]]
+        if lv["edge"] is None and lv["solid"]:
+            d.line((px0, y, px0 + pw, y), fill=c, width=LEVEL_WIDTH)
+        elif lv["edge"] is None:
+            for x in range(int(px0), int(px0 + pw), 14):
+                d.line((x, y, min(x + 8, px0 + pw), y), fill=c, width=LEVEL_WIDTH)
     side_colour = {"support": pal.buyer, "resistance": pal.seller, "buyer": pal.buyer, "seller": pal.seller}
     for v in dr.sr:                                    # MAP-Q11: support / resistance across the chart (the Terminal: solid)
         d.line((px0, Y(v["price"]), px0 + pw, Y(v["price"])), fill=side_colour[v["kind"]], width=SR_WIDTH)
@@ -549,6 +627,8 @@ def render(fr: Any, n: int, title: str, tf_words: str) -> bytes:
     items += [((SR_WORDS[v["kind"]], _price(v["price"])), Y(v["price"]), side_colour[v["kind"]]) for v in dr.sr]
     items += [((GAP_WORDS, f"{_price(g['low'])} - {_price(g['high'])}"), (gap_y(g)[0] + gap_y(g)[1]) / 2, pal.text_muted)
               for g in dr.gaps]
+    items += [((lv["text"].split(" ", 1)[0] + {"top": " ↑", "bottom": " ↓"}.get(lv["edge"] or "", ""),
+                lv["text"].split(" ", 1)[1]), grade_y(lv), grade_colour[lv["kind"]]) for lv in dr.grade]
     sized = []
     for text, y, colour in items:                      # the name, then the price(s)
         w = max(small_f.getlength(t) for t in text) + 2 * PAD

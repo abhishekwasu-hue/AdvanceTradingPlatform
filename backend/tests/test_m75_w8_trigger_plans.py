@@ -231,6 +231,39 @@ def test_an_approval_only_organisation_turns_the_fire_into_a_proposal_and_only_h
     assert len(_orders(t["user_id"], plan["id"])) == 1
 
 
+def test_plan_fire_his_place_at_once_wins_over_his_new_entries_ask_me_first(setup):
+    """PLAN-FIRE (owner 24 Dec: the trigger fired and placed nothing although "Fire by itself" was chosen): his Trade
+    settings > New entries "Ask me first" is for his bots / alerts / API signals; a plan's own "Place at once" places."""
+    from tests.test_m68_automation import _save
+    t, expiry, strike, symbol = setup
+    _save(t, approval_mode="APPROVAL")
+    plan = _create(t, _body(expiry, strike))                                   # approval "AUTO" = Fire by itself
+    _pass(t["tenant_id"], {SPOT[0]: 24701.0, symbol: 100.0})
+    row = _plan(plan["id"])
+    result = json.loads(row.results_json)["0"]
+    assert result["status"] == "PLACED", result
+    assert row.status == "DONE" and len(_orders(t["user_id"], plan["id"])) == 1
+
+    async def proposals():
+        async with _session_factory() as session:
+            return list(await session.scalars(select(AiActionRecord).where(AiActionRecord.idempotency_key == f"plan:{plan['id']}:0")))
+    assert _run(proposals()) == []                                             # no "Entry proposal" was sent
+
+
+def test_plan_fire_the_plan_origin_is_refused_only_under_the_organisations_approval_only_flag(setup):
+    t, _expiry_, _strike, _symbol = setup
+
+    async def gate():
+        async with _session_factory() as session:
+            return await approval.gate_refusal(session, t["tenant_id"], deployment_id=None, origin=approval.ORIGIN_PLAN,
+                                               approval_action_id=None, user_id=t["user_id"])
+    from tests.test_m68_automation import _save
+    _save(t, approval_mode="APPROVAL")
+    assert _run(gate()) is None                                                # his New entries does not refuse his plan
+    _flag("approval_only_entries", t["tenant_id"])
+    assert _run(gate()).startswith("Approval-only mode")                       # the organisation's flag still does
+
+
 def test_ask_me_first_on_the_plan_itself(setup):
     t, expiry, strike, symbol = setup
     plan = _create(t, _body(expiry, strike, approval="APPROVAL"))

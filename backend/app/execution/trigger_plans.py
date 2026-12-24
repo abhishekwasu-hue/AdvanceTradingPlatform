@@ -725,9 +725,11 @@ async def run(session: AsyncSession, tenant_id: int, prices: PriceFn, *, candles
 
 
 async def needs_approval(session: AsyncSession, row: TriggerPlanRecord) -> bool:
-    """His "ask me first", or the organisation's approval-only mode / his own "Ask me first" for new entries (they win)."""
+    """His plan's own "Ask me first", or the organisation's approval-only mode (it wins - M75Q-2). PLAN-FIRE (owner 24 Dec):
+    his Trade settings > New entries ("Ask me first", for his bots / alerts / API signals) no longer overrides the plan's
+    own "Place at once"."""
     from app.execution import approval
-    return row.approval == APPROVAL or await approval.required(session, row.tenant_id, None, row.user_id)
+    return row.approval == APPROVAL or await approval.flag_on(session, row.tenant_id)
 
 
 def ask_of(row: TriggerPlanRecord, o: PlanOrder, n: int) -> Any:
@@ -762,7 +764,7 @@ async def fire(session: AsyncSession, row: TriggerPlanRecord, prices: PriceFn, n
                 r = await _ask(session, row, o, n, r, now)
             else:
                 res = await fno_ticket.place(session, user, ask_of(row, o, n), price_lookup=prices, now=now,
-                                             origin=approval.ORIGIN_AUTOMATIC, journal_source="PLAN", margin_reader=fno_ticket.read_broker_margin)
+                                             origin=approval.ORIGIN_PLAN, journal_source="PLAN", margin_reader=fno_ticket.read_broker_margin)
                 r = {"status": res.get("status"), "trade_id": res.get("trade_id"), "order_id": res.get("order_id"),
                      "reasons": [str(x) for x in (res.get("reasons") or [])][:5], "settled": True}
             await session.refresh(row)
@@ -860,7 +862,7 @@ async def _fire_basket(session: AsyncSession, row: TriggerPlanRecord, user: User
             from app.ai.worker_bridge import price_lookup_for_user
             from app.execution import approval
             lookup = await price_lookup_for_user(session, user)
-            r = {**(await run_basket(session, row, user, now, origin=approval.ORIGIN_AUTOMATIC, price_lookup=lookup)),
+            r = {**(await run_basket(session, row, user, now, origin=approval.ORIGIN_PLAN, price_lookup=lookup)),
                  "started": True, "settled": True}
             await session.refresh(row)
         results[BASKET] = r

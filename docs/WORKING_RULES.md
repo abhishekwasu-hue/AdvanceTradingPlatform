@@ -190,7 +190,7 @@ again AFTER every compaction, before acting. Begin each report to Abhi with: "Ru
   A migration: any time until practice starts (DECISIONS 25 Oct); then after 15:30 IST (`MIGRATION_FORCE=1` only when he says so).
 - Production: https://aialgodesk.tech (Hostinger KVM 2, `/opt/atp`, user `atp`; the www redirect is live). R2 off-site
   backup is not set up yet (owner).
-- Flags turned OFF by Abhi on 21 Oct: `self_signup`, `scan_auto_paper`, `marketplace`, `public_api`. `ui_v2` is ON. New
+- Flags turned OFF by Abhi on 21 Oct: `scan_auto_paper`, `marketplace` (`self_signup` and `public_api` ON again: owner, DECISIONS 2026-12-25). `ui_v2` is ON. New
   user-facing work goes behind `ui_v2`.
 - Google sign-in: the button stays hidden until Abhi adds the OAuth credentials (steps in docs/OPEN_QUESTIONS.md, GS-1).
 - Where things are:

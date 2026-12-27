@@ -39,6 +39,18 @@ export interface AmwTrendLine { kind: "up" | "down" | "channel_upper" | "channel
 /** AMW-MAP: one step of the trade map (Trend, Wave, Side, Area, Weakening, Commitment, Decision): met / not met / open. */
 export interface AmwTradeStep { step: string; ok: boolean | null; text: string | null }
 export interface AmwKeyPoint { at: string; price: number }
+/** TG-GRADE (order 14): the plan of record on the decision chart (GET /api/charts/layers/amw-a1 `reading.grade`). */
+export interface AmwGrade {
+  side: "up" | "down" | null; state: string | null;
+  area: { low: number; high: number; line: string | null } | null;
+  trigger: { price: number | null; rule: string | null; planned: boolean } | null;
+  sl: { price: number | null; points: number | null } | null;
+  invalid: number | null;
+  targets: { name: string; price: number; points: number | null }[];
+  missing?: string[];
+}
+/** TG-GRADE: one fresh zone of this chart (the engine's nearest a side). */
+export interface AmwGradeZone { kind: "demand" | "supply"; low: number; high: number; strength?: string | null }
 export interface AmwReading {
   status: "PRIMARY" | "AMBIGUOUS" | "NONE" | "UNVERIFIED";
   /** Q1 from the larger structure (owner G0 round 4 fix 1): "range" when the larger structures are corrective. */
@@ -57,6 +69,12 @@ export interface AmwReading {
   pending: string | null;
   /** Why `next` is empty: every projection already passed, or the count gives none (owner G0 round 2b fix 5). */
   next_note?: "passed" | "none" | null;
+  /** TG-GRADE: the one count tree ("D: 4? of ... · 1h: (y)? of 4 · 15m: c? of (y)"). */
+  tree_line?: string | null;
+  /** TG-GRADE: the plan of record (decision chart only; null elsewhere). */
+  grade?: AmwGrade | null;
+  /** TG-GRADE: the nearest fresh zone a side on this chart (replaces the older zone pick when present). */
+  zones?: AmwGradeZone[];
   /** The action area on the trend side, from at least two measurements (owner G0 round 3 fix 4); null: none qualifies. */
   area?: { side: "demand" | "supply"; low: number; high: number } | null;
   /** The largest structure whose legs could not all be read - named in Details, not drawn (owner G0 round 4 fix 2). */
@@ -114,6 +132,8 @@ export const AMW_POLICY = {
   breakBars: 8,
   /** A live zone's fill; history layers are faded to this share of their colour. */
   zoneAlpha: 0.14,
+  /** TG-GRADE: the area of record band - a little stronger than a zone (it is the plan's area). */
+  recordAlpha: 0.22,
   historyAlpha: 0.45,
   degree1Alpha: 0.75,
   leaderAlpha: 0.6,
@@ -150,13 +170,13 @@ export const AMW_READING_TOGGLES = [
   { key: "lines", label: "Trend lines" }, { key: "structure", label: "Structure labels" }, { key: "history", label: "Zone history" },
   { key: "sweeps", label: "Sweeps" }, { key: "alt", label: "Alternate count" }, { key: "fib", label: "Fibonacci" },
   { key: "channels", label: "Channels" }, { key: "triangle", label: "Triangle thrust" }, { key: "setups", label: "Setups" },
-  { key: "trade", label: "Trade lines" },
+  { key: "trade", label: "Trade lines" }, { key: "plan", label: "Plan levels" },
 ] as const;
 export type AmwLayerKey = (typeof AMW_READING_TOGGLES)[number]["key"];
 export type AmwLayers = Record<AmwLayerKey, boolean>;
 export const DEFAULT_AMW_LAYERS: AmwLayers = {
   waves: true, inner: true, keys: true, live: true, next: true, sr: true, lines: true, structure: false, history: false, sweeps: false,
-  alt: false, fib: false, channels: false, triangle: false, setups: false, trade: false,
+  alt: false, fib: false, channels: false, triangle: false, setups: false, trade: false, plan: true,
 };
 
 /** Any stored value as valid toggles: a key that is missing or not a boolean takes its default. */
@@ -234,11 +254,32 @@ export const zoneText = (z: AmwZone, price: PriceText) => `${z.side} ${price(z.l
 /** Owner G0 round 3 fix 4: with a reading, the area shown is the reading's own action area (trend side only) - never the
  * nearest zones on both sides. It goes above or below by its middle against the last price. `start`: where it is drawn from. */
 export function readingZones(r: AmwReading, last: number | null, start: string): { above: AmwZone | null; below: AmwZone | null } {
+  // TG-GRADE (order 14, section 8): the engine's fresh zones of this chart - the nearest one above and below the last
+  // price, never a far zone (F10); without them the action area as before
+  const fresh = (r.zones ?? []).filter((x) => Number.isFinite(x.low) && Number.isFinite(x.high) && x.low < x.high)
+    .map((x): AmwZone => ({ side: x.kind === "supply" ? "S" : "D", low: x.low, high: x.high, start, end: start }))
+    .filter((x) => onOwnSide(x.side, x.low, x.high, last));
+  if (fresh.length) {
+    const mid = (x: AmwZone) => (x.low + x.high) / 2;
+    const ref = last != null && Number.isFinite(last) ? last : null;
+    const up = fresh.filter((x) => ref != null && mid(x) > ref).sort((x, y) => mid(x) - mid(y))[0] ?? null;
+    const down = fresh.filter((x) => ref == null || mid(x) <= ref).sort((x, y) => mid(y) - mid(x))[0] ?? null;
+    return { above: up, below: down };
+  }
   const a = r.area;
   if (!a || !(a.low < a.high)) return { above: null, below: null };
   const z: AmwZone = { side: a.side === "supply" ? "S" : "D", low: a.low, high: a.high, start, end: start };
   if (!onOwnSide(z.side, z.low, z.high, last)) return { above: null, below: null };      // ZONE-LTP
   return last != null && Number.isFinite(last) && (a.low + a.high) / 2 > last ? { above: z, below: null } : { above: null, below: z };
+}
+
+/** TG-GRADE: plan states drawn solid (section 8 D8; engine_chart.SOLID_STATES) - planned levels stay dashed. */
+export const GRADE_SOLID = new Set(["READY", "IN TRADE", "DONE"]);
+
+/** TG-GRADE: the reading's plan of record when it carries one (null: none, or not a plan shape). */
+export function gradeOf(r: AmwReading): AmwGrade | null {
+  const g = r.grade;
+  return g && typeof g === "object" && Array.isArray(g.targets) ? g : null;
 }
 
 /** Where the action area is drawn from: the latest larger-degree count label, else the first bar. */
@@ -324,8 +365,18 @@ export function stripOf(r: AmwReading, zones: { above: AmwZone | null; below: Am
   const corrective = r.reasons.includes("new_move_corrective") && (r.trend === "up" || r.trend === "down");
   parts.push(r.status === "NONE" || !r.trend ? "Trend unclear" : r.trend === "range" ? "Range"
     : corrective ? `Trend ${r.trend} or ${r.trend === "up" ? "down" : "up"} (new move corrective)` : `Trend ${r.trend}`);
-  const wave = waveText(r.wave);
+  // TG-GRADE (order 14, section 8 "panel line"): the one count tree replaces the wave words when the engine gives it
+  const tree = typeof r.tree_line === "string" && r.tree_line.trim() ? r.tree_line.trim() : null;
+  const wave = tree ? null : waveText(r.wave);
+  if (tree) parts.push(tree);
   if (wave) parts.push(wave);
+  // the decision chart: the plan's state, its missing step and the trigger price
+  const g = gradeOf(r);
+  if (g?.state) {
+    const trig = g.trigger?.price;
+    parts.push([`${g.state}${g.missing?.[0] ? `: ${g.missing[0]}` : ""}`,
+                trig != null && Number.isFinite(trig) ? `Trigger ${g.side === "down" ? "<" : ">"}${price(trig)}` : null].filter(Boolean).join(" · "));
+  }
   if (r.move?.direction && r.reasons.includes("new_move_unreadable")) parts.push(`New ${r.move.direction} move not yet readable`);
   else if (r.move?.wave && r.move.direction) parts.push(`New ${r.move.direction} move: wave ${r.move.wave}`);   // round 5 fix 2
   const area = [zones.above, zones.below].filter((z): z is AmwZone => !!z).map((z) => zoneText(z, price));
@@ -449,14 +500,19 @@ export function readingPlan(input: PlanInput): AmwPlan {
     const joined = besideJoined(all.filter((l) => !(cut && l.degree === 1 && !inner(l))));
     const pts = joined.sort((a, b) => a.t - b.t);
     const big = pts.filter((l) => l.degree === 0);
+    const lastLeg = r.labels.filter((l) => l.degree === 0).length;      // legOf's index of the leg after the last degree-0 label
     // AMW-MAP: the line into a provisional label ("1?") is dashed - that leg may still be extending
     big.forEach((l, i) => { if (i > 0) plan.lines.push({ t1: big[i - 1].t, p1: big[i - 1].price, t2: l.t, p2: l.price, color: palette.wave, width: 1, dash: l.kind === "provisional" ? "dashed" : "solid" }); });
     pts.forEach((l, i) => {
       const prev = pts[i - 1]?.price, next = pts[i + 1]?.price;
       const guess = (prev != null && l.price >= prev) || (next != null && l.price >= next) ? "above" : "below";
-      const deg0 = l.degree === 0, sub = inner(l), maybe = l.kind === "provisional";
+      // TG-GRADE (order 14, section 8): with the one count tree, the forming wave's own legs (degree 1 after the last
+      // degree-0 label, e.g. "(w) (x) (y)?") are this chart's count - never dropped for the label budget (overlap rules
+      // still apply); their inner a-b-c (degree 2 / 3) stay in the inner style
+      const forming = !!r.tree_line && l.degree === 1 && inner(l) && legOf(r.labels, l) === lastLeg;
+      const deg0 = l.degree === 0, sub = inner(l) && !forming, maybe = l.kind === "provisional";
       const alpha = sub ? policy.innerAlpha : maybe ? policy.provisionalAlpha : deg0 ? 1 : policy.degree1Alpha;
-      label({ text: l.label, tier: sub ? TIER.inner : maybe ? TIER.provisional : deg0 ? TIER.degree0 : TIER.degree1, kind: "point",
+      label({ text: l.label, tier: forming ? TIER.core : sub ? TIER.inner : maybe ? TIER.provisional : deg0 ? TIER.degree0 : TIER.degree1, kind: "point",
               time: l.t, price: l.price, position: side(l.t, l.price, guess), color: alpha === 1 ? palette.wave : withAlpha(palette.wave, alpha),
               scale: sub ? policy.innerScale : deg0 ? policy.degree0Scale : policy.degree1Scale, bold: !sub, pivot: pivot(l.t) });
     });
@@ -480,7 +536,37 @@ export function readingPlan(input: PlanInput): AmwPlan {
       plan.levels.push({ price: r.deciding_level, color: palette.key, text: `Decides ${price(r.deciding_level)}`, tier: TIER.core });
     }
   }
-  if (show.next) for (const v of r.next.slice(0, 2)) plan.levels.push({ price: v, color: palette.next, text: `Next ${price(v)}`, tier: TIER.core });
+  // TG-GRADE section 8: on the decision chart T1 / T2 are the projections - the "Next" lines are not drawn twice
+  if (show.next && !(show.plan && gradeOf(r)?.targets.length)) for (const v of r.next.slice(0, 2)) plan.levels.push({ price: v, color: palette.next, text: `Next ${price(v)}`, tier: TIER.core });
+
+  // TG-GRADE (order 14, section 8): the plan of record on the decision chart - the area of record as a band from the
+  // current count's start, and its levels right of the last bar: Trigger, Risk, T1, T2 (dashed while planned, solid once
+  // READY) and Invalid. The same levels as the Telegram chart (engine_chart.grade_levels); nothing here is an order.
+  const g = show.plan ? gradeOf(r) : null;
+  const record = g?.area && g.area.low < g.area.high ? g.area : null;
+  if (g) {
+    const solid = GRADE_SOLID.has(String(g.state ?? ""));
+    const dash = (real: boolean) => (real ? "solid" : "dashed") as "solid" | "dashed";
+    const aim = g.side === "down" ? palette.resistance : palette.support;
+    if (record) {
+      const colour = g.side === "down" ? palette.zone_supply : palette.zone_demand;
+      plan.rects.push({ t1: at(areaStart(r, candles[0].timestamp)), t2: "edge", low: record.low, high: record.high, color: colour, alpha: policy.recordAlpha });
+      label({ text: `Area ${price(record.low)}-${price(record.high)}`, tier: TIER.core, kind: "edge", time: lastTime,
+              price: (record.low + record.high) / 2, position: g.side === "down" ? "above" : "below", color: colour, bold: true });
+    }
+    const trig = g.trigger?.price;
+    if (trig != null && Number.isFinite(trig)) plan.levels.push({ price: trig, color: palette.wave, tier: TIER.core,
+      dash: dash(solid && !g.trigger?.planned), text: `Trigger ${g.side === "down" ? "<" : ">"}${price(trig)}` });
+    const risk = g.sl?.price;
+    if (risk != null && Number.isFinite(risk)) plan.levels.push({ price: risk, color: palette.invalid, tier: TIER.core, dash: dash(solid), text: `Risk ${price(risk)}` });
+    for (const t of (g.targets ?? []).slice(0, 2)) {
+      if (Number.isFinite(t.price)) plan.levels.push({ price: t.price, color: aim, tier: TIER.core, dash: dash(solid), text: `${t.name} ${price(t.price)}` });
+    }
+    // the plan's Invalid only when the count's Invalid line above is not the same price
+    if (g.invalid != null && Number.isFinite(g.invalid) && !plan.levels.some((x) => x.text.startsWith("Invalid") && price(x.price) === price(g.invalid as number))) {
+      plan.levels.push({ price: g.invalid, color: palette.invalid, tier: TIER.core, dash: "solid", text: `Invalid ${price(g.invalid)}` });
+    }
+  }
 
   // AMW-MAP: support / resistance - a solid line across the pane, "S 25,350 (3x)" / "R 26,140 (2x)" at the right edge
   if (show.sr) {
@@ -543,7 +629,7 @@ export function readingPlan(input: PlanInput): AmwPlan {
   const picked = new Set([zones.above?.drawable, zones.below?.drawable].filter(Boolean));
   if (show.live) {
     for (const z of [zones.above, zones.below]) {
-      if (!z) continue;
+      if (!z || (record && z.low <= record.high && z.high >= record.low)) continue;     // TG-GRADE: the record area replaces it
       const colour = z.side === "S" ? palette.zone_supply : palette.zone_demand;
       plan.rects.push({ t1: at(z.start), t2: "edge", low: z.low, high: z.high, color: colour, alpha: policy.zoneAlpha });
       label({ text: zoneText(z, price), tier: TIER.core, kind: "edge", time: lastTime, price: (z.low + z.high) / 2,
@@ -734,7 +820,8 @@ export function placeLabels(labels: readonly PlanLabel[], c: Converters, policy:
       // dropped (the budget's order already ran) - except a wave label: owner G0 round 4 fix 3, a pattern is drawn with
       // every leg label, so a degree-0 / degree-1 label takes its nearest spot that is clear of the chart's controls
       // (fix 4: never under Auto / Reset or any other control), farther out when the near ones are all under one
-      if (l.tier !== TIER.degree0 && l.tier !== TIER.degree1) continue;
+      // (TG-GRADE: the forming wave's legs, core tier, are wave labels too)
+      if (l.tier !== TIER.degree0 && l.tier !== TIER.degree1 && l.tier !== TIER.core) continue;
       const free = (r: Rect) => !controls.some((t) => overlaps(r, t));
       rect = cands.map((cand) => clampRect(cand, c, policy.pad)).find(free) ?? farOut(x, y, w, h, step).find(free)
         ?? clampRect(cands[0], c, policy.pad);

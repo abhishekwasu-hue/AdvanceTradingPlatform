@@ -1,0 +1,21 @@
+{
+  "_note": "TG-GRADE live parity (owner order 14 section 11; owner 27 Dec). One made-up reading of record: the Telegram chart (backend engine_chart.grade_levels) and the terminal (frontend amwReading readingPlan) must draw the same plan levels. Synthetic numbers only.",
+  "grade": {
+    "side": "up", "state": "WATCH",
+    "area": {"low": 1000, "high": 1010, "line": null},
+    "trigger": {"price": 1012, "rule": "a close above the area", "planned": true},
+    "entry": {"price": null, "rule": null},
+    "sl": {"price": 995, "points": 17},
+    "invalid": 990,
+    "targets": [{"name": "T1", "formula": "made up", "price": 1100, "points": 88}, {"name": "T2", "formula": "made up", "price": 1150, "points": 138}],
+    "missing": ["price has not reached the area"]
+  },
+  "levels": [
+    {"text": "Trigger >1,012", "solid": false},
+    {"text": "Risk 995", "solid": false},
+    {"text": "T1 1,100", "solid": false},
+    {"text": "T2 1,150", "solid": false},
+    {"text": "Invalid 990", "solid": true}
+  ],
+  "ready_solid": ["Risk 995", "T1 1,100", "T2 1,150", "Invalid 990"]
+}

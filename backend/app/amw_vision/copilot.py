@@ -37,7 +37,8 @@ class ReadBody(BaseModel):
     symbol: str = Field("NIFTY", min_length=1, max_length=60)
 
 
-async def queue_read(session: AsyncSession, user: Any, symbol: str, now: datetime | None = None) -> dict[str, Any]:
+async def queue_read(session: AsyncSession, user: Any, symbol: str, now: datetime | None = None,
+                     trigger: str = TRIGGER) -> dict[str, Any]:
     from app.amw_vision import inbound
     from app.amw_vision import live as L
     from app.amw_vision import live_store as S
@@ -49,7 +50,7 @@ async def queue_read(session: AsyncSession, user: Any, symbol: str, now: datetim
     if symbol.strip().upper() not in SYMBOLS:
         return {"ok": False, "text": NIFTY_ONLY}
     plan = await S.current_plan(session)
-    text = await inbound._queue(session, int(who[0]), "FULL", trigger=TRIGGER, event=None,
+    text = await inbound._queue(session, int(who[0]), "FULL", trigger=trigger, event=None,
                                 plan_id=(plan or {}).get("id"), now=now or datetime.now(UTC))
     await session.commit()
     return {"ok": text.startswith("FULL read queued") or text.startswith("A FULL read is already queued"), "text": text}

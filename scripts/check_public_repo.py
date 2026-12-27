@@ -112,6 +112,7 @@ PRIVATE_FIXTURES_RESOLVER = "backend/tests/private_fixtures.py"
 # no real data: `python3 scripts/check_public_repo.py --hash <path>` prints the line to put here
 # (docs/PUBLIC_REPO_POLICY.md 5).
 ALLOWED_TEST_DATA: Dict[str, str] = {
+    "frontend/e2e/fixtures/tg_grade_parity.json": "12df6b0fac85d57f92bc556aa4a1698e4aac817f192fb9f6e9cd3341a2ec4c9b",  # TG-GRADE parity, made-up numbers
     # AI-KEY (owner 14 Dec): the strategist answer on the synthetic DEMO sample (made-up candles, "sample data - not
     # performance") with the no-key notice, for e2e/ai-key-byok-v2.e2e.ts
     "frontend/e2e/fixtures/strategist_no_key.json": "89a78d87bb97452f718e1fbea7f0d424d6c19a9abf13c4527be26583553ec77b",

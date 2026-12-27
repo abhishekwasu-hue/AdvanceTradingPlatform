@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { overlaps, type Converters, type Rect, type Shape } from "../charting/geometry";
@@ -716,5 +717,20 @@ describe("TG-GRADE (order 14, section 8): the terminal draws the plan of record,
     expect([tier("(w)"), tier("(x)"), tier("a")]).toEqual([TIER.core, TIER.core, TIER.inner]);
     expect(plan({ ...TG, tree_line: null }).labels.find((l) => l.text === "(w)")?.tier).toBe(TIER.inner);   // older engine: as before
     expect(DROP_ORDER.includes(TIER.core) || PHONE_DROP_ORDER.includes(TIER.core)).toBe(false);
+  });
+});
+
+describe("TG-GRADE live parity (owner 27 Dec): the terminal draws the plan levels the Telegram chart draws", () => {
+  // e2e/fixtures/tg_grade_parity.json is checked by backend tests/test_tg_grade_parity.py against engine_chart.grade_levels
+  const shared = JSON.parse(readFileSync(new URL("../../e2e/fixtures/tg_grade_parity.json", import.meta.url), "utf8")) as {
+    grade: AmwGrade; levels: { text: string; solid: boolean }[]; ready_solid: string[] };
+  const drawn = (state: string) => {
+    const wanted = new Set(shared.levels.map((l) => l.text));
+    return plan({ ...READING, tree_line: "D: 4? of zigzag", grade: { ...shared.grade, state } }).levels
+      .filter((l) => wanted.has(l.text)).map((l) => ({ text: l.text, solid: l.dash === "solid" }));
+  };
+  it("the same levels, the same dashed / solid state, while planned and once READY", () => {
+    expect(drawn("WATCH")).toEqual(shared.levels);
+    expect(drawn("READY").filter((l) => l.solid).map((l) => l.text).sort()).toEqual([...shared.ready_solid].sort());
   });
 });

@@ -188,8 +188,8 @@ for (const [width, theme] of [[390, "dark"], [1440, "light"]] as const) {
     await expect(page.getByTestId("amw-strip")).toContainText("Invalid ");
     await expect(page.getByTestId("amw-chip")).toHaveCount(0);
     await expect(bar.locator("[data-amw-toggle]")).toHaveCount(0);
-    await expect(bar.locator("[data-amw-layer]")).toHaveCount(16);
-    for (const [label, on] of [["Waves", "true"], ["Key highs / lows", "true"], ["Live zones", "true"], ["Next levels", "true"],
+    await expect(bar.locator("[data-amw-layer]")).toHaveCount(17);
+    for (const [label, on] of [["Waves", "true"], ["Key highs / lows", "true"], ["Live zones", "true"], ["Next levels", "true"], ["Plan levels", "true"],
       ["Structure labels", "false"], ["Zone history", "false"], ["Sweeps", "false"]] as const) {
       await expect(bar.getByRole("button", { name: label, exact: true })).toHaveAttribute("aria-pressed", on);
     }

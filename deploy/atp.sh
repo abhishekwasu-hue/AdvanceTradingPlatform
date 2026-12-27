@@ -61,6 +61,8 @@
 #   /opt/atp/deploy/atp.sh engine-proof            # AMW-CHECK: the engine read of record exactly as the live fallback makes it
 #                                                  (bars, gaps, reading + checklist, plan, Telegram note text, charts) into
 #                                                  /tmp/engine-proof-<stamp> (+ .tar.gz); read only: no sends, no orders, no AI
+#   /opt/atp/deploy/atp.sh amw-read-now            # owner 27 Dec: queue ONE FULL AMW A1 read now (same queue as the Telegram
+#                                                  "Re-read now" button; daily cap kept); the report goes to his Telegram
 #                                                  M71 PL-7: fetches the owner's PRIVATE data repository (its own read-only
 #                                                  deploy key ~/.ssh/trade_data_ro, ATP_TRADE_DATA_REPO / ATP_TRADE_DATA_REF
 #                                                  in .env; only the market-data folders) into ATP_TRADE_DATA_DIR (default
@@ -3130,6 +3132,26 @@ cmd_engine_proof() {
   ok "engine proof written: $out (and $out.tar.gz, $(du -h "$out.tar.gz" | cut -f1))"
 }
 
+# Owner 27 Dec ("give the VPS code to test Telegram; send all the chats on Telegram now"): ONE FULL AMW A1 read queued
+# for the owner (app/amw_vision/read_now.py -> copilot.queue_read: owner account, NIFTY, flag amw_vision, the daily cap
+# kept), on the same queue as the Telegram "Re-read now" button. The running worker makes the read and sends the report
+# (note + every timeframe's chart) to his Telegram. No order, no setting changed.
+cmd_amw_read_now() {
+  [ "$(id -u)" != "0" ] || die "run as the deploy user (atp), not root" 2
+  [ $# -eq 0 ] || die "usage: atp.sh amw-read-now" 2
+  local rc=0
+  if [ "$DRY_RUN" = "1" ]; then printf 'dry-run: would queue one FULL AMW A1 read for the owner (report to his Telegram)\n'; return 0; fi
+  check_tools
+  RELEASE="$(release_of "$(current_sha)")"
+  images_exist "$RELEASE" || die "no images for the deployed release $RELEASE - run atp.sh deploy first" 1
+  dc run --rm --no-deps -T backend python -m app.amw_vision.read_now || rc=$?
+  case "$rc" in
+    0) ok "queued: the report comes on your Telegram in a few minutes" ;;
+    2) exit 2 ;;            # it printed why (no owner account)
+    *) die "the read was not queued (the line above says why)" 1 ;;
+  esac
+}
+
 cmd_vision_proof() {
   [ "$(id -u)" != "0" ] || die "run as the deploy user (atp), not root" 2
   local runs="${1:-3}" rc=0 dir out stamp key ssh_cmd repo tmp extra=""
@@ -3319,6 +3341,7 @@ main() {
     import-trade-data) cmd_import_trade_data "$@" ;;
     vision-proof) cmd_vision_proof "$@" ;;
     engine-proof) cmd_engine_proof "$@" ;;
+    amw-read-now) cmd_amw_read_now "$@" ;;
     journal-status) cmd_journal_status "$@" ;;
     journal-backfill) cmd_journal_backfill "$@" ;;
     review-checks)  cmd_review_checks "$@" ;;

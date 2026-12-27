@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { overlaps, type Converters, type Rect, type Shape } from "../charting/geometry";
 import { AmwBar, DEFAULT_AMW_SHOW, amwLayerData, amwReadingLayer, amwStatus, amwStrip, readAmwPalette, snapper, type AmwDrawable,
          type AmwReply, type AmwState } from "./amwLayer";
-import { AMW_POLICY, AMW_READING_TOGGLES, reviewWords, DEFAULT_AMW_LAYERS, DROP_ORDER, PHONE_DROP_ORDER, TIER, clampRect, cleanAmwLayers, defaultZoom, labelBudget,
+import { AMW_POLICY, GRADE_SOLID, gradeOf, type AmwGrade, AMW_READING_TOGGLES, reviewWords, DEFAULT_AMW_LAYERS, DROP_ORDER, PHONE_DROP_ORDER, TIER, clampRect, cleanAmwLayers, defaultZoom, labelBudget,
          besideJoined, levelText, onOwnSide, PLAN_WORD, pickZones, placeLabels, readingPlan, readingZones, readingShapes, stripOf, waveText, checkOf, planBText, withinBudget, type AmwReading,
          type PlanLabel } from "./amwReading";
 
@@ -656,5 +656,65 @@ describe("AMW-CHECK: the checklist and plan B", () => {
     expect(html).toMatch(/data-check="C21" data-state="na"[^]*?text-fg-muted[^>]*>n\/a</);
     expect(html).toContain('data-testid="amw-plan-b"');
     expect(html.replace(/<[^>]+>/g, " ")).not.toMatch(/\b(buy|sell|target|stop[\s-]?loss|SL)\b/i);
+  });
+});
+
+describe("TG-GRADE (order 14, section 8): the terminal draws the plan of record, the one count tree and the fresh zones", () => {
+  const GRADE: AmwGrade = { side: "down", state: "WATCH", area: { low: LAST + 8, high: LAST + 12, line: null },
+    trigger: { price: LAST + 2, rule: "close below the area", planned: true }, sl: { price: LAST + 14, points: 12 }, invalid: LAST + 20,
+    targets: [{ name: "T1", price: LAST - 20, points: 22 }, { name: "T2", price: LAST - 30, points: 32 }], missing: ["price has not reached the area"] };
+  const TREE = "D: C? of zigzag · 1h: (y)? of C · 15m: c? of (y)";
+  const TG: AmwReading = { ...READING, tree_line: TREE, grade: GRADE,
+    zones: [{ kind: "supply", low: LAST + 3, high: LAST + 5 }, { kind: "supply", low: LAST + 30, high: LAST + 32 }, { kind: "demand", low: LAST - 6, high: LAST - 4 }],
+    labels: [...READING.labels.filter((l) => l.degree === 0), { at: E(102), price: px(102), label: "(w)", degree: 1, kind: "inner" },
+             { at: E(104), price: px(104), label: "(x)", degree: 1, kind: "inner" }, { at: E(106), price: px(106), label: "a", degree: 2, kind: "inner" }] };
+  const levels = (p: ReturnType<typeof plan>) => Object.fromEntries(p.levels.map((l) => [l.text.split(" ")[0], l]));
+
+  it("draws Trigger / Risk / T1 / T2 / Invalid - dashed while planned, solid once READY - and the area of record band", () => {
+    const watch = levels(plan(TG));
+    expect(watch.Trigger.text).toBe(`Trigger <${price(LAST + 2)}`);
+    expect([watch.Trigger.dash, watch.Risk.dash, watch.T1.dash, watch.T2.dash]).toEqual(["dashed", "dashed", "dashed", "dashed"]);
+    expect(watch.T1.color).toBe(PALETTE.resistance);                                     // a down plan's projections in red
+    const ready = levels(plan({ ...TG, grade: { ...GRADE, state: "READY", trigger: { ...GRADE.trigger!, planned: false } } }));
+    expect([ready.Trigger.dash, ready.Risk.dash, ready.T1.dash]).toEqual(["solid", "solid", "solid"]);
+    expect(GRADE_SOLID.has("READY") && !GRADE_SOLID.has("WATCH")).toBe(true);
+    const p = plan(TG);
+    expect(p.labels.some((l) => l.text === `Area ${price(LAST + 8)}-${price(LAST + 12)}`)).toBe(true);
+    expect(p.rects.some((r) => r.low === LAST + 8 && r.high === LAST + 12 && r.alpha === AMW_POLICY.recordAlpha)).toBe(true);
+    // T1 / T2 are the projections on the decision chart: the "Next" lines are not drawn twice
+    expect(p.levels.some((l) => l.text.startsWith("Next"))).toBe(false);
+  });
+
+  it("the plan's levels go with the Plan levels toggle, and a reading without a plan draws as before", () => {
+    const off = plan(TG, { ...DEFAULT_AMW_LAYERS, plan: false });
+    expect(off.levels.some((l) => /^(Trigger|Risk|T1|T2) /.test(l.text))).toBe(false);
+    expect(off.levels.some((l) => l.text.startsWith("Next"))).toBe(true);
+    expect(plan(READING).levels.map((l) => l.text)).toEqual(plan({ ...READING, tree_line: null, grade: null }).levels.map((l) => l.text));
+    expect(gradeOf({ ...READING, grade: { side: "up" } as unknown as AmwGrade })).toBeNull();          // not a plan shape
+    expect(cleanAmwLayers({}).plan).toBe(true);
+  });
+
+  it("the fresh zones replace the older pick: the nearest one above and below, never a far one; the record area wins its overlap", () => {
+    const z = readingZones(TG, LAST, E(0));
+    expect([z.above?.low, z.below?.low]).toEqual([LAST + 3, LAST - 6]);
+    expect(readingZones({ ...TG, zones: [] }, LAST, E(0)).above?.low).toBe(LAST + 8);            // none: the action area as before
+    const overlap = plan({ ...TG, zones: [{ kind: "supply", low: LAST + 9, high: LAST + 11 }] });
+    expect(overlap.labels.some((l) => l.text.startsWith("S "))).toBe(false);
+  });
+
+  it("the strip carries the count tree in place of the wave words, then the plan's state, its missing step and the trigger", () => {
+    const s = stripOf(TG, readingZones(TG, LAST, E(0)), price);
+    expect(s.text).toContain(TREE);
+    expect(s.text).not.toContain(waveText(READING.wave)!);
+    expect(s.text).toContain(`WATCH: price has not reached the area · Trigger <${price(LAST + 2)}`);
+    expect(stripOf(READING, readingZones(READING, LAST, E(0)), price).text).toContain(waveText(READING.wave)!);
+  });
+
+  it("the forming wave's own legs are this chart's count: never dropped for the budget; their inner a-b-c stay inner", () => {
+    const p = plan(TG);
+    const tier = (t: string) => p.labels.find((l) => l.text === t)?.tier;
+    expect([tier("(w)"), tier("(x)"), tier("a")]).toEqual([TIER.core, TIER.core, TIER.inner]);
+    expect(plan({ ...TG, tree_line: null }).labels.find((l) => l.text === "(w)")?.tier).toBe(TIER.inner);   // older engine: as before
+    expect(DROP_ORDER.includes(TIER.core) || PHONE_DROP_ORDER.includes(TIER.core)).toBe(false);
   });
 });

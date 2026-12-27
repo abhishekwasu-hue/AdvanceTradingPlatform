@@ -34,7 +34,7 @@ describe("UI2-4b1 chart prefs", () => {
       sd_zones: false, sd_overlay: { style: null, timeframes: null, presets: {}, show_violated: false, kind: "base", swap: false },      // M97 PR-5, M99 P1
       timeframe_favourites: ["5min", "15min", "60min", "day"],
       amw_layers: { waves: true, inner: true, keys: true, live: true, next: true, sr: true, lines: true, structure: false, history: false, sweeps: false,   // AMW P13 TD2
-                    alt: false, fib: false, channels: false, triangle: false, setups: false, trade: false } });
+                    alt: false, fib: false, channels: false, triangle: false, setups: false, trade: false, plan: true } });
     expect(resolveChartTheme(DEFAULT_CHART_PREFS.theme, "light")).toBe("light");
     expect(resolveChartTheme(DEFAULT_CHART_PREFS.theme, "dark")).toBe("dark");
   });

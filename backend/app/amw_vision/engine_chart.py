@@ -384,7 +384,10 @@ def _grade_drawing(dr: Drawing, bars: list, reading: Mapping[str, Any]) -> None:
     with an arrow (the 15m chart is not squeezed to fit a far T2)."""
     lo, hi = min(b.low for b in bars), max(b.high for b in bars)
     g = reading.get("grade") if isinstance(reading.get("grade"), Mapping) else None
-    areas = [a for a in dr.areas if a["high"] >= lo and a["low"] <= hi]
+    # Owner 27 Dec ("Not satisfactory"): with the count tree the chart's areas come from the grade only (the area of
+    # record and this chart's fresh zones, stage C: no taller than their base). The older engine's area boxes are not
+    # drawn next to them (a 5 min box hundreds of points tall; a Daily box other than the note's context area).
+    areas = [] if reading.get("tree_line") else [a for a in dr.areas if a["high"] >= lo and a["low"] <= hi]
     if g and isinstance(g.get("area"), Mapping):
         a = g["area"]
         side = "buyer" if g.get("side") == "up" else "seller"

@@ -111,6 +111,19 @@ def test_the_chart_draws_the_plan_levels_dashed_until_ready_and_no_far_zone():
     assert EC.render(fr, 30, "t", "15 min")[:4] == b"\x89PNG"
 
 
+def test_with_the_count_tree_only_the_grade_areas_are_drawn():
+    """Owner 27 Dec ("Not satisfactory"): an older engine area box inside the chart's price span is not drawn next to the
+    grade's area of record and zones; a reading without the tree (older engine) keeps its areas as before."""
+    fr = _frames()[0]
+    lo, hi = min(b.low for b in fr.bars), max(b.high for b in fr.bars)
+    old = {"type": "zone_demand", "concept": "zone_demand", "kind": "box", "label": "Demand area",
+           "points": [{"at": T0.isoformat(), "price": lo - 5}, {"at": T0.isoformat(), "price": hi - 1}]}
+    names = [a.get("label") for a in EC.drawing(list(fr.bars), [old], fr.reading, plan=True).areas]
+    assert "Demand area" not in names and "Area" in names and "Demand zone" in names
+    plain = {k: v for k, v in fr.reading.items() if k not in ("tree_line", "grade", "zones")}
+    assert [a.get("label") for a in EC.drawing(list(fr.bars), [old], plain, plan=True).areas] == ["Demand area"]
+
+
 def test_the_terminal_layer_gets_the_plan_levels_with_their_tags():
     from app.amw_vision import chart_layer as CL
     fr = _frames()[0]

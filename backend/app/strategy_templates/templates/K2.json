@@ -314,5 +314,9 @@
         "token": "range_last_point_of_supply"
       }
     ]
+  },
+  "merged_into": "K1",
+  "merged_settings": {
+    "event": "last_point"
   }
 }

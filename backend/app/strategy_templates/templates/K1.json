@@ -1,10 +1,10 @@
 {
   "schema": "atp.template/1",
   "id": "K1",
-  "version": 1,
-  "name": "Spring / test",
+  "version": 2,
+  "name": "Wyckoff range events",
   "family": "K",
-  "idea": "In a trading range, after a shake under the range bottom that closed back inside (a spring), a signal on its quiet test that holds over the shake's low. The mirror: the test of an upthrust over the top. Wrong beyond the shake's extreme.",
+  "idea": "One Wyckoff range detector, three events, each two-sided: the quiet test after a shake beyond the range edge; the last point back inside after it; the back-up to the edge after a break. Wrong beyond the shake's extreme, or for the back-up the furthest price back since the break.",
   "difficulty": "Advanced",
   "style": "Swing",
   "allowed_timeframes": [
@@ -250,6 +250,53 @@
         "1d",
         "1w"
       ]
+    },
+    {
+      "key": "event",
+      "label": "Event",
+      "help": "Which range event gives the signal: the quiet test after a shake beyond the range edge, the last point back inside after the shake, or the back-up to the edge after a break.",
+      "type": "enum",
+      "default": "shake_test",
+      "choices": [
+        "shake_test",
+        "last_point",
+        "back_up"
+      ],
+      "choice_labels": [
+        "Shake and test (spring / upthrust test)",
+        "Last point of support / supply",
+        "Back-up after a break of the range"
+      ]
+    },
+    {
+      "key": "mid_share",
+      "label": "Move before the last point",
+      "help": "After the shake the move must reach this share of the range before the swing back counts. Reference: 0.5.",
+      "type": "float",
+      "default": 0.5,
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.05
+    },
+    {
+      "key": "bu_bars",
+      "label": "Bars to the back-up",
+      "help": "The back-up must come within this many bars of the break. Reference: 20.",
+      "type": "int",
+      "default": 20,
+      "min": 1,
+      "max": 200,
+      "step": 1
+    },
+    {
+      "key": "bu_zone",
+      "label": "Back-up near the broken edge",
+      "help": "The back-up reaches within this share of the range height of the broken edge. Reference: 0.25.",
+      "type": "float",
+      "default": 0.25,
+      "min": 0.0,
+      "max": 2.0,
+      "step": 0.05
     }
   ],
   "constraints": [
@@ -284,7 +331,7 @@
       "message": "The larger timeframe must be higher than the signal timeframe."
     }
   ],
-  "sides_default": "long",
+  "sides_default": "both",
   "context": {
     "by": "htf_mode",
     "variants": {
@@ -301,28 +348,87 @@
     "timeframe_param": "context_timeframe"
   },
   "setup": {
-    "kind": "event",
-    "long": "Wyckoff(\"shake_test\", \"strength\", n=$n, narrow=$narrow, wide=$wide, ultra=$ultra, vol_high=$vol_high, vol_ultra=$vol_ultra, part=$part, prev=$prev, new_bars=$new_bars, trend_bars=$trend_bars, area_bars=$area_bars, area_tol=$area_tol, background=$background, pivot=$pivot, swing_k=$swing_k, a_bars=$a_bars, st_below=$st_below, b_vs_a=$b_vs_a, k_back=$k_back, test_bars=$test_bars, test_zone=$test_zone)",
-    "short": "Wyckoff(\"shake_test\", \"weakness\", n=$n, narrow=$narrow, wide=$wide, ultra=$ultra, vol_high=$vol_high, vol_ultra=$vol_ultra, part=$part, prev=$prev, new_bars=$new_bars, trend_bars=$trend_bars, area_bars=$area_bars, area_tol=$area_tol, background=$background, pivot=$pivot, swing_k=$swing_k, a_bars=$a_bars, st_below=$st_below, b_vs_a=$b_vs_a, k_back=$k_back, test_bars=$test_bars, test_zone=$test_zone)",
-    "same_bar": true
+    "by": "event",
+    "variants": {
+      "shake_test": {
+        "kind": "event",
+        "long": "Wyckoff(\"shake_test\", \"strength\", n=$n, narrow=$narrow, wide=$wide, ultra=$ultra, vol_high=$vol_high, vol_ultra=$vol_ultra, part=$part, prev=$prev, new_bars=$new_bars, trend_bars=$trend_bars, area_bars=$area_bars, area_tol=$area_tol, background=$background, pivot=$pivot, swing_k=$swing_k, a_bars=$a_bars, st_below=$st_below, b_vs_a=$b_vs_a, k_back=$k_back, test_bars=$test_bars, test_zone=$test_zone)",
+        "short": "Wyckoff(\"shake_test\", \"weakness\", n=$n, narrow=$narrow, wide=$wide, ultra=$ultra, vol_high=$vol_high, vol_ultra=$vol_ultra, part=$part, prev=$prev, new_bars=$new_bars, trend_bars=$trend_bars, area_bars=$area_bars, area_tol=$area_tol, background=$background, pivot=$pivot, swing_k=$swing_k, a_bars=$a_bars, st_below=$st_below, b_vs_a=$b_vs_a, k_back=$k_back, test_bars=$test_bars, test_zone=$test_zone)",
+        "same_bar": true
+      },
+      "last_point": {
+        "kind": "event",
+        "long": "Wyckoff(\"last_point\", \"strength\", n=$n, narrow=$narrow, wide=$wide, ultra=$ultra, vol_high=$vol_high, vol_ultra=$vol_ultra, part=$part, prev=$prev, new_bars=$new_bars, trend_bars=$trend_bars, area_bars=$area_bars, area_tol=$area_tol, background=$background, pivot=$pivot, swing_k=$swing_k, a_bars=$a_bars, st_below=$st_below, b_vs_a=$b_vs_a, k_back=$k_back, mid_share=$mid_share)",
+        "short": "Wyckoff(\"last_point\", \"weakness\", n=$n, narrow=$narrow, wide=$wide, ultra=$ultra, vol_high=$vol_high, vol_ultra=$vol_ultra, part=$part, prev=$prev, new_bars=$new_bars, trend_bars=$trend_bars, area_bars=$area_bars, area_tol=$area_tol, background=$background, pivot=$pivot, swing_k=$swing_k, a_bars=$a_bars, st_below=$st_below, b_vs_a=$b_vs_a, k_back=$k_back, mid_share=$mid_share)",
+        "same_bar": true
+      },
+      "back_up": {
+        "kind": "event",
+        "long": "Wyckoff(\"back_up\", \"strength\", n=$n, narrow=$narrow, wide=$wide, ultra=$ultra, vol_high=$vol_high, vol_ultra=$vol_ultra, part=$part, prev=$prev, new_bars=$new_bars, trend_bars=$trend_bars, area_bars=$area_bars, area_tol=$area_tol, background=$background, pivot=$pivot, swing_k=$swing_k, a_bars=$a_bars, st_below=$st_below, b_vs_a=$b_vs_a, k_back=$k_back, bu_bars=$bu_bars, bu_zone=$bu_zone)",
+        "short": "Wyckoff(\"back_up\", \"weakness\", n=$n, narrow=$narrow, wide=$wide, ultra=$ultra, vol_high=$vol_high, vol_ultra=$vol_ultra, part=$part, prev=$prev, new_bars=$new_bars, trend_bars=$trend_bars, area_bars=$area_bars, area_tol=$area_tol, background=$background, pivot=$pivot, swing_k=$swing_k, a_bars=$a_bars, st_below=$st_below, b_vs_a=$b_vs_a, k_back=$k_back, bu_bars=$bu_bars, bu_zone=$bu_zone)",
+        "same_bar": true
+      }
+    }
   },
   "trigger": null,
   "invalidation": {
-    "long": "WyckoffLevel(\"shake_extreme\", n=$n, narrow=$narrow, wide=$wide, ultra=$ultra, vol_high=$vol_high, vol_ultra=$vol_ultra, part=$part, prev=$prev, new_bars=$new_bars, trend_bars=$trend_bars, area_bars=$area_bars, area_tol=$area_tol, background=$background, pivot=$pivot, swing_k=$swing_k, a_bars=$a_bars, st_below=$st_below, b_vs_a=$b_vs_a, k_back=$k_back, test_bars=$test_bars, test_zone=$test_zone)",
-    "short": "WyckoffLevel(\"shake_extreme\", n=$n, narrow=$narrow, wide=$wide, ultra=$ultra, vol_high=$vol_high, vol_ultra=$vol_ultra, part=$part, prev=$prev, new_bars=$new_bars, trend_bars=$trend_bars, area_bars=$area_bars, area_tol=$area_tol, background=$background, pivot=$pivot, swing_k=$swing_k, a_bars=$a_bars, st_below=$st_below, b_vs_a=$b_vs_a, k_back=$k_back, test_bars=$test_bars, test_zone=$test_zone)"
+    "by": "event",
+    "variants": {
+      "shake_test": {
+        "long": "WyckoffLevel(\"shake_extreme\", n=$n, narrow=$narrow, wide=$wide, ultra=$ultra, vol_high=$vol_high, vol_ultra=$vol_ultra, part=$part, prev=$prev, new_bars=$new_bars, trend_bars=$trend_bars, area_bars=$area_bars, area_tol=$area_tol, background=$background, pivot=$pivot, swing_k=$swing_k, a_bars=$a_bars, st_below=$st_below, b_vs_a=$b_vs_a, k_back=$k_back, test_bars=$test_bars, test_zone=$test_zone)",
+        "short": "WyckoffLevel(\"shake_extreme\", n=$n, narrow=$narrow, wide=$wide, ultra=$ultra, vol_high=$vol_high, vol_ultra=$vol_ultra, part=$part, prev=$prev, new_bars=$new_bars, trend_bars=$trend_bars, area_bars=$area_bars, area_tol=$area_tol, background=$background, pivot=$pivot, swing_k=$swing_k, a_bars=$a_bars, st_below=$st_below, b_vs_a=$b_vs_a, k_back=$k_back, test_bars=$test_bars, test_zone=$test_zone)"
+      },
+      "last_point": {
+        "long": "WyckoffLevel(\"shake_extreme\", n=$n, narrow=$narrow, wide=$wide, ultra=$ultra, vol_high=$vol_high, vol_ultra=$vol_ultra, part=$part, prev=$prev, new_bars=$new_bars, trend_bars=$trend_bars, area_bars=$area_bars, area_tol=$area_tol, background=$background, pivot=$pivot, swing_k=$swing_k, a_bars=$a_bars, st_below=$st_below, b_vs_a=$b_vs_a, k_back=$k_back, mid_share=$mid_share)",
+        "short": "WyckoffLevel(\"shake_extreme\", n=$n, narrow=$narrow, wide=$wide, ultra=$ultra, vol_high=$vol_high, vol_ultra=$vol_ultra, part=$part, prev=$prev, new_bars=$new_bars, trend_bars=$trend_bars, area_bars=$area_bars, area_tol=$area_tol, background=$background, pivot=$pivot, swing_k=$swing_k, a_bars=$a_bars, st_below=$st_below, b_vs_a=$b_vs_a, k_back=$k_back, mid_share=$mid_share)"
+      },
+      "back_up": {
+        "long": "WyckoffLevel(\"break_base\", n=$n, narrow=$narrow, wide=$wide, ultra=$ultra, vol_high=$vol_high, vol_ultra=$vol_ultra, part=$part, prev=$prev, new_bars=$new_bars, trend_bars=$trend_bars, area_bars=$area_bars, area_tol=$area_tol, background=$background, pivot=$pivot, swing_k=$swing_k, a_bars=$a_bars, st_below=$st_below, b_vs_a=$b_vs_a, k_back=$k_back, bu_bars=$bu_bars, bu_zone=$bu_zone)",
+        "short": "WyckoffLevel(\"break_base\", n=$n, narrow=$narrow, wide=$wide, ultra=$ultra, vol_high=$vol_high, vol_ultra=$vol_ultra, part=$part, prev=$prev, new_bars=$new_bars, trend_bars=$trend_bars, area_bars=$area_bars, area_tol=$area_tol, background=$background, pivot=$pivot, swing_k=$swing_k, a_bars=$a_bars, st_below=$st_below, b_vs_a=$b_vs_a, k_back=$k_back, bu_bars=$bu_bars, bu_zone=$bu_zone)"
+      }
+    }
   },
   "exit_signal": null,
   "evidence": [],
   "signal_text": {
-    "long": [
-      {
-        "token": "range_spring_then_test"
+    "by": "event",
+    "variants": {
+      "shake_test": {
+        "long": [
+          {
+            "token": "range_spring_then_test"
+          }
+        ],
+        "short": [
+          {
+            "token": "range_upthrust_then_test"
+          }
+        ]
+      },
+      "last_point": {
+        "long": [
+          {
+            "token": "range_last_point_of_support"
+          }
+        ],
+        "short": [
+          {
+            "token": "range_last_point_of_supply"
+          }
+        ]
+      },
+      "back_up": {
+        "long": [
+          {
+            "token": "range_back_up_after_break_up"
+          }
+        ],
+        "short": [
+          {
+            "token": "range_back_up_after_break_down"
+          }
+        ]
       }
-    ],
-    "short": [
-      {
-        "token": "range_upthrust_then_test"
-      }
-    ]
+    }
   }
 }

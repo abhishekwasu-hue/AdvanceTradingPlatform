@@ -324,5 +324,9 @@
         "token": "range_back_up_after_break_down"
       }
     ]
+  },
+  "merged_into": "K1",
+  "merged_settings": {
+    "event": "back_up"
   }
 }

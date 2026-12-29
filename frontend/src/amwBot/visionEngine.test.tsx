@@ -13,7 +13,7 @@ describe("Analysis engine card (AMW-CC)", () => {
     const html = renderToStaticMarkup(<VisionEngineForm card={{ available: true, settings: S, can_edit: true }} onSaved={() => {}} />);
     expect(html).toContain('data-card="amw-vision-engine"');
     expect(html).toContain("Claude Code (my Claude plan)");
-    expect(html).toContain("Engine only");
+    expect(html).toContain("Built-in reader only");
     expect(html).toMatch(/aria-checked="true"[^>]*>API key/);
     expect(html).toMatch(/data-details="amw-bot.vision-engine"[\s\S]*Advanced[\s\S]*Time limit \(min\)/);
     expect(html).not.toMatch(/claude_code|run_as|bridge|sudo|\/var\/|amwcc/);       // no developer text

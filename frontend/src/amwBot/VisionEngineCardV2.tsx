@@ -18,7 +18,7 @@ const CHOICE = "min-h-11 rounded-control border px-space-4 text-t14 font-medium 
 export const BACKENDS: readonly (readonly [VisionBackend, string, string])[] = [
   ["claude_code", "Claude Code (my Claude plan)", "Reads use your Claude plan; no API cost."],
   ["api", "API key", "Reads use your Anthropic API key and are billed to it."],
-  ["engine", "Engine only", "No AI: the engine reads the chart."],
+  ["engine", "Built-in reader only", "No AI: the built-in reader reads the chart."],
 ];
 const MODELS = [["opus", "Opus"], ["sonnet", "Sonnet"]] as const;
 
@@ -70,12 +70,12 @@ export function VisionEngineForm({ card, onSaved }: { card: Extract<VisionEngine
   const current = BACKENDS.find(([v]) => v === card.settings.vision_backend);
   return (
     <section aria-labelledby={headId} data-card="amw-vision-engine" className={`${CARD} min-w-0 p-space-4 md:p-space-5`}>
-      <h2 id={headId} className="flex items-center gap-space-2 text-t15 font-semibold text-fg"><Cpu size={18} aria-hidden />Analysis engine</h2>
+      <h2 id={headId} className="flex items-center gap-space-2 text-t15 font-semibold text-fg"><Cpu size={18} aria-hidden />Chart reading</h2>
       <div className="mt-space-3 rounded-control bg-surface-2 px-space-3 py-space-2" data-stat="vision-engine">
         <p className="text-t12 text-fg-muted">Vision reads use</p>
         <p className="mt-space-1 text-t15 font-semibold text-fg">{current ? current[1] : card.settings.vision_backend}</p>
       </div>
-      <div className="border-b border-subtle py-space-3" role="radiogroup" aria-label="Analysis engine" data-field="vision_backend">
+      <div className="border-b border-subtle py-space-3" role="radiogroup" aria-label="Chart reading" data-field="vision_backend">
         <div className="flex flex-wrap gap-space-2">
           {BACKENDS.map(([v, label]) => {
             const chosen = form.vision_backend === v;
@@ -108,14 +108,14 @@ export function VisionEngineForm({ card, onSaved }: { card: Extract<VisionEngine
             {errors.cc_model && <p className="mt-space-1 text-t12 text-warn">{errors.cc_model}</p>}
           </div>
           <div className="grid grid-cols-1 gap-space-3 sm:grid-cols-3">
-            <Num id="cc_time_limit_min" label="Time limit (min)" hint="A longer read stops; the engine reads instead."
+            <Num id="cc_time_limit_min" label="Time limit (min)" hint="A longer read stops; the built-in reader reads instead."
               value={form.cc_time_limit_min} onChange={(v) => set("cc_time_limit_min", v)} disabled={locked} error={errors.cc_time_limit_min} />
             <Num id="cc_max_turns" label="Max steps" hint="Steps Claude may take in one read."
               value={form.cc_max_turns} onChange={(v) => set("cc_max_turns", v)} disabled={locked} error={errors.cc_max_turns} />
             <Num id="cc_keep_days" label="Keep read files (days)" hint="Older read files are deleted."
               value={form.cc_keep_days} onChange={(v) => set("cc_keep_days", v)} disabled={locked} error={errors.cc_keep_days} />
           </div>
-          <p className="text-t12 text-fg-muted">These apply to Claude Code only. When a Claude read cannot finish, the engine reads instead and Telegram says why; the API key is never used in its place.</p>
+          <p className="text-t12 text-fg-muted">These apply to Claude Code only. When a Claude read cannot finish, the built-in reader reads instead and Telegram says why; the API key is never used in its place.</p>
         </div>
       </Details>
       <div className="mt-space-4 flex flex-wrap items-center gap-space-3">

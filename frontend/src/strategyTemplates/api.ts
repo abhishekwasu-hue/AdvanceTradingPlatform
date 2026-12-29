@@ -86,9 +86,20 @@ export interface OverlayRequest { symbol: string; exchange?: string; timeframe?:
 /** M94 (Q10): the order's sentence, exactly, on every M94 surface. */
 export const M94_FOOTER = "Information and education only, not investment advice.";
 
+/** TPL-SCR-2 Step 5: one side's setup as screen text (what Find setups opens). */
+export interface ScannerSide { text: string; params: Record<string, number | string | boolean>; base_tf: string }
+export interface TemplateScanner { template: { id: string; name: string }; scanner: { long: ScannerSide | null; short: ScannerSide | null } }
+/** TPL-SCR-2 Step 5: a screen's card - the template, the one choice that makes it read the screen's detector, its sides and
+ * the timeframe to open the bot on (null: the trader picks one). */
+export interface ScreenCard { template: string; name: string; settings: Record<string, string>; sides: "long" | "short" | "both"; timeframe: string | null }
+
 export const templatesApi = {
   list: () => request<{ templates: StrategyTemplate[] }>("/strategy-templates"),
   howItWorks: (id: string) => request<HowItWorks>(`/strategy-templates/${encodeURIComponent(id)}/how-it-works`),
+  /** TPL-SCR-2 Step 5: the card's own setup as a screen per side ("Scan for this setup"). */
+  scanner: (id: string) => request<TemplateScanner>(`/strategy-templates/${encodeURIComponent(id)}/scanner`),
+  /** TPL-SCR-2 Step 5: the pre-built screens that run a card's detector -> that card ("Deploy as a bot"). */
+  screenCards: () => request<{ screens: Record<string, ScreenCard> }>("/strategy-templates/screen-cards"),
   overlay: (id: string, body: OverlayRequest) =>
     request<TemplateOverlay>(`/strategy-templates/${encodeURIComponent(id)}/overlay`, { method: "POST", body: JSON.stringify(body) }),
   adopt: (id: string, body: AdoptRequest = {}) =>

@@ -42,7 +42,9 @@ describe("P2-3: the Templates section", () => {
     expect(chips).not.toContain('aria-pressed="true"');
     expect(chips).toContain(">15-minute<");
     expect(chips).toContain(">Daily<");
-    expect(card).not.toContain("href=");
+    // TPL-SCR-2 Step 5: the only links are "Scan for this setup" (no timeframe in them - none goes anywhere unpicked)
+    expect(card.match(/href="[^"]*"/g)).toEqual(['href="/screener?template=D2&amp;side=long"', 'href="/screener?template=D2&amp;side=short"']);
+    expect(card).toContain("Scan for this setup (upward)");
     expect(card).toContain(PICK_HINT);
     expect(card.match(/<button type="button" disabled=""[^>]*data-(use|test)-template="D2"/g)?.length).toBe(2);
     expect(card).toContain("Use on the trading bot");

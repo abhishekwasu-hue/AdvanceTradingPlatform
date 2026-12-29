@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { ScreenGallery } from "./ScreenGallery";
+import { ScreenGallery, atDefaults } from "./ScreenGallery";
 import sample from "./taxonomySample.json";
 import type { Taxonomy } from "./taxonomy";
 import { examplesAsScreens } from "./taxonomyTestData";
@@ -89,5 +89,26 @@ describe("ScreenGallery (U9 TX1)", () => {
     const off = renderToStaticMarkup(<ScreenGallery taxonomy={one} canOpen={() => true} onOpen={() => undefined}
                                                    intraday={{ "intraday.circuit_watch": scanner }} />);
     expect(off).not.toContain('data-testid="screen-fo-note"');
+  });
+});
+
+describe("TPL-SCR-2 Step 5: Deploy as a bot on a screen that has a card", () => {
+  const first = tax.screens[0];
+  const card = { template: "B1", name: "Made-up range break", settings: { level_kind: "donchian" }, sides: "both" as const, timeframe: "1d" };
+  it("links the screen's card with its matching choice and timeframe (a pre-fill, nothing starts)", () => {
+    const html = renderToStaticMarkup(<ScreenGallery taxonomy={tax} canOpen={() => true} onOpen={() => undefined} cards={{ [first.id]: card }} />);
+    const one = html.split(`data-screen-id="${first.id}"`)[1].split("</article>")[0];
+    expect(one).toContain('href="/deployments?template=B1&amp;timeframe=1d&amp;set.level_kind=donchian"');
+    expect(one).toContain("Deploy as a bot");
+    expect(html.match(/data-testid="screen-deploy"/g)?.length).toBe(1);   // only the screen that has a card
+  });
+  it("no card map, no button", () => {
+    expect(renderToStaticMarkup(<ScreenGallery taxonomy={tax} canOpen={() => true} onOpen={() => undefined} />)).not.toContain("screen-deploy");
+  });
+  it("a picked setting other than the Side changes the detector: the link waits for the defaults", () => {
+    const screen = { settings: [{ key: "side", label: "Side", options: [], default: "both" }, { key: "length", label: "Length", options: [], default: "20" }] };
+    expect(atDefaults(screen as never, undefined)).toBe(true);
+    expect(atDefaults(screen as never, { side: "short", length: "20" })).toBe(true);
+    expect(atDefaults(screen as never, { side: "both", length: "55" })).toBe(false);
   });
 });

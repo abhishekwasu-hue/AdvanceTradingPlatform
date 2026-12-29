@@ -152,6 +152,8 @@ def _card(template: Template, available: bool) -> Dict[str, Any]:
         "reference_values": template.reference_values,
         # TPL-CLEAN Step 1: the cards folded into this one, each with the settings that give its signals here
         "covers": [{"name": m.name, "settings": dict(m.merged_settings), "sides": m.merged_sides or m.sides_default} for m in library.merged_from(template.id)],
+        # TPL-SCR-2 Step 3: where the idea comes from (book, chapter, page), shown under "Source" in the card details
+        "sources": [s.model_dump(exclude_none=True) for s in template.sources],
     }
 
 

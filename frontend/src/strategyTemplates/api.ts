@@ -23,7 +23,18 @@ export interface StrategyTemplate {
   /** TPL-CLEAN Step 1: the cards folded into this one, each with the settings and sides that give its signals here.
    * Absent from an older server. */
   covers?: { name: string; settings: Record<string, string | number | boolean>; sides: "long" | "short" | "both" }[];
+  /** TPL-SCR-2 Step 3: where the idea comes from (book, chapter, page). Absent from an older server. */
+  sources?: TemplateSource[];
 }
+
+export interface TemplateSource { book: string; author?: string; chapter?: string; page?: string }
+
+/** One line per source: "Book, Author - Chapter, p. 12" (the parts it has). */
+export const sourceLine = (s: TemplateSource): string => {
+  const head = [s.book, s.author].filter(Boolean).join(", ");
+  const where = [s.chapter, s.page && (/^\d/.test(s.page) ? `p. ${s.page}` : s.page)].filter(Boolean).join(", ");
+  return where ? `${head} - ${where}` : head;
+};
 
 /** M94: the label of a template whose defaults are reference values (a label only: every value stays the user's own). */
 export const REFERENCE_LABEL = "Reference values - edit before use";

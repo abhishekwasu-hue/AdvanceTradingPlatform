@@ -1,0 +1,59 @@
+#!/bin/bash
+# AMW-CC (owner order 15): the ONLY way a Claude Code read runs on the VPS. Installed root-owned 0755 as
+# /usr/local/bin/amwcc-run by deploy/amwcc/setup.sh and run AS THE USER amwcc (by the amwcc-bridge service, or by
+# `sudo -n -u amwcc` on a host-run ATP when the optional sudo rule is installed).
+#
+#   amwcc-run [--empty-home] <job_dir> -- claude <claude arguments...>
+#
+# <job_dir> must be a direct child of the jobs root (canonical path, not a symlink); argv[0] after `--` must be `claude`.
+# The CLI is started with a fresh environment built from an allow-list (PATH, HOME, LANG, TZ): no ANTHROPIC_* variable,
+# no *_API_KEY and no token ever reaches it, so Claude Code uses the owner's plan login in ~amwcc/.claude, never API
+# billing (research R-19; code.claude.com/docs/en/authentication, "Authentication precedence").
+# --empty-home: the sign-out drill (order section 7.3) - HOME is an empty folder inside the job, so the login is not found.
+set -euo pipefail
+
+# --- constants (tests replace these lines; nothing reads them from the environment) ---
+JOBS_ROOT=/var/lib/amwcc/jobs
+AMWCC_HOME=/home/amwcc
+CLAUDE_BIN=/home/amwcc/.local/bin/claude
+VENV_BIN=/opt/amwcc/venv/bin
+# --------------------------------------------------------------------------------------
+
+refuse() { printf 'amwcc-run: refused: %s\n' "$*" >&2; exit 64; }
+
+home="$AMWCC_HOME"
+empty_home=0
+if [ "${1-}" = "--empty-home" ]; then empty_home=1; shift; fi
+[ $# -ge 3 ] || refuse "usage: amwcc-run [--empty-home] <job_dir> -- claude <args...>"
+job="$1"; shift
+[ "$1" = "--" ] || refuse "the job folder must be followed by --"
+shift
+[ "$1" = "claude" ] || refuse "only claude may be run"
+shift
+
+case "$job" in /*) ;; *) refuse "the job folder must be an absolute path" ;; esac
+[ ! -L "$job" ] || refuse "the job folder is a symlink"
+[ -d "$job" ] || refuse "the job folder does not exist"
+name="${job##*/}"
+case "$name" in ''|.|..|.*|*[!A-Za-z0-9._-]*) refuse "bad job folder name" ;; esac
+root_real="$(realpath -e -- "$JOBS_ROOT")" || refuse "the jobs root is missing"
+job_real="$(realpath -e -- "$job")" || refuse "the job folder cannot be resolved"
+[ "$job_real" = "$job" ] || refuse "the job folder path is not canonical"
+[ "$job_real" = "$root_real/$name" ] || refuse "the job folder is not a direct child of $JOBS_ROOT"
+[ -x "$CLAUDE_BIN" ] || refuse "Claude Code is not installed for this user ($CLAUDE_BIN)"
+
+if [ "$empty_home" = "1" ]; then
+  home="$job_real/.drill_home"
+  mkdir -p -- "$home"
+fi
+
+umask 0007
+cd -- "$job_real"
+# env -i: nothing of the caller's environment survives (ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN, CLAUDE_CODE_OAUTH_TOKEN,
+# *_API_KEY, proxies, ...); only these four names are set.
+exec env -i \
+  PATH="$VENV_BIN:${CLAUDE_BIN%/*}:/usr/bin:/bin" \
+  HOME="$home" \
+  LANG=C.UTF-8 \
+  TZ=Asia/Kolkata \
+  "$CLAUDE_BIN" "$@"

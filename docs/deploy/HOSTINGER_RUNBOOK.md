@@ -279,6 +279,10 @@ users see "Chart analysis is not available right now". Owner steps, once:
 
 A new engine version = a new tag (or commit sha) in `ATP_PRIVATE_REF`, then the deploy. No migration.
 
+AMW A1 reads by Claude Code on the owner's Claude plan (order 15, AMW-CC): a separate host user `amwcc` and the
+service `amwcc-bridge`, set up once by root with `deploy/amwcc/setup.sh`. See `docs/deploy/AMW_CC_RUNBOOK.md`. The deploy
+only reports on it (step "AMW A1 Claude Code runner") and stays silent while it is not set up.
+
 ## 4e. The owner's 15M SRv2 bot (flag `srv2_bot`, owner only)
 
 Needs the private package (section 4d). PAPER only, in the bot's own store; it places no ATP order. Its Telegram ✅ cards and

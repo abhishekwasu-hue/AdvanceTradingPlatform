@@ -1251,6 +1251,7 @@ cmd_deploy() {
   run git -C "$ATP_DIR" checkout -q --detach "$sha"
   private_install
   vision_live_install
+  amwcc_report
 
   step "images atp-*:$RELEASE (built from the commit, reused by a rollback; nothing running is touched)"
   if [ "$DRY_RUN" != "1" ] && images_exist "$RELEASE"; then ok "images for $RELEASE already built"
@@ -3097,6 +3098,28 @@ vision_live_install() {
       && chmod -R go+rX,go-w "$VISION_LIVE_DIR"); then
     ok "vision prompts copied to $VISION_LIVE_DIR (mounted read-only as AMW_VISION_DIR)"
   else warn "vision prompts: could not copy into $VISION_LIVE_DIR (check: ls -ld $VISION_LIVE_DIR; df -h $ATP_DIR)"; fi
+}
+
+# AMW-CC (owner order 15): AMW A1 reads by Claude Code on the owner's plan run on the host as the user amwcc, set up ONCE
+# by root with deploy/amwcc/setup.sh (docs/deploy/AMW_CC_RUNBOOK.md). The deploy user cannot install or change any of it,
+# so this step only REPORTS: quiet when amwcc does not exist (not set up), else the bridge service, the jobs folder and
+# whether the pinned skill copy still matches the private checkout (a newer skill => the owner reruns setup.sh). Never fatal.
+AMWCC_JOBS="/var/lib/amwcc/jobs"
+amwcc_report() {
+  local pj pinned installed
+  id amwcc >/dev/null 2>&1 || return 0
+  step "AMW A1 Claude Code runner (host user amwcc)"
+  if systemctl is-active --quiet amwcc-bridge 2>/dev/null; then ok "bridge service amwcc-bridge running"
+  else warn "AMW-CC: the service amwcc-bridge is not running - Claude Code reads fall back to the engine read (as root: systemctl status amwcc-bridge)"; fi
+  if [ "$(stat -c %G "$AMWCC_JOBS" 2>/dev/null)" = "amwjobs" ]; then ok "job folders $AMWCC_JOBS (group amwjobs)"
+  else warn "AMW-CC: $AMWCC_JOBS is not set up for group amwjobs - as root: bash $ATP_DIR/deploy/amwcc/setup.sh"; fi
+  pj="$PRIVATE_DIR/plugins/amw-a1-chart-analysis/.claude-plugin/plugin.json"
+  [ -f "$pj" ] || pj="$PRIVATE_DIR/plugins/amw-a1-chart-analysis/plugin.json"
+  pinned="$(json_get version < "$pj" 2>/dev/null || true)"
+  installed="$(awk 'NR == 1 {print $1}' /var/lib/amwcc/skill_version 2>/dev/null || true)"
+  if [ -z "$pinned" ] || [ "$pinned" = "unparseable" ]; then info "AMW A1 skill: no version in the private checkout - copy kept at ${installed:-none}"
+  elif [ "$pinned" = "$installed" ]; then ok "AMW A1 skill $installed (matches the private checkout)"
+  else warn "AMW-CC: the AMW A1 skill copy is ${installed:-not installed}, the private checkout has $pinned - as root: bash $ATP_DIR/deploy/amwcc/setup.sh"; fi
 }
 
 # Order 15 (AMW vision round 2 re-proof): N vision reads per instrument (default 3; NIFTY and SENSEX) on fresh closed bars,

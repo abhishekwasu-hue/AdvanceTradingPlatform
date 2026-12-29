@@ -101,6 +101,14 @@ services:
     volumes:
       - ./private:/opt/atp-private:ro
       - ./amw-vision:/amw_vision:ro
+      # AMW-CC (order 15): the Claude Code job folders, at the SAME path as on the host (the bridge reads the paths the
+      # worker writes). deploy/amwcc/setup.sh (root, once) makes it amwcc:amwjobs 2770; without that setup docker creates
+      # it empty as root, the worker cannot write there and a claude_code read falls back to the engine read.
+      - /var/lib/amwcc/jobs:/var/lib/amwcc/jobs
+    # AMW-CC: the worker joins the host group amwjobs by its number (setup.sh creates it with this gid; a gid unknown to
+    # the host is harmless). Change both with AMWJOBS_GID in .env.
+    group_add:
+      - "${AMWJOBS_GID:-3790}"
     deploy:
       replicas: 1          # H-1: exactly one trading worker (ADR-0010); the Redis lock is the backstop, not the plan
       resources:

@@ -1032,7 +1032,9 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
 async def total_line(s: Any, P: SimpleNamespace, token: str, chat: str, today: Any, ls: S.LiveSettings) -> None:
     """The one daily cost total line, after the close."""
     d = await S.day(s, today)
-    text = f"Vision today: {d['reads']} reads, total ${d['cost']:.2f} · {S.caps_line(d['used'], S.shown_caps(ls))}"
+    from app.amw_vision import cc_backend as CC
+    text = CC.total_text(d, ls) or (f"Vision today: {d['reads']} reads, total ${d['cost']:.2f} · "   # AMW-CC: plan minutes
+                                    f"{S.caps_line(d['used'], S.shown_caps(ls))}")
     who = await owner(s)
     if who is not None:                                    # auto-trade: the day's vision trades + the track record
         from app.amw_vision import auto as A

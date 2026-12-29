@@ -259,11 +259,19 @@ class SignalTextSwitch(_Strict):
     by: str = Field(pattern=_KEY)
     variants: Dict[str, Union[SignalText, "SignalTextSwitch"]] = Field(min_length=1)
 
-    def leaves(self) -> List[SignalText]:
-        return [x for v in self.variants.values() for x in (v.leaves() if isinstance(v, SignalTextSwitch) else [v])]
 
-    def switches(self) -> List["SignalTextSwitch"]:
-        return [self, *(x for v in self.variants.values() if isinstance(v, SignalTextSwitch) for x in v.switches())]
+def text_leaves(texts: SignalText | SignalTextSwitch) -> List[SignalText]:
+    """Every signal text of a (nested) signal text switch; the text itself when it is not one."""
+    if isinstance(texts, SignalText):
+        return [texts]
+    return [x for v in texts.variants.values() for x in text_leaves(v)]
+
+
+def text_switches(texts: SignalText | SignalTextSwitch) -> List[SignalTextSwitch]:
+    """Every signal text switch, the outer one first (TPL-SCR-2: they may nest)."""
+    if isinstance(texts, SignalText):
+        return []
+    return [texts, *(x for v in texts.variants.values() for x in text_switches(v))]
 
 
 class TimeframesBy(_Strict):
@@ -367,7 +375,7 @@ class Template(_Strict):
             refs += [("context timeframe", self.context.timeframe_param, "timeframe"), ("context switch", self.context.enabled_by, "bool")]
         refs += [(f"text part {p.token}", p.when, "bool") for p in self.text_parts()]
         texts = self.signal_text
-        for sw in texts.switches() if isinstance(texts, SignalTextSwitch) else []:
+        for sw in text_switches(texts):
             spec = by_key.get(sw.by)
             if spec is None or spec.type != "enum" or set(sw.variants) != set(spec.choices):
                 raise ValueError(f"signal text variants must cover exactly the choices of an enum setting, got {sw.by!r}")
@@ -445,12 +453,12 @@ class Template(_Strict):
 
     def text_parts(self) -> List[TextPart]:
         """Every signal text part, of every signal text variant (TPL-7)."""
-        texts = self.signal_text.leaves() if isinstance(self.signal_text, SignalTextSwitch) else [self.signal_text]
+        texts = text_leaves(self.signal_text)
         return [p for t in texts for p in (*t.long, *t.short)]
 
     def chosen_text(self, params: Dict[str, Any]) -> SignalText:
         """The signal text the settings choose (TPL-7: a signal text switch gives its variant)."""
-        texts: Union[SignalText, SignalTextSwitch] = self.signal_text
+        texts: SignalText | SignalTextSwitch = self.signal_text
         while isinstance(texts, SignalTextSwitch):
             texts = texts.variants[str(params[texts.by])]
         return texts

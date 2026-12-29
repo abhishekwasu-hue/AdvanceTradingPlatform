@@ -285,6 +285,8 @@
     }
   ],
   "sides_default": "both",
+  "merged_into": "K1",
+  "merged_settings": {"event": "back_up"},
   "context": {
     "by": "htf_mode",
     "variants": {
@@ -324,9 +326,5 @@
         "token": "range_back_up_after_break_down"
       }
     ]
-  },
-  "merged_into": "K1",
-  "merged_settings": {
-    "event": "back_up"
   }
 }

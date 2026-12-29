@@ -1,10 +1,10 @@
 {
   "schema": "atp.template/1",
   "id": "D3",
-  "version": 2,
-  "name": "Moving-average pullback in trend",
+  "version": 3,
+  "name": "Pullback in trend",
   "family": "D",
-  "idea": "In a trend (the close beyond a rising or falling slow average), wait for the pullback to reach the fast average and for a reversal there with the close back beyond it; the idea is wrong beyond the pullback's extreme.",
+  "idea": "A pullback in a trend that turns back with it, two-sided: a touch of the fast moving average reversing (the trend from the averages or the swings, on this chart or a higher one), or RSI turning back out of oversold / overbought with a higher-timeframe trend filter.",
   "difficulty": "Intermediate",
   "style": "Both",
   "allowed_timeframes": [
@@ -18,7 +18,7 @@
     {
       "key": "ma_type",
       "label": "Average type",
-      "help": "How both averages are calculated.",
+      "help": "How the averages are calculated (for RSI: the trend average).",
       "type": "ma_type",
       "default": "EMA",
       "choices": [
@@ -143,6 +143,8 @@
       "type": "timeframe",
       "default": "1w",
       "choices": [
+        "15m",
+        "30m",
         "1h",
         "1d",
         "1w"
@@ -156,6 +158,111 @@
       "default": 0,
       "min": 0,
       "max": 1
+    },
+    {
+      "key": "pullback_by",
+      "label": "Pullback read by",
+      "help": "How the pullback and its turn are read: price touching the fast moving average and reversing, or RSI turning back out of oversold / overbought.",
+      "type": "enum",
+      "default": "average",
+      "choices": [
+        "average",
+        "rsi"
+      ],
+      "choice_labels": [
+        "The fast moving average",
+        "RSI out of oversold / overbought"
+      ]
+    },
+    {
+      "key": "rsi_period",
+      "label": "RSI period",
+      "help": "Bars the RSI is calculated over.",
+      "type": "int",
+      "default": 14,
+      "min": 2,
+      "max": 100,
+      "step": 1
+    },
+    {
+      "key": "oversold",
+      "label": "Oversold level",
+      "help": "The dip starts when the RSI goes below this level; the signal comes when it is back above.",
+      "type": "float",
+      "default": 30.0,
+      "min": 1.0,
+      "max": 49.0,
+      "step": 1.0
+    },
+    {
+      "key": "overbought",
+      "label": "Overbought level",
+      "help": "The rally starts when the RSI goes above this level; the signal comes when it is back below.",
+      "type": "float",
+      "default": 70.0,
+      "min": 51.0,
+      "max": 99.0,
+      "step": 1.0
+    },
+    {
+      "key": "trend_filter",
+      "label": "Trend filter",
+      "help": "What tells the trend on the higher timeframe: the close against its trend average, or the Supertrend direction.",
+      "type": "enum",
+      "default": "average",
+      "choices": [
+        "average",
+        "supertrend"
+      ],
+      "choice_labels": [
+        "The close against a trend average",
+        "The Supertrend direction"
+      ]
+    },
+    {
+      "key": "trend_period",
+      "label": "Trend average",
+      "help": "Bars in the trend average.",
+      "type": "int",
+      "default": 50,
+      "min": 2,
+      "max": 500,
+      "step": 1
+    },
+    {
+      "key": "st_period",
+      "label": "Supertrend period",
+      "help": "Bars of the average true range behind the Supertrend line.",
+      "type": "int",
+      "default": 10,
+      "min": 1,
+      "max": 100,
+      "step": 1
+    },
+    {
+      "key": "st_mult",
+      "label": "Supertrend multiplier",
+      "help": "How many average true ranges the line keeps from the middle of the bar.",
+      "type": "float",
+      "default": 3.0,
+      "min": 0.5,
+      "max": 10.0,
+      "step": 0.1
+    },
+    {
+      "key": "rsi_exit_rule",
+      "label": "The idea has ended",
+      "help": "When the RSI reaches the opposite zone, or on the opposite signal (the RSI turning back out of that zone).",
+      "type": "enum",
+      "default": "opposite_zone",
+      "choices": [
+        "opposite_zone",
+        "opposite_trigger"
+      ],
+      "choice_labels": [
+        "The RSI reaches the opposite zone",
+        "The opposite signal"
+      ]
     }
   ],
   "constraints": [
@@ -174,19 +281,37 @@
   ],
   "sides_default": "both",
   "context": {
-    "by": "trend_on",
+    "by": "pullback_by",
     "variants": {
-      "this": null,
-      "higher": {
-        "by": "trend_by",
+      "average": {
+        "by": "trend_on",
+        "variants": {
+          "this": null,
+          "higher": {
+            "by": "trend_by",
+            "variants": {
+              "average": {
+                "long": "close > MA(close, $slow, $ma_type) AND MA(close, $slow, $ma_type) > Lag(MA(close, $slow, $ma_type), $slope_bars)",
+                "short": "close < MA(close, $slow, $ma_type) AND MA(close, $slow, $ma_type) < Lag(MA(close, $slow, $ma_type), $slope_bars)"
+              },
+              "structure": {
+                "long": "DowTrend($swing_degree) == \"UP\"",
+                "short": "DowTrend($swing_degree) == \"DOWN\""
+              }
+            }
+          }
+        }
+      },
+      "rsi": {
+        "by": "trend_filter",
         "variants": {
           "average": {
-            "long": "close > MA(close, $slow, $ma_type) AND MA(close, $slow, $ma_type) > Lag(MA(close, $slow, $ma_type), $slope_bars)",
-            "short": "close < MA(close, $slow, $ma_type) AND MA(close, $slow, $ma_type) < Lag(MA(close, $slow, $ma_type), $slope_bars)"
+            "long": "close > MA(close, $trend_period, $ma_type)",
+            "short": "close < MA(close, $trend_period, $ma_type)"
           },
-          "structure": {
-            "long": "DowTrend($swing_degree) == \"UP\"",
-            "short": "DowTrend($swing_degree) == \"DOWN\""
+          "supertrend": {
+            "long": "SupertrendDir($st_period, $st_mult) == 1",
+            "short": "SupertrendDir($st_period, $st_mult) == -1"
           }
         }
       }
@@ -194,100 +319,161 @@
     "timeframe_param": "context_timeframe"
   },
   "setup": {
-    "by": "trend_on",
+    "by": "pullback_by",
     "variants": {
-      "this": {
-        "by": "trigger_bar",
+      "average": {
+        "by": "trend_on",
         "variants": {
-          "later": {
-            "kind": "event",
-            "long": "close > MA(close, $slow, $ma_type) AND MA(close, $slow, $ma_type) > Lag(MA(close, $slow, $ma_type), $slope_bars) AND low <= MA(close, $fast, $ma_type) AND low[1] > MA(close, $fast, $ma_type)[1]",
-            "short": "close < MA(close, $slow, $ma_type) AND MA(close, $slow, $ma_type) < Lag(MA(close, $slow, $ma_type), $slope_bars) AND high >= MA(close, $fast, $ma_type) AND high[1] < MA(close, $fast, $ma_type)[1]",
-            "expiry_bars": "$pullback_max_bars",
-            "same_bar": false
+          "this": {
+            "by": "trigger_bar",
+            "variants": {
+              "later": {
+                "kind": "event",
+                "long": "close > MA(close, $slow, $ma_type) AND MA(close, $slow, $ma_type) > Lag(MA(close, $slow, $ma_type), $slope_bars) AND low <= MA(close, $fast, $ma_type) AND low[1] > MA(close, $fast, $ma_type)[1]",
+                "short": "close < MA(close, $slow, $ma_type) AND MA(close, $slow, $ma_type) < Lag(MA(close, $slow, $ma_type), $slope_bars) AND high >= MA(close, $fast, $ma_type) AND high[1] < MA(close, $fast, $ma_type)[1]",
+                "expiry_bars": "$pullback_max_bars",
+                "same_bar": false
+              },
+              "same": {
+                "kind": "event",
+                "long": "close > MA(close, $slow, $ma_type) AND MA(close, $slow, $ma_type) > Lag(MA(close, $slow, $ma_type), $slope_bars) AND low <= MA(close, $fast, $ma_type) AND low[1] > MA(close, $fast, $ma_type)[1]",
+                "short": "close < MA(close, $slow, $ma_type) AND MA(close, $slow, $ma_type) < Lag(MA(close, $slow, $ma_type), $slope_bars) AND high >= MA(close, $fast, $ma_type) AND high[1] < MA(close, $fast, $ma_type)[1]",
+                "expiry_bars": "$pullback_max_bars",
+                "same_bar": true
+              }
+            }
           },
-          "same": {
-            "kind": "event",
-            "long": "close > MA(close, $slow, $ma_type) AND MA(close, $slow, $ma_type) > Lag(MA(close, $slow, $ma_type), $slope_bars) AND low <= MA(close, $fast, $ma_type) AND low[1] > MA(close, $fast, $ma_type)[1]",
-            "short": "close < MA(close, $slow, $ma_type) AND MA(close, $slow, $ma_type) < Lag(MA(close, $slow, $ma_type), $slope_bars) AND high >= MA(close, $fast, $ma_type) AND high[1] < MA(close, $fast, $ma_type)[1]",
-            "expiry_bars": "$pullback_max_bars",
-            "same_bar": true
+          "higher": {
+            "by": "trigger_bar",
+            "variants": {
+              "later": {
+                "kind": "event",
+                "long": "low <= MA(close, $fast, $ma_type) AND low[1] > MA(close, $fast, $ma_type)[1]",
+                "short": "high >= MA(close, $fast, $ma_type) AND high[1] < MA(close, $fast, $ma_type)[1]",
+                "expiry_bars": "$pullback_max_bars",
+                "same_bar": false
+              },
+              "same": {
+                "kind": "event",
+                "long": "low <= MA(close, $fast, $ma_type) AND low[1] > MA(close, $fast, $ma_type)[1]",
+                "short": "high >= MA(close, $fast, $ma_type) AND high[1] < MA(close, $fast, $ma_type)[1]",
+                "expiry_bars": "$pullback_max_bars",
+                "same_bar": true
+              }
+            }
           }
         }
       },
-      "higher": {
-        "by": "trigger_bar",
-        "variants": {
-          "later": {
-            "kind": "event",
-            "long": "low <= MA(close, $fast, $ma_type) AND low[1] > MA(close, $fast, $ma_type)[1]",
-            "short": "high >= MA(close, $fast, $ma_type) AND high[1] < MA(close, $fast, $ma_type)[1]",
-            "expiry_bars": "$pullback_max_bars",
-            "same_bar": false
-          },
-          "same": {
-            "kind": "event",
-            "long": "low <= MA(close, $fast, $ma_type) AND low[1] > MA(close, $fast, $ma_type)[1]",
-            "short": "high >= MA(close, $fast, $ma_type) AND high[1] < MA(close, $fast, $ma_type)[1]",
-            "expiry_bars": "$pullback_max_bars",
-            "same_bar": true
-          }
-        }
+      "rsi": {
+        "kind": "event",
+        "long": "CrossBelow(RSI($rsi_period), $oversold)",
+        "short": "CrossAbove(RSI($rsi_period), $overbought)",
+        "same_bar": false
       }
     }
   },
   "trigger": {
-    "long": "ReversalAt(MA(close, $fast, $ma_type), \"bullish\") AND close > MA(close, $fast, $ma_type)",
-    "short": "ReversalAt(MA(close, $fast, $ma_type), \"bearish\") AND close < MA(close, $fast, $ma_type)"
+    "by": "pullback_by",
+    "variants": {
+      "average": {
+        "long": "ReversalAt(MA(close, $fast, $ma_type), \"bullish\") AND close > MA(close, $fast, $ma_type)",
+        "short": "ReversalAt(MA(close, $fast, $ma_type), \"bearish\") AND close < MA(close, $fast, $ma_type)"
+      },
+      "rsi": {
+        "long": "CrossAbove(RSI($rsi_period), $oversold)",
+        "short": "CrossBelow(RSI($rsi_period), $overbought)"
+      }
+    }
   },
   "invalidation": {
     "extreme": "since_setup"
   },
   "exit_signal": {
-    "by": "exit_rule",
+    "by": "pullback_by",
     "variants": {
-      "slow_average": {
-        "long": "close < MA(close, $slow, $ma_type)",
-        "short": "close > MA(close, $slow, $ma_type)"
+      "average": {
+        "by": "exit_rule",
+        "variants": {
+          "slow_average": {
+            "long": "close < MA(close, $slow, $ma_type)",
+            "short": "close > MA(close, $slow, $ma_type)"
+          },
+          "none": null,
+          "fast_average": {
+            "long": "close < MA(close, $fast, $ma_type)",
+            "short": "close > MA(close, $fast, $ma_type)"
+          }
+        }
       },
-      "none": null,
-      "fast_average": {
-        "long": "close < MA(close, $fast, $ma_type)",
-        "short": "close > MA(close, $fast, $ma_type)"
+      "rsi": {
+        "by": "rsi_exit_rule",
+        "variants": {
+          "opposite_zone": {
+            "long": "RSI($rsi_period) >= $overbought",
+            "short": "RSI($rsi_period) <= $oversold"
+          },
+          "opposite_trigger": {
+            "long": "CrossBelow(RSI($rsi_period), $overbought)",
+            "short": "CrossAbove(RSI($rsi_period), $oversold)"
+          }
+        }
       }
     }
   },
   "evidence": [],
   "signal_text": {
-    "by": "trend_on",
+    "by": "pullback_by",
     "variants": {
-      "this": {
-        "long": [
-          {
-            "token": "pullback_to_fast_ma_reversed_up"
+      "average": {
+        "by": "trend_on",
+        "variants": {
+          "this": {
+            "long": [
+              {
+                "token": "pullback_to_fast_ma_reversed_up"
+              }
+            ],
+            "short": [
+              {
+                "token": "rally_to_fast_ma_reversed_down"
+              }
+            ]
+          },
+          "higher": {
+            "long": [
+              {
+                "token": "daily_pullback_reversed_up"
+              },
+              {
+                "token": "ctx_trend_up"
+              }
+            ],
+            "short": [
+              {
+                "token": "daily_rally_reversed_down"
+              },
+              {
+                "token": "ctx_trend_down"
+              }
+            ]
           }
-        ],
-        "short": [
-          {
-            "token": "rally_to_fast_ma_reversed_down"
-          }
-        ]
+        }
       },
-      "higher": {
+      "rsi": {
         "long": [
           {
-            "token": "daily_pullback_reversed_up"
+            "token": "rsi_back_up_from_oversold"
           },
           {
-            "token": "ctx_trend_up"
+            "token": "ctx_trend_filter_agrees"
           }
         ],
         "short": [
           {
-            "token": "daily_rally_reversed_down"
+            "token": "rsi_back_down_from_overbought"
           },
           {
-            "token": "ctx_trend_down"
+            "token": "ctx_trend_filter_agrees"
           }
         ]
       }

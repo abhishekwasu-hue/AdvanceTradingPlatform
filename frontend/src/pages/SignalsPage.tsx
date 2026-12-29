@@ -12,6 +12,7 @@ import { buildTimeframeData } from "../utils/sampleData";
 import { Button, Input, PageHeader, Select } from "../components/primitives";
 import { formatDateTimeIST } from "../ui/format";
 import { toast } from "../components/Toast";
+import { pickable } from "../ui/pickable";
 
 export default function SignalsPage() {
   const { user } = useAuth();
@@ -35,7 +36,8 @@ export default function SignalsPage() {
   const [lastGenerated, setLastGenerated] = useState<{ strategyId: string; symbol: string; data: Record<string, OHLCVBar[]> } | null>(null);
 
   useEffect(() => {
-    api.listStrategies().then((list) => {
+    api.listStrategies().then((all) => {
+      const list = pickable(all);
       setStrategies(list);
       if (list.length) setStrategyId(list[0].id);
     });

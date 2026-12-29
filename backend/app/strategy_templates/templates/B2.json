@@ -16,6 +16,8 @@
   ],
   "constraints": [],
   "sides_default": "both",
+  "merged_into": "B1",
+  "merged_settings": {"level_kind": "swing"},
   "setup": {
     "kind": "event",
     "long": "SwingBreakType(\"up\", $swing_degree, $k) == \"BOS\"",

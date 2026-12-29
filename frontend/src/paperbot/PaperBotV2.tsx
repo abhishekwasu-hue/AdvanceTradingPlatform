@@ -51,6 +51,7 @@ import {
   EMPTY_PICK, effectivePick, exitClass, exitNotes, exitProblem, stopOptions, targetOptions, templateExitsBody, type ExitPick, type StopSource,
   type TargetRule,
 } from "../strategyTemplates/exits";
+import { pickable } from "../ui/pickable";
 
 /** M68 PR-6: which New entries mode this bot uses now, and whether it follows his Trade settings; null when unknown. */
 export function entryModeText(bot: Pick<Deployment, "entry_mode_in_effect" | "entry_mode_follows_settings">): string | null {
@@ -473,9 +474,9 @@ export function StartBotV2({ library, custom, hasBroker, firstField, onStarted, 
     target: useId(), times: useId(), wave: useId(), share: useId(), level: useId(), exitNotes: useId(), construction: useId(), width: useId(), startWhy: useId(),
     entry: useId(), band: useId(), expiry: useId(), strike: useId(), offset: useId(), lots: useId(), mode: useId() };
   const [useDefaults, setUseDefaults] = useState(true);
-  const ready = useMemo(() => (library ?? []).filter((s) => READY.some((r) => r.id === s.id))
+  const ready = useMemo(() => pickable(library ?? []).filter((s) => READY.some((r) => r.id === s.id))
     .sort((a, b) => READY.findIndex((r) => r.id === a.id) - READY.findIndex((r) => r.id === b.id)), [library]);
-  const others = useMemo(() => (library ?? []).filter((s) => !READY.some((r) => r.id === s.id)), [library]);
+  const others = useMemo(() => pickable(library ?? []).filter((s) => !READY.some((r) => r.id === s.id)), [library]);
   const [strategyId, setStrategyId] = useState("");
   // M68 PR-8 (TS1-098): no symbol pre-selected - the trader picks one (the form asks: "Pick or type a symbol.").
   const [symbolChoice, setSymbolChoice] = useState("");

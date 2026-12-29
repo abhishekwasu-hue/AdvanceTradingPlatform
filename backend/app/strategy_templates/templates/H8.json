@@ -19,6 +19,8 @@
   ],
   "constraints": [],
   "sides_default": "both",
+  "merged_into": "H7",
+  "merged_settings": {"vwap_setup": "reversal"},
   "setup": {
     "kind": "event",
     "long": "(SessionVWAP() - close) >= $ext * ATR($atr_n)[1] AND close < SessionVWAP() AND low > Min(low, $no_new)[1]",

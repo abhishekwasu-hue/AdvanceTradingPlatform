@@ -8,6 +8,7 @@ import { signClass } from "./ui";
 import { errorSentence } from "../api/errors";
 import { toast } from "./Toast";
 import { formatNumber, formatSignedINR } from "../ui/format";
+import { pickable } from "../ui/pickable";
 
 /**
  * Phase AO: strategies on the chart. Each inbuilt strategy gets two switches:
@@ -148,7 +149,7 @@ export function useChartStrategies({ enabled, candles, symbol, timeframe, exchan
       </div>
       {strategies.length === 0 ? <div className="text-xs text-fg-muted">Loading strategies…</div> : (
         <div className="grid gap-1 md:grid-cols-2">
-          {strategies.map((s) => {
+          {pickable(strategies, shown).map((s) => {
             const r = runs[s.id];
             const on = shown.has(s.id);
             const dep = depFor(s.id);

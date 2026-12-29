@@ -9,6 +9,7 @@ import { Chip } from "../ui/Chip";
 import { LibraryChips } from "../ui/LibraryChips";
 import { timeframeWords } from "../ui/strategyLabels";
 import StrategyLibraryV2 from "./StrategyLibraryV2";
+import { pickable } from "../ui/pickable";
 
 // M49 U3: with `ui_v2` on, the Library is the owner-approved card design (StrategyLibraryV2: at most three settings per
 // card, the rest under "More settings", "Try it on a symbol" in each card - UI2-3 M6); with the flag off this page
@@ -23,7 +24,7 @@ function StrategiesPageV1() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    api.listStrategies().then(setStrategies).catch((e) => setError(errorSentence(e)));
+    api.listStrategies().then((l) => setStrategies(pickable(l))).catch((e) => setError(errorSentence(e)));
   }, []);
 
   return (

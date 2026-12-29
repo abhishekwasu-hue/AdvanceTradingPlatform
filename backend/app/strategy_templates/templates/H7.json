@@ -1,10 +1,10 @@
 {
   "schema": "atp.template/1",
   "id": "H7",
-  "version": 2,
-  "name": "VWAP false breakout",
+  "version": 3,
+  "name": "VWAP setups",
   "family": "H",
-  "idea": "Within one session, the market crosses to one side of the session VWAP and holds there for a while, then the close comes back through VWAP: the move failed. The idea is wrong beyond the session extreme since the cross, or VWAP with a buffer.",
+  "idea": "Three session-VWAP setups, each two-sided: a false break of VWAP that crosses back after holding on the other side; a stretch away from VWAP that turns back through a fast average; a pullback to a trend average that holds while price stays on its side of VWAP.",
   "difficulty": "Intermediate",
   "style": "Intraday (session-based)",
   "allowed_timeframes": [
@@ -139,6 +139,110 @@
       "default": 50,
       "min": 2,
       "max": 500
+    },
+    {
+      "key": "vwap_setup",
+      "label": "Setup",
+      "help": "Which VWAP setup gives the signal: the false break of VWAP, the turn after a stretch away from VWAP, or the pullback to the trend average on the trend side of VWAP.",
+      "type": "enum",
+      "default": "false_breakout",
+      "choices": [
+        "false_breakout",
+        "reversal",
+        "trend"
+      ],
+      "choice_labels": [
+        "False break of VWAP",
+        "Turn after a stretch from VWAP",
+        "Pullback to the average on the VWAP side"
+      ]
+    },
+    {
+      "key": "ext",
+      "label": "Stretch from VWAP",
+      "help": "How far the close is from the session VWAP, in average true ranges (0 means not set: any close on that side of VWAP).",
+      "type": "float",
+      "default": 0.0,
+      "min": 0.0,
+      "max": 20.0,
+      "step": 0.1
+    },
+    {
+      "key": "no_new",
+      "label": "No new extreme (bars)",
+      "help": "The bar's low stays above the lowest low of this many bars before it (the high below the highest high for the downside).",
+      "type": "int",
+      "default": 1,
+      "min": 1,
+      "max": 100,
+      "step": 1
+    },
+    {
+      "key": "ema_n",
+      "label": "Fast average",
+      "help": "The bars of the fast exponential average the turn closes through. Reference: 9 on the 1-minute chart.",
+      "type": "int",
+      "default": 9,
+      "min": 1,
+      "max": 500,
+      "step": 1
+    },
+    {
+      "key": "expiry",
+      "label": "Turn within (bars)",
+      "help": "The turn must come within this many bars after the stretch, in the same session.",
+      "type": "int",
+      "default": 12,
+      "min": 1,
+      "max": 200,
+      "step": 1
+    },
+    {
+      "key": "turn_invalidation",
+      "label": "The idea is wrong beyond",
+      "help": "The extreme since the stretch, the session's extreme, or the bar before.",
+      "type": "enum",
+      "default": "since_setup",
+      "choices": [
+        "since_setup",
+        "session_extreme",
+        "prev_bar"
+      ],
+      "choice_labels": [
+        "The extreme since the stretch",
+        "The session's extreme",
+        "The bar before"
+      ]
+    },
+    {
+      "key": "ma_n",
+      "label": "Trend average",
+      "help": "The bars of your exponential average. Reference: 9 or 20 (20 holds the stronger trends).",
+      "type": "int",
+      "default": 20,
+      "min": 1,
+      "max": 500,
+      "step": 1
+    },
+    {
+      "key": "held_n",
+      "label": "Average held for (bars)",
+      "help": "The closes of this many bars, the signal bar included, are on the trend side of the average (1 means only the signal bar).",
+      "type": "int",
+      "default": 1,
+      "min": 1,
+      "max": 200,
+      "step": 1
+    },
+    {
+      "key": "buf",
+      "label": "Average buffer",
+      "help": "How many average true ranges beyond the average the idea is wrong (0 means not set: the average itself).",
+      "type": "float",
+      "default": 0.0,
+      "min": 0.0,
+      "max": 10.0,
+      "step": 0.1
     }
   ],
   "constraints": [
@@ -164,49 +268,162 @@
     "enabled_by": "use_trend"
   },
   "setup": {
-    "kind": "event",
-    "long": "CrossBelow(close, SessionVWAP())",
-    "short": "CrossAbove(close, SessionVWAP())",
-    "same_bar": false,
-    "session_bound": true
-  },
-  "trigger": {
-    "by": "held_check",
+    "by": "vwap_setup",
     "variants": {
-      "on": {
-        "long": "CrossAbove(close, SessionVWAP()) AND Count($bars_n, close < SessionVWAP())[1] >= $bars_min",
-        "short": "CrossBelow(close, SessionVWAP()) AND Count($bars_n, close > SessionVWAP())[1] >= $bars_min"
+      "false_breakout": {
+        "kind": "event",
+        "long": "CrossBelow(close, SessionVWAP())",
+        "short": "CrossAbove(close, SessionVWAP())",
+        "same_bar": false,
+        "session_bound": true
       },
-      "off": {
-        "long": "CrossAbove(close, SessionVWAP())",
-        "short": "CrossBelow(close, SessionVWAP())"
+      "reversal": {
+        "kind": "event",
+        "long": "(SessionVWAP() - close) >= $ext * ATR($atr_n)[1] AND close < SessionVWAP() AND low > Min(low, $no_new)[1]",
+        "short": "(close - SessionVWAP()) >= $ext * ATR($atr_n)[1] AND close > SessionVWAP() AND high < Max(high, $no_new)[1]",
+        "expiry_bars": "$expiry",
+        "same_bar": false,
+        "session_bound": true
+      },
+      "trend": {
+        "kind": "event",
+        "long": "close > SessionVWAP() AND low <= EMA(close, $ma_n) AND close > EMA(close, $ma_n) AND Count($held_n, close > EMA(close, $ma_n)) >= $held_n",
+        "short": "close < SessionVWAP() AND high >= EMA(close, $ma_n) AND close < EMA(close, $ma_n) AND Count($held_n, close < EMA(close, $ma_n)) >= $held_n",
+        "same_bar": true,
+        "session_bound": true
       }
     }
   },
-  "invalidation": {
-    "by": "invalidation",
+  "trigger": {
+    "by": "vwap_setup",
     "variants": {
-      "session_extreme": {
-        "extreme": "since_setup"
+      "false_breakout": {
+        "by": "held_check",
+        "variants": {
+          "on": {
+            "long": "CrossAbove(close, SessionVWAP()) AND Count($bars_n, close < SessionVWAP())[1] >= $bars_min",
+            "short": "CrossBelow(close, SessionVWAP()) AND Count($bars_n, close > SessionVWAP())[1] >= $bars_min"
+          },
+          "off": {
+            "long": "CrossAbove(close, SessionVWAP())",
+            "short": "CrossBelow(close, SessionVWAP())"
+          }
+        }
       },
-      "vwap_buffer": {
-        "long": "SessionVWAP() - $stop_mult * ATR($atr_n)[1]",
-        "short": "SessionVWAP() + $stop_mult * ATR($atr_n)[1]"
+      "reversal": {
+        "long": "close > EMA(close, $ema_n) AND close > high[1]",
+        "short": "close < EMA(close, $ema_n) AND close < low[1]"
+      },
+      "trend": null
+    }
+  },
+  "invalidation": {
+    "by": "vwap_setup",
+    "variants": {
+      "false_breakout": {
+        "by": "invalidation",
+        "variants": {
+          "session_extreme": {
+            "extreme": "since_setup"
+          },
+          "vwap_buffer": {
+            "long": "SessionVWAP() - $stop_mult * ATR($atr_n)[1]",
+            "short": "SessionVWAP() + $stop_mult * ATR($atr_n)[1]"
+          }
+        }
+      },
+      "reversal": {
+        "by": "turn_invalidation",
+        "variants": {
+          "since_setup": {
+            "extreme": "since_setup"
+          },
+          "session_extreme": {
+            "long": "SessionLow()",
+            "short": "SessionHigh()"
+          },
+          "prev_bar": {
+            "long": "low[1]",
+            "short": "high[1]"
+          }
+        }
+      },
+      "trend": {
+        "long": "EMA(close, $ma_n) - $buf * ATR($atr_n)[1]",
+        "short": "EMA(close, $ma_n) + $buf * ATR($atr_n)[1]"
       }
     }
   },
   "exit_signal": {
-    "long": "close < SessionVWAP()",
-    "short": "close > SessionVWAP()"
+    "by": "vwap_setup",
+    "variants": {
+      "false_breakout": {
+        "long": "close < SessionVWAP()",
+        "short": "close > SessionVWAP()"
+      },
+      "reversal": {
+        "long": "close < EMA(close, $ema_n)",
+        "short": "close > EMA(close, $ema_n)"
+      },
+      "trend": {
+        "long": "close < EMA(close, $ma_n)",
+        "short": "close > EMA(close, $ma_n)"
+      }
+    }
   },
   "evidence": [],
   "signal_text": {
-    "by": "held_check",
+    "by": "vwap_setup",
     "variants": {
-      "on": {
+      "false_breakout": {
+        "by": "held_check",
+        "variants": {
+          "on": {
+            "long": [
+              {
+                "token": "vwap_false_break_up"
+              },
+              {
+                "token": "ctx_close_above_trend_average",
+                "when": "use_trend"
+              }
+            ],
+            "short": [
+              {
+                "token": "vwap_false_break_down"
+              },
+              {
+                "token": "ctx_close_below_trend_average",
+                "when": "use_trend"
+              }
+            ]
+          },
+          "off": {
+            "long": [
+              {
+                "token": "vwap_reclaimed_in_session"
+              },
+              {
+                "token": "ctx_close_above_trend_average",
+                "when": "use_trend"
+              }
+            ],
+            "short": [
+              {
+                "token": "vwap_lost_in_session"
+              },
+              {
+                "token": "ctx_close_below_trend_average",
+                "when": "use_trend"
+              }
+            ]
+          }
+        }
+      },
+      "reversal": {
         "long": [
           {
-            "token": "vwap_false_break_up"
+            "token": "vwap_stretch_turned_up"
           },
           {
             "token": "ctx_close_above_trend_average",
@@ -215,7 +432,7 @@
         ],
         "short": [
           {
-            "token": "vwap_false_break_down"
+            "token": "vwap_stretch_turned_down"
           },
           {
             "token": "ctx_close_below_trend_average",
@@ -223,10 +440,10 @@
           }
         ]
       },
-      "off": {
+      "trend": {
         "long": [
           {
-            "token": "vwap_reclaimed_in_session"
+            "token": "vwap_trend_pullback_held_up"
           },
           {
             "token": "ctx_close_above_trend_average",
@@ -235,7 +452,7 @@
         ],
         "short": [
           {
-            "token": "vwap_lost_in_session"
+            "token": "vwap_trend_pullback_held_down"
           },
           {
             "token": "ctx_close_below_trend_average",
@@ -243,6 +460,23 @@
           }
         ]
       }
+    }
+  },
+  "timeframes_by": {
+    "by": "vwap_setup",
+    "allowed": {
+      "reversal": [
+        "5m",
+        "1m",
+        "3m",
+        "15m"
+      ],
+      "trend": [
+        "5m",
+        "1m",
+        "3m",
+        "15m"
+      ]
     }
   }
 }

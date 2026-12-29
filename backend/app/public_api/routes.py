@@ -26,7 +26,6 @@ from app.instruments import master as instrument_master
 from app.plans.limits import limits, require_feature
 from app.plans.registry import get_plan
 from app.public_api.keys import SCOPES, ApiPrincipal, api_key_auth, generate_key, parse_scopes
-from app.strategy_engine.registry import registry
 
 keys_router = APIRouter(prefix="/api/api-keys", tags=["public-api"])
 public_router = APIRouter(prefix="/api/public/v1", tags=["public-api"])
@@ -135,12 +134,12 @@ async def instruments(q: str = Query(min_length=1, max_length=50), limit: int = 
 async def strategies(p: ApiPrincipal = Depends(api_key_auth("read:strategies")), session: AsyncSession = Depends(get_session)) -> List[dict]:
     from app.custom_strategies.resolver import custom_strategy_info
     from app.db.models import CustomStrategyRecord
-    inbuilt = [{"id": s.id, "name": s.name, "timeframes": list(s.timeframes), "kind": "inbuilt"} for s in registry.list_all()]
+    out: list[dict] = []          # TPL-SCR-2: the built-in strategies are retired from every list (the templates hold them)
     custom = await session.scalars(select(CustomStrategyRecord).where(CustomStrategyRecord.tenant_id == p.tenant.id))
     for record in custom:
         info = custom_strategy_info(record)
-        inbuilt.append({"id": info.id, "name": info.name, "timeframes": list(info.timeframes), "kind": "custom"})
-    return inbuilt
+        out.append({"id": info.id, "name": info.name, "timeframes": list(info.timeframes), "kind": "custom"})
+    return out
 
 
 @public_router.get("/signals")

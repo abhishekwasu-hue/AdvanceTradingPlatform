@@ -17,6 +17,8 @@
   ],
   "constraints": [],
   "sides_default": "both",
+  "merged_into": "H7",
+  "merged_settings": {"vwap_setup": "trend"},
   "setup": {
     "kind": "event",
     "long": "close > SessionVWAP() AND low <= EMA(close, $ma_n) AND close > EMA(close, $ma_n) AND Count($held_n, close > EMA(close, $ma_n)) >= $held_n",

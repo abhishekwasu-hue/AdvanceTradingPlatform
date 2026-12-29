@@ -19,6 +19,7 @@ import type { Page } from "../components/Sidebar";
 import type {
   AnalyticsSummary, BrokerAccount, Deployment, NotificationEntry, PortfolioExposure, StrategyInfo, TradeRecord, WorkerStatus,
 } from "../types";
+import { pickable } from "../ui/pickable";
 
 /**
  * Phase AM: the designer dashboard. One glance answers "is the engine alive, how is the book doing,
@@ -160,7 +161,7 @@ export default function DashboardPage({ onNavigate }: { onNavigate?: (page: Page
 
   useEffect(() => {
     Promise.all([api.listStrategies(), api.availableBrokers(), api.health()])
-      .then(([s, b]) => { setStrategies(s); setBrokers(b.brokers); setHealthy(true); })
+      .then(([s, b]) => { setStrategies(pickable(s)); setBrokers(b.brokers); setHealthy(true); })
       .catch((e) => { setError(errorSentence(e)); setHealthy(false); });
   }, []);
 

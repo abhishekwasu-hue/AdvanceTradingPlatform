@@ -175,7 +175,7 @@ export default function ChartV2({
   const theme = resolveChartTheme(prefs.theme, appTheme);
   const callbacks = useRef({ onLoadOlder, onEngine, onTools, onBandTip });
   callbacks.current = { onLoadOlder, onEngine, onTools, onBandTip };
-  const display = useMemo(() => foldLive(candles, live?.ltp, live?.timestamp ?? live?.fetched_at, timeframe, exchange), [candles, live, timeframe, exchange]);
+  const display = useMemo(() => foldLive(candles, live?.ltp, live?.timestamp ?? live?.fetched_at, timeframe, exchange, live?.fetched_at), [candles, live, timeframe, exchange]);
 
   // Built once per mount (and per venue: the time axis zone); everything else changes in place below.
   useEffect(() => {

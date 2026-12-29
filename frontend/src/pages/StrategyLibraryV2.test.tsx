@@ -113,3 +113,15 @@ describe("M49 U3: the page", () => {
     expect(page).toContain('"Indicator-based"');                       // the flag-off card keeps its words
   });
 });
+
+describe("TPL-SCR-2: no strategy left after the built-ins retired", () => {
+  it("opens straight on the templates, without empty counters or the empty line", () => {
+    const html = view({ strategies: [], after: <section data-templates-section>Templates</section> });
+    expect(html).toContain("data-templates-section");
+    expect(html).not.toContain("data-library-empty");
+    expect(html).not.toContain("Ready to try");
+  });
+  it("keeps the strategies block while the user has strategies of his own", () => {
+    expect(view({ after: <section>Templates</section> })).toContain("Ready to try");
+  });
+});

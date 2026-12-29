@@ -71,7 +71,7 @@ OWN_SWITCHES = {"B1": ("range_mode", "invalidation"), "D3": ("trigger_bar", "exi
 
 @pytest.mark.parametrize("tid", sorted(V2))
 def test_version_two_with_its_new_settings_at_their_defaults_is_version_one(tid):
-    v1, v2 = library.get_version(tid, 1), library.get(tid)
+    v1, v2 = library.get_version(tid, 1), library.get_version(tid, 2)        # TPL-SCR-2: version 3 is the merged card
     assert (v1.version, v2.version) == (1, 2)
     assert [p.key for p in v2.params][:len(v1.params)] == [p.key for p in v1.params]        # the new settings at the end
     assert [p.key for p in v2.params][len(v1.params):] == list(V2[tid])
@@ -135,9 +135,9 @@ def test_the_library_lists_the_targets_and_names_what_they_cover():
     org = _org("merges-b", FLAG, "intraday_pack", "screener_breakouts", "screener_breakouts_bk4", "screener_breakouts_b5")
     cards = {c["id"]: c for c in client.get("/api/strategy-templates", headers=org["headers"]).json()["templates"]}
     assert not set(cards) & set(MERGES) and {"B1", "D3", "H7"} <= set(cards)
-    assert {c["name"] for c in cards["B1"]["covers"]} == {library.get(t).name for t in ("B3", "B4", "B5")}
-    assert cards["D3"]["covers"][0]["settings"]["trend_on"] == "higher"
-    assert cards["H7"]["covers"] == [{"name": library.get("E5").name, "settings": {"held_check": "off", "use_trend": True}, "sides": "both"}]
+    assert {c["name"] for c in cards["B1"]["covers"]} == {library.get(t).name for t in ("B2", "B3", "B4", "B5")}   # TPL-SCR-2: B2
+    assert next(c for c in cards["D3"]["covers"] if c["name"] == library.get("D9").name)["settings"]["trend_on"] == "higher"
+    assert {"name": library.get("E5").name, "settings": {"held_check": "off", "use_trend": True}, "sides": "both"} in cards["H7"]["covers"]
     assert client.post("/api/strategy-templates/B5/adopt", headers=org["headers"], json={"timeframe": "15m"}).status_code == 404
 
 

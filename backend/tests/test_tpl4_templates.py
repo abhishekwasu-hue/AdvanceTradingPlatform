@@ -29,6 +29,7 @@ from app.strategy_templates import compile as C
 from app.strategy_templates import engine, ids, language, library, parity
 from app.strategy_templates.adapter import ENGINE_LABEL, TemplateStrategy
 from tests.breakout_bk3_fixtures import vcp
+from tests.tpl_card_modes import per_setup, timeframe
 
 NEW = ("B2", "B4", "B5", "B6", "B7", "B8", "B9", "B11", "C5", "D4", "D5", "D6", "D7", "E4")
 T = {tid: library.get(tid) for tid in NEW}
@@ -789,8 +790,9 @@ def test_template_ids_round_trip_and_fit(tid):
     worst = {k: v for k, v in worst.items() if k not in ("fast", "start")}           # keep the order constraints
     if "use_trend" in worst:
         worst["context_timeframe"] = "1w"
-    sid, settings = ids.adopt(template, template.allowed_timeframes[0], "short", worst)
-    assert len(sid) <= ids.MAX_LENGTH and ids.decode(sid) == (template, settings)    # every choice and whole number fits
+    for _, one in per_setup(template, worst):                                        # TPL-SCR-2: per setup of a merged card
+        sid, settings = ids.adopt(template, timeframe(template, one, template.allowed_timeframes[0]), "short", one)
+        assert len(sid) <= ids.MAX_LENGTH and ids.decode(sid) == (template, settings)    # every choice and whole number fits
 
 
 @pytest.mark.parametrize("tid", NEW)

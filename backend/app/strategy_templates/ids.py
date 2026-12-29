@@ -18,7 +18,8 @@ M94: family H (Intraday) is written the same way, for the same reason. Every oth
 A template with optional confirmations (family G version 2, the wave companions: some twenty-five settings) leaves out the
 trailing values that are the default (`template:G1:2:15m:both:,,,,,,0` instead of `...,0,,,,,,`), so its id stays within
 the 80 characters; a missing value at the end reads as the default. Every template without confirmations is written
-exactly as before.
+exactly as before (TPL-SCR-2: except the
+merged cards' new versions in TRIM_TRAILING, which leave out their trailing defaults the same way).
 
 An id naming an older version of a template resolves to that version when the library keeps it (TPL-7:
 `templates/archive/`), else it reads "adopt it again".
@@ -40,6 +41,10 @@ PREFIX = "template:"
 MAX_LENGTH = 80                 # the shortest strategy_id column (execution_intents.strategy_id)
 FLOAT_DECIMALS = 6
 _SEPARATORS = (":", ",")
+# TPL-SCR-2: the merged cards' new versions (several old templates' settings behind a setup setting) leave out the trailing
+# defaults like the wave companions, so one setup's own settings at their longest stay within the 80 characters. Only these
+# versions: every id written before keeps its form.
+TRIM_TRAILING = frozenset({("B1", 3), ("B7", 3), ("D3", 3), ("H7", 3), ("K1", 2)})
 COMPACT_FAMILIES = frozenset({"G", "H", "I"})   # choices written as their position (families G, H and I: many settings, see above)
 
 
@@ -87,11 +92,15 @@ def _rounded(template: Template, settings: Settings) -> Settings:
     return Settings(settings.timeframe, settings.sides, params)
 
 
+def _trims(template: Template) -> bool:
+    return bool(template.confirmations) or (template.id, template.version) in TRIM_TRAILING
+
+
 def encode(template: Template, settings: Settings) -> str:
     """The strategy id of `template` with `settings` (already resolved). Raises TemplateError when it would not fit."""
     compact = template.family in COMPACT_FAMILIES
     values = [_write(p, settings.params[p.key], compact) for p in template.params]
-    if template.confirmations:                    # family G version 2: the trailing defaults are left out
+    if _trims(template):                          # family G version 2, TPL-SCR-2 cards: the trailing defaults are left out
         while values and values[-1] == "":
             values.pop()
     out = f"{PREFIX}{template.id}:{template.version}:{settings.timeframe}:{settings.sides}:{','.join(values)}"
@@ -130,8 +139,8 @@ def decode(strategy_id: str) -> Tuple[Template, Settings]:
         except KeyError:
             raise KeyError("This strategy template has been updated since it was adopted: adopt it again") from None
     texts = values.split(",") if template.params else ([] if values == "" else [values])
-    if template.confirmations and len(texts) < len(template.params):
-        texts += [""] * (len(template.params) - len(texts))      # family G version 2: trailing defaults left out
+    if _trims(template) and len(texts) < len(template.params):
+        texts += [""] * (len(template.params) - len(texts))      # family G version 2, TPL-SCR-2 cards: trailing defaults left out
     if len(texts) != len(template.params):
         raise KeyError(f"Unknown strategy id: {strategy_id}")
     try:
@@ -145,4 +154,4 @@ def decode(strategy_id: str) -> Tuple[Template, Settings]:
     return template, settings
 
 
-__all__ = ["PREFIX", "MAX_LENGTH", "FLOAT_DECIMALS", "COMPACT_FAMILIES", "is_template_id", "encode", "decode", "adopt"]
+__all__ = ["PREFIX", "MAX_LENGTH", "FLOAT_DECIMALS", "COMPACT_FAMILIES", "TRIM_TRAILING", "is_template_id", "encode", "decode", "adopt"]

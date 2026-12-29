@@ -319,7 +319,7 @@ def _run(tid: str, f: pd.DataFrame, sides: str = "both", **params):
 
 def test_the_k_templates_compile_and_their_texts_pass_the_guard():
     assert FAMILY_NAMES["K"] == "Wyckoff" and FAMILY_FLAGS["K"] == WYCKOFF_FLAG
-    want = {"K1": "long", "K2": "short", "K3": "both"}
+    want = {"K1": "both", "K2": "short", "K3": "both"}                 # TPL-SCR-2: K1 version 2 holds all three events
     for tid, sides in want.items():
         t = library.get(tid)
         assert t.family == "K" and t.reference_values and t.sides_default == sides and t.exit_signal is None

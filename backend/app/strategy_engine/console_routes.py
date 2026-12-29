@@ -75,7 +75,7 @@ async def list_strategies(
     """Every inbuilt strategy, plus - when logged in - this user's own saved custom strategies
     (id "custom:<id>"), so the rest of the console treats the two identically.
     """
-    strategies = [s.info() for s in registry.list_all()]
+    strategies = [s.info().model_copy(update={"retired": True}) for s in registry.list_all()]   # TPL-SCR-2: retired
     if user is not None:
         rows = await session.scalars(
             select(CustomStrategyRecord)

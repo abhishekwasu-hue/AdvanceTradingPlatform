@@ -54,9 +54,9 @@ def warm_up(template: Template, df: pd.DataFrame, tf: str = "15m", **params) -> 
 # ======================================================================================== versions and the archive
 @pytest.mark.parametrize("tid, version", sorted(CHANGED.items()))
 def test_a_changed_template_is_a_new_version_and_the_old_id_still_resolves(tid, version):
-    new = library.get(tid)
+    new = library.get_version(tid, version)                                   # TPL-SCR-2: B7 version 3 came later
     old = library.get_version(tid, version - 1)
-    assert new.version == version and old.version == version - 1 and library.listed(new)
+    assert new.version == version and old.version == version - 1 and library.listed(library.get(tid))
     tf = old.allowed_timeframes[0]
     old_id, settings = ids.adopt(old, tf)
     assert old_id.split(":")[2] == str(version - 1)

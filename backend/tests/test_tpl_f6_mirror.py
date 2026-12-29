@@ -187,7 +187,9 @@ def test_the_params_hash_records_the_structure_version_only_where_it_is_read():
     reading = {t.id for t in library.templates() if C.reads_structure(t)}
     assert {"A2", "B2", "E2", "E3", "F2", "G1", "G11"} <= reading
     assert "D3" in reading               # TPL-CLEAN Step 1b: D3 version 2 carries D9's swing-structure trend (a new version)
-    assert not reading & {"A5", "B1", "C1", "C3", "D1", "D2", "E1", "F1"}
+    assert "B1" in reading               # TPL-SCR-2: B1 version 3 carries B2's swing break (a new version) ...
+    assert not C.reads_structure(library.get_version("B1", 2))          # ... version 2's hash is what it was
+    assert not reading & {"A5", "C1", "C3", "D1", "D2", "E1", "F1"}
     d1 = library.get("D1")
     s = C.resolve_settings(d1, "15m")
     body = {"template": "D1", "version": 1, "schema": "atp.template/1", "engine": C.ENGINE_VERSION, "timeframe": "15m",

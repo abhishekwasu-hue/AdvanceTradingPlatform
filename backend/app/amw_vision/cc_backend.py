@@ -1,4 +1,4 @@
-"""AMW-CC (owner order 15): the ATP side of the Claude Code backend of the AMW A1 vision read (vision_backend =
+"""AMW-CC (owner order 15): the platform side of the Claude Code backend of the AMW A1 vision read (vision_backend =
 claude_code), beside the one seam in live.py. Plan billing, not API billing: no $ / rupee cost on any line.
 
 - `settings_of(ls)`: the private package's CCSettings from the owner's live settings (model, max turns, time limit, job

@@ -11,7 +11,7 @@ import type { SettingRow } from "../ui/strategyLabels";
 import { useFeatures } from "../ui/useFeatures";
 import { REFERENCE_LABEL, showsReferenceLabel, sourceLine, templatesApi, type StrategyTemplate } from "./api";
 import { HowItWorksSheet } from "./HowItWorks";
-import { HOW_PARAM, howPathFor, templateIdOf } from "./link";
+import { HOW_PARAM, howPathFor, scannerPathFor, templateIdOf } from "./link";
 import { readsFor, TemplatePickActions } from "./TimeframePick";
 
 /**
@@ -140,6 +140,7 @@ export function TemplateCard({ t, reference, how, initialPick = null }: { t: Str
           How it works
         </InPlaceLink>
       )}
+      {t.available && <ScanLinks t={t} />}
       {t.available && t.timeframes.length > 0 ? (
         <TemplatePickActions t={t} picked={picked} onPick={setPicked} className="mt-space-3" />
       ) : t.available ? (
@@ -162,5 +163,22 @@ export function TemplateCard({ t, reference, how, initialPick = null }: { t: Str
         </LibraryFold>
       )}
     </article>
+  );
+}
+
+/** TPL-SCR-2 Step 5 ("one engine"): "Scan for this setup" - Find setups opens the card's own setup (the part the bot reads)
+ * as a screen; a two-sided card offers each side. */
+export function ScanLinks({ t }: { t: Pick<StrategyTemplate, "id" | "name" | "sides_default"> }) {
+  const sides: ("long" | "short")[] = t.sides_default === "both" ? ["long", "short"] : [t.sides_default === "short" ? "short" : "long"];
+  return (
+    <div data-template-scan className="mt-space-2 flex flex-wrap gap-x-space-4">
+      {sides.map((side) => (
+        <InPlaceLink key={side} to={scannerPathFor(t.id, side)} data-template-scan-side={side}
+          aria-label={`Scan for this setup${sides.length > 1 ? ` (${side === "long" ? "upward" : "downward"})` : ""}: ${t.name}`}
+          className="inline-flex min-h-11 items-center rounded-control text-t14 font-semibold text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand md:min-h-8">
+          {sides.length > 1 ? `Scan for this setup (${side === "long" ? "upward" : "downward"})` : "Scan for this setup"}
+        </InPlaceLink>
+      ))}
+    </div>
   );
 }

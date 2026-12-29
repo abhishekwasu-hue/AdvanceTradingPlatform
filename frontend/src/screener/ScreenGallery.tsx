@@ -24,6 +24,8 @@
 import { Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button, cx } from "../components/primitives";
+import { InPlaceLink } from "../inplace/InPlaceLink";
+import { paperBotPathFor } from "../strategyTemplates/link";
 import { LegendCard } from "./LegendCard";
 import type { MirrorEntry } from "./library";
 import { paramValueText, unsetText, type IntradayScanner } from "./intraday";
@@ -52,10 +54,13 @@ export interface ScreenGalleryProps {
   intraday?: Record<string, IntradayScanner>;
   /** SCR-CLEAN: the picked list is F&O stocks only (a card whose scanner says what that means shows it). */
   foOnly?: boolean;
+  /** TPL-SCR-2 Step 5: the screens that run a strategy card's detector -> that card ("Deploy as a bot"); empty while
+   * `strategy_templates` is off. */
+  cards?: Record<string, ScreenCardLink>;
 }
 
 export function ScreenGallery({ taxonomy: served, canOpen, onOpen, initial, legends = null, initialDetail = null, mirrors = {}, onTry,
-  intraday = {}, foOnly = false }: ScreenGalleryProps) {
+  intraday = {}, foOnly = false, cards = {} }: ScreenGalleryProps) {
   // L1: a Legends screen is shown only with its card (and so its disclaimer); without the library they leave the counts too.
   const all = useMemo(() => withLegendCards(served, legends), [served, legends]);
   const [filter, setFilter] = useState<GalleryFilter>({ ...NO_FILTER, ...initial });
@@ -137,7 +142,8 @@ export function ScreenGallery({ taxonomy: served, canOpen, onOpen, initial, lege
                 <ScreenCard taxonomy={taxonomy} screen={s} canOpen={canOpen(s)} onOpen={(set) => onOpen(s, set)}
                             onTry={onTry ? (set) => onTry(s, set) : undefined}
                             legend={cardFor(legends, s.id)} onAbout={() => setDetail({ id: s.id, focus: true })} mirror={mirrors[s.id] ?? null}
-                            scanner={intraday[s.id] ?? null} sourceNote={taxonomy.source_notes?.[s.source] ?? null} foOnly={foOnly} />
+                            scanner={intraday[s.id] ?? null} sourceNote={taxonomy.source_notes?.[s.source] ?? null} foOnly={foOnly}
+                            card={cards[s.id] ?? null} />
               </li>
             ))}
           </ul>
@@ -186,10 +192,10 @@ function Count({ n }: { n: number }) {
   );
 }
 
-function ScreenCard({ taxonomy, screen, canOpen, onOpen, onTry, legend, onAbout, mirror, scanner, sourceNote, foOnly }: {
+function ScreenCard({ taxonomy, screen, canOpen, onOpen, onTry, legend, onAbout, mirror, scanner, sourceNote, foOnly, card = null }: {
   taxonomy: Taxonomy; screen: TaxScreen; canOpen: boolean; onOpen: (settings?: Record<string, string>) => void;
   onTry?: (settings?: Record<string, string>) => void; legend: LegendCardData | null; onAbout: () => void;
-  mirror: MirrorEntry | null; scanner: IntradayScanner | null; sourceNote: string | null; foOnly: boolean;
+  mirror: MirrorEntry | null; scanner: IntradayScanner | null; sourceNote: string | null; foOnly: boolean; card?: ScreenCardLink | null;
 }) {
   const [picked, setPicked] = useState<Record<string, string>>({});
   const settings = screen.settings?.length ? chosenSettings(screen, picked) : undefined;
@@ -236,6 +242,13 @@ function ScreenCard({ taxonomy, screen, canOpen, onOpen, onTry, legend, onAbout,
           )}
         </div>
       </div>
+      {card && atDefaults(screen, settings) && (
+        <InPlaceLink to={paperBotPathFor({ template: card.template, timeframe: card.timeframe, params: card.settings })} data-testid="screen-deploy"
+          aria-label={`Deploy as a bot: ${screen.name}, with the strategy ${card.name}`}
+          className="mt-2 inline-flex min-h-11 items-center rounded-control text-t13 font-semibold text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand md:min-h-8">
+          Deploy as a bot <span className="ml-1 font-normal text-fg-muted">({card.name})</span>
+        </InPlaceLink>
+      )}
       {sourceNote && <p className="mt-2 border-t border-border pt-2 text-t12 text-fg-muted" data-testid="screen-source-note">{sourceNote}</p>}
     </article>
   );
@@ -332,4 +345,13 @@ function Matrix({ taxonomy, filter, onPick }: { taxonomy: Taxonomy; filter: Gall
       </p>
     </div>
   );
+}
+
+/** TPL-SCR-2 Step 5: a screen's card, as the server matched it (the same detector calls). */
+export interface ScreenCardLink { template: string; name: string; settings: Record<string, string>; sides: "long" | "short" | "both"; timeframe: string | null }
+
+/** The card was matched on the screen's own definition: a picked setting other than the Side changes the detector, so the
+ * bot link shows only while those settings are at their defaults. */
+export function atDefaults(screen: Pick<TaxScreen, "settings">, settings: Record<string, string> | undefined): boolean {
+  return !(screen.settings ?? []).some((s) => s.key !== "side" && (settings?.[s.key] ?? s.default) !== s.default);
 }

@@ -28,7 +28,7 @@ import { KillerNote } from "../screener/KillerNote";
 import type { ReadAction } from "../screener/api";
 import { ResultViews } from "../screener/ResultViews";
 import { EtfPanel } from "../screener/EtfPanel";
-import { ScreenGallery } from "../screener/ScreenGallery";
+import { ScreenGallery, type ScreenCardLink } from "../screener/ScreenGallery";
 import { INTRADAY_SOURCE, isIntradayLibrary, scannersById, type IntradayLibrary } from "../screener/intraday";
 import { isLegends, type LegendsLibrary } from "../screener/legends";
 import { SD_SOURCE } from "../screener/supplyDemand";
@@ -124,6 +124,8 @@ export default function ScreenerPage({ conditionsOpen: openAtStart = false }: Pa
   // U7 LG1 (flag `screener_legends`): the Legends cards load with the taxonomy; while the flag is off the call fails,
   // the taxonomy hides the Legends screens and nothing changes.
   const [legends, setLegends] = useState<LegendsLibrary | null>(null);
+  // TPL-SCR-2 Step 5 (flag strategy_templates): the screens that run a strategy card's detector -> "Deploy as a bot".
+  const [screenCards, setScreenCards] = useState<Record<string, ScreenCardLink>>({});
   // M94 PR-2 (flag `intraday_pack`): the intraday scanners' settings, read only when the taxonomy serves one of them -
   // while the flag is off it serves none, nothing is asked and nothing changes.
   const [intraday, setIntraday] = useState<IntradayLibrary | null>(null);
@@ -197,6 +199,11 @@ export default function ScreenerPage({ conditionsOpen: openAtStart = false }: Pa
     screenerApi.libraryMirrors().then((m) => setMirrors(isMirrors(m) ? m : null)).catch(() => setMirrors(null));
     screenerApi.watchLists().then((w) => setWatchLists(isWatchLists(w) ? w : null)).catch(() => setWatchLists(null));
   }, []);
+  const cardsOn = features.on("strategy_templates");
+  useEffect(() => {
+    if (!cardsOn) { setScreenCards({}); return; }
+    templatesApi.screenCards().then((c) => setScreenCards(c?.screens ?? {})).catch(() => setScreenCards({}));
+  }, [cardsOn]);
   const hasIntraday = !!taxonomy?.screens.some((s) => s.source === INTRADAY_SOURCE);
   useEffect(() => {
     if (!hasIntraday) { setIntraday(null); return; }
@@ -373,13 +380,14 @@ export default function ScreenerPage({ conditionsOpen: openAtStart = false }: Pa
 
   // M94 F15 (flag intraday_pack): a strategy template's "Setup scanner" opens `/screener?template=H6&side=long` - the
   // template's own setup with its default settings as builder blocks, validated and gated by the server as any screen.
-  const templateAsk = useMemo(() => (features.on("intraday_pack") || features.on("sd_pack") ? templateScanFromSearch(location.search) : null), [features, location.search]);
+  // TPL-SCR-2 Step 5: every template card's "Scan for this setup" opens here too (flag strategy_templates).
+  const templateAsk = useMemo(() => (features.on("strategy_templates") || features.on("intraday_pack") || features.on("sd_pack") ? templateScanFromSearch(location.search) : null), [features, location.search]);
   useEffect(() => {
     if (!registry || !templateAsk) return undefined;
     let alive = true;
     (async () => {
       try {
-        const how = await templatesApi.howItWorks(templateAsk.template);
+        const how = await templatesApi.scanner(templateAsk.template);
         const source = how.scanner[templateAsk.side];
         if (!source) throw new Error("This template's setup scanner is not switched on for your account yet.");
         const res = await screenerApi.stages({ source: source.text, base_tf: source.base_tf, params: source.params });
@@ -675,7 +683,8 @@ export default function ScreenerPage({ conditionsOpen: openAtStart = false }: Pa
       {taxonomy && (
         <Dialog wide open={galleryOpen} onOpenChange={setGalleryOpen} title="Screen library">
           <ScreenGallery taxonomy={taxonomy} canOpen={canOpen} onOpen={(s, set) => openScreen(s, false, set)} legends={legends} mirrors={mirrorMap}
-                         intraday={intradayMap} onTry={universeV2 ? (s, set) => openScreen(s, true, set) : undefined} foOnly={foOnlyList} />
+                         intraday={intradayMap} onTry={universeV2 ? (s, set) => openScreen(s, true, set) : undefined} foOnly={foOnlyList}
+                         cards={screenCards} />
         </Dialog>
       )}
       {taxonomy && mirrors && (

@@ -298,6 +298,43 @@ async def how_it_works(template_id: str, user: User = Depends(get_current_user),
             "window_note": WINDOW_NOTE if template.family == "H" else "", "footer": pages.FOOTER}
 
 
+@router.get("/screen-cards")
+async def screen_cards(user: User = Depends(get_current_user), session: AsyncSession = Depends(get_session)) -> Dict[str, Any]:
+    """TPL-SCR-2 Step 5: the pre-built screens that run a card's detector -> that card (listed for the caller), its
+    matching choice and timeframe: what "Deploy as a bot" on a screen pre-fills. Nothing is stored or started."""
+    import asyncio
+
+    from app.screener import taxonomy as tx
+    from app.strategy_templates import screen_cards as sc
+    await _enabled(session, user)
+    found = await asyncio.to_thread(sc.cards_by_screen, tx.load())
+    out: Dict[str, Any] = {}
+    for screen_id, match in sorted(found.items()):
+        template = library.get(match.template)
+        if not await _listed(session, user, template) or not await _available(session, user, template):
+            continue
+        out[screen_id] = {"template": template.id, "name": template.name, "settings": dict(match.settings),
+                          "sides": match.sides, "timeframe": match.timeframe}
+    return {"screens": out}
+
+
+@router.get("/{template_id}/scanner")
+async def scanner(template_id: str, user: User = Depends(get_current_user),
+                  session: AsyncSession = Depends(get_session)) -> Dict[str, Any]:
+    """TPL-SCR-2 Step 5, "Scan for this setup": the card's own setup part (the one the engine evaluates) as a screen per
+    side, with its default settings on its first timeframe - the Screener validates and gates it as any screen."""
+    await _enabled(session, user)
+    try:
+        template = library.get(template_id)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="No such strategy template") from None
+    if not await _listed(session, user, template):
+        raise HTTPException(status_code=404, detail="No such strategy template")
+    if not await _available(session, user, template):
+        raise HTTPException(status_code=409, detail={"problems": ["This strategy template is not switched on for your account yet"]})
+    return {"template": {"id": template.id, "name": template.name}, "scanner": pages.scanner(template)}
+
+
 @router.post("/{template_id}/overlay")
 async def overlay(template_id: str, body: OverlayBody, user: User = Depends(require_trader),
                   session: AsyncSession = Depends(get_session)) -> dict[str, Any]:

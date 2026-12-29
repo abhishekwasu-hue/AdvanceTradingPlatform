@@ -395,7 +395,7 @@ def test_template_ids_refuse_what_encode_would_not_write():
 
 def test_floats_are_kept_to_six_decimals_and_long_ids_are_refused():
     sid, settings = ids.adopt(B1, "15m", params={"k": 0.1 + 0.2})
-    assert settings.params["k"] == 0.3 and ",0.3," in sid
+    assert settings.params["k"] == 0.3 and sid.endswith(",0.3")          # TPL-SCR-2: B1 v3 leaves out its trailing defaults
     assert ids.decode(sid)[1] == settings
 
 

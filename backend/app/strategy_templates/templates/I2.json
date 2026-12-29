@@ -6,6 +6,18 @@
   "version": 2,
   "name": "Supply zone short",
   "family": "I",
+  "sources": [{"book": "Supply & Demand Strategy ebook", "author": "MK Trading School", "chapter": "slides 17-27, 35-37: zones, proximal / distal, freshness, trade", "page": "17-27, 35-37"}],
+  "difficulty": "Intermediate",
+  "style": "Both",
+  "allowed_timeframes": [
+    "1d",
+    "1h",
+    "30m",
+    "15m",
+    "5m",
+    "3m",
+    "1m"
+  ],
   "idea": "Price comes back to a supply zone that an explosive move down left behind (a base, a swing's extreme candle, or a broken zone with swap levels on). The signal is the touch, a confirmation candle or the retest, as you choose. The idea is wrong on a close beyond the far line by your buffer.",
   "difficulty": "Intermediate",
   "style": "Both",

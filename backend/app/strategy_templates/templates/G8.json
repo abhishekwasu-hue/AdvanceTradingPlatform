@@ -5,6 +5,7 @@
   "name": "Correction complete, trend resumes",
   "family": "G",
   "idea": "A signal when a correction (zigzag, flat, triangle or double three) may be complete and the larger trend may be resuming, by the trigger style you pick or by the zigzag count on your chart (the close back beyond C's last smaller swing or B's end); void beyond the last wave's extreme.",
+  "sources": [{"book": "Visual Guide to Elliott Wave Trading", "author": "Gorman and Kennedy", "chapter": "ch. 1 entry guidelines: zigzag / flat / triangle completion", "page": "30-35"}],
   "difficulty": "Intermediate",
   "style": "Both",
   "allowed_timeframes": [

@@ -5,6 +5,7 @@
   "name": "Breakout of a range, channel or line",
   "family": "B",
   "idea": "A signal on the first close beyond a level by a set distance: a range or consolidation, a channel's far edge, a trendline, or the highest high / lowest low of the last bars, as you choose. The idea has ended when the close is back inside.",
+  "sources": [{"book": "Mindfluential Trading \"5 AM Trading Club\", Day 1 Session", "author": "Mindfluential Trading", "chapter": "slide 87: chart phases, breakouts / breakdowns", "page": "87"}, {"book": "Mindfluential Trading \"5 AM Trading Club\", Day 1 Session", "author": "Mindfluential Trading", "chapter": "slides 70-75: trend lines", "page": "70-75"}, {"book": "TendenciasFX / Grandgerard \"Esquemas\"", "author": "TendenciasFX / Grandgerard", "chapter": "A4. Breakout, three scenarios (slides 7-9)", "page": "7-9"}],
   "difficulty": "Beginner",
   "style": "Both",
   "allowed_timeframes": [

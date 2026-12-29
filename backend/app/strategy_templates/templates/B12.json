@@ -5,6 +5,7 @@
   "name": "52-week high breakout",
   "family": "B",
   "idea": "On the Daily chart: a signal on the first close beyond the highest high of the previous weeks you set (one year by default), or below the lowest low for the mirror side; the idea is wrong beyond the latest opposite swing.",
+  "sources": [{"book": "How to Make Money in Stocks", "author": "O'Neil", "chapter": "new highs out of a proper base", "page": "page pending"}, {"book": "Journal of Finance 59(5), 2004 (article; title not given in the audit)", "author": "George & Hwang", "chapter": "nearness to the 52-week high", "page": "page pending"}],
   "difficulty": "Beginner",
   "style": "Swing",
   "allowed_timeframes": ["1d"],

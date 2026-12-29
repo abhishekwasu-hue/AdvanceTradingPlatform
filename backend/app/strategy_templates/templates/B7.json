@@ -5,6 +5,7 @@
   "name": "Squeeze and contraction breakout",
   "family": "B",
   "idea": "A break out of a tight base, two-sided: the Bollinger / TTM squeeze breaking with widening bands, or, on the daily chart, a volatility contraction pattern (shallower pullbacks, volume drying up) breaking its base.",
+  "sources": [{"book": "Trend Strategist Handbook", "author": "BigTrends", "chapter": "1.5 Bollinger bands", "page": "14-15"}, {"book": "Trade Like a Stock Market Wizard (2013)", "author": "Mark Minervini", "chapter": "VCP", "page": "page pending"}, {"book": "Think & Trade Like a Champion (2017)", "author": "Mark Minervini", "chapter": "VCP", "page": "page pending"}, {"book": "Mastering the Trade", "author": "Carter", "chapter": "ch. 11 (the squeeze)", "page": "page pending"}],
   "difficulty": "Intermediate",
   "style": "Both",
   "allowed_timeframes": [

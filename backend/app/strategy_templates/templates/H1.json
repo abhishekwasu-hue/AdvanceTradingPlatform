@@ -5,6 +5,7 @@
   "name": "Fallen angel",
   "family": "H",
   "idea": "Within one session that opened above the previous close: a rise to a new session high, a sharp fall, then a tight base; the signal is the first close above the base, on volume against the base's bars. The idea is wrong below the base.",
+  "sources": [{"book": "Advanced Techniques in Day Trading", "author": "Andrew Aziz", "chapter": "ch. 6, Strategy 1: Fallen Angel", "page": "page pending"}],
   "difficulty": "Advanced",
   "style": "Intraday (session-based)",
   "allowed_timeframes": ["5m", "1m", "3m", "15m"],

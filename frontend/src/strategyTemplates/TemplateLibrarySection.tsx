@@ -9,7 +9,7 @@ import { formatNumber } from "../ui/format";
 import { LibraryFold, SettingList } from "../ui/LibraryChips";
 import type { SettingRow } from "../ui/strategyLabels";
 import { useFeatures } from "../ui/useFeatures";
-import { REFERENCE_LABEL, showsReferenceLabel, templatesApi, type StrategyTemplate } from "./api";
+import { REFERENCE_LABEL, showsReferenceLabel, sourceLine, templatesApi, type StrategyTemplate } from "./api";
 import { HowItWorksSheet } from "./HowItWorks";
 import { HOW_PARAM, howPathFor, templateIdOf } from "./link";
 import { readsFor, TemplatePickActions } from "./TimeframePick";
@@ -147,10 +147,18 @@ export function TemplateCard({ t, reference, how, initialPick = null }: { t: Str
       ) : (
         <p data-template-off className="mt-space-3 text-t13 text-fg-muted">Not switched on for your account yet</p>
       )}
-      {(rows.length > 0 || t.rules.length > 0) && (
+      {(rows.length > 0 || t.rules.length > 0 || (t.sources?.length ?? 0) > 0) && (
         <LibraryFold title="Settings and rules" name="template-details">
           {rows.length > 0 && <SettingList rows={rows} label="Settings" />}
           {t.rules.length > 0 && <ul className="list-disc space-y-space-1 pl-space-4 text-t14 text-fg-muted">{t.rules.map((r) => <li key={r}>{r}</li>)}</ul>}
+          {(t.sources?.length ?? 0) > 0 && (
+            <div data-template-sources className="mt-space-2">
+              <div className="text-t13 font-semibold text-fg-muted">Source</div>
+              <ul className="mt-space-1 list-disc space-y-space-1 pl-space-4 text-t14 text-fg-muted">
+                {t.sources!.map((s) => <li key={sourceLine(s)}>{sourceLine(s)}</li>)}
+              </ul>
+            </div>
+          )}
         </LibraryFold>
       )}
     </article>

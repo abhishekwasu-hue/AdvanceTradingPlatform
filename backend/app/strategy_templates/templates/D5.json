@@ -5,6 +5,7 @@
   "name": "ADX / DI trend",
   "family": "D",
   "idea": "A signal when the directional lines show one side leading while ADX is above its threshold and rising; the idea has ended on the opposite directional cross, or when ADX falls back below the threshold.",
+  "sources": [{"book": "Trend Strategist Handbook", "author": "BigTrends", "chapter": "1.8 DMI / ADX (candidate item 11)", "page": "57-60"}],
   "difficulty": "Intermediate",
   "style": "Both",
   "allowed_timeframes": ["5m", "15m", "30m", "1h", "1d"],

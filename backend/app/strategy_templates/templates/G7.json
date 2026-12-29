@@ -5,6 +5,7 @@
   "name": "Expanded flat: the sweep beyond the start of wave A",
   "family": "G",
   "idea": "A signal when wave B of a flat goes beyond the start of wave A and the market comes back, by the trigger style you pick; wave C may run against the higher trend.",
+  "sources": [{"book": "Visual Guide to Elliott Wave Trading", "author": "Gorman and Kennedy", "chapter": "ch. 1 entry guidelines: flat", "page": "33-34"}, {"book": "Visual Guide to Elliott Wave Trading", "author": "Gorman and Kennedy", "chapter": "ch. 2 example (TECH expanded flat)", "page": "47-57"}, {"book": "Elliott Wave Principle (online-course edition)", "author": "Frost & Prechter", "chapter": "Lesson 7: Flats (3-3-5)", "page": "24-26"}],
   "difficulty": "Advanced",
   "style": "Both",
   "allowed_timeframes": ["5m", "15m", "30m", "1h", "1d"],

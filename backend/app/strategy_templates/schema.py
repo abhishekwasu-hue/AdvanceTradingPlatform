@@ -234,6 +234,15 @@ class Evidence(_Strict):
     short: str = Field(min_length=1, max_length=2000)
 
 
+class Source(_Strict):
+    """TPL-SCR-2 Step 3: where the idea comes from - a book (title, author), its chapter / section and page ("page pending"
+    where the notes do not have it). Shown under "Source" in the card details; never in the title. Display only."""
+    book: str = Field(min_length=1, max_length=200)
+    author: Optional[str] = Field(default=None, max_length=200)
+    chapter: Optional[str] = Field(default=None, max_length=200)
+    page: Optional[str] = Field(default=None, max_length=60)
+
+
 class TextPart(_Strict):
     token: str = Field(pattern=_KEY)
     when: Optional[str] = Field(default=None, pattern=_KEY)       # a yes / no setting: the part shows when it is yes
@@ -316,6 +325,7 @@ class Template(_Strict):
     invalidation: Union[Sided, SetupExtreme, InvalidationSwitch]
     exit_signal: Optional[Union[Sided, Switch]] = None
     evidence: Tuple[Evidence, ...] = ()
+    sources: Tuple[Source, ...] = ()                       # TPL-SCR-2 Step 3: book, chapter, page (display only)
     signal_text: Union[SignalText, SignalTextSwitch]
     timeframes_by: Optional[TimeframesBy] = None            # TPL-7: the signal timeframes per choice (family F version 2)
     confirmations: Tuple[Confirmation, ...] = ()            # family G version 2: optional confirmations of the trigger

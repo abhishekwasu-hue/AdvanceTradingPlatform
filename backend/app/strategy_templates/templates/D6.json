@@ -5,6 +5,7 @@
   "name": "MACD crossover",
   "family": "D",
   "idea": "A signal when the MACD line crosses its signal line on a closed bar, by the book only on the matching side of the zero line (both lines above zero for a bullish cross, both below for a bearish one; the filter can be turned off). The idea has ended on the opposite cross.",
+  "sources": [{"book": "Trend Strategist Handbook", "author": "BigTrends", "chapter": "1.9 MACD (candidate item 12)", "page": "61-64"}],
   "difficulty": "Beginner",
   "style": "Both",
   "allowed_timeframes": ["5m", "15m", "30m", "1h", "1d"],

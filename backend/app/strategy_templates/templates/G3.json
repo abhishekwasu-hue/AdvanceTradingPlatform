@@ -5,6 +5,7 @@
   "name": "Wave C after wave B",
   "family": "G",
   "idea": "A signal when the wave B pullback of a correction may be over and wave C may be starting, by the trigger style you pick; wave C may run against the higher trend.",
+  "sources": [{"book": "Visual Guide to Elliott Wave Trading", "author": "Gorman and Kennedy", "chapter": "ch. 1 entry guidelines: zigzag, end of wave C", "page": "33"}, {"book": "Visual Guide to Elliott Wave Trading", "author": "Gorman and Kennedy", "chapter": "ch. 4: Riding Wave C in a Zigzag", "page": "124-149"}, {"book": "Visual Guide to Elliott Wave Trading", "author": "Gorman and Kennedy", "chapter": "ch. 1 setup map and the correction-channel break trigger (S13)", "page": "29"}],
   "difficulty": "Intermediate",
   "style": "Both",
   "allowed_timeframes": ["5m", "15m", "30m", "1h", "1d"],

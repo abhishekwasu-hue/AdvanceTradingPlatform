@@ -5,6 +5,7 @@
   "name": "Wave five after wave four",
   "family": "G",
   "idea": "A signal when the wave four pullback of an impulse may be over and the fifth wave may be starting, by the trigger style you pick; the count is void if wave four reaches the end of wave one.",
+  "sources": [{"book": "Visual Guide to Elliott Wave Trading", "author": "Gorman and Kennedy", "chapter": "ch. 1 (Fig 1.7 trade-setup map)", "page": "29"}, {"book": "Elliott Wave Principle (online-course edition)", "author": "Frost & Prechter", "chapter": "Lesson 4: Motive Waves", "page": "13-16"}],
   "difficulty": "Intermediate",
   "style": "Both",
   "allowed_timeframes": ["5m", "15m", "30m", "1h", "1d"],

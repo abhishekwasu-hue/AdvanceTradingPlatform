@@ -5,6 +5,7 @@
   "name": "Bollinger mean reversion in a range",
   "family": "E",
   "idea": "In a range regime, a signal when the close comes back inside the Bollinger bands after a close beyond the lower band (bullish) or the upper band (bearish); the idea is wrong beyond the excursion's extreme.",
+  "sources": [{"book": "Trend Strategist Handbook", "author": "BigTrends", "chapter": "1.5 Bollinger bands, range role (candidate item 9)", "page": "15, 117-119"}, {"book": "Trend Strategist Handbook", "author": "BigTrends", "chapter": "'Putting it together' market-type switch (candidate item 9)", "page": "117-118"}],
   "difficulty": "Intermediate",
   "style": "Both",
   "allowed_timeframes": ["5m", "15m", "30m", "1h", "1d"],

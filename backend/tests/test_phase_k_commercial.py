@@ -299,7 +299,9 @@ def test_public_api_is_plan_gated_and_signal_submission_executes_paper_idempoten
     headers, me = _owner("apikey-signals@example.com", plan="business")
     key = client.post("/api/api-keys", headers=headers, json={"name": "signals", "scopes": ["write:signals", "read:orders", "read:strategies"]}).json()["key"]
     strategies = client.get("/api/public/v1/strategies", headers={"X-API-Key": key}).json()
-    assert any(s["kind"] == "inbuilt" for s in strategies)
+    # TPL-SCR-2 Step 1: the built-in strategies are retired from every list (custom strategies only); an id an integration
+    # already sends still resolves (the signal below)
+    assert not any(s["kind"] == "inbuilt" for s in strategies)
     body = {"strategy_id": "ema_rsi_scalper_1m", "symbol": "reliance", "direction": "LONG", "entry": 2500, "stop_loss": 2490, "target1": 2520,
             "idempotency_key": "external-alert-0001"}
     first = client.post("/api/public/v1/signals", headers={"X-API-Key": key}, json=body)

@@ -153,7 +153,7 @@ async def _job(mode: str, **fields) -> str:
     ("ClaudeTimeoutError", "time limit 900 s", "timeout", None, None),
     ("ClaudeCrashError", "Claude bridge not running on the VPS", "crash", None, None),
     ("ClaudeBadOutputError", "plan.json invalid after one retry", "bad_output", None,
-     "plan.json invalid after one retry - engine read"),
+     "Claude's plan could not be read after one retry - engine read"),   # A3's plain line (no file names on Telegram)
 ])
 def test_a_failed_claude_run_is_the_engine_read_and_never_the_api(monkeypatch, name, reason, kind, reset, words):
     api_reads: list = []

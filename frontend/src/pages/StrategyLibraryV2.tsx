@@ -109,6 +109,9 @@ export function LibraryView({ strategies, error, inUse, category, query, chosen,
   const picked = shown.find((s) => s.id === chosen) ?? shown[0] ?? null;
   const used = (s: StrategyInfo) => !!inUse?.has(s.id);
   const showAll = () => { onCategory(ALL); onQuery(""); };
+  // TPL-SCR-2: with the built-in strategies retired, a user without strategies of his own has none here - the page then
+  // opens straight on the templates (no empty counters, chips or "No strategies here yet" above them).
+  const onlyAfter = strategies !== null && all.length === 0 && !error && after != null;
 
   const search = (
     <input type="search" value={query} onChange={(e) => onQuery(e.target.value)} placeholder="Search strategies" aria-label="Search strategies"
@@ -117,9 +120,11 @@ export function LibraryView({ strategies, error, inUse, category, query, chosen,
 
   return (
     <div data-page="strategy-library-v2" className="space-y-space-4">
-      <PageHeader section="strategies" title="Strategy library" line="Ready-made strategies to try on paper." actions={search} />
+      <PageHeader section="strategies" title="Strategy library" line="Ready-made strategies to try on paper." actions={onlyAfter ? undefined : search} />
 
       {error && <p className="text-t14 text-down">{error}</p>}
+
+      {!onlyAfter && (<>
 
       <div className="flex gap-space-2 lg:max-w-[520px]">
         <Stat value={loading ? null : all.length} label="Ready to try" />
@@ -180,6 +185,7 @@ export function LibraryView({ strategies, error, inUse, category, query, chosen,
 
         {picked && <Detail s={picked} used={used(picked)} onTry={() => onTry(picked)} />}
       </div>
+      </>)}
 
       {after}
 

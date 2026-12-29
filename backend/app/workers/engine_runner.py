@@ -375,6 +375,13 @@ async def save_settings(session: AsyncSession, tenant_id: int, values: Mapping[s
                         key: str = SETTINGS_KEY) -> RunnerSettings:
     """Store one organisation's runner settings (validated first; the caller checks the admin / owner role). Commits."""
     parsed = parse_settings(tenant_id, values)
+    from app.amw_vision import live_store as VS
+    if VS.refused_backend(values, False) is not None:
+        # AMW-CC (order 15 section 6): a vision analysis engine other than the API key is the owner's organisation's only
+        from app.platform import phase0_lock
+        refusal = VS.refused_backend(values, await phase0_lock.owner_tenant_id(session) == int(tenant_id))
+        if refusal:
+            raise SettingsProblem(refusal)
     tenants = await _stored_settings(session, key)
     tenants[str(int(tenant_id))] = dict(values)
     row = await session.get(PlatformControlRecord, key)

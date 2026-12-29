@@ -3,11 +3,12 @@ import { STARTER_BUILDS, STARTERS } from "./FunnelCanvas";
 import starterRows from "./starters.json";
 import sample from "./taxonomySample.json";
 import { cellCount, chipCount, emptyText, filterScreens, isTaxonomy, NO_FILTER, placeText, railCount, tagLabel, type Taxonomy } from "./taxonomy";
+import { examplesAsScreens } from "./taxonomyTestData";
 
 /** The server's real taxonomy (backend tests/test_z8_tx1_taxonomy.py fails when this sample drifts from the data file). */
 const tax = sample as unknown as Taxonomy;
-/** What the server sends while the Legends flag (U7 LG1, `screener_legends`) is off: the starters only. */
-const starters = tax.screens.filter((s) => s.source === "starter");
+/** TPL-SCR-2: the starters are builder examples, not library screens; the filter tests run on them as screens. */
+const starters = examplesAsScreens(tax).screens.filter((s) => s.source === "starter");
 const withScreens = (extra: Partial<Taxonomy["screens"][number]>[]): Taxonomy => {
   const screens = [...starters, ...extra.map((e, i) => ({ ...tax.screens[0], id: `test.s${i}`, source: "test", ...e }))];
   const matrix = Object.fromEntries(tax.methods.map((m) => [m.id, Object.fromEntries(tax.setups.map((s) => [s.id, 0]))]));
@@ -16,20 +17,22 @@ const withScreens = (extra: Partial<Taxonomy["screens"][number]>[]): Taxonomy =>
 };
 
 describe("the taxonomy sample (U9 TX1)", () => {
-  it("has six methods and eight setups, a full matrix and every screen filed on both axes", () => {
+  it("has six methods and nine setups (TPL-SCR-2: Value), a full matrix and every screen filed on both axes", () => {
     expect(tax.methods.map((m) => m.code)).toEqual(["A", "B", "C", "D", "E", "F"]);
-    expect(tax.setups.map((s) => s.code)).toEqual(["1", "2", "3", "4", "5", "6", "7", "8"]);
+    expect(tax.setups.map((s) => s.code)).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9"]);
+    expect(tax.setups.find((s) => s.id === "value")?.label).toBe("Value (fundamentals)");
     for (const m of tax.methods) expect(Object.keys(tax.matrix[m.id]).sort()).toEqual(tax.setups.map((s) => s.id).sort());
     const methods = new Set(tax.methods.map((m) => m.id));
     const setups = new Set(tax.setups.map((s) => s.id));
-    for (const s of tax.screens) expect(methods.has(s.method) && setups.has(s.setup)).toBe(true);
+    for (const s of [...tax.screens, ...(tax.examples ?? [])]) expect(methods.has(s.method) && setups.has(s.setup)).toBe(true);
     expect(cellCount(tax, null, null)).toBe(tax.total);
     expect(isTaxonomy(tax)).toBe(true);
     for (const bad of [null, {}, { detail: "Not found" }, { methods: [], setups: [] }]) expect(isTaxonomy(bad)).toBe(false);
   });
 
-  it("files every starter template the empty canvas offers, by id and name", () => {
-    const filed = new Map(tax.screens.filter((s) => s.source === "starter").map((s) => [s.id, s.name]));
+  it("files every starter template the empty canvas offers as a builder example (not a library screen), by id and name", () => {
+    expect(tax.screens.some((s) => s.source === "starter")).toBe(false);
+    const filed = new Map((tax.examples ?? []).filter((s) => s.source === "starter").map((s) => [s.id, s.name]));
     expect(STARTERS.map((t) => t.id).sort()).toEqual([...filed.keys()].sort());
     for (const t of STARTERS) expect(filed.get(t.id)).toBe(t.name);
   });

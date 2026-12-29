@@ -32,7 +32,7 @@ PRs.
 |---|---|---|
 | 1 Today | `01-today` | the v2 dashboard opens |
 | 2 Charts watchlist | `02a-charts-watchlist`, `02b-charts-list-groups` | the read-only Indices list (5); the list browser groups Indices / Index stocks / Sectors / F&O / My lists; NIFTY 50 stocks under Index stocks (phone: the Watchlist sheet) |
-| 3 Find setups | `03a-find-setups`, `03b-screen-gallery`, `03c-scan-matches` | NIFTY 50 chosen on open ("50 stocks · NIFTY 50"); "Try as a scan" in the gallery runs at once on the 50 names; a match row shows |
+| 3 Find setups | `03a-find-setups`, `03b-ready-scans`, `03c-scan-matches` | NIFTY 50 chosen on open ("50 stocks · NIFTY 50"); a ready scan's Run runs at once on the 50 names (TPL-SCR-2: the starters are ready scans, not library cards); a match row shows |
 | 4 Copilot | `04a-copilot`, `04b-copilot-answer` | "Find stocks in a daily uptrend near a demand zone" answers; "Tools used: Screen builder, Your watchlist, Screener" |
 | 5 Ideas | `05a-idea`, `05b-idea-adopt-form` | Breakout and retest has "Try as a scan" and "Adopt as a paper strategy"; the link opens the Paper bot form with the template and "Starts with the settings from the idea."; nothing starts |
 | 6 Backtest, no broker login | `06a-find-setups-before-login`, `06b-test-a-strategy`, `06c-backtest-stored-history` | Find setups shows the login gate; Test a strategy shows the stored-history bar; a Daily run sends `data_source: lake:daily` and shows "Prices from ATP's stored end-of-day history (NSE's daily files), 23 Oct 2025 to 22 Oct 2026." |

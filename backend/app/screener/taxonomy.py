@@ -11,6 +11,8 @@ type), the tag vocabulary and the filing of every pre-built screen.
   in the JSON with that `source`; `coverage_problems()` then reports an unfiled template, a filed id its source does
   not have, and a source nobody registered - CI runs it, so a new template cannot ship untagged. The frontend's
   starter templates (`frontend/src/screener/starters.json`) are the one frontend source; the test suite checks them.
+  TPL-SCR-2: they are builder examples (`examples` in the JSON), not library screens - out of the gallery, its counts
+  and its matrix; the page's ready scans and the confluence view still find them by id.
 * A source registered with a flag is hidden (its screens and their counts) while that flag is off for the tenant.
 
 Informational only (ADR-0006): the taxonomy files screens; it never ranks, scores or recommends one.
@@ -85,6 +87,7 @@ class Taxonomy:
     setups: Tuple[Axis, ...]
     tags: Dict[str, Tuple[Dict[str, str], ...]]
     screens: Tuple[Screen, ...]
+    examples: Tuple[Screen, ...] = ()       # TPL-SCR-2: builder examples (the starters), filed like a screen, not listed
 
     def screen_ids(self, source: Optional[str] = None) -> List[str]:
         return [s.id for s in self.screens if source is None or s.source == source]
@@ -253,10 +256,16 @@ def parse(data: Dict[str, Any]) -> Tuple[Taxonomy, List[str]]:
         for v in values:
             problems += [p for p in _text_problems(f"tag {key}.{v['id']} label", v["label"], MAX_NAME_CHARS)]
     screens = _screens(data.get("screens"), {m.id: m for m in methods}, {s.id for s in setups}, vocab, problems)
+    examples = _screens(data.get("examples", []), {m.id: m for m in methods}, {s.id for s in setups}, vocab, problems)
+    for e in examples:
+        if e.source not in FRONTEND_SOURCES:
+            problems.append(f"example {e.id!r}: only a frontend source ({', '.join(FRONTEND_SOURCES)}) is a builder example")
+        if e.id in {x.id for x in screens}:
+            problems.append(f"example {e.id!r}: also filed as a screen")
     version = str(data.get("version", ""))
     if not version:
         problems.append("version: missing")
-    return Taxonomy(version, methods, setups, vocab, screens), problems
+    return Taxonomy(version, methods, setups, vocab, screens, examples), problems
 
 
 def lint(path: Path = DATA_FILE) -> List[str]:
@@ -292,8 +301,8 @@ def coverage_problems(taxonomy: Optional[Taxonomy] = None, registered: Optional[
     for name, src in regs.items():
         have = list(src.ids())
         for ident in have:
-            if ident in mg.FOLDED:        # SCR-CLEAN: an old id resolves to its merged screen of the same source
-                if mg.ALIASES[ident][0] not in filed.get(name, set()):
+            if ident in mg.FOLDED:        # SCR-CLEAN: an old id resolves to its merged screen (TPL-SCR-2: of any source)
+                if mg.ALIASES[ident][0] not in every:
                     problems.append(f"template {ident!r} is folded into {mg.ALIASES[ident][0]!r}, which is not filed in the taxonomy")
                 continue
             if ident not in filed.get(name, set()):
@@ -356,7 +365,8 @@ def payload(taxonomy: Taxonomy, *, hidden_sources: Iterable[str] = (), method: O
     out: dict[str, Any] = {"version": taxonomy.version, "methods": [m.as_dict() for m in taxonomy.methods],
                            "setups": [s.as_dict() for s in taxonomy.setups],
                            "tags": {k: [dict(v) for v in values] for k, values in taxonomy.tags.items()},
-                           "screens": [_with_settings(s) for s in picked], "matrix": matrix(taxonomy, shown), "total": len(shown), "note": NOTE}
+                           "screens": [_with_settings(s) for s in picked], "matrix": matrix(taxonomy, shown), "total": len(shown), "note": NOTE,
+                           "examples": [s.as_dict() for s in taxonomy.examples]}     # TPL-SCR-2: builder examples, not counted
     # M94: a source's own card line (the intraday footer), only for a source with a visible screen - so a payload without
     # one (every source's flag off) is byte-identical to before
     notes = {name: src.note for name, src in _SOURCES.items() if src.note and any(s.source == name for s in shown)}

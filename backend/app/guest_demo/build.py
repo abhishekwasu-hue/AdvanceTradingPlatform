@@ -150,7 +150,8 @@ def screen_runs(frames: dict[str, pd.DataFrame]) -> list[dict[str, Any]]:
     from app.screener import taxonomy as tx
     from app.screener.library import STARTERS
     from app.screener.runtime import SymbolData, run_screen
-    names = {s.id: s for s in tx.load().screens}
+    tax = tx.load()
+    names = {s.id: s for s in (*tax.screens, *tax.examples)}   # TPL-SCR-2: the starters are filed as builder examples now
     out: list[dict[str, Any]] = []
     for screen_id, (text, base_tf) in STARTERS.items():
         ast, validated = compile_screen(text, base_tf=base_tf)

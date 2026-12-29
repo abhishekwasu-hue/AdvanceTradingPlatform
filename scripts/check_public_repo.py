@@ -219,6 +219,8 @@ ALLOWED_TEST_DATA: Dict[str, str] = {
     "backend/tests/fixtures/kotak_neo/recorded.json": "378d6a817a689a938577f5114701c5e7448053a5f89fcc6be4f9e6df5cb91da3",
     # Part 1B: hand-made Groww API responses in the shapes of Groww's API reference (made-up ids and numbers; tokens empty).
     "backend/tests/fixtures/groww/recorded.json": "da69e4689a99e93b4b2cd5b597b169247a0b3e94194893f94201505cb1493e35",
+    # TPL-SCR-2 Step 2: each library screen id as main resolved it, with its matches on the synthetic bars (synthetic)
+    "backend/tests/fixtures/tpl_scr2_screens_before.json": "69b903c77d1ee57c45f2423f97d7510a630dc9bb382b227e90b77255dcc4813d",
     # P2b: P2a's broker catalog (static, public broker names and how-to steps; no account data). BRK-1: guides + logins.
     "frontend/e2e/fixtures/broker_catalog.json": "13899d944e2006c2024e111362f4d27fd111e704873b043932934c3d9b437d8a",
     "frontend/e2e/fixtures/drafts.json": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",

@@ -3,13 +3,14 @@ import { readFileSync } from "node:fs";
 import { expectComboValue, pickOption } from "./combobox";
 import { mockApi, type MockOptions } from "./mockApi";
 import { expectPhoneLayout } from "./phoneLayout";
-import { openListPicker, screenerTool } from "./screenerTools";
+import { openListPicker } from "./screenerTools";
 
 /**
  * Owner order (23 Oct) "the scan universe is never empty" (`ui_v2` + `screener_v2`): Find setups opens on NIFTY 50
  * (the server's system list, or the built-in names when it has none), a longer list (NIFTY 500) runs in batches with
- * its progress and growing results, an empty choice runs on NIFTY 50 with a plain note, and a gallery card's "Try as a
- * scan" runs at once on the chosen universe. Symbols here are made up; no prices anywhere.
+ * its progress and growing results, an empty choice runs on NIFTY 50 with a plain note, and a ready scan runs at once
+ * on the chosen universe (TPL-SCR-2: the starters are builder examples - ready scans and the Template tab - no longer
+ * library cards). Symbols here are made up; no prices anywhere.
  * - Baselines `scan-universe-v2-<width>-<theme>.png` (390 / 1440, light / dark): NIFTY 500 scanned in batches.
  * After an intended change: `npx playwright test --project=phone e2e/scan-universe-v2.e2e.ts --update-snapshots`.
  */
@@ -97,11 +98,11 @@ async function open(page: Page, theme: "dark" | "light", { universes = true, cop
   return runs;
 }
 
+// TPL-SCR-2: the starters are builder examples (the Template tab), no longer library cards
 async function addStarter(page: Page) {
-  await screenerTool(page, "browse-screens");
-  const dialog = page.getByRole("dialog", { name: "Screen library" });
-  await dialog.getByRole("button", { name: /^Open .* in the builder$/ }).first().click();
-  await expect(dialog).toBeHidden();
+  await page.getByRole("tab", { name: "Template" }).click();
+  await page.getByTestId("start-templates").getByRole("button").first().click();
+  await expect(page.getByRole("list", { name: "Stages - every one must pass" }).locator(":scope > li").first()).toBeVisible();
 }
 
 const runButton = (page: Page) => page.getByTestId(page.viewportSize()!.width < 640 ? "run-scan-mobile" : "run-scan");
@@ -147,12 +148,9 @@ test.describe("The scan universe, 1440", () => {
     expect(runs[0].symbols).toEqual(["ALPHA", "BETA"]);
   });
 
-  test("Try as a scan runs at once on the chosen universe", async ({ page }) => {
+  test("a ready scan runs at once on the chosen universe", async ({ page }) => {
     const runs = await open(page, "light");
-    await screenerTool(page, "browse-screens");
-    const dialog = page.getByRole("dialog", { name: "Screen library" });
-    await dialog.getByTestId("screen-try").first().click();
-    await expect(dialog).toBeHidden();
+    await page.getByTestId("ready-scan-run").first().click();               // TPL-SCR-2: the starters are ready scans, not library cards
     await expect.poll(() => runs.length).toBe(1);
     expect(runs[0].symbols).toEqual(FIFTY);
     await expect(page.getByRole("list", { name: "Stages - every one must pass" }).locator(":scope > li").first()).toBeVisible();   // still editable

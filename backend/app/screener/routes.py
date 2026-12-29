@@ -321,6 +321,12 @@ async def screen_stages(body: StagesBody, user: User = Depends(get_current_user)
             merged_id, chosen = mg.canonical(body.library_id, body.settings)
         except mg.SettingsError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+        # TPL-SCR-2: an id folded into a screen of another source needs that family on too (the Turbo ids: intraday ->
+        # the breakout day-extreme screen)
+        target = tx.sources().get(merged_id.split(".", 1)[0])
+        if target is not None and target is not src and any(
+                [not await flag_enabled(session, f, user.tenant_id) for f in (target.flag, *target.also) if f]):
+            raise HTTPException(status_code=404, detail="that screen's family is turned off for this organisation")
         own_flag = tx.screen_flags().get(merged_id)                       # any single screen behind a flag of its own
         if own_flag is not None and not await flag_enabled(session, own_flag, user.tenant_id):
             raise HTTPException(status_code=404, detail="no such screen")

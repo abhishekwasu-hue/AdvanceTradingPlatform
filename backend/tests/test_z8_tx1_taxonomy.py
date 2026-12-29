@@ -51,7 +51,7 @@ def test_the_data_file_passes_every_lint_rule():
     assert tx.lint() == []
     tax = tx.load()
     assert [m.code for m in tax.methods] == ["A", "B", "C", "D", "E", "F"]
-    assert [s.code for s in tax.setups] == [str(i) for i in range(1, 9)]
+    assert [s.code for s in tax.setups] == [str(i) for i in range(1, 10)]          # TPL-SCR-2: 9 = Value (fundamentals)
     assert [m.id for m in tax.methods if m.user_built] == ["my_screens"]
     assert set(tax.tags) == set(tx.TAG_KEYS)
 
@@ -84,7 +84,10 @@ def test_every_pre_built_screen_is_filed_on_both_axes_with_known_tags():
     (lambda d: d["screens"][0].update(definition="Go long above 250 CE"), "a specific buy / sell call"),
     (lambda d: d["setups"][0].update(label="Recommended breakouts"), "advice wording is not allowed (recommended)"),
     (lambda d: d["screens"].append(dict(d["screens"][0])), "duplicate id"),
-    (lambda d: d["screens"][0].update(id="breakouts.x"), "id must start with its source (starter.)"),
+    (lambda d: d["screens"][0].update(id="legends.x"), "id must start with its source (breakouts.)"),
+    (lambda d: d["examples"][0].update(id="breakouts.x"), "id must start with its source (starter.)"),
+    (lambda d: d["examples"].append(dict(d["screens"][0])), "only a frontend source (starter) is a builder example"),
+    (lambda d: d["screens"].append(dict(d["examples"][0])), "also filed as a screen"),
     (lambda d: d["screens"][0].update(extra=1), "unknown fields extra"),
     (lambda d: d["screens"][0].update(evidence_ready="yes"), "evidence_ready must be true or false"),
     (lambda d: d["tags"].pop("difficulty"), "tags.difficulty: missing or empty"),
@@ -117,9 +120,11 @@ def test_negated_advice_words_and_neutral_trading_words_pass():
 # --- the CI guard: every template of every source is filed ----------------------------------------------------------
 
 def test_every_frontend_starter_template_is_filed_by_id_and_name():
-    """The empty canvas's starters (frontend/src/screener/starters.json) - a new starter must be filed here."""
+    """The empty canvas's starters (frontend/src/screener/starters.json) - a new starter must be filed here. TPL-SCR-2: as a
+    builder example (`examples`), not a library screen."""
     starters = json.loads(STARTERS.read_text(encoding="utf-8"))["starters"]
-    filed = {s.id: s for s in tx.load().screens if s.source == "starter"}
+    assert not [s for s in tx.load().screens if s.source == "starter"]
+    filed = {s.id: s for s in tx.load().examples if s.source == "starter"}
     assert sorted(t["id"] for t in starters) == sorted(filed), "file every starter in app/screener/data/taxonomy.json"
     for t in starters:
         assert filed[t["id"]].name == t["name"]
@@ -141,7 +146,7 @@ def test_the_guard_catches_an_unfiled_template_an_orphan_and_an_unregistered_sou
     assert problems == ["template 'breakouts.daily_52w_high' from source 'breakouts' is not filed in the taxonomy "
                         "(add it to app/screener/data/taxonomy.json)"]
     data = base
-    entry = dict(data["screens"][0], id="breakouts.daily_52w_high", source="breakouts", name="Daily 52-week high breakout",
+    entry = dict(data["examples"][0], id="breakouts.daily_52w_high", source="breakouts", name="Daily 52-week high breakout",
                  definition="Close above the prior 52-week high on volume.", method="price_action", setup="breakout")
     data["screens"].append(entry)
     filed, lint = tx.parse(data)
@@ -164,10 +169,13 @@ def test_the_matrix_has_every_cell_and_counts_the_filed_screens():
     m = tx.matrix(tax, tax.screens)
     assert set(m) == {x.id for x in tax.methods} and all(set(row) == {s.id for s in tax.setups} for row in m.values())
     assert sum(sum(r.values()) for r in m.values()) == len(tax.screens)
-    assert m["indicator"]["momentum"] == 1 and m["indicator"]["reversal"] == 2 and m["indicator"]["pullback"] == 1     # M94: RSI Extreme
+    # TPL-SCR-2: the starters are builder examples (not counted); RSI Extreme (M94) is the one indicator reversal
+    assert m["indicator"]["momentum"] == 0 and m["indicator"]["reversal"] == 1 and m["indicator"]["pullback"] == 0
     assert m["fundamental"]["breakout"] == 0                                               # an empty cell stays, as 0
-    # U6 BK1-BK4, M94, M97 +2; M99 P4 +3; P6 +2; SCR-CLEAN Step 1: -8 / -2 / -2 (twins and exact merges are one screen each)
-    assert m["price_action"]["breakout"] == 18 and m["indicator"]["breakout"] == 5 and m["volume_flow"]["breakout"] == 5
+    # U6 BK1-BK4, M94, M97 +2; M99 P4 +3; P6 +2; SCR-CLEAN Step 1: -8 / -2 / -2 (twins and exact merges are one screen each);
+    # TPL-SCR-2: Turbo folded into the day-extreme breakout (-1 volume flow); the value screens in their own group
+    assert m["price_action"]["breakout"] == 18 and m["indicator"]["breakout"] == 5 and m["volume_flow"]["breakout"] == 4
+    assert m["legends"]["value"] == 3 and m["legends"]["mean_reversion"] == 0
 
 
 def test_the_frontend_sample_is_the_server_payload():
@@ -196,24 +204,29 @@ def test_the_api_is_off_by_default_and_needs_both_flags():
 def test_the_api_shape(gallery_on):
     headers, _ = _owner("tx1-shape@example.com")
     body = client.get("/api/screener/taxonomy", headers=headers).json()
-    assert set(body) == {"version", "methods", "setups", "tags", "screens", "matrix", "total", "note"}
-    assert body["version"] == "tx1/1" and body["total"] == len(body["screens"]) == 3
+    assert set(body) == {"version", "methods", "setups", "tags", "screens", "matrix", "total", "note", "examples"}
+    # TPL-SCR-2: every pre-built family is behind its flag (off here); the starters are builder examples, never counted
+    assert body["version"] == "tx1/1" and body["total"] == len(body["screens"]) == 0 and len(body["examples"]) == 3
     assert [m["id"] for m in body["methods"]] == ["price_action", "indicator", "volume_flow", "fundamental", "legends", "my_screens"]
     assert set(body["methods"][0]) == {"id", "code", "label", "definition", "user_built"}
-    assert len(body["setups"]) == 8 and all(len(row) == 8 for row in body["matrix"].values())
-    screen = body["screens"][0]
+    assert len(body["setups"]) == 9 and all(len(row) == 9 for row in body["matrix"].values())
+    screen = body["examples"][0]
     assert set(screen) == {"id", "source", "name", "definition", "method", "setup", "tags", "evidence_ready", "fitness_available"}
     assert set(screen["tags"]) == set(tx.TAG_KEYS)
-    assert tx.advice_words(json.dumps({k: body[k] for k in ("methods", "setups", "screens", "note")})) == []
+    assert tx.advice_words(json.dumps({k: body[k] for k in ("methods", "setups", "screens", "examples", "note")})) == []
 
 
 def test_the_api_narrows_the_list_not_the_matrix(gallery_on):
     headers, _ = _owner("tx1-filter@example.com")
-    one = client.get("/api/screener/taxonomy?method=indicator&setup=reversal", headers=headers).json()
-    assert [s["id"] for s in one["screens"]] == ["starter.oversold"] and one["total"] == 3
-    assert one["matrix"]["indicator"]["momentum"] == 1
-    empty = client.get("/api/screener/taxonomy?method=price_action", headers=headers).json()
-    assert empty["screens"] == [] and empty["total"] == 3
+    _set_flags(screener_breakouts=True)                 # TPL-SCR-2: the starters are examples now; the breakouts are listed
+    try:
+        one = client.get("/api/screener/taxonomy?method=indicator&setup=breakout", headers=headers).json()
+        assert [s["id"] for s in one["screens"]] == ["breakouts.intraday_15m_expansion"] and one["total"] == 9
+        assert one["matrix"]["price_action"]["breakout"] == 7 and len(one["examples"]) == 3
+        empty = client.get("/api/screener/taxonomy?method=volume_flow&setup=reversal", headers=headers).json()
+        assert empty["screens"] == [] and empty["total"] == 9
+    finally:
+        _set_flags(screener_breakouts=False)
     assert client.get("/api/screener/taxonomy?method=astrology", headers=headers).status_code == 422
     assert client.get("/api/screener/taxonomy?setup=everything", headers=headers).status_code == 422
 

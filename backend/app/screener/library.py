@@ -80,18 +80,25 @@ class Resolved:
 BREAKOUT_SOURCES = frozenset({"breakouts", "breakouts_bk3", "breakouts_bk4"})
 
 
-def _breakout_text(screen_id: str, direction: Optional[str] = None) -> Tuple[Optional[str], str, Optional[str]]:
+def _breakout_text(screen_id: str, direction: Optional[str] = None,
+                   options: Optional[Dict[str, str]] = None) -> Tuple[Optional[str], str, Optional[str]]:
+    """A breakout template's text; `options` (TPL-SCR-2, `merged.template_overrides`) sets template parameters and the
+    timeframe it reads ("signal_tf")."""
     from app.screener.breakouts.templates import BY_ID, screenql, template_params
     template = BY_ID.get(screen_id.split(".", 1)[1])
     if template is None:
         return None, "1d", "no such breakout template"
-    overrides = {"direction": direction} if direction else None
-    text, why = screenql(template.screen, template.signal_tf, template_params(template, overrides))
-    return text, template.signal_tf, why
+    overrides: Dict[str, Any] = dict(options or {})
+    signal_tf = str(overrides.pop("signal_tf", template.signal_tf))
+    if direction:
+        overrides["direction"] = direction
+    text, why = screenql(template.screen, signal_tf, template_params(template, overrides or None))
+    return text, signal_tf, why
 
 
-def _one(source: str, ident: str) -> tuple[tuple[str, str, dict[str, Any]] | None, str | None]:
-    """One filed (or folded, SCR-CLEAN) screen id's own definition -> ((text, base_tf, params), None) or (None, why)."""
+def _one(source: str, ident: str, options: Optional[Dict[str, str]] = None) -> tuple[tuple[str, str, dict[str, Any]] | None, str | None]:
+    """One filed (or folded, SCR-CLEAN) screen id's own definition -> ((text, base_tf, params), None) or (None, why).
+    `options`: a breakout screen's template settings (TPL-SCR-2)."""
     params: Dict[str, Any] = {}
     if source == "starter":
         if ident not in STARTERS:
@@ -104,7 +111,7 @@ def _one(source: str, ident: str) -> tuple[tuple[str, str, dict[str, Any]] | Non
             return None, "no such Legends card"
         text, base_tf, params = card.source, card.base_tf, card.defaults()
     elif source in BREAKOUT_SOURCES:
-        found_text, base_tf, why = _breakout_text(ident)
+        found_text, base_tf, why = _breakout_text(ident, options=options)
         if found_text is None:
             return None, why
         text = found_text
@@ -174,8 +181,9 @@ def resolve(screen: tx.Screen, settings: dict[str, Any] | None = None) -> tuple[
     definition(s) its settings pick (defaults when none are given; `merged.SettingsError` for an unknown setting)."""
     _, chosen = mg.canonical(screen.id, settings)
     found: list[tuple[str, str, dict[str, Any]]] = []
+    options = mg.template_overrides(screen.id, chosen)
     for ident in mg.parts(screen.id, chosen):
-        one, why = _one(screen.source, ident)
+        one, why = _one(mg.source_of(ident), ident, options)      # TPL-SCR-2: a part is read from its own source
         if one is None:
             return None, why
         found.append(one)
@@ -234,7 +242,7 @@ def mirrors(taxonomy: tx.Taxonomy, hidden_sources: Iterable[str] = ()) -> List[D
     a long screen whose rules cannot be mirrored gets no entry - the reason is developer text, never a card line."""
     out: List[Dict[str, Any]] = []
     for screen in tx.visible(taxonomy, hidden_sources):
-        if screen.tags.get("direction") != "long" or mg.settings_for(screen.id) == [mg.SIDE]:
+        if screen.tags.get("direction") != "long" or mg.SIDE in mg.settings_for(screen.id):
             continue
         resolved, _ = resolve(screen)
         if resolved is None:
@@ -263,8 +271,11 @@ def resolve_ref(ref: str, taxonomy: tx.Taxonomy, hidden_sources: Iterable[str] =
         screen_id, chosen = mg.canonical(base, settings)
     except mg.SettingsError as exc:
         return None, str(exc)
-    screen = next((s for s in taxonomy.screens if s.id == screen_id and s.source not in hidden), None)
+    # TPL-SCR-2: the builder examples (the starters) are out of the library's list but their ids still resolve
+    screen = next((s for s in (*taxonomy.screens, *taxonomy.examples) if s.id == screen_id and s.source not in hidden), None)
     if screen is None:
+        return None, f"{ref}: no such screen in the library (or its feature is off)"
+    if mg.source_of(base) in hidden:                       # TPL-SCR-2: an id folded across sources still needs its own family on
         return None, f"{ref}: no such screen in the library (or its feature is off)"
     resolved, why = resolve(screen, chosen)
     if resolved is None:

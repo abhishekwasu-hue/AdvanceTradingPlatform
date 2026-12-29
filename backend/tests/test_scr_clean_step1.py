@@ -2,7 +2,10 @@
 library (app/screener/merged.py).
 
 * The 25 side-only twins are one screen each (direction "both", a Side setting); the 7 exact merges are one screen each
-  with a timeframe / range / length / mode / gap setting. 134 filed screens -> 101.
+  with a timeframe / range / length / mode / gap setting. 134 filed screens -> 101. TPL-SCR-2 Step 2 then folded more
+  (top / bottom reversal and the VWAP break as twins, Turbo into the day-extreme screen, the diagonal five waves into
+  the impulse one) and took the starters out: 95 - tests/test_tpl_scr2_step2_screens.py checks those folds against the
+  ids as they resolved before; this file keeps the SCR-CLEAN checks for the twins and variants still filed.
 * Every old id (each short twin, each folded variant, and a twin's `<long id>.short`) resolves to the merged screen with
   the settings that give its old matches: the same definition, and on the same bars the same series (parity).
 * Side both = long OR short on the same bars; Side short on reflected bars = Side long on the bars (the side mirror).
@@ -31,8 +34,10 @@ from app.screener.runtime import SymbolData, evaluate, resample
 
 TAX = tx.load()
 FILED = {s.id: s for s in TAX.screens}
-OLD_IDS = sorted(mg.FOLDED)
-ALL_ALIASES = sorted(mg.ALIASES)
+# TPL-SCR-2: the cross folds (mg.FOLDS) are checked against the recorded ids in test_tpl_scr2_step2_screens.py
+OLD_IDS = sorted(mg.FOLDED - set(mg.FOLDS))
+ALL_ALIASES = sorted(set(mg.ALIASES) - set(mg.FOLDS))
+FILED_TWINS = [p for p in mg.TWINS if p[0] in FILED]
 
 
 def _source(ident: str) -> str:
@@ -48,32 +53,37 @@ def _old(ident: str) -> tuple[str, str, dict[str, Any]]:
 
 # ------------------------------------------------------------------------------------------------------------ counts
 def test_the_library_is_one_screen_per_idea():
-    assert len(TAX.screens) == 101                                    # 134 - 25 twins - 8 folded variants
-    assert len(mg.TWINS) == 25 and len(OLD_IDS) == 33
+    assert len(TAX.screens) == 95             # 134 - 25 twins - 8 folded variants = 101; TPL-SCR-2: - 3 starters - 3 folds
+    assert len(mg.TWINS) == 26 and len(FILED_TWINS) == 25 and len(OLD_IDS) == 32 and len(mg.FOLDED) == 37   # 24 short twins + 8 variants
     assert not set(FILED) & mg.FOLDED
     assert tx.lint() == [] and tx.coverage_problems() == []
-    for long_id, _ in mg.TWINS:
+    for long_id, _ in FILED_TWINS:
         assert FILED[long_id].tags["direction"] == "both"
-        assert mg.settings_for(long_id) == [mg.SIDE]
+        assert mg.settings_for(long_id)[0] == mg.SIDE
     for merged in mg.VARIANTS:
         assert merged in FILED and len(mg.settings_for(merged)) == 1
 
 
 def test_kept_apart_pairs_stay_separate_screens():
+    # TPL-SCR-2 Step 0: still not exact (OPEN_QUESTIONS TPL-Q4); top / bottom reversal, Turbo and the day-extreme screen
+    # are merged there (tests/test_tpl_scr2_step2_screens.py)
     for ident in ("vsa.no_supply", "vsa.no_demand", "vsa.up_thrust", "vsa.reverse_up_thrust", "vsa.selling_climax", "vsa.buying_climax",
-                  "intraday.top_reversal", "intraday.bottom_reversal", "legends.crabel_opening_range_breakout", "legends.crabel_nr7",
+                  "legends.crabel_opening_range_breakout", "legends.crabel_nr7",
                   "legends.turtle_channel_breakout", "legends.williams_volatility_breakout", "legends.wyckoff_range_spring",
-                  "intraday.key_levels", "intraday.gappers", "intraday.volume_surge", "intraday.new_day_high", "intraday.turbo_breakup",
-                  "breakouts.intraday_5m_day_extreme", "breakouts.intraday_15m_nr7", "breakouts.intraday_5m_volume"):
+                  "intraday.key_levels", "intraday.gappers", "intraday.volume_surge", "intraday.new_day_high", "intraday.graded_levels",
+                  "supply_demand.demand_enter", "supply_demand.zone_reached", "breakouts_bk4.intraday_5m_gap_and_go",
+                  "breakouts.intraday_15m_nr7", "breakouts.intraday_5m_volume"):
         assert ident in FILED, ident
-        assert mg.settings_for(ident) == ([mg.SIDE] if ident in mg.SHORT_OF else [])
+        assert mg.settings_for(ident) == ([mg.SIDE] if ident in mg.SHORT_OF else [mg.VARIANTS[ident].setting] if ident in mg.VARIANTS else [])
 
 
 def test_fib_ew_done_pairs_follow_the_one_screen():
-    """F7: the impulse / diagonal "done" readings were tagged both while each read one side; now one screen with a Side."""
-    for long_id, short_id in (("fib_ew.impulse_down_done", "fib_ew.impulse_up_done"), ("fib_ew.diagonal_down_done", "fib_ew.diagonal_up_done")):
-        assert FILED[long_id].tags["direction"] == "both" and short_id not in FILED
-        assert mg.canonical(short_id) == (long_id, {"side": "short"})
+    """F7: the impulse / diagonal "done" readings were tagged both while each read one side; now one screen with a Side
+    (TPL-SCR-2: and a wave-form setting - the diagonal pair is its "diagonal" option)."""
+    assert FILED["fib_ew.impulse_down_done"].tags["direction"] == "both"
+    assert not {"fib_ew.impulse_up_done", "fib_ew.diagonal_down_done", "fib_ew.diagonal_up_done"} & set(FILED)
+    assert mg.canonical("fib_ew.impulse_up_done") == ("fib_ew.impulse_down_done", {"side": "short", "form": "impulse"})
+    assert mg.canonical("fib_ew.diagonal_up_done") == ("fib_ew.impulse_down_done", {"side": "short", "form": "diagonal"})
 
 
 # ------------------------------------------------------------------------------------------------------------ aliases
@@ -81,26 +91,26 @@ def test_fib_ew_done_pairs_follow_the_one_screen():
 def test_every_old_id_resolves_to_its_own_definition(ref):
     """Library (confluence), builder (/stages) and the alias map agree: an old id runs exactly its old definition."""
     target, settings = mg.ALIASES[ref]
-    old_id = mg.SHORT_OF[target] if ref.endswith(mg.MIRROR_SUFFIX) else ref
+    old_id = mg.SHORT_OF[ref[:-len(mg.MIRROR_SUFFIX)]] if ref.endswith(mg.MIRROR_SUFFIX) else ref
     text, tf, params = _old(old_id)
     resolved, why = lib.resolve_ref(ref, TAX)
     assert resolved is not None, why
     assert (resolved.text, resolved.base_tf, resolved.params) == (text, tf, params)
-    assert resolved.ref == ref and resolved.settings == settings
+    assert resolved.ref == ref and resolved.settings == mg.canonical(target, settings)[1]
     found, why = st.library_source(ref)
     assert found is not None, why
     assert found[:3] == (text, tf, params)
-    assert mg.canonical(target, settings) == (target, settings)        # the merged screen with those settings = the same
+    assert mg.canonical(target, settings) == (target, resolved.settings)   # the merged screen with those settings = the same
 
 
-@pytest.mark.parametrize("long_id,short_id", mg.TWINS)
+@pytest.mark.parametrize("long_id,short_id", FILED_TWINS)
 def test_side_settings_pick_each_old_screen(long_id, short_id):
     screen = FILED[long_id]
     for side, want in (("long", _old(long_id)), ("short", _old(short_id))):
         got, _ = lib.resolve(screen, {"side": side})
         assert got is not None and (got.text, got.base_tf, got.params) == want and got.direction == side
     both, _ = lib.resolve(screen)
-    assert both is not None and both.direction == "both" and both.settings == {"side": "both"}
+    assert both is not None and both.direction == "both" and both.settings["side"] == "both"
     assert both.text == n.to_text(n.Logic("ANY", [parse(_old(long_id)[0]), parse(_old(short_id)[0])]))
 
 
@@ -169,7 +179,7 @@ def test_parity_old_id_against_the_merged_screen_on_the_same_bars(old_id):
             assert a == b
 
 
-@pytest.mark.parametrize("long_id,short_id", mg.TWINS)
+@pytest.mark.parametrize("long_id,short_id", FILED_TWINS)
 def test_side_both_is_long_or_short_on_the_same_bars(long_id, short_id):
     lt, tf, lp = _old(long_id)
     stext, _, sp = _old(short_id)

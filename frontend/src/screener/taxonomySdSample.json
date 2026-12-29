@@ -100,6 +100,13 @@
    "label": "Market internals",
    "definition": "Breadth, regime and sector rotation.",
    "user_built": false
+  },
+  {
+   "id": "value",
+   "code": "9",
+   "label": "Value (fundamentals)",
+   "definition": "Company value from the financial statements: assets, earnings and return on capital.",
+   "user_built": false
   }
  ],
  "tags": {
@@ -175,72 +182,6 @@
   ]
  },
  "screens": [
-  {
-   "id": "starter.momentum",
-   "source": "starter",
-   "name": "Momentum",
-   "definition": "RSI(14) above 60 and close above EMA(close, 20) on the scan's timeframe.",
-   "method": "indicator",
-   "setup": "momentum",
-   "tags": {
-    "timeframe_family": [
-     "swing",
-     "intraday"
-    ],
-    "direction": "long",
-    "data_tier": [
-     "live_per_user"
-    ],
-    "difficulty": "beginner",
-    "universe_default": "your_list"
-   },
-   "evidence_ready": false,
-   "fitness_available": false
-  },
-  {
-   "id": "starter.oversold",
-   "source": "starter",
-   "name": "Oversold",
-   "definition": "RSI(14) at or below 30 on the scan's timeframe.",
-   "method": "indicator",
-   "setup": "reversal",
-   "tags": {
-    "timeframe_family": [
-     "swing",
-     "intraday"
-    ],
-    "direction": "long",
-    "data_tier": [
-     "live_per_user"
-    ],
-    "difficulty": "beginner",
-    "universe_default": "your_list"
-   },
-   "evidence_ready": false,
-   "fitness_available": false
-  },
-  {
-   "id": "starter.daily_trend",
-   "source": "starter",
-   "name": "Trend on the daily",
-   "definition": "Close above EMA(close, 50) on daily bars.",
-   "method": "indicator",
-   "setup": "pullback",
-   "tags": {
-    "timeframe_family": [
-     "swing",
-     "positional"
-    ],
-    "direction": "long",
-    "data_tier": [
-     "live_per_user"
-    ],
-    "difficulty": "beginner",
-    "universe_default": "your_list"
-   },
-   "evidence_ready": false,
-   "fitness_available": false
-  },
   {
    "id": "supply_demand.demand_enter",
    "source": "supply_demand",
@@ -488,17 +429,19 @@
    "momentum": 0,
    "options_volatility": 0,
    "events_flow": 0,
-   "internals": 0
+   "internals": 0,
+   "value": 0
   },
   "indicator": {
    "breakout": 0,
-   "pullback": 1,
-   "reversal": 1,
+   "pullback": 0,
+   "reversal": 0,
    "mean_reversion": 0,
-   "momentum": 1,
+   "momentum": 0,
    "options_volatility": 0,
    "events_flow": 0,
-   "internals": 0
+   "internals": 0,
+   "value": 0
   },
   "volume_flow": {
    "breakout": 0,
@@ -508,7 +451,8 @@
    "momentum": 0,
    "options_volatility": 0,
    "events_flow": 0,
-   "internals": 0
+   "internals": 0,
+   "value": 0
   },
   "fundamental": {
    "breakout": 0,
@@ -518,7 +462,8 @@
    "momentum": 0,
    "options_volatility": 0,
    "events_flow": 0,
-   "internals": 0
+   "internals": 0,
+   "value": 0
   },
   "legends": {
    "breakout": 0,
@@ -528,7 +473,8 @@
    "momentum": 0,
    "options_volatility": 0,
    "events_flow": 0,
-   "internals": 0
+   "internals": 0,
+   "value": 0
   },
   "my_screens": {
    "breakout": 0,
@@ -538,11 +484,80 @@
    "momentum": 0,
    "options_volatility": 0,
    "events_flow": 0,
-   "internals": 0
+   "internals": 0,
+   "value": 0
   }
  },
- "total": 12,
+ "total": 9,
  "note": "Screens are filed by how they reason and what they look for. Filing is not a ranking and not advice.",
+ "examples": [
+  {
+   "id": "starter.momentum",
+   "source": "starter",
+   "name": "Momentum",
+   "definition": "RSI(14) above 60 and close above EMA(close, 20) on the scan's timeframe.",
+   "method": "indicator",
+   "setup": "momentum",
+   "tags": {
+    "timeframe_family": [
+     "swing",
+     "intraday"
+    ],
+    "direction": "long",
+    "data_tier": [
+     "live_per_user"
+    ],
+    "difficulty": "beginner",
+    "universe_default": "your_list"
+   },
+   "evidence_ready": false,
+   "fitness_available": false
+  },
+  {
+   "id": "starter.oversold",
+   "source": "starter",
+   "name": "Oversold",
+   "definition": "RSI(14) at or below 30 on the scan's timeframe.",
+   "method": "indicator",
+   "setup": "reversal",
+   "tags": {
+    "timeframe_family": [
+     "swing",
+     "intraday"
+    ],
+    "direction": "long",
+    "data_tier": [
+     "live_per_user"
+    ],
+    "difficulty": "beginner",
+    "universe_default": "your_list"
+   },
+   "evidence_ready": false,
+   "fitness_available": false
+  },
+  {
+   "id": "starter.daily_trend",
+   "source": "starter",
+   "name": "Trend on the daily",
+   "definition": "Close above EMA(close, 50) on daily bars.",
+   "method": "indicator",
+   "setup": "pullback",
+   "tags": {
+    "timeframe_family": [
+     "swing",
+     "positional"
+    ],
+    "direction": "long",
+    "data_tier": [
+     "live_per_user"
+    ],
+    "difficulty": "beginner",
+    "universe_default": "your_list"
+   },
+   "evidence_ready": false,
+   "fitness_available": false
+  }
+ ],
  "source_notes": {
   "supply_demand": "Information and education only, not investment advice."
  }

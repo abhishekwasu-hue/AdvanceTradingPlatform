@@ -414,6 +414,14 @@ Closed by the owner (DECISIONS 2026-12-10 "Internal names stay ATP"): only the d
 | TG-Q2 | 15-minute minor waves: the engine's forming-wave sub-count stops at "fewer than two legs" because it never counts on its finest swing set (private engine, `after_count`). | Engine change (needs the owner's yes): when every swing reading has fewer than three legs after the start, also try the finest swing set. First a before / after proof on the real 15-minute bars, then the change. |
 | TG-Q3 | Support / resistance: at most 3 levels in total (not per side), only inside the relevance range (about ±2 %), from the working-degree swings. | ATP side now: labels in price order; a touches tag ("3x"). Engine side (needs the owner's yes): at least one level per side within the same cap; the relevance range stays his setting. |
 
+## TPL-SCR-2 Step 2: Find setups screens (`claude/tpl-scr-2-step2`) - provisional defaults
+
+| ID | Question | Default (used until the owner says otherwise) | Area | Status |
+| --- | --- | --- | --- | --- |
+| TPL-SCR2-Q1 | "count_void to alerts": alerts take only a saved screen or a condition text; there is no ready-made alert list to move a library screen into | Wave count void stays in the library (it can already be saved and alerted on); a ready-made alerts list is a separate change | screener / alerts | open (default applies) |
+| TPL-SCR2-Q2 | Opened with no Side, the VWAP break and the reversal at the day extreme now find both sides (before: one side) | accept, as SCR-CLEAN-Q3; Side = Long (VWAP) / Long (bottom) / Short (top) gives each old result | screener | open (default applies) |
+| TPL-SCR2-Q3 | The day-extreme breakout card keeps its name "... on 5m" while it now has a 1-minute timeframe option (the old Turbo screen) | name kept (section B says keep); the timeframe chip shows the choice | screener | open (default applies) |
+| TPL-SCR2-Q4 | With every screen family off, the library lists no screen (the three starters are builder examples now), yet "Browse all screens" still opens an empty library | button kept (hiding it also removes "More tools" on the phone and changes page baselines); hide it while the library is empty if Abhi prefers | screener | open (default applies) |
 ## TPL-SCR-2 (owner order 29 Dec) - provisional defaults and Step 0 findings
 Step 0 report (merge exactness per line, file:line): trade-data atp/tpl-scr-2/STEP0_REPORT.md.
 

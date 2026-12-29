@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { F, api, mockDashboard } from "./dashboardMocks";
 import { expectComboValue } from "./combobox";
 import { mockApi } from "./mockApi";
-import { openListPicker, screenerTool } from "./screenerTools";
+import { openListPicker } from "./screenerTools";
 
 /**
  * Day-one fix 2 (docs/design/DAY_ONE_TRADER_TEST.md finding 2): before the day's broker login (his Upstox session has
@@ -204,10 +204,7 @@ for (const size of [{ width: 390, height: 844, phone: true }, { width: 1440, hei
         await openListPicker(page);                                        // M49 U6: the pickers open on "Change"
         await expectComboValue(page.getByTestId("universe-select"), "sys:index-nifty50");
         await shot("01-find-setups-before-login");
-        await screenerTool(page, "browse-screens");
-        const library = page.getByRole("dialog", { name: "Screen library" });
-        await library.getByTestId("screen-try").first().click();
-        await expect(library).toBeHidden();
+        await page.getByTestId("ready-scan-run").first().click();           // TPL-SCR-2: a ready scan (the starters are not library cards)
         await expect.poll(() => world.runs.length).toBe(1);
         await expect(page.getByRole("cell", { name: FIFTY[4], exact: true })).toBeVisible();
         await shot("02-scan-on-stored-history");

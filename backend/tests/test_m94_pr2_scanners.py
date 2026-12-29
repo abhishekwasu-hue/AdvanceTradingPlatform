@@ -30,8 +30,8 @@ from tests.test_auth_api import _session_factory, client
 from tests.test_phase_l_ai import _owner
 
 IDS = ["intraday.gappers", "intraday.new_day_high", "intraday.new_day_low", "intraday.top_reversal", "intraday.bottom_reversal",
-       "intraday.vwap_break", "intraday.turbo_breakup", "intraday.turbo_breakdown", "intraday.circuit_watch", "intraday.rsi_extreme",
-       "intraday.volume_surge", "intraday.key_levels", "intraday.graded_levels"]     # M99 P2: S13
+       "intraday.vwap_break", "intraday.vwap_break_down", "intraday.turbo_breakup", "intraday.turbo_breakdown", "intraday.circuit_watch", "intraday.rsi_extreme",
+       "intraday.volume_surge", "intraday.key_levels", "intraday.graded_levels"]     # M99 P2: S13; TPL-SCR-2: S6D
 GALLERY = ("screener_v2", "screener_gallery")
 PACK = ("intraday_pack", "screener_breakouts")
 
@@ -151,6 +151,7 @@ CASES = {
     "intraday.top_reversal": (itd.S4, lambda: _top_day(True), lambda: _top_day(False), dict(move_atr=2, near_atr=0.5)),
     "intraday.bottom_reversal": (itd.S5, lambda: _reflected(_top_day(True)), lambda: _reflected(_top_day(False)), dict(move_atr=2, near_atr=0.5)),
     "intraday.vwap_break": (itd.S6, lambda: _vwap_day(2), lambda: _vwap_day(1), {}),
+    "intraday.vwap_break_down": (itd.S6D, lambda: _reflected(_vwap_day(2)), lambda: _reflected(_vwap_day(1)), {}),
     "intraday.turbo_breakup": (itd.S7, lambda: _turbo_day(3), lambda: _turbo_day(1), {}),
     "intraday.turbo_breakdown": (itd.S8, lambda: _reflected(_turbo_day(3)), lambda: _reflected(_turbo_day(1)), {}),
     "intraday.circuit_watch": (itd.S9, lambda: _band_day(109.0), lambda: _band_day(100.0), dict(near_pct=1.5)),
@@ -271,11 +272,12 @@ def test_the_short_counterparts_are_the_mirror_rule_text_of_the_long_screens():
     assert itd.S5.text == ('DayOpen() - SessionLow() >= $move_atr * ATR(14)[1] AND low - SessionLow() <= $near_atr * ATR(14)[1] AND '
                            '(Pattern("hammer") OR Pattern("bullish_engulfing") OR Pattern("morning_star"))')
     assert itd.S8.text == 'DayExtremeBreak("down", $v, $vwap, $skip, $k)'
+    assert itd.S6D.text == 'CrossBelow(close, SessionVWAP()) AND RelVolumeTOD(20, "bar") >= $v'          # TPL-SCR-2
 
 
 @pytest.mark.parametrize("long,short,make,args,values", [
     (itd.S2, itd.S3, _new_high_day, (5, 2), dict(range_atr=1)), (itd.S4, itd.S5, _top_day, (True, False), dict(move_atr=2, near_atr=0.5)),
-    (itd.S7, itd.S8, _turbo_day, (3, 1), {}),
+    (itd.S7, itd.S8, _turbo_day, (3, 1), {}), (itd.S6, itd.S6D, _vwap_day, (2, 1), {}),
 ])
 def test_mirror_equality_on_reflected_sessions(long, short, make, args, values):
     """The short screen on the bars == the long screen on the reflected bars, both ways, on each fixture."""
@@ -288,12 +290,12 @@ def test_mirror_equality_on_reflected_sessions(long, short, make, args, values):
 def test_the_library_lists_the_generated_mirror_of_each_long_scanner():
     import app.main  # noqa: F401
     entries = {m["mirror_of"]: m for m in lib.mirrors(tx.load())}
-    resolved = {s.id: lib.resolve(s)[0] for s in tx.load().screens if s.source == "intraday"}
-    assert entries["intraday.vwap_break"]["text"] == lib.mirror_of(resolved["intraday.vwap_break"])["text"]
-    assert entries["intraday.vwap_break"]["text"].startswith("CrossBelow(close, SessionVWAP())")
-    # SCR-CLEAN: a long screen with a short twin is one screen with a Side - no generated mirror; its old `.short` = the twin
-    assert "intraday.new_day_high" not in entries and "intraday.turbo_breakup" not in entries
+    # SCR-CLEAN: a long screen with a short twin is one screen with a Side - no generated mirror; its old `.short` = the twin.
+    # TPL-SCR-2: the VWAP break too - its generated mirror is now its short twin (the same text, its value a $parameter)
+    assert not {"intraday.new_day_high", "intraday.vwap_break", "intraday.bottom_reversal"} & set(entries)
     assert lib.resolve_ref("intraday.new_day_high.short", tx.load())[0].text == itd.S3.text
+    short = lib.resolve_ref("intraday.vwap_break.short", tx.load())[0]
+    assert short.text == itd.S6D.text and short.params == {"v": 1.5} and short.text.startswith("CrossBelow(close, SessionVWAP())")
 
 
 # ----------------------------------------------------------------------------------------- filing, words and the footer
@@ -308,10 +310,13 @@ def test_every_scanner_is_filed_on_both_axes_as_intraday_with_your_broker_data()
         if sc.id in mg.FOLDED:
             continue
         s = filed[sc.id]
-        assert (s.name, s.definition) == (sc.name, sc.definition)
+        assert (s.name, s.definition) == mg.FILED_AS.get(sc.id, (sc.name, sc.definition))       # TPL-SCR-2: two-sided names
         assert s.tags["timeframe_family"] == ["intraday"] and s.tags["data_tier"] == ["live_per_user"]
-    assert filed["intraday.top_reversal"].tags["direction"] == "short"                   # a reversal with its own rules
-    assert {filed[i].tags["direction"] for i in ("intraday.new_day_high", "intraday.turbo_breakup")} == {"both"}
+    # TPL-SCR-2: the bottom reversal's text is the top reversal's mirror, so the two are one two-sided screen (the
+    # earlier note "a reversal with its own rules" was not what the code does); the VWAP break is two-sided too
+    assert "intraday.top_reversal" in mg.FOLDED and itd.S5.mirror_of == "intraday.top_reversal"
+    assert {filed[i].tags["direction"] for i in ("intraday.new_day_high", "intraday.bottom_reversal", "intraday.vwap_break")} == {"both"}
+    assert mg.canonical("intraday.turbo_breakup")[0] == "breakouts.intraday_5m_day_extreme"   # Turbo = the day-extreme screen on 1m
     assert "intraday" in tx.default_hidden()
 
 
@@ -366,8 +371,13 @@ def test_the_builder_opens_a_scanner_with_its_not_set_values_still_asked(gallery
     body = client.post("/api/screener/stages", json={"library_id": "intraday.new_day_high"}, headers=headers).json()
     assert body["base_tf"] == "5m" and body["unset"] == ["range_atr"] and "$range_atr" in body["text"]
     assert 'DayExtremeBreak("up", 4, TRUE, 15, 0.2)' in body["text"]
-    full = client.post("/api/screener/stages", json={"library_id": "intraday.vwap_break"}, headers=headers).json()
+    full = client.post("/api/screener/stages", json={"library_id": "intraday.vwap_break", "settings": {"side": "long"}}, headers=headers).json()
     assert "unset" not in full and full["text"] == 'CrossAbove(close, SessionVWAP()) AND RelVolumeTOD(20, "bar") >= 1.5'
+    both = client.post("/api/screener/stages", json={"library_id": "intraday.vwap_break"}, headers=headers).json()     # TPL-SCR-2
+    assert both["text"] == ('CrossAbove(close, SessionVWAP()) AND RelVolumeTOD(20, "bar") >= 1.5 OR '
+                            'CrossBelow(close, SessionVWAP()) AND RelVolumeTOD(20, "bar") >= 1.5')
+    turbo = client.post("/api/screener/stages", json={"library_id": "intraday.turbo_breakdown"}, headers=headers).json()
+    assert turbo["base_tf"] == "1m" and turbo["text"] == 'DayExtremeBreak("down", 1.5, TRUE, 15, 0.2)'
 
 
 # ---------------------------------------------------------------------------------------------- the frontend samples

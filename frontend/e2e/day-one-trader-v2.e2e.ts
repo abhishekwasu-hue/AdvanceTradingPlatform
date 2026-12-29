@@ -5,7 +5,7 @@ import { mockCharts } from "./chartsMocks";
 import { choose, expectChoice, expectComboValue, pickEntryStyle } from "./combobox";
 import { mockApi } from "./mockApi";
 import { PRE_MARKET } from "../src/rhythm/fixtures";
-import { openListPicker, screenerTool } from "./screenerTools";
+import { openListPicker } from "./screenerTools";
 
 /**
  * The day-one trader test (owner order 23 Oct, trader review: "a day-one trader test with screenshots (Today ->
@@ -401,12 +401,10 @@ for (const size of [{ width: 390, height: 844, phone: true }, { width: 1440, hei
         await expectComboValue(page.getByTestId("universe-select"), "sys:index-nifty50");
         await expect(page.getByTestId("universe-count")).toHaveText("50 stocks · NIFTY 50");
         await shot("03a-find-setups");
-        await screenerTool(page, "browse-screens");
-        const library = page.getByRole("dialog", { name: "Screen library" });
-        await expect(library.getByTestId("screen-try").first()).toBeVisible();
-        await shot("03b-screen-gallery");
-        await library.getByTestId("screen-try").first().click();
-        await expect(library).toBeHidden();
+        // TPL-SCR-2: the starters are ready scans (builder examples), not library cards; no family is on here
+        await expect(page.getByTestId("ready-scan-run").first()).toBeVisible();
+        await shot("03b-ready-scans");
+        await page.getByTestId("ready-scan-run").first().click();
         await expect.poll(() => world.runs.length).toBe(1);
         expect(world.runs[0].symbols).toEqual(FIFTY);
         await expect(page.getByRole("cell", { name: FIFTY[4], exact: true })).toBeVisible();

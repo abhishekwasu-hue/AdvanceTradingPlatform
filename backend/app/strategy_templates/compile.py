@@ -120,11 +120,11 @@ def _tf_minutes(tf: str) -> int:
 _TF_PLACEHOLDER = re.compile(r"@\{([a-z][a-z0-9_]{0,31})\}")
 
 
-def fill_timeframes(text: str, template: Template, settings: "Settings", what: str) -> str:
+def fill_timeframes(text: str, template: Template, settings: Settings, what: str) -> str:
     """Family G (WB3): `@{key}` -> `@<the timeframe setting's value>`. A key that is not a timeframe setting is refused."""
     problems: List[str] = []
 
-    def sub(m: "re.Match[str]") -> str:
+    def sub(m: re.Match[str]) -> str:
         key = m.group(1)
         spec = next((p for p in template.params if p.key == key), None)
         if spec is None or spec.type != "timeframe":
@@ -137,7 +137,7 @@ def fill_timeframes(text: str, template: Template, settings: "Settings", what: s
     return out
 
 
-def chosen(part: Any, settings: "Settings") -> Any:
+def chosen(part: Any, settings: Settings) -> Any:
     """A part as the user's settings choose it: a Switch / SetupSwitch / ContextSwitch gives the variant of its enum value
     (None when that value has no expression), a nested switch opened in turn (TPL-7); anything else is itself."""
     while isinstance(part, (Switch, SetupSwitch, ContextSwitch)):

@@ -122,6 +122,9 @@ class StrategyInfo(BaseModel):
     category: StrategyCategory
     timeframes: List[str]
     default_params: Dict[str, Any]
+    # TPL-SCR-2 (owner order): the built-in strategies are retired from every list - the templates hold the ideas. A bot
+    # already running one keeps running; the name still resolves (GET /api/strategies/{id}, the full list).
+    retired: bool = False
 
 
 # M55 S6 (A11): the values of RiskConfig.opposite_positions / risk_settings.opposite_positions.

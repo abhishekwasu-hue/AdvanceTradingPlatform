@@ -34,6 +34,7 @@ from app.strategy_templates.adapter import ENGINE_LABEL, TemplateStrategy
 from app.strategy_templates.schema import SetupExtreme, Template
 from tests.test_tpl1_recipe_core import BASE, tpl
 from tests.test_tpl1_recipe_core import bars as marks
+from tests.tpl_card_modes import per_setup, timeframe
 
 NEW = ("C2", "D3", "E1", "E3", "E5")
 LATER = ("C6", "B12", "D9")        # STRAT-X templates (after step 5) may use the step-5 pieces; they are not "earlier"
@@ -659,8 +660,9 @@ def test_template_ids_round_trip_and_fit(tid):
         elif p.type != "float":
             worst[p.key] = max((c for c in p.choices if c != p.default), key=len, default=p.default)
     worst.pop("fast", None)                                             # keep fast below slow
-    sid, settings = ids.adopt(template, template.allowed_timeframes[0], "short", worst)
-    assert len(sid) <= ids.MAX_LENGTH and ids.decode(sid) == (template, settings)
+    for _, one in per_setup(template, worst):                                        # TPL-SCR-2: per setup of a merged card
+        sid, settings = ids.adopt(template, timeframe(template, one, template.allowed_timeframes[0]), "short", one)
+        assert len(sid) <= ids.MAX_LENGTH and ids.decode(sid) == (template, settings)
 
 
 @pytest.mark.parametrize("tid", NEW)

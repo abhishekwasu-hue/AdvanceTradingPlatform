@@ -18,7 +18,7 @@
      "type": "int", "default": 20, "min": 2, "max": 500, "step": 1},
     {"key": "k", "label": "Break distance", "help": "How far beyond the range the breakout close must be, in average true ranges (0 means any close beyond).",
      "type": "float", "default": 0.2, "min": 0.0, "max": 5.0, "step": 0.05},
-    {"key": "vol_mult", "label": "Volume expansion", "help": "The breakout bar's volume must be at least this many times the average (0 means no volume condition; indices have no volume).",
+    {"key": "vol_mult", "label": "Volume expansion", "help": "The breakout bar's volume must be at least this many times the average (0 means no volume condition; on an index, the near-month future's volume is read).",
      "type": "float", "default": 0.0, "min": 0.0, "max": 20.0, "step": 0.1},
     {"key": "retest_max_bars", "label": "Retest within (bars)", "help": "The return to the broken edge must come within this many bars after the breakout; a later return is a new base, not a retest.",
      "type": "int", "default": 10, "min": 1, "max": 100, "step": 1},

@@ -160,7 +160,8 @@ def test_first_visit_offers_the_switched_on_ready_strategies_white_box_and_nifty
     # the breakout templates need their own screen flags: only D3 is offered while they are off
     assert [o["id"] for o in body["offers"]] == ["D3"]
     d3 = body["offers"][0]
-    assert d3["name"] == "Moving-average pullback in trend" and d3["idea"] and d3["timeframe"] == "Daily"
+    assert d3["name"] == "Pullback in trend"   # TPL-SCR-2 Step 1: D3 v3 holds E1 as a choice; renamed
+    assert d3["idea"] and d3["timeframe"] == "Daily"
     shown = {s["key"]: s["value"] for s in d3["settings"]}
     assert shown["ma_type"] == "Exponential" and shown["fast"] == "20" and shown["slow"] == "50"   # the template's own defaults, in words
     assert len(d3["settings"]) == len(library.get("D3").params) and d3["rules"] == [

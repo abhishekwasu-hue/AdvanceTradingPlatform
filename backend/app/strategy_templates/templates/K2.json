@@ -275,6 +275,8 @@
     }
   ],
   "sides_default": "short",
+  "merged_into": "K1",
+  "merged_settings": {"event": "last_point"},
   "context": {
     "by": "htf_mode",
     "variants": {

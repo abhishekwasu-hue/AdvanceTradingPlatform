@@ -1,7 +1,7 @@
 {
   "schema": "atp.template/1",
   "id": "B1",
-  "version": 2,
+  "version": 3,
   "name": "Breakout of a range, channel or line",
   "family": "B",
   "idea": "A signal on the first close beyond a level by a set distance: a range or consolidation, a channel's far edge, a trendline, or the highest high / lowest low of the last bars, as you choose. The idea has ended when the close is back inside.",
@@ -53,7 +53,7 @@
     {
       "key": "vol_mult",
       "label": "Volume expansion",
-      "help": "For a range: the breakout bar's volume must be at least this many times the average (0 means no volume condition; indices have no volume).",
+      "help": "For a range: the breakout bar's volume must be at least this many times the average (0 means no volume condition; on an index, the near-month future's volume is read).",
       "type": "float",
       "default": 0.0,
       "min": 0.0,
@@ -90,20 +90,22 @@
     {
       "key": "level_kind",
       "label": "Level",
-      "help": "What is broken: a range or consolidation, a channel's far edge, a trendline, or the highest high / lowest low of the last bars.",
+      "help": "What is broken: a range or consolidation, a channel's far edge, a trendline, the highest high / lowest low of the last bars, or a swing high / low broken with the trend.",
       "type": "enum",
       "default": "range",
       "choices": [
         "range",
         "channel",
         "trendline",
-        "donchian"
+        "donchian",
+        "swing"
       ],
       "choice_labels": [
         "A range or consolidation",
         "A channel's far edge",
         "A trendline",
-        "The highest high / lowest low of the last bars"
+        "The highest high / lowest low of the last bars",
+        "A swing high / low, broken with the trend"
       ]
     },
     {
@@ -165,6 +167,21 @@
       "min": 2,
       "max": 500,
       "step": 1
+    },
+    {
+      "key": "swing_invalidation",
+      "label": "The idea is wrong beyond",
+      "help": "The level that says the break failed: the latest confirmed swing on the other side, or just beyond the broken swing. When it is not on the losing side of the close, there is no signal.",
+      "type": "enum",
+      "default": "swing",
+      "choices": [
+        "swing",
+        "stop_level_atr"
+      ],
+      "choice_labels": [
+        "The latest confirmed opposite swing",
+        "Just beyond the broken swing"
+      ]
     }
   ],
   "constraints": [],
@@ -194,6 +211,12 @@
         "kind": "event",
         "long": "DonchianBreakout(\"up\", $range_n, $k)",
         "short": "DonchianBreakout(\"down\", $range_n, $k)",
+        "same_bar": true
+      },
+      "swing": {
+        "kind": "event",
+        "long": "SwingBreakType(\"up\", $swing_degree, $k) == \"BOS\"",
+        "short": "SwingBreakType(\"down\", $swing_degree, $k) == \"BOS\"",
         "same_bar": true
       }
     }
@@ -226,6 +249,19 @@
           }
         },
         "by": "donchian_invalidation"
+      },
+      "swing": {
+        "variants": {
+          "swing": {
+            "long": "SwingLow($swing_degree)",
+            "short": "SwingHigh($swing_degree)"
+          },
+          "stop_level_atr": {
+            "long": "SwingBreakoutRef(\"stop_level_atr\", \"up\", $swing_degree, $k, $stop_mult)",
+            "short": "SwingBreakoutRef(\"stop_level_atr\", \"down\", $swing_degree, $k, $stop_mult)"
+          }
+        },
+        "by": "swing_invalidation"
       }
     }
   },
@@ -247,6 +283,10 @@
       "donchian": {
         "long": "close < Min(low, $exit_n)[1]",
         "short": "close > Max(high, $exit_n)[1]"
+      },
+      "swing": {
+        "long": "SwingBreakType(\"down\", $swing_degree, $k) == \"CHOCH\"",
+        "short": "SwingBreakType(\"up\", $swing_degree, $k) == \"CHOCH\""
       }
     }
   },
@@ -299,6 +339,18 @@
         "short": [
           {
             "token": "donchian_broken_downward"
+          }
+        ]
+      },
+      "swing": {
+        "long": [
+          {
+            "token": "swing_high_broken_with_trend"
+          }
+        ],
+        "short": [
+          {
+            "token": "swing_low_broken_with_trend"
           }
         ]
       }

@@ -80,6 +80,8 @@ def _hash(result) -> str:
     text = json.dumps(data, sort_keys=True, default=str)
     # TPL-CLEAN Step 1b: B1 version 2 (level kind appended, defaults = version 1) - only its strategy id names the new version
     text = text.replace("template:B1:2:15m:both:,,,,,,,,,,,", "template:B1:1:15m:both:,,,,,")
+    # TPL-SCR-2 Step 1: B1 version 3 (swing level kind + its own stop appended, trailing defaults left out of the id)
+    text = text.replace('"template:B1:3:15m:both:"', '"template:B1:1:15m:both:,,,,,"')
     return hashlib.sha256(text.encode()).hexdigest()[:16]
 
 

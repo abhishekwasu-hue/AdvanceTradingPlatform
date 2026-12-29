@@ -33,6 +33,7 @@ from app.strategy_templates.adapter import ENGINE_LABEL, TemplateStrategy
 from app.strategy_templates.routes import FAMILY_FLAGS, FAMILY_NAMES, REFERENCE_LABEL, WINDOW_NOTE
 from app.strategy_templates.schema import Template
 from tests.breakout_fixtures import history, orb_day, quiet_day, sessions_frame
+from tests.tpl_card_modes import per_setup
 
 H_IDS = ("H6", "H7", "H8", "H9", "H10")
 FAMILY_H = ("H1", "H2", "H3", "H4", "H5") + H_IDS          # M94 PR-5 (tests/test_m94_pr5_templates.py) added H1-H5
@@ -422,6 +423,12 @@ def test_ids_round_trip_and_fit_the_shortest_column():
             worst["minutes"] = 240
         if tid == "H7":
             worst["bars_min"] = worst["bars_n"]
+            # TPL-SCR-2: H7 version 3 holds three VWAP setups; each setup's own settings at their longest fit (a mix with
+            # another setup's settings, which that setup does not read, can pass 80 and is refused with the plain "too long" message: OPEN_QUESTIONS TPL-Q5)
+            for _, one in per_setup(t, worst):
+                sid, settings = ids.adopt(t, "15m", "short", one)
+                assert len(sid) <= ids.MAX_LENGTH and ids.decode(sid) == (t, settings), sid
+            continue
         sid, settings = ids.adopt(t, "15m", "short", worst)
         assert len(sid) <= ids.MAX_LENGTH and ids.decode(sid) == (t, settings), sid
 
@@ -464,9 +471,9 @@ def test_family_h_is_hidden_with_the_flag_off_and_listed_with_its_label_with_it_
     assert client.post("/api/strategy-templates/H6/adopt", headers=off["headers"], json={}).status_code == 404
     on = _org("h-on", FLAG, "screener_breakouts", "intraday_pack")
     listed = {c["id"]: c for c in client.get("/api/strategy-templates", headers=on["headers"]).json()["templates"]}
-    assert {tid for tid, c in listed.items() if c["family"] == "H"} == set(FAMILY_H) - {"H3", "H5"}   # TPL-CLEAN: folded into H2 / H4
+    assert {tid for tid, c in listed.items() if c["family"] == "H"} == set(FAMILY_H) - {"H3", "H5", "H8", "H9"}   # TPL-CLEAN: folded into H2 / H4; TPL-SCR-2: H8 / H9 into H7
     assert set(listed) - set(FAMILY_H) == {c["id"] for c in cards}                    # A-G are the same cards either way
-    for tid in H_IDS:
+    for tid in [t for t in H_IDS if t not in ("H8", "H9")]:                         # TPL-SCR-2: H8 / H9 in H7
         card = listed[tid]
         assert card["family_name"] == "Intraday" and card["reference_values"] is True and card["available"], tid
         assert card["reads"]["long"] and card["reads"]["short"]

@@ -20,6 +20,8 @@
   ],
   "constraints": [],
   "sides_default": "both",
+  "merged_into": "B7",
+  "merged_settings": {"base_kind": "vcp"},
   "setup": {
     "kind": "event",
     "long": "VCPBreakout(\"up\", $contractions, $ratio, $vol_mult, $k, $trend_template, $dryup)",

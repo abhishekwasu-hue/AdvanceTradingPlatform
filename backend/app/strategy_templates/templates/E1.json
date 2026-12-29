@@ -24,6 +24,8 @@
     {"left": "context_timeframe", "op": ">", "right": "signal_timeframe", "message": "The trend timeframe must be higher than the signal timeframe."}
   ],
   "sides_default": "both",
+  "merged_into": "D3",
+  "merged_settings": {"pullback_by": "rsi", "context_timeframe": "1d"},
   "context": {
     "by": "trend_filter",
     "variants": {

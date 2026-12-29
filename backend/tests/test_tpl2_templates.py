@@ -346,6 +346,7 @@ def test_no_number_is_written_into_a_template_rule():
             texts += [x for v in flat for x in (v.long, v.short)]
         for text in texts:
             text = text.replace("[1]", "")                   # the bar before (B5's text, in B1 v2): an offset, not a setting
+            text = re.sub(r"SupertrendDir\(([^)]*)\) == -?1", r"SupertrendDir(\1)", text)   # E1's filter in D3 v3: a direction, not a number
             assert not re.search(r"(?<![\w$])\d", text), (template.id, text)
 
 
@@ -394,7 +395,7 @@ def test_template_ids_refuse_what_encode_would_not_write():
 
 def test_floats_are_kept_to_six_decimals_and_long_ids_are_refused():
     sid, settings = ids.adopt(B1, "15m", params={"k": 0.1 + 0.2})
-    assert settings.params["k"] == 0.3 and ",0.3," in sid
+    assert settings.params["k"] == 0.3 and sid.endswith(",0.3")          # TPL-SCR-2: B1 v3 leaves out its trailing defaults
     assert ids.decode(sid)[1] == settings
 
 
@@ -406,8 +407,8 @@ def test_signal_provenance_is_off_the_reasons_and_never_serialised():
     series = engine.compute(strat.recipe, {"15m": df})
     t = series.signal_bars()[0]
     sig = strat.analyze({"15min": df.iloc[:t + 1]}, "S")
-    assert sig.is_tradeable and sig.strategy_id == strat.id == "template:B1:2:15m:both:,,,,,,,,,,,"   # TPL-CLEAN Step 1b: v2
-    assert sig.provenance == {"template": "B1", "version": "2", "settings": strat.recipe.params_hash,
+    assert sig.is_tradeable and sig.strategy_id == strat.id == "template:B1:3:15m:both:"   # TPL-CLEAN Step 1b: v2; TPL-SCR-2: v3 (B2 folded in, trailing defaults left out)
+    assert sig.provenance == {"template": "B1", "version": "3", "settings": strat.recipe.params_hash,
                               "setup": series.instance_id(t), "strategy_id": strat.id}
     text = " ".join(sig.reasons)
     for internal in ("Template", strat.recipe.params_hash, "@", "template:", "setup"):

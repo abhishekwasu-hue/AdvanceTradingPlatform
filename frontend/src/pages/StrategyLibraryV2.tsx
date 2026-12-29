@@ -18,6 +18,7 @@ import { CATEGORY_LABEL, categoryLabel, firstSentence, libraryCardSettings } fro
 const TryOnSymbolV2 = lazy(() => import("../signals/TryOnSymbolV2"));
 // P2-3: the templates section (flag `strategy_templates`), below the strategies.
 import TemplateLibrarySection from "../strategyTemplates/TemplateLibrarySection";
+import { pickable } from "../ui/pickable";
 
 /**
  * M49 U3 (owner-approved mockup docs/ui/U3_LIBRARY.html), behind `ui_v2`: the Strategy Library. Each card is the name,
@@ -60,7 +61,7 @@ export default function StrategyLibraryV2() {
   const templatesOn = useFeatures().on("strategy_templates");
 
   useEffect(() => {
-    api.listStrategies().then(setStrategies).catch((e) => { setStrategies([]); setError(errorSentence(e)); });
+    api.listStrategies().then((l) => setStrategies(pickable(l))).catch((e) => { setStrategies([]); setError(errorSentence(e)); });
     // "You use it": a running or paused bot on the strategy. Without the list, the page simply leaves the tag out.
     api.listDeployments().then((bots) => setInUse(new Set(bots.map((b) => b.strategy_id)))).catch(() => setInUse(null));
   }, []);
@@ -108,6 +109,9 @@ export function LibraryView({ strategies, error, inUse, category, query, chosen,
   const picked = shown.find((s) => s.id === chosen) ?? shown[0] ?? null;
   const used = (s: StrategyInfo) => !!inUse?.has(s.id);
   const showAll = () => { onCategory(ALL); onQuery(""); };
+  // TPL-SCR-2: with the built-in strategies retired, a user without strategies of his own has none here - the page then
+  // opens straight on the templates (no empty counters, chips or "No strategies here yet" above them).
+  const onlyAfter = strategies !== null && all.length === 0 && !error && after != null;
 
   const search = (
     <input type="search" value={query} onChange={(e) => onQuery(e.target.value)} placeholder="Search strategies" aria-label="Search strategies"
@@ -116,9 +120,11 @@ export function LibraryView({ strategies, error, inUse, category, query, chosen,
 
   return (
     <div data-page="strategy-library-v2" className="space-y-space-4">
-      <PageHeader section="strategies" title="Strategy library" line="Ready-made strategies to try on paper." actions={search} />
+      <PageHeader section="strategies" title="Strategy library" line="Ready-made strategies to try on paper." actions={onlyAfter ? undefined : search} />
 
       {error && <p className="text-t14 text-down">{error}</p>}
+
+      {!onlyAfter && (<>
 
       <div className="flex gap-space-2 lg:max-w-[520px]">
         <Stat value={loading ? null : all.length} label="Ready to try" />
@@ -179,6 +185,7 @@ export function LibraryView({ strategies, error, inUse, category, query, chosen,
 
         {picked && <Detail s={picked} used={used(picked)} onTry={() => onTry(picked)} />}
       </div>
+      </>)}
 
       {after}
 

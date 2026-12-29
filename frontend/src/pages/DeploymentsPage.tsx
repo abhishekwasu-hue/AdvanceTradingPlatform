@@ -44,6 +44,7 @@ import {
 } from "../types";
 import { formatDateTimeIST, formatNumber } from "../ui/format";
 import { toast } from "../components/Toast";
+import { pickable } from "../ui/pickable";
 
 // Index symbols have no cash leg: picking one switches the form to options (server rejects UNDERLYING on an index).
 const INDEX_SYMBOLS = new Set(["NIFTY 50", "NIFTY", "NIFTY BANK", "BANKNIFTY", "NIFTY FIN SERVICE", "FINNIFTY", "NIFTY MID SELECT", "MIDCPNIFTY", "NIFTY NEXT 50", "SENSEX", "BANKEX"]);
@@ -254,7 +255,8 @@ export default function DeploymentsPage({ paperOnly = false, onCreated }: PagePr
 
   useEffect(() => {
     if (!user) return;
-    api.listStrategies().then((s) => {
+    api.listStrategies().then((all) => {
+      const s = pickable(all);
       setStrategies(s);
       if (!strategyId && s.length) setStrategyId(s[0].id);
     });

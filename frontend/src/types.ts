@@ -148,6 +148,8 @@ export interface StrategyInfo {
   category: StrategyCategory;
   timeframes: string[];
   default_params: Record<string, unknown>;
+  /** TPL-SCR-2: a built-in strategy retired from every list (its bots keep running and keep their name). */
+  retired?: boolean;
 }
 
 export interface Signal {

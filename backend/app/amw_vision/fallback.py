@@ -29,6 +29,12 @@ reads the 5 min trigger timeframe (`TRIGGER_TF`) for the trigger only: a READY `
 closed bar on the plan side is the TRADE_NOW, whose answer is the 15 min plan of record read at that moment - through the
 same gates as before (PAPER only, source engine).
 Nothing here blocks or changes an order or an exit (ADR-0004); the AI is never involved (ADR-0006).
+
+AMW-CC (owner order 15, section 5): the Claude Code backend's failures are kinds of their own (`CC_KINDS`, from the error
+names, read before the API mapping) and never retried on the API key. cc_auth is an outage until the next good read;
+cc_limit too, and when the CLI names its reset time `engine_tick` queues one FULL Claude read after it. cc_timeout /
+cc_crash / cc_bad_output (`ONE_READ`) give the engine read for that read only, with the plain reason. The owner's setting
+vision_backend = engine (`SETTING`) is not an outage: the engine read, tagged `SETTING_TAG`, no alert, no outage state.
 """
 from __future__ import annotations
 
@@ -39,7 +45,7 @@ import logging
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
 
@@ -49,12 +55,29 @@ TAG = "ENGINE READ (AI unavailable)"
 ENGINE = "engine"                       # the plan's / the trade's read source
 STATE_KEY = "ai_outage"                 # live store row while the AI read is not available
 ENGINE_EVENT = "engine"                 # a CHECK queued by the outage tick for a newly closed signal-timeframe bar
-LASTING = ("no_credit", "auth")         # no retry: the AI stays unavailable until it is fixed
-TRANSIENT = ("rate", "unreachable")     # one retry first
+LASTING = ("no_credit", "auth", "cc_auth", "cc_limit")   # no retry: the AI stays unavailable until it is fixed (cc_limit:
+                                        # until its reset time, `engine_tick` then queues one FULL Claude read)
+TRANSIENT = ("rate", "unreachable")     # one retry first (never a Claude Code kind: no API retry, ever)
+# AMW-CC (owner order 15, section 5): the Claude Code backend's failures, from the private package's error names in the
+# "model call failed: <Name>: <reason>" log line. Never a path to the API key: every one of them is an engine read.
+CC_KINDS = {"ClaudeLimitError": "cc_limit", "ClaudeAuthError": "cc_auth", "ClaudeTimeoutError": "cc_timeout",
+            "ClaudeCrashError": "cc_crash", "ClaudeBadOutputError": "cc_bad_output"}
+ONE_READ = ("cc_timeout", "cc_crash", "cc_bad_output")   # this read only: the engine read + the reason, no outage state
+SETTING = "engine"                      # kind of the owner's setting vision_backend = engine: not an outage (no alert,
+                                        # no outage state, no "AI read is back" line)
+SETTING_TAG = "ENGINE READ"             # the Telegram tag of an engine read chosen in the settings
 RETRY_PAUSE_SECONDS = 20.0              # operational: the pause before the one retry of a busy / unreachable AI
 PLAIN = {"no_credit": "the AI credit balance is used up", "auth": "the AI key is not accepted or not connected",
          "rate": "the AI service is busy", "unreachable": "the AI service could not be reached",
-         "model": "the AI model is not available", "other": "the AI call failed"}
+         "model": "the AI model is not available", "other": "the AI call failed",
+         "cc_limit": "the Claude plan limit is reached", "cc_auth": "Claude Code needs a new login on the VPS",
+         "cc_timeout": "the Claude read stopped at the time limit", "cc_crash": "the Claude read failed",
+         "cc_bad_output": "Claude's plan could not be read after one retry",
+         SETTING: "the engine read is chosen in the settings"}
+CC_LINES = {"cc_auth": "Claude Code needs a new login on the VPS - engine read until then.",
+            "cc_timeout": "Claude read stopped at the time limit - engine read.",
+            "cc_crash": "Claude read failed - engine read.",
+            "cc_bad_output": "Claude's plan could not be read after one retry - engine read."}
 TF_WORDS = {"1d": "Daily", "1h": "1 hour", "15m": "15 min", "5m": "5 min"}
 PLAN_TF = "15m"                          # PAR-D4: the plan of record is the engine's 15 min reading (its plan timeframe)
 TRIGGER_TF = "5m"                        # PAR-D4: the plan's trigger timeframe - read for the READY trigger only
@@ -72,6 +95,8 @@ _NOTE_REASON = re.compile(r"model call failed \((\w+)\)")
 
 # ------------------------------------------------------------------ detect
 def _kind(name: str, status: int, text: str) -> str:
+    if name in CC_KINDS:                 # AMW-CC: before the API mapping (its words, e.g. "limit", would read as rate)
+        return CC_KINDS[name]
     from app.ai.providers import _anthropic_status_kind
     k = _anthropic_status_kind(SimpleNamespace(status_code=status, type=name, message=text))
     if k in ("no_credit", "auth", "rate", "model"):
@@ -99,7 +124,79 @@ def reason_of(res: Any) -> str:
     if not isinstance(res, Mapping):
         return str(res)[:500]
     got = next((str(x) for x in reversed(res.get("log") or []) if "model call failed" in str(x)), None)
-    return (got or str(res.get("note") or ""))[:500]
+    text = got or str(res.get("note") or "")
+    cc = res.get("cc")
+    fail = cc.get("failure") if isinstance(cc, Mapping) else None
+    reset = str(fail.get("reset_at") or "").strip() if isinstance(fail, Mapping) else ""
+    if reset and reset_at(text, datetime.now(UTC)) is None:   # AMW-CC: the limit's reset time, when the CLI named it
+        text = f"{text} (resets {reset})"
+    return text[:500]
+
+
+# AMW-CC: the reset time of a Claude plan limit, from the reason ("...|1735000000", "resets 3pm (Asia/Kolkata)",
+# "resets 2030-01-08T10:00:00+00:00")
+_EPOCH = re.compile(r"\|\s*(\d{10})\b")
+_RESETS = re.compile(r"\bresets?\s+(?:at\s+)?([^|·;\n]+)", re.IGNORECASE)
+_CLOCK = re.compile(r"^(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:\(([\w/+-]+)\))?$", re.IGNORECASE)
+
+
+def _reset_words(raw: str) -> str:
+    raw = raw.strip().rstrip(".").strip()
+    while raw.endswith(")") and raw.count(")") > raw.count("("):
+        raw = raw[:-1].strip()
+    return raw
+
+
+def reset_at(reason: str, now: datetime) -> datetime | None:
+    """The limit's reset as a time (an epoch, an ISO time, or a clock time with its time zone named); None when not given
+    or not certain (a clock time without a zone)."""
+    from zoneinfo import ZoneInfo
+    m = _EPOCH.search(reason or "")
+    if m:
+        return datetime.fromtimestamp(int(m.group(1)), tz=now.tzinfo or UTC)
+    m = _RESETS.search(reason or "")
+    if not m:
+        return None
+    raw = _reset_words(m.group(1))
+    try:
+        got = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        return got if got.tzinfo else None
+    except ValueError:
+        pass
+    c = _CLOCK.match(raw)
+    if not c or not c.group(4):
+        return None
+    try:
+        zone = ZoneInfo(c.group(4))
+    except Exception:  # noqa: BLE001 - an unknown zone name: the reset is not certain
+        return None
+    hh, mm, ap = int(c.group(1)), int(c.group(2) or 0), (c.group(3) or "").lower()
+    if ap:
+        hh = hh % 12 + (12 if ap == "pm" else 0)
+    if hh > 23 or mm > 59:
+        return None
+    local = now.astimezone(zone)
+    at = local.replace(hour=hh, minute=mm, second=0, microsecond=0)
+    return at if at > local else at + timedelta(days=1)
+
+
+def reset_text(reason: str, now: datetime | None = None) -> str | None:
+    """The reset time as the Telegram line shows it (IST when it is a known time, else the CLI's own words)."""
+    from app.amw_vision.watcher import ist
+    at = reset_at(reason, now or datetime.now(UTC))
+    if at is not None:
+        return f"{ist(at):%d %b %H:%M} IST"
+    m = _RESETS.search(reason or "")
+    return _reset_words(m.group(1))[:40] or None if m else None
+
+
+def cc_line(kind: str, reason: str = "", now: datetime | None = None) -> str | None:
+    """The plain Telegram reason of a Claude Code failure (order section 5); None for any other kind."""
+    if kind == "cc_limit":
+        reset = reset_text(reason, now)
+        return ("Claude limit reached - engine read; " + (f"next Claude read after {reset}." if reset else
+                "Claude is tried again at the next FULL read (or tap Re-read now)."))
+    return CC_LINES.get(kind)
 
 
 def plain(kind: str | None) -> str:
@@ -117,8 +214,14 @@ async def begin(s: Any, kind: str, reason: str, now: datetime) -> bool:
     """Marks the AI unavailable (keeps the first start time). True when this starts a new outage (one alert)."""
     from app.amw_vision import live_store as S
     old = await state(s)
-    await S.put(s, STATE_KEY, {**(old or {}), "since": (old or {}).get("since") or now.isoformat(), "kind": kind,
-                               "reason": reason[:300], "last_failed": now.isoformat()})
+    row = {**(old or {}), "since": (old or {}).get("since") or now.isoformat(), "kind": kind, "reason": reason[:300],
+           "last_failed": now.isoformat()}
+    row.pop("until", None)
+    row.pop("retry", None)
+    until = reset_at(reason, now) if kind == "cc_limit" else None
+    if until is not None:                # AMW-CC: the Claude plan limit's reset - one FULL Claude read is queued after it
+        row["until"] = until.isoformat()
+    await S.put(s, STATE_KEY, row)
     return old is None
 
 
@@ -139,7 +242,11 @@ async def keep_revise(s: Any, correction_key: str | None) -> None:
         await S.put(s, STATE_KEY, {**old, "revise": correction_key})
 
 
-def alert_text(kind: str) -> str:
+def alert_text(kind: str, reason: str = "", now: datetime | None = None) -> str:
+    cc = cc_line(kind, reason, now)
+    if cc is not None:                   # AMW-CC (order section 5): the plain Claude Code reason first
+        return (f"{cc} Until Claude is back, the engine read (no AI cost) is drawn on the chart and sent here tagged {TAG}; "
+                "PAPER trading goes on from it (never LIVE). Corrections and chart photos are saved for the next Claude read.")
     return (f"AI read not available: {plain(kind)}. Until it is back, the engine read (no AI cost) is drawn on the chart "
             f"and sent here tagged {TAG}; PAPER trading goes on from it (never LIVE). Corrections and chart photos are "
             "saved for the next AI read. Tap Re-read now to try the AI read again.")
@@ -576,7 +683,8 @@ def grade_sections(lines: list[str], f: EngineFrame, g: Mapping[str, Any]) -> No
     _section(lines, "Review", rows)
 
 
-def note_text(obj: Mapping[str, Any], frames: Sequence[EngineFrame], *, label: str, kind: str | None) -> str:
+def note_text(obj: Mapping[str, Any], frames: Sequence[EngineFrame], *, label: str, kind: str | None,
+              tag: str = TAG) -> str:
     """The engine read's one Telegram note in structure words (signals, not advice: no call words, no single entry price),
     laid out step by step with colour marks (TG-READ)."""
     from app.amw_vision.watcher import ist
@@ -587,8 +695,10 @@ def note_text(obj: Mapping[str, Any], frames: Sequence[EngineFrame], *, label: s
     p = plans[0] if plans else None
     at = _when(eng.get("as_of"))
     own = next((f for f in frames if f.tf == tf), None)
-    lines = [" · ".join(x for x in (TAG, label) if x)]       # the tag first, as on every engine note
-    if kind:
+    lines = [" · ".join(x for x in (tag, label) if x)]       # the tag first, as on every engine note
+    if kind in CC_LINES:                                     # AMW-CC: the Claude Code reason (order section 5)
+        lines.append(f"⚠️ {CC_LINES[kind]}")
+    elif kind and kind != SETTING:
         lines.append(f"⚠️ AI read not available: {plain(kind)}.")
     version = next((f.version for f in frames if f.version), None)
     rid = read_id(frames)
@@ -724,7 +834,7 @@ def details_text(plan: Mapping[str, Any]) -> str:
 
 
 async def engine_full(s: Any, P: Any, *, tid: int, user: Any, token: str, chat: str, now: datetime, label: str,
-                      kind: str | None) -> dict | None:
+                      kind: str | None, tag: str = TAG) -> dict | None:
     """The engine read of record: plan (source engine) + its drawing as the plan layer + one tagged album + one note with
     the plan buttons. Returns the new plan, or None when the engine could not read (one note says so; the plan stays)."""
     from app.amw_vision import live as L
@@ -737,7 +847,7 @@ async def engine_full(s: Any, P: Any, *, tid: int, user: Any, token: str, chat: 
         why = problem or f"the engine gave no {TF_WORDS.get(sig_tf, sig_tf)} reading"
         await s.commit()
         if reads_ok:
-            await L.send(P.tg.send_note, token, chat, f"{TAG}\nThe engine read could not run: {why}. The current plan stays.")
+            await L.send(P.tg.send_note, token, chat, f"{tag}\nThe engine read could not run: {why}. The current plan stays.")
         return None
     last = main.bars[-1].close if main.bars else None
     obj = engine_answer(main.reading, tf=sig_tf, as_of=main.as_of, last=last)
@@ -748,23 +858,23 @@ async def engine_full(s: Any, P: Any, *, tid: int, user: Any, token: str, chat: 
     charts = []
     for f in frames if reads_ok else ():                 # no Telegram for these now: no charts drawn for it
         try:
-            png = await asyncio.to_thread(chart_png, f, bars_shown(P, f.tf), f"{TAG} · NIFTY {TF_WORDS.get(f.tf, f.tf)}")
+            png = await asyncio.to_thread(chart_png, f, bars_shown(P, f.tf), f"{tag} · NIFTY {TF_WORDS.get(f.tf, f.tf)}")
         except Exception as exc:  # noqa: BLE001 - a chart that cannot be drawn is left out; the note still goes
             logger.warning("engine read: %s chart not drawn (%s)", f.tf, exc.__class__.__name__)
             png = None
         if png:
             charts.append((f.tf, png))
     if charts and reads_ok:
-        await L.send(L._plain_charts, token, chat, charts, " · ".join(x for x in (TAG, label, "NIFTY") if x),
+        await L.send(L._plain_charts, token, chat, charts, " · ".join(x for x in (tag, label, "NIFTY") if x),
                      getattr(P.tg, "API", L.TG_API))
     if reads_ok:
-        await L.send(P.tg.send_note, token, chat, note_text(obj, frames, label=label, kind=kind), keyboard=kb)
+        await L.send(P.tg.send_note, token, chat, note_text(obj, frames, label=label, kind=kind, tag=tag), keyboard=kb)
     await L._void_exit(s, tid, "new engine plan against the trade", new_plan=obj)
     return plan
 
 
 async def engine_check(s: Any, P: Any, *, tid: int, user: Any, token: str, chat: str, plan: Mapping[str, Any] | None,
-                       job: Mapping[str, Any], key: str, now: datetime, raw: Mapping[str, Any]) -> str:
+                       job: Mapping[str, Any], key: str, now: datetime, raw: Mapping[str, Any], tag: str = TAG) -> str:
     """The entry check while the AI is unavailable: the engine's plan READY signal (`PLAN_MODEL`) on the last closed bar of
     the trigger timeframe (5 min, read for the trigger only) on the plan's side -> TRADE_NOW, its answer the 15 min plan of
     record read now, through the vision auto-trade's gates (PAPER only, source engine). A CHECK queued by the outage tick
@@ -783,7 +893,7 @@ async def engine_check(s: Any, P: Any, *, tid: int, user: Any, token: str, chat:
         await S.finish(s, key, status, text[:200])
         await s.commit()
         if not quiet and await L.tg_ok(s, tid, "reads"):
-            await L.send(P.tg.send_note, token, chat, f"{TAG}\n{text}")
+            await L.send(P.tg.send_note, token, chat, f"{tag}\n{text}")
         return status
 
     if plan is None or plan.get("status") == S.BROKEN:
@@ -840,6 +950,14 @@ async def engine_tick(s: Any, tid: int, plan: Mapping[str, Any], bars: Sequence[
     from app.amw_vision import watcher as W
     from app.engine_provider.frames import MINUTES
     st = await state(s)
+    until = _when(st.get("until")) if st is not None and st.get("until") else None
+    if st is not None and until is not None and not st.get("retry") and now >= until:
+        # AMW-CC: the Claude plan limit has reset - one FULL Claude read
+        if await S.enqueue(s, "FULL", trigger="Claude limit reset - Claude read again", event=None, plan_id=plan.get("id"),
+                           now=now) is not None:
+            await S.put(s, STATE_KEY, {**st, "retry": now.isoformat()})
+            await s.commit()
+            return "claude"
     if st is None or plan.get("source") != ENGINE or plan.get("status") == S.BROKEN:
         return None
     minutes = MINUTES.get(TRIGGER_TF)                  # PAR-D4: the plan's trigger timeframe
@@ -860,9 +978,17 @@ async def fallback(s: Any, P: Any, *, tid: int, user: Any, token: str, chat: str
                    key: str, plan: Mapping[str, Any] | None, kind: str, reason: str, now: datetime, label: str,
                    raw: Mapping[str, Any]) -> str:
     """A read the AI could not answer: the outage starts (one alert), the engine read becomes the read of record, and a
-    CHECK also gets the engine's entry check."""
+    CHECK also gets the engine's entry check.
+
+    AMW-CC: `kind` SETTING (the owner chose vision_backend = engine) and the one-read Claude Code failures (`ONE_READ`)
+    are not an outage: no outage state, no alert, no "AI read is back" line; this read only is the engine's (a CHECK: the
+    engine's entry check on the current plan; any other read: the engine read of record). A one-read failure says its
+    plain reason. Nothing here ever calls the API key."""
     from app.amw_vision import live as L
     from app.amw_vision import live_store as S
+    if kind == SETTING or kind in ONE_READ:
+        return await _one_read(s, P, tid=tid, user=user, token=token, chat=chat, mode=mode, job=job, key=key, plan=plan,
+                               kind=kind, reason=reason, now=now, label=label, raw=raw)
     logger.warning("vision live %s read: AI unavailable (%s) - %s; the engine read stands in", mode, kind, reason)
     started = await begin(s, kind, reason, now)
     await S.finish(s, key, "failed", f"AI unavailable ({kind}) - engine read")
@@ -871,12 +997,39 @@ async def fallback(s: Any, P: Any, *, tid: int, user: Any, token: str, chat: str
         kb = await L.keyboard(s, tid, (plan or {}).get("id"), chat, ("reread",), now)
         await s.commit()
         if await L.tg_ok(s, tid, "reads"):            # TG-CAT: the AI outage note is a chart-read message
-            await L.send(P.tg.send_note, token, chat, alert_text(kind), keyboard=kb)
+            await L.send(P.tg.send_note, token, chat, alert_text(kind, reason, now), keyboard=kb)
     new = await engine_full(s, P, tid=tid, user=user, token=token, chat=chat, now=now, label=label,
                             kind=None if started else kind)
     if mode == "CHECK" and new is not None:
         await engine_check(s, P, tid=tid, user=user, token=token, chat=chat, plan=new, job=job, key=key, now=now, raw=raw)
     return "failed"
+
+
+async def _one_read(s: Any, P: Any, *, tid: int, user: Any, token: str, chat: str, mode: str, job: Mapping[str, Any],
+                    key: str, plan: Mapping[str, Any] | None, kind: str, reason: str, now: datetime, label: str,
+                    raw: Mapping[str, Any]) -> str:
+    """AMW-CC: the engine read for this read only (the setting, or a Claude Code run that gave no plan this time)."""
+    from app.amw_vision import live as L
+    from app.amw_vision import live_store as S
+    setting = kind == SETTING
+    tag = SETTING_TAG if setting else TAG
+    if setting:
+        logger.info("vision live %s read: %s - the engine read", mode, reason)
+    else:
+        logger.warning("vision live %s read: Claude Code gave no plan (%s) - %s; the engine read for this read", mode, kind,
+                       reason)
+    if mode == "CHECK" and plan is not None:
+        if not setting and await L.tg_ok(s, tid, "reads"):
+            await L.send(P.tg.send_note, token, chat, f"{tag}\n{CC_LINES[kind]}")
+        got = await engine_check(s, P, tid=tid, user=user, token=token, chat=chat, plan=plan, job=job, key=key, now=now,
+                                 raw=raw, tag=tag)
+        return got if setting else "failed"
+    await S.finish(s, key, "done" if setting else "failed", "engine read (setting)" if setting else
+                   f"Claude Code ({kind}) - engine read")
+    await s.commit()
+    await engine_full(s, P, tid=tid, user=user, token=token, chat=chat, now=now, label=label,
+                      kind=None if setting else kind, tag=tag)
+    return "done" if setting else "failed"
 
 
 async def recovered(s: Any, P: Any, *, token: str, chat: str, now: datetime) -> None:
@@ -897,7 +1050,8 @@ async def recovered(s: Any, P: Any, *, token: str, chat: str, now: datetime) -> 
     await L.send(P.tg.send_note, token, chat, text)
 
 
-__all__ = ["TAG", "ENGINE", "STATE_KEY", "ENGINE_EVENT", "LASTING", "TRANSIENT", "error_kind", "plain", "state", "begin",
+__all__ = ["TAG", "ENGINE", "STATE_KEY", "ENGINE_EVENT", "LASTING", "TRANSIENT", "CC_KINDS", "ONE_READ", "SETTING",
+           "SETTING_TAG", "cc_line", "reset_at", "reset_text", "alert_text", "reason_of", "error_kind", "plain", "state", "begin",
            "end", "keep_revise", "engine_frames", "engine_answer", "layer_item", "note_text", "details_text", "engine_full",
            "engine_check", "engine_tick", "fallback", "recovered", "PLAN_TF", "TRIGGER_TF", "PLAN_MODEL", "PLAN_SETTINGS",
            "plan_words", "plan_status_lines", "chart_area_line"]

@@ -147,7 +147,10 @@ export function useChartStrategies({ enabled, candles, symbol, timeframe, exchan
         {!canDeploy && <span>{user ? "Deploy needs a broker symbol chart" : "Log in to deploy"}</span>}
         {deployMsg && <span className="text-fg-muted">{deployMsg}</span>}
       </div>
-      {strategies.length === 0 ? <div className="text-xs text-fg-muted">Loading strategies…</div> : (
+      {strategies.length === 0 ? <div className="text-xs text-fg-muted">Loading strategies…</div> : pickable(strategies, shown).length === 0 ? (
+        // TPL-SCR-2: the built-in strategies are retired; templates are adopted from Strategies > Library
+        <div data-chart-strategies-none className="text-xs text-fg-muted">No strategies of your own yet. Pick a template in Strategies, Library.</div>
+      ) : (
         <div className="grid gap-1 md:grid-cols-2">
           {pickable(strategies, shown).map((s) => {
             const r = runs[s.id];

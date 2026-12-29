@@ -77,9 +77,18 @@ function ElliottTools({ active, disabled, onPick, magnet, onMagnet }: { active: 
 }
 
 /** A rail button opening a small menu of tools next to it. */
+/** The tallest a rail menu gets before it scrolls inside (px); keeps it on a short full-screen window. */
+const MENU_MAX_H = 420;
+
 function ToolMenu({ name, hint, icon: Icon, tools, on, active, disabled, onPick, footer }: { name: string; hint?: string; icon: LucideIcon; tools: readonly RailTool[]; on: boolean;
   active: DrawingKind | null; disabled: boolean; onPick: (kind: DrawingKind) => void; footer?: ReactNode }) {
   const [open, setOpen] = useState(false);
+  // CHART-FS-2 (owner 29 Dec: "More drawing tools ... after clicking it nothing shows", in full screen too): the rail's tools
+  // sit in a scroll box (overflow-y: auto clips sideways as well), so a menu placed beside the button was cut off. The menu
+  // is fixed to the button's place on the screen instead: it escapes the scroll box and stays inside the page's element,
+  // so it shows in full screen too (only the full-screen element is drawn there). It closes when the rail scrolls or the
+  // window resizes, so it never floats away from its button.
+  const [at, setAt] = useState<{ top: number; left: number } | null>(null);
   const id = useId();
   const ref = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -87,20 +96,31 @@ function ToolMenu({ name, hint, icon: Icon, tools, on, active, disabled, onPick,
     if (!open) return undefined;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); trigger.current?.focus(); } };
     const onDown = (e: PointerEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    const onMove = (e: Event) => { if (!(e.target instanceof Node && ref.current?.contains(e.target))) setOpen(false); };
     window.addEventListener("keydown", onKey);
     window.addEventListener("pointerdown", onDown);
-    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("pointerdown", onDown); };
+    window.addEventListener("resize", onMove);
+    window.addEventListener("scroll", onMove, true);
+    return () => {
+      window.removeEventListener("keydown", onKey); window.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("resize", onMove); window.removeEventListener("scroll", onMove, true);
+    };
   }, [open]);
+  const toggle = () => {
+    const r = trigger.current?.getBoundingClientRect();
+    if (r) setAt({ top: Math.max(8, Math.min(r.top, window.innerHeight - 8 - MENU_MAX_H)), left: r.right + 8 });
+    setOpen((o) => !o);
+  };
   useEffect(() => { if (disabled) setOpen(false); }, [disabled]);
   return (
     <div ref={ref} className="relative">
       <button ref={trigger} type="button" aria-label={name} title={hint ?? name} aria-haspopup="dialog" aria-expanded={open}
-        aria-controls={open ? id : undefined} disabled={disabled} onClick={() => setOpen((o) => !o)} className={cx("h-9 w-9", toolBtn(on))}>
+        aria-controls={open ? id : undefined} disabled={disabled} onClick={toggle} className={cx("h-9 w-9", toolBtn(on))}>
         <Icon size={16} aria-hidden />
       </button>
       {open && (
-        <div id={id} role="dialog" aria-label={name}
-          className="absolute left-full top-0 z-30 ml-space-2 w-52 rounded-panel border border-subtle bg-surface-1 p-space-1 text-t14 text-fg shadow-raised">
+        <div id={id} role="dialog" aria-label={name} style={at ? { top: at.top, left: at.left, maxHeight: MENU_MAX_H } : undefined}
+          className="fixed z-50 w-52 overflow-y-auto rounded-panel border border-subtle bg-surface-1 p-space-1 text-t14 text-fg shadow-raised">
           {tools.map((t) => (
             <button key={t.kind} type="button" aria-pressed={active === t.kind} title={TITLES[t.kind]}
               onClick={() => { onPick(t.kind); setOpen(false); }}

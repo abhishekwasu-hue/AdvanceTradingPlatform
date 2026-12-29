@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { madeUpBars, mockCharts, type ChartsCalls } from "./chartsMocks";
 import { mockApi } from "./mockApi";
 import { expectPhoneLayout } from "./phoneLayout";
@@ -36,6 +36,16 @@ async function open(page: Page, theme: "dark" | "light" = "dark"): Promise<Chart
   return calls;
 }
 
+/** CHART-FS-2 (owner 29 Dec): a rail menu is really seen - the point at its item's centre belongs to the menu, not to the
+ * chart under it (the menus were clipped by the rail's scroll box: open, "visible" to the DOM, and hidden on screen). */
+async function expectOnTop(page: Page, item: Locator, menu: string) {
+  const box = await item.boundingBox();
+  expect(box).not.toBeNull();
+  const owner = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest("[role=dialog]")?.getAttribute("aria-label") ?? null,
+    [box!.x + box!.width / 2, box!.y + box!.height / 2]);
+  expect(owner).toBe(menu);
+}
+
 async function shot(page: Page, name: string) {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png`, animations: "disabled" });
 }
@@ -68,6 +78,23 @@ async function placeWave(page: Page, n: number, startLow = true, touch = false) 
 test.describe("Elliott wave tools 1440", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
+  test("in full screen both rail menus show every tool (CHART-FS-2)", async ({ page }) => {
+    await open(page);
+    await page.getByRole("button", { name: "Full screen" }).first().click();
+    await expect(page.locator("[data-page='charts-v2']")).toHaveAttribute("data-fullscreen", "on");
+    const rail = page.getByRole("group", { name: "Drawing tools" });
+    await rail.getByRole("button", { name: "More drawing tools" }).click();
+    const more = page.getByRole("dialog", { name: "More drawing tools" });
+    for (const tool of ["Fib retracement", "Fib extension", "Parallel channel", "Vertical line", "Long position", "Short position"]) {
+      await expectOnTop(page, more.getByRole("button", { name: tool }), "More drawing tools");
+    }
+    await page.keyboard.press("Escape");
+    await rail.getByRole("button", { name: "Elliott wave tools" }).click();
+    const waves = page.getByRole("dialog", { name: "Elliott wave tools" });
+    await expectOnTop(page, waves.getByRole("button", { name: "Impulse wave" }), "Elliott wave tools");
+    await expectOnTop(page, waves.getByRole("switch", { name: /Magnet/ }), "Elliott wave tools");
+  });
+
   test("draw an impulse with the Magnet, set its degree, take a screenshot", async ({ page }) => {
     const calls = await open(page);
     const rail = page.getByRole("group", { name: "Drawing tools" });
@@ -75,6 +102,7 @@ test.describe("Elliott wave tools 1440", () => {
     await rail.getByRole("button", { name: "Elliott wave tools" }).click();
     const menu = page.getByRole("dialog", { name: "Elliott wave tools" });
     await expect(menu.getByRole("switch", { name: /Magnet/ })).toHaveAttribute("aria-checked", "true");
+    await expectOnTop(page, menu.getByRole("button", { name: "Impulse wave" }), "Elliott wave tools");
     await shot(page, "after-elliott-menu-1440-dark");
     await menu.getByRole("button", { name: "Impulse wave" }).click();
     await placeWave(page, 6);

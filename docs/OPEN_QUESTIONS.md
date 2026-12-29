@@ -413,3 +413,13 @@ Closed by the owner (DECISIONS 2026-12-10 "Internal names stay ATP"): only the d
 | TG-Q1 | "Entry and exit levels at the end": the signal-language guard drops lines with entry / exit / stop / target words. | The last step "Levels" lists the engine's own levels in structure words: Area (range), Invalidation, Deciding level, Next levels, the counter-trend line. No entry / exit words. |
 | TG-Q2 | 15-minute minor waves: the engine's forming-wave sub-count stops at "fewer than two legs" because it never counts on its finest swing set (private engine, `after_count`). | Engine change (needs the owner's yes): when every swing reading has fewer than three legs after the start, also try the finest swing set. First a before / after proof on the real 15-minute bars, then the change. |
 | TG-Q3 | Support / resistance: at most 3 levels in total (not per side), only inside the relevance range (about ±2 %), from the working-degree swings. | ATP side now: labels in price order; a touches tag ("3x"). Engine side (needs the owner's yes): at least one level per side within the same cap; the relevance range stays his setting. |
+
+## TPL-SCR-2 (owner order 29 Dec) - provisional defaults and Step 0 findings
+Step 0 report (merge exactness per line, file:line): trade-data atp/tpl-scr-2/STEP0_REPORT.md.
+
+| id | question | provisional default | area | status |
+| --- | --- | --- | --- | --- |
+| TPL-Q1 | I1 "Demand / supply zone" vs A1: fold I1 into A1 as a mode, or keep both? | Order default "fold as a mode" is NOT exact (other detectors, strategy id over 80 characters, min_rr 3.0 vs 0.0, I1 confirmations need a trigger A1 lacks): kept separate, A1 untouched, until the owner answers | strategy_templates | open |
+| TPL-Q2 | Value screens (net current asset value, Graham number, earnings yield + return on capital): keep or hide? | keep, in their own "Value (fundamentals)" group | screener | open (default applies) |
+| TPL-Q3 | Cards labelled "Research" after the backtest: visible or hidden? | visible with the label | strategy_templates | open (default applies) |
+| TPL-Q4 | Merges that are not the same logic (Step 0): templates B9, H4, A2+H10, A5+C6, D1/D2/D4/D5/D6/D7, E3+E4, the 8 Elliott cards; screens: the 3 VSA pairs, turtle, legends spring, Crabel ORB, new day high, demand enter, gappers, graded levels. Merge anyway (the card keeps each old detector behind a setting: same matches per old id, but not one logic), or keep separate? | keep separate (the order's rule); only the exact merges are applied: bots 65 -> 41, screens 101 -> 94 | strategy_templates, screener | open |

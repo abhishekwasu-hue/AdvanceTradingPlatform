@@ -5,6 +5,7 @@
   "name": "Wave C: the close beyond the end of wave A",
   "family": "G",
   "idea": "A signal when wave C closes beyond the end of wave A, as the break itself or its retest; wave C may run against the higher trend.",
+  "sources": [{"book": "Visual Guide to Elliott Wave Trading", "author": "Gorman and Kennedy", "chapter": "ch. 1 entry guidelines: zigzag / C wave beyond the end of A", "page": "33"}],
   "difficulty": "Intermediate",
   "style": "Both",
   "allowed_timeframes": ["5m", "15m", "30m", "1h", "1d"],

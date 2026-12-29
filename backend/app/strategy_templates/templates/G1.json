@@ -5,6 +5,7 @@
   "name": "Wave three after wave two",
   "family": "G",
   "idea": "A signal when the wave two pullback of an impulse may be over and wave three may be starting, by the trigger style you pick or by the Fibonacci count on your chart (the first close beyond wave two's last smaller swing); the count is void beyond the start of wave one.",
+  "sources": [{"book": "Visual Guide to Elliott Wave Trading", "author": "Gorman and Kennedy", "chapter": "ch. 1 (Fig 1.7 trade-setup map)", "page": "29"}, {"book": "Visual Guide to Elliott Wave Trading", "author": "Gorman and Kennedy", "chapter": "ch. 2 example (AUD: wave 3 entry)", "page": "58-62"}, {"book": "Elliott Wave Principle (online-course edition)", "author": "Frost & Prechter", "chapter": "Lesson 4: Motive Waves", "page": "13-16"}],
   "difficulty": "Intermediate",
   "style": "Both",
   "allowed_timeframes": [

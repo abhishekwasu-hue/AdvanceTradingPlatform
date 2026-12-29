@@ -5,6 +5,7 @@
   "name": "Previous-day high / low break and retest",
   "family": "C",
   "idea": "Within one session, after a close beyond the previous day's high (or low), wait for the market to come back to that level and hold it; the idea is wrong back through the level.",
+  "sources": [{"book": "Mindfluential Trading \"5 AM Trading Club\", Day 1 Session", "author": "Mindfluential Trading", "chapter": "slide 46: trade templates, break and retest", "page": "46"}, {"book": "Advanced Techniques in Day Trading", "author": "Andrew Aziz", "chapter": "ch. 4, 4.3 Previous day close (levels)", "page": "page pending"}],
   "difficulty": "Beginner",
   "style": "Intraday (session-based)",
   "allowed_timeframes": ["5m", "15m", "30m"],

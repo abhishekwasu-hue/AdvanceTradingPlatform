@@ -5,6 +5,7 @@
   "name": "Thrust out of a triangle",
   "family": "G",
   "idea": "A signal when a triangle may be complete and the market breaks its side through the ends of waves B and D, as a close beyond it or its retest.",
+  "sources": [{"book": "Visual Guide to Elliott Wave Trading", "author": "Gorman and Kennedy", "chapter": "ch. 1 entry guidelines: triangle", "page": "34-35"}, {"book": "Visual Guide to Elliott Wave Trading", "author": "Gorman and Kennedy", "chapter": "ch. 3: triangle and thrust", "page": "102-123"}, {"book": "Elliott Wave Principle (online-course edition)", "author": "Frost & Prechter", "chapter": "Lesson 8: Triangles", "page": "27-28"}],
   "difficulty": "Advanced",
   "style": "Both",
   "allowed_timeframes": ["5m", "15m", "30m", "1h", "1d"],

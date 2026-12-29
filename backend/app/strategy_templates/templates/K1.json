@@ -5,6 +5,7 @@
   "name": "Wyckoff range events",
   "family": "K",
   "idea": "One Wyckoff range detector, three events, each two-sided: the quiet test after a shake beyond the range edge; the last point back inside after it; the back-up to the edge after a break. Wrong beyond the shake's extreme, or for the back-up the furthest price back since the break.",
+  "sources": [{"book": "The Wyckoff Methodology in Depth", "author": "R. Villahermosa Chaves", "chapter": "Ch18, Event #5 Shaking: Spring / Shakeout", "page": "134-149"}, {"book": "The Wyckoff Methodology in Depth", "author": "R. Villahermosa Chaves", "chapter": "Ch18, Event #5 Shaking: UTAD / upthrust", "page": "150-153"}, {"book": "The Wyckoff Methodology in Depth", "author": "R. Villahermosa Chaves", "chapter": "Ch18: the Spring test", "page": "149"}, {"book": "The Wyckoff Methodology in Depth", "author": "R. Villahermosa Chaves", "chapter": "Ch20, Event #7 Confirmation: LPS / LPSY", "page": "174-177"}, {"book": "The Wyckoff Methodology in Depth", "author": "R. Villahermosa Chaves", "chapter": "Ch20, Event #7 Confirmation: LPS / back-up (BUEC)", "page": "167-171"}],
   "difficulty": "Advanced",
   "style": "Swing",
   "allowed_timeframes": [

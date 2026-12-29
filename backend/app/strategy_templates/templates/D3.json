@@ -5,6 +5,7 @@
   "name": "Pullback in trend",
   "family": "D",
   "idea": "A pullback in a trend that turns back with it, two-sided: a touch of the fast moving average reversing (the trend from the averages or the swings, on this chart or a higher one), or RSI turning back out of oversold / overbought with a higher-timeframe trend filter.",
+  "sources": [{"book": "Trend Strategist Handbook", "author": "BigTrends", "chapter": "1.2 Moving averages (candidate item 17, EMA stack)", "page": "6-8"}, {"book": "Trend Strategist Handbook", "author": "BigTrends", "chapter": "1.12 RSI (candidate item 14; RSI pullback folded from E1)", "page": "71-72"}],
   "difficulty": "Intermediate",
   "style": "Both",
   "allowed_timeframes": [

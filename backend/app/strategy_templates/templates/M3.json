@@ -5,6 +5,7 @@
   "name": "Trigger candle at a level",
   "family": "M",
   "idea": "At a recent swing level, after an arrival that reached it (double), ended just short (fault) or went just beyond and closed back (trap): a signal on the break of an inside bar, an outside bar closing away, a long-tail bar or a fast give-back (climax). Wrong beyond those bars.",
+  "sources": [{"book": "TendenciasFX / Grandgerard \"Esquemas\"", "author": "TendenciasFX / Grandgerard", "chapter": "A11. Trigger candles (slides 48-52)", "page": "48-52"}, {"book": "Mindfluential Trading \"5 AM Trading Club\", Day 1 Session", "author": "Mindfluential Trading", "chapter": "slides 19-23: five candle patterns at key levels", "page": "19-23"}],
   "difficulty": "Intermediate",
   "style": "Swing",
   "allowed_timeframes": [

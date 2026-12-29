@@ -5,6 +5,7 @@
   "name": "Pullback after an acceleration",
   "family": "M",
   "idea": "A run of at least the set size breaks the last swing high, pauses with a shallow pullback that holds the level and goes on beyond its extreme; a signal when price comes back to the area between the level and the pause and turns up out of it. The mirror below a swing low. Wrong beyond the level.",
+  "sources": [{"book": "TendenciasFX / Grandgerard \"Esquemas\"", "author": "TendenciasFX / Grandgerard", "chapter": "A5. Baston pattern (slides 10-20)", "page": "10-20"}],
   "difficulty": "Intermediate",
   "style": "Swing",
   "allowed_timeframes": [

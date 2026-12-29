@@ -5,6 +5,7 @@
   "name": "Opening range breakout",
   "family": "H",
   "idea": "Within one session, a signal on the first close beyond the high (or low) of the session's first minutes, with volume against the same time of day and the close on the same side of the session VWAP. The idea is wrong back through the other side of the range, its middle or VWAP, as you choose.",
+  "sources": [{"book": "Advanced Techniques in Day Trading", "author": "Andrew Aziz", "chapter": "ch. 6, Strategy 4: Opening Range Breakout", "page": "page pending"}],
   "difficulty": "Beginner",
   "style": "Intraday (session-based)",
   "allowed_timeframes": ["5m", "1m", "3m", "15m"],

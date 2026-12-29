@@ -5,6 +5,7 @@
   "name": "Pullback to a demand / supply area",
   "family": "A",
   "idea": "In the direction the Daily structure allows, wait for the price to pull back into a demand area (or a supply area) and for a commitment candle to close back out of it. The idea is wrong beyond the area's far edge. The ported level method, every number a setting.",
+  "sources": [{"book": "Supply & Demand Strategy ebook", "author": "MK Trading School", "chapter": "slides 17-23, 35-37: zone formations, entry on return", "page": "17-23, 35-37"}],
   "difficulty": "Intermediate",
   "style": "Intraday",
   "allowed_timeframes": [

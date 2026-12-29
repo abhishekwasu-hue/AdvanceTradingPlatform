@@ -5,6 +5,7 @@
   "name": "Breakout and retest",
   "family": "A",
   "idea": "After a level breaks, wait for the market to come back to it from the other side and reject it: old resistance acting as support, or old support as resistance. A retest idea, never a breakout chase.",
+  "sources": [{"book": "Mindfluential Trading \"5 AM Trading Club\", Day 1 Session", "author": "Mindfluential Trading", "chapter": "slide 46: trade templates, break and retest", "page": "46"}],
   "difficulty": "Beginner",
   "style": "Both",
   "allowed_timeframes": ["5m", "15m", "30m", "1h", "1d"],

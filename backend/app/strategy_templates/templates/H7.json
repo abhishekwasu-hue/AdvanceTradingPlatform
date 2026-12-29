@@ -5,6 +5,7 @@
   "name": "VWAP setups",
   "family": "H",
   "idea": "Three session-VWAP setups, each two-sided: a false break of VWAP that crosses back after holding on the other side; a stretch away from VWAP that turns back through a fast average; a pullback to a trend average that holds while price stays on its side of VWAP.",
+  "sources": [{"book": "Advanced Techniques in Day Trading", "author": "Andrew Aziz", "chapter": "ch. 6, Strategy 5a: VWAP False Breakout", "page": "page pending"}, {"book": "Advanced Techniques in Day Trading", "author": "Andrew Aziz", "chapter": "ch. 6, Strategy 5b: VWAP Reversal", "page": "page pending"}, {"book": "Advanced Techniques in Day Trading", "author": "Andrew Aziz", "chapter": "ch. 6, Strategy 5c: VWAP Moving Average Trend", "page": "page pending"}],
   "difficulty": "Intermediate",
   "style": "Intraday (session-based)",
   "allowed_timeframes": [

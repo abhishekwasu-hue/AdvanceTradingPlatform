@@ -5,6 +5,7 @@
   "name": "RSI divergence",
   "family": "E",
   "idea": "A regular RSI divergence between the last two confirmed swings (a lower low with a higher RSI, or a higher high with a lower RSI), then a change of character on smaller swings or a close beyond the confirming bar; the idea is wrong beyond the divergence's extreme.",
+  "sources": [{"book": "Visual Guide to Elliott Wave Trading", "author": "Gorman and Kennedy", "chapter": "ch. 6, applying technical indicators (confirmation tag H: RSI divergence)", "page": "184-187"}],
   "difficulty": "Intermediate",
   "style": "Both",
   "allowed_timeframes": [

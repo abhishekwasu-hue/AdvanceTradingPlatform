@@ -5,6 +5,7 @@
   "name": "Bull / bear flag",
   "family": "H",
   "idea": "Within one session: a strong move, then a tight, shallow consolidation; the signal is the first close out of it with the move, making a new session high (bull flag) or low (bear flag), on volume, for the session's first flags only. The idea is wrong beyond the consolidation's far side.",
+  "sources": [{"book": "Advanced Techniques in Day Trading", "author": "Andrew Aziz", "chapter": "ch. 6, Strategy 3: Bull Flag / Bear Flag", "page": "page pending"}],
   "difficulty": "Intermediate",
   "style": "Intraday (session-based)",
   "allowed_timeframes": ["5m", "1m", "3m", "15m"],

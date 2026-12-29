@@ -5,6 +5,7 @@
   "name": "Head and shoulders neckline break",
   "family": "M",
   "idea": "After a fall, three swing lows with the middle one lowest and the shoulders about level; a signal on the first close over the line of the two highs between them (the inverse pattern). The mirror after a rise: the head and shoulders under its neckline. Wrong beyond the right shoulder.",
+  "sources": [{"book": "Trend Strategist Handbook", "author": "BigTrends", "chapter": "1.7 Candle/bar patterns: head and shoulders", "page": "40"}],
   "difficulty": "Intermediate",
   "style": "Swing",
   "allowed_timeframes": [

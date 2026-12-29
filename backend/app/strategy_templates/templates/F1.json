@@ -5,6 +5,7 @@
   "name": "Directional seller pack",
   "family": "F",
   "idea": "For option sellers: a trend recipe's signals read as a bullish or bearish continuation side; the spread, its strikes and the lots come only from your own bot settings.",
+  "sources": [{"book": "Trend Strategist Handbook", "author": "BigTrends", "chapter": "'Putting it together' market-type switch (candidate item 9)", "page": "117-118"}],
   "difficulty": "Intermediate",
   "style": "Both",
   "allowed_timeframes": [

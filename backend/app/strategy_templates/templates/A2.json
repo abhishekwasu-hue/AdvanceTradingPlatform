@@ -5,6 +5,7 @@
   "name": "Range edges",
   "family": "A",
   "idea": "When the market moves sideways between two edges, a signal on a rejection at the lower edge (bullish) or the upper edge (bearish); the idea is wrong beyond the edge.",
+  "sources": [{"book": "Mindfluential Trading \"5 AM Trading Club\", Day 1 Session", "author": "Mindfluential Trading", "chapter": "slides 41-44: support / resistance", "page": "41-44"}],
   "difficulty": "Beginner",
   "style": "Both",
   "allowed_timeframes": ["5m", "15m", "30m", "1h", "1d"],

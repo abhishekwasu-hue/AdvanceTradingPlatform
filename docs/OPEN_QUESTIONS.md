@@ -418,8 +418,6 @@ Closed by the owner (DECISIONS 2026-12-10 "Internal names stay ATP"): only the d
 
 | ID | Question | Default (used until the owner says otherwise) | Area | Status |
 | --- | --- | --- | --- | --- |
-| TPL-Q2 | Fundamental value screens (net current asset value, Graham number, earnings yield + return on capital): keep for stock traders or hide? | kept, in their own setup group "Value (fundamentals)" | screener | open (default built) |
-| TPL-Q4 | Screen merges the Step 0 audit found NOT exact (VSA no demand / no supply, up-thrust pair, climax pair; Turtle -> 20-day channel; Legends spring -> Wyckoff spring; Crabel ORB -> 15-minute ORB; new day high -> day extreme; demand enter -> zone reached; gappers -> gap-and-go; graded -> key levels) | each stays its own screen, untouched | screener | open (default applies) |
 | TPL-SCR2-Q1 | "count_void to alerts": alerts take only a saved screen or a condition text; there is no ready-made alert list to move a library screen into | Wave count void stays in the library (it can already be saved and alerted on); a ready-made alerts list is a separate change | screener / alerts | open (default applies) |
 | TPL-SCR2-Q2 | Opened with no Side, the VWAP break and the reversal at the day extreme now find both sides (before: one side) | accept, as SCR-CLEAN-Q3; Side = Long (VWAP) / Long (bottom) / Short (top) gives each old result | screener | open (default applies) |
 | TPL-SCR2-Q3 | The day-extreme breakout card keeps its name "... on 5m" while it now has a 1-minute timeframe option (the old Turbo screen) | name kept (section B says keep); the timeframe chip shows the choice | screener | open (default applies) |

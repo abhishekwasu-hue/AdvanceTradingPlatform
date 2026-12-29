@@ -407,6 +407,14 @@
    "The opening range must be a whole number of the chart's bars (for example 15 or 30 minutes on the 15-minute chart)."
   ],
   "sides_default": "both",
+  "sources": [
+   {
+    "author": "Andrew Aziz",
+    "book": "Advanced Techniques in Day Trading",
+    "chapter": "ch. 6, Strategy 4: Opening Range Breakout",
+    "page": "page pending"
+   }
+  ],
   "style": "Intraday (session-based)",
   "timeframes": [
    {

@@ -66,7 +66,8 @@ G = {
     "signal_text": {"long": [{"token": "wave_two_pullback_ended"}, {"token": "minor_trend_resumed"}],
                     "short": [{"token": "wave_b_pullback_ended"}, {"token": "counter_trend_c_leg"}]},
 }
-D1_SHA256 = "b1446b18bc17fc9abcfa7f45b9890d013188533c9ce74bb9877fd430d5177253"     # templates/D1.json on main before family G
+D1_SHA256 = "60980fa7aa2390b0c696ba3360532dfedc415c205975cdf845e3960a23b50028"     # templates/D1.json on main before family G
+# TPL-SCR-2 Step 3: the file gains its display-only "sources" lines (b1446b18bc17... before); the recipe pins below are unchanged
 
 
 def g(**changes) -> Template:

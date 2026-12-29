@@ -373,6 +373,7 @@
   "reference_values": true,
   "rules": [],
   "sides_default": "both",
+  "sources": [],
   "style": "Intraday (session-based)",
   "timeframes": [
    {

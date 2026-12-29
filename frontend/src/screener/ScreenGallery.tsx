@@ -245,8 +245,8 @@ function ScreenCard({ taxonomy, screen, canOpen, onOpen, onTry, legend, onAbout,
       {card && atDefaults(screen, settings) && (
         <InPlaceLink to={paperBotPathFor({ template: card.template, timeframe: card.timeframe, params: card.settings })} data-testid="screen-deploy"
           aria-label={`Deploy as a bot: ${screen.name}, with the strategy ${card.name}`}
-          className="mt-2 inline-flex min-h-11 items-center rounded-control text-t13 font-semibold text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand md:min-h-8">
-          Deploy as a bot <span className="ml-1 font-normal text-fg-muted">({card.name})</span>
+          className="mt-2 inline-flex min-h-11 flex-wrap items-center gap-x-1 rounded-control text-t13 font-semibold text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand md:min-h-8">
+          <span className="whitespace-nowrap">Deploy as a bot</span> <span className="font-normal text-fg-muted">({card.name})</span>
         </InPlaceLink>
       )}
       {sourceNote && <p className="mt-2 border-t border-border pt-2 text-t12 text-fg-muted" data-testid="screen-source-note">{sourceNote}</p>}

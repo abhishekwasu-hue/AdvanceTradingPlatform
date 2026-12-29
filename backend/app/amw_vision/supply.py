@@ -114,8 +114,16 @@ def owner_settings(trade: Mapping[str, Any], bot: Mapping[str, Any], method: Map
 
 # ------------------------------------------------------------------ candles (the runner's own read)
 def bars_of(frame: Any) -> list[dict[str, Any]]:
-    return [{"t": b.start, "open": float(b.open), "high": float(b.high), "low": float(b.low), "close": float(b.close)}
-            for b in frame.bars]
+    """AMW-CC (order 15, section 3): each bar also carries its volume - for an index the near-month future's volume the
+    engine frame holds (None where the future's bar is missing), else the bar's own. The API read's charts and tables
+    do not use it (atp_private frames.build reads OHLC only); the Claude Code job folder writes it to the CSVs."""
+    fut = getattr(frame, "futures_volume", None)
+
+    def vol(i: int, b: Any) -> float | None:
+        v = fut[i] if fut is not None and i < len(fut) else (getattr(b, "volume", None) if fut is None else None)
+        return float(v) if v is not None else None
+    return [{"t": b.start, "open": float(b.open), "high": float(b.high), "low": float(b.low), "close": float(b.close),
+             "volume": vol(i, b)} for i, b in enumerate(frame.bars)]
 
 
 async def candles(session: AsyncSession, user: Any, broker: Any, instrument: str, now: datetime) -> tuple[dict, datetime | None, list[str]]:

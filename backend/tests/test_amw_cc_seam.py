@@ -228,3 +228,18 @@ def test_private_exposes_the_cc_module_slot():
     if P is not None:
         assert hasattr(P, "cc")
 
+
+
+def test_supply_bars_carry_the_near_month_futures_volume_for_an_index():
+    """AMW-CC section 3: the job folder's CSVs need volume; an index bar carries its near-month future's volume."""
+    from datetime import datetime, timezone
+    from types import SimpleNamespace as NS
+
+    from app.amw_vision.supply import bars_of
+    t = datetime(2026, 1, 2, 4, 0, tzinfo=timezone.utc)
+    bar = NS(start=t, open=1, high=2, low=0.5, close=1.5, volume=0)
+    index = NS(bars=(bar, bar), futures_volume=(1200.0, None))
+    assert [b["volume"] for b in bars_of(index)] == [1200.0, None]       # a missing future's bar stays empty, never the spot 0
+    stock = NS(bars=(NS(start=t, open=1, high=2, low=0.5, close=1.5, volume=345),), futures_volume=None)
+    assert bars_of(stock)[0]["volume"] == 345.0
+    assert set(bars_of(stock)[0]) == {"t", "open", "high", "low", "close", "volume"}

@@ -3,8 +3,9 @@ import { describe, expect, it } from "vitest";
 import { ScreenGallery } from "./ScreenGallery";
 import sample from "./taxonomySample.json";
 import type { Taxonomy } from "./taxonomy";
+import { examplesAsScreens } from "./taxonomyTestData";
 
-const tax = sample as unknown as Taxonomy;
+const tax = examplesAsScreens(sample as unknown as Taxonomy);
 const render = (initial = {}, canOpen = () => true) =>
   renderToStaticMarkup(<ScreenGallery taxonomy={tax} canOpen={canOpen} onOpen={() => undefined} initial={initial} />);
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");

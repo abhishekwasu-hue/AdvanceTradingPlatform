@@ -298,8 +298,10 @@ export default function ScreenerPage({ conditionsOpen: openAtStart = false }: Pa
     || (builderU2 && (s.source === "legends" || s.source === "breakouts" || s.source === "breakouts_bk3" || s.source === "breakouts_bk4"
       || s.source === INTRADAY_SOURCE || s.source === "vsa"
       || s.source === "wyckoff" || s.source === "pa" || s.source === "fib_ew" || s.source === SD_SOURCE))), [registry, builderU2]);
-  // Day-one fix 4: the page opens on something to do - three ready scans from the library, one tap each.
-  const readyScans = useMemo(() => (taxonomy?.screens ?? []).filter((s) => s.source === "starter" && canOpen(s)).slice(0, 3), [taxonomy, canOpen]);
+  // Day-one fix 4: the page opens on something to do - three ready scans, one tap each. TPL-SCR-2: the starters are
+  // builder examples (`examples`), no longer library cards; an older server still files them as screens.
+  const readyScans = useMemo(() => [...(taxonomy?.examples ?? []), ...(taxonomy?.screens ?? [])]
+    .filter((s) => s.source === "starter" && canOpen(s)).slice(0, 3), [taxonomy, canOpen]);
   // M49 U6: "Ready scan" leads with the library's other screens this page can open (the templates are the starters, so
   // the two tabs do not list the same three); without them it lists the starters, as the ready-scans card did.
   const readyU6 = useMemo(() => {

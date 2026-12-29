@@ -53,8 +53,9 @@ def library_source(screen_id: str, settings: dict[str, Any] | None = None
     merged_id, chosen = mg.canonical(screen_id, settings)
     found: list[tuple[str, str, dict[str, Any]]] = []
     name: str | None = None
+    options = mg.template_overrides(merged_id, chosen)          # TPL-SCR-2: a breakout screen's template settings
     for ident in mg.parts(merged_id, chosen):
-        one, why = _one_source(ident)
+        one, why = _one_source(ident, options)
         if one is None:
             return None, why
         text, base_tf, params, own_name = one
@@ -79,10 +80,11 @@ def library_unset(screen_id: str, settings: dict[str, Any] | None = None) -> lis
     return out
 
 
-def _one_source(screen_id: str) -> tuple[tuple[str, str, dict[str, Any], str] | None, str | None]:
+def _one_source(screen_id: str, options: dict[str, str] | None = None
+                ) -> tuple[tuple[str, str, dict[str, Any], str] | None, str | None]:
     """One pre-built Legends, breakout, (M94) intraday or (M97) Supply & Demand screen id's own definition -> ((text,
     base_tf, params, name), None) or (None, why). An intraday or Supply & Demand scanner's Not set parameters are left
-    out of `params` (M94-Q2)."""
+    out of `params` (M94-Q2). `options`: a breakout screen's template settings (TPL-SCR-2, "signal_tf" the timeframe)."""
     if screen_id.startswith("legends."):
         from app.screener import legends as lg
         card = lg.load().card(screen_id)
@@ -94,10 +96,12 @@ def _one_source(screen_id: str) -> tuple[tuple[str, str, dict[str, Any], str] | 
         template = BY_ID.get(screen_id.split(".", 1)[1])
         if template is None:
             return None, "no such breakout template"
-        text, why = screenql(template.screen, template.signal_tf, template_params(template))
+        overrides: dict[str, Any] = dict(options or {})
+        signal_tf = str(overrides.pop("signal_tf", template.signal_tf))
+        text, why = screenql(template.screen, signal_tf, template_params(template, overrides or None))
         if text is None:
             return None, why
-        return (text, template.signal_tf, {}, template.name), None
+        return (text, signal_tf, {}, template.name), None
     if screen_id.startswith("intraday."):
         from app.screener import intraday as itd
         scanner = itd.scanner(screen_id)

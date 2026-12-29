@@ -12,8 +12,9 @@ import { ScreenGallery } from "./ScreenGallery";
 import starterRows from "./starters.json";
 import sample from "./taxonomySample.json";
 import type { Taxonomy } from "./taxonomy";
+import { examplesAsScreens } from "./taxonomyTestData";
 
-const tax = sample as unknown as Taxonomy;
+const tax = examplesAsScreens(sample as unknown as Taxonomy);          // TPL-SCR-2: the starters as screens (test data)
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 
 const MIRRORS: MirrorsResponse = {                     // one long screen without a mirror, to show its reason

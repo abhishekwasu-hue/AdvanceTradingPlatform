@@ -9,9 +9,10 @@ path only, last bar only - a symbol without a band in its quote is "not checked"
   validator refuses "parameter $name has no value" until he sets it). A parameter the study gives no number for takes
   the AiAlgoDesk function default where one exists (M94-Q3), else Not set.
 * A 0 in a volume parameter means "no volume condition", as in the breakout parameters (`tod_vol_mult`).
-* The short counterparts New Day Low, Bottom Reversal and Turbo Breakdown are their own ids (M94-Q12); their text is
-  generated from the long screen by the library's mirror rule (`mirror.mirror`), never written by hand, and the tests
-  check it on reflected bars.
+* The counterparts New Day Low, Bottom Reversal, Turbo Breakdown and (TPL-SCR-2) VWAP Break Down are their own ids
+  (M94-Q12); their text is generated from the other side by the library's mirror rule (`mirror.mirror`), never written
+  by hand, and the tests check it on reflected bars. In the library each pair is one two-sided screen (merged.TWINS);
+  the Turbo pair is the day-extreme breakout screen on 1-minute bars (merged.FOLDS).
 * Data (I4): the user's own broker session or the stored intraday bars the existing run path allows; closed bars only;
   no new data source. Every result carries FOOTER (M94-Q10).
 
@@ -237,8 +238,10 @@ S5 = _mirrored(S4, "intraday.bottom_reversal", "Bottom Reversal",
                "A large fall from the session's open, then a bullish reversal candle at or near the session's low.")
 S8 = _mirrored(S7, "intraday.turbo_breakdown", "Turbo Breakdown",
                "A new session low on 1-minute bars with unusual 1-minute volume for the time of day.")
+S6D = _mirrored(S6, "intraday.vwap_break_down", "VWAP Break Down",          # TPL-SCR-2: the short side of the VWAP break
+                "The close crosses below the session VWAP on high volume for the time of day.")
 
-SCANNERS: tuple[Scanner, ...] = (S1, S2, S3, S4, S5, S6, S7, S8, S9, S10, S11, S12, S13)
+SCANNERS: tuple[Scanner, ...] = (S1, S2, S3, S4, S5, S6, S6D, S7, S8, S9, S10, S11, S12, S13)
 BY_ID: dict[str, Scanner] = {s.id: s for s in SCANNERS}
 
 

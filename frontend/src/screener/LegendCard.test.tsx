@@ -6,11 +6,12 @@ import legendsSample from "./legendsSample.json";
 import { ScreenGallery } from "./ScreenGallery";
 import taxonomySample from "./taxonomyLegendsSample.json";
 import type { Taxonomy } from "./taxonomy";
+import { examplesAsScreens } from "./taxonomyTestData";
 
 /** The server's own payloads (backend tests/test_z8_lg1_legends.py and test_z8_tx1_taxonomy.py fail when these samples
  * drift from the data files). */
 const lib = legendsSample as unknown as LegendsLibrary;
-const tax = taxonomySample as unknown as Taxonomy;
+const tax = examplesAsScreens(taxonomySample as unknown as Taxonomy);       // TPL-SCR-2: the starters as screens (test data)
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/&gt;/g, ">").replace(/&lt;/g, "<").replace(/&amp;/g, "&").replace(/\s+/g, " ");
 const ADVICE = [" buy ", " sell ", "recommend", " target", " best ", "guarantee", "endorsed by him", "endorsed by her"];
 

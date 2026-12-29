@@ -54,6 +54,8 @@ export interface Taxonomy {
   note: string;
   /** M94: a line every card of a source carries (the intraday footer); absent while no such source is shown. */
   source_notes?: Record<string, string>;
+  /** TPL-SCR-2: the builder examples (the starters) - out of the library's list and counts, offered as ready scans. */
+  examples?: TaxScreen[];
 }
 
 /** The response has both axes, a matrix and a screen list (anything else - an older server, a proxy page - shows no

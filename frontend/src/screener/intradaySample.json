@@ -262,6 +262,25 @@
    "footer": "Information and education only, not investment advice."
   },
   {
+   "id": "intraday.vwap_break_down",
+   "name": "VWAP Break Down",
+   "definition": "The close crosses below the session VWAP on high volume for the time of day.",
+   "text": "CrossBelow(close, SessionVWAP()) AND RelVolumeTOD(20, \"bar\") >= $v",
+   "base_tf": "5m",
+   "params": [
+    {
+     "name": "v",
+     "value": 1.5,
+     "doc": "This bar's volume against the same time of day in the last 20 sessions. 0 = no volume condition.",
+     "ref": false,
+     "note": "AiAlgoDesk default"
+    }
+   ],
+   "unset": [],
+   "mirror_of": "intraday.vwap_break",
+   "footer": "Information and education only, not investment advice."
+  },
+  {
    "id": "intraday.turbo_breakup",
    "name": "Turbo Breakup",
    "definition": "A new session high on 1-minute bars with unusual 1-minute volume for the time of day.",

@@ -280,7 +280,8 @@ def test_every_long_screen_has_a_checked_mirror_or_a_reason():
         mine, theirs = _value(parse(m["text"]), frame, "1d"), _value(original, mr.reflect_bars(frame, level), "1d")
         assert mine.fillna(False).astype(bool).tolist() == theirs.fillna(False).astype(bool).tolist(), m["id"]
     # what the reviewed filing expects (OPEN_QUESTIONS TX2-2): the starters and five Legends mirror; two Legends do not
-    assert entries["starter.oversold"]["text"] == "RSI(14) >= 70"
+    # TPL-SCR-2: the starters are builder examples (no gallery card, so no mirror entry); their `.short` id still runs
+    assert "starter.oversold" not in entries and lib.resolve_ref("starter.oversold.short", tx.load())[0].text == "RSI(14) >= 70"
     assert entries["legends.turtle_channel_breakout"]["text"] == "low < Min(low, 20)[1]"
     assert "legends.minervini_trend_template" not in entries and "legends.darvas_box_breakout" not in entries
 
@@ -360,7 +361,8 @@ def test_mirrors_and_watch_lists_endpoints(tx2_on):
     headers, _ = _owner("tx2-lists@example.com")
     body = client.get("/api/screener/library/mirrors", headers=headers).json()
     ids = {m["id"] for m in body["mirrors"]}
-    assert "starter.momentum.short" in ids and not any(i.startswith(("legends.", "breakouts.")) for i in ids)   # their flags are off
+    # their flags are off; TPL-SCR-2: the starters are builder examples, not library cards (no mirror entry)
+    assert not any(i.startswith(("legends.", "breakouts.", "starter.")) for i in ids)
     lists = client.get("/api/screener/library/watch-lists", headers=headers).json()["lists"]
     assert {w["id"] for w in lists} == set(lib.WATCH_BY_ID) and all("Count(1, " in w["transition"] for w in lists)
 

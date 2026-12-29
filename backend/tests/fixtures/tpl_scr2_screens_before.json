@@ -1,0 +1,2637 @@
+{
+ "_comment": "TPL-SCR-2 Step 2: every library id as origin/main fbc89bb5c resolved it (library.resolve_ref and the builder's stages.library_source; parameters inlined) and its matches on synthetic_bars seeds 1 and 2 (count:sha256 prefix of the match array). tests/test_tpl_scr2_step2_screens.py checks each id still gives the same.",
+ "ids": {
+  "breakouts.daily_52w_high": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "long",
+    "matches": [
+     "1:57ea1f00d4b7d5ab",
+     "0:182a1c0c5b24b5c7"
+    ],
+    "text": "NewHighBreakout(\"up\", 52, 1.5, 0.2) AND DowTrend(0)@1w != \"DOWN\""
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "NewHighBreakout(\"up\", 52, 1.5, 0.2) AND DowTrend(0)@1w != \"DOWN\""
+   }
+  },
+  "breakouts.daily_52w_high.short": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "2:ef4ee6016255e942",
+     "0:182a1c0c5b24b5c7"
+    ],
+    "text": "NewHighBreakout(\"down\", 52, 1.5, 0.2) AND DowTrend(0)@1w != \"UP\""
+   },
+   "stages": null
+  },
+  "breakouts.daily_swing_break": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "both",
+    "matches": [
+     "7:f7414f60aec3db32",
+     "4:67cc44caa8d5b4ee"
+    ],
+    "text": "SwingBreakout(\"up\", 1, 0.2) AND DowTrend(0)@1w != \"DOWN\" OR SwingBreakout(\"down\", 1, 0.2) AND DowTrend(0)@1w != \"UP\""
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "SwingBreakout(\"up\", 1, 0.2) AND DowTrend(0)@1w != \"DOWN\" OR SwingBreakout(\"down\", 1, 0.2) AND DowTrend(0)@1w != \"UP\""
+   }
+  },
+  "breakouts.intraday_15m_expansion": {
+   "resolve": {
+    "base_tf": "15m",
+    "direction": "both",
+    "matches": [
+     "4:1500fe42a2be723c",
+     "3:2e2886601f134698"
+    ],
+    "text": "RangeExpansion(\"up\", 2, 1.5) AND DowTrend(0)@1h != \"DOWN\" AND DowTrend(0)@1d != \"DOWN\" OR RangeExpansion(\"down\", 2, 1.5) AND DowTrend(0)@1h != \"UP\" AND DowTrend(0)@1d != \"UP\""
+   },
+   "stages": {
+    "base_tf": "15m",
+    "text": "RangeExpansion(\"up\", 2, 1.5) AND DowTrend(0)@1h != \"DOWN\" AND DowTrend(0)@1d != \"DOWN\" OR RangeExpansion(\"down\", 2, 1.5) AND DowTrend(0)@1h != \"UP\" AND DowTrend(0)@1d != \"UP\""
+   }
+  },
+  "breakouts.intraday_15m_first_hour": {
+   "resolve": {
+    "base_tf": "15m",
+    "direction": "both",
+    "matches": [
+     "3:93040aabdd9b63d7",
+     "5:6b4f2f7e1f2dfa08"
+    ],
+    "text": "DayLevelBreak(\"up\", \"first_hour\", 1.5, TRUE, 15, 0.2) AND DowTrend(0)@1h != \"DOWN\" AND DowTrend(0)@1d != \"DOWN\" OR DayLevelBreak(\"down\", \"first_hour\", 1.5, TRUE, 15, 0.2) AND DowTrend(0)@1h != \"UP\" AND DowTrend(0)@1d != \"UP\""
+   },
+   "stages": {
+    "base_tf": "15m",
+    "text": "DayLevelBreak(\"up\", \"first_hour\", 1.5, TRUE, 15, 0.2) AND DowTrend(0)@1h != \"DOWN\" AND DowTrend(0)@1d != \"DOWN\" OR DayLevelBreak(\"down\", \"first_hour\", 1.5, TRUE, 15, 0.2) AND DowTrend(0)@1h != \"UP\" AND DowTrend(0)@1d != \"UP\""
+   }
+  },
+  "breakouts.intraday_15m_nr7": {
+   "resolve": {
+    "base_tf": "15m",
+    "direction": "both",
+    "matches": [
+     "6:c66bbbbccbbedca2",
+     "4:c912b3d21b8c3ce0"
+    ],
+    "text": "NRBreakout(\"up\", \"nr7\", 1.5, 0.2) AND DowTrend(0)@1h != \"DOWN\" AND DowTrend(0)@1d != \"DOWN\" OR NRBreakout(\"down\", \"nr7\", 1.5, 0.2) AND DowTrend(0)@1h != \"UP\" AND DowTrend(0)@1d != \"UP\""
+   },
+   "stages": {
+    "base_tf": "15m",
+    "text": "NRBreakout(\"up\", \"nr7\", 1.5, 0.2) AND DowTrend(0)@1h != \"DOWN\" AND DowTrend(0)@1d != \"DOWN\" OR NRBreakout(\"down\", \"nr7\", 1.5, 0.2) AND DowTrend(0)@1h != \"UP\" AND DowTrend(0)@1d != \"UP\""
+   }
+  },
+  "breakouts.intraday_15m_orb30": {
+   "resolve": {
+    "base_tf": "15m",
+    "direction": "both",
+    "matches": [
+     "3:aecf087b0a51ee7a",
+     "8:d46afb3abdb9a732"
+    ],
+    "text": "ORBreakout(\"up\", 30, 1.5, TRUE, 15, 0.2) AND DowTrend(0)@1h != \"DOWN\" AND DowTrend(0)@1d != \"DOWN\" OR ORBreakout(\"down\", 30, 1.5, TRUE, 15, 0.2) AND DowTrend(0)@1h != \"UP\" AND DowTrend(0)@1d != \"UP\""
+   },
+   "stages": {
+    "base_tf": "15m",
+    "text": "ORBreakout(\"up\", 30, 1.5, TRUE, 15, 0.2) AND DowTrend(0)@1h != \"DOWN\" AND DowTrend(0)@1d != \"DOWN\" OR ORBreakout(\"down\", 30, 1.5, TRUE, 15, 0.2) AND DowTrend(0)@1h != \"UP\" AND DowTrend(0)@1d != \"UP\""
+   }
+  },
+  "breakouts.intraday_5m_day_extreme": {
+   "resolve": {
+    "base_tf": "5m",
+    "direction": "both",
+    "matches": [
+     "20:adb6b5005d8d0b19",
+     "19:cadb8a7b6899ae31"
+    ],
+    "text": "DayExtremeBreak(\"up\", 1.5, TRUE, 15, 0.2) AND DowTrend(0)@15m != \"DOWN\" AND DowTrend(0)@1h != \"DOWN\" OR DayExtremeBreak(\"down\", 1.5, TRUE, 15, 0.2) AND DowTrend(0)@15m != \"UP\" AND DowTrend(0)@1h != \"UP\""
+   },
+   "stages": {
+    "base_tf": "5m",
+    "text": "DayExtremeBreak(\"up\", 1.5, TRUE, 15, 0.2) AND DowTrend(0)@15m != \"DOWN\" AND DowTrend(0)@1h != \"DOWN\" OR DayExtremeBreak(\"down\", 1.5, TRUE, 15, 0.2) AND DowTrend(0)@15m != \"UP\" AND DowTrend(0)@1h != \"UP\""
+   }
+  },
+  "breakouts.intraday_5m_orb15": {
+   "resolve": {
+    "base_tf": "5m",
+    "direction": "both",
+    "matches": [
+     "14:c8b61f17b0bc2a54",
+     "10:33fb310ec67135ba"
+    ],
+    "text": "ORBreakout(\"up\", 15, 1.5, TRUE, 15, 0.2) AND DowTrend(0)@15m != \"DOWN\" AND DowTrend(0)@1h != \"DOWN\" OR ORBreakout(\"down\", 15, 1.5, TRUE, 15, 0.2) AND DowTrend(0)@15m != \"UP\" AND DowTrend(0)@1h != \"UP\""
+   },
+   "stages": {
+    "base_tf": "5m",
+    "text": "ORBreakout(\"up\", 15, 1.5, TRUE, 15, 0.2) AND DowTrend(0)@15m != \"DOWN\" AND DowTrend(0)@1h != \"DOWN\" OR ORBreakout(\"down\", 15, 1.5, TRUE, 15, 0.2) AND DowTrend(0)@15m != \"UP\" AND DowTrend(0)@1h != \"UP\""
+   }
+  },
+  "breakouts.intraday_5m_prev_day": {
+   "resolve": {
+    "base_tf": "5m",
+    "direction": "both",
+    "matches": [
+     "10:001ff605fcf3169d",
+     "4:95a662b7831468c2"
+    ],
+    "text": "DayLevelBreak(\"up\", \"prev_day\", 1.5, TRUE, 15, 0.2) AND DowTrend(0)@15m != \"DOWN\" AND DowTrend(0)@1h != \"DOWN\" OR DayLevelBreak(\"down\", \"prev_day\", 1.5, TRUE, 15, 0.2) AND DowTrend(0)@15m != \"UP\" AND DowTrend(0)@1h != \"UP\""
+   },
+   "stages": {
+    "base_tf": "5m",
+    "text": "DayLevelBreak(\"up\", \"prev_day\", 1.5, TRUE, 15, 0.2) AND DowTrend(0)@15m != \"DOWN\" AND DowTrend(0)@1h != \"DOWN\" OR DayLevelBreak(\"down\", \"prev_day\", 1.5, TRUE, 15, 0.2) AND DowTrend(0)@15m != \"UP\" AND DowTrend(0)@1h != \"UP\""
+   }
+  },
+  "breakouts.intraday_5m_volume": {
+   "resolve": {
+    "base_tf": "5m",
+    "direction": "both",
+    "matches": [
+     "22:d5da5ca293e6d74b",
+     "27:a9e83a4ce19ff136"
+    ],
+    "text": "VolumeBreakout(\"up\", 2, 20) AND DowTrend(0)@15m != \"DOWN\" AND DowTrend(0)@1h != \"DOWN\" OR VolumeBreakout(\"down\", 2, 20) AND DowTrend(0)@15m != \"UP\" AND DowTrend(0)@1h != \"UP\""
+   },
+   "stages": {
+    "base_tf": "5m",
+    "text": "VolumeBreakout(\"up\", 2, 20) AND DowTrend(0)@15m != \"DOWN\" AND DowTrend(0)@1h != \"DOWN\" OR VolumeBreakout(\"down\", 2, 20) AND DowTrend(0)@15m != \"UP\" AND DowTrend(0)@1h != \"UP\""
+   }
+  },
+  "breakouts.swing_1h_range": {
+   "resolve": {
+    "base_tf": "1h",
+    "direction": "both",
+    "matches": [
+     "3:3ab804b4e67699e1",
+     "5:679799e9297a4bd8"
+    ],
+    "text": "RangeBreakout(\"up\", 20, 0.2, 1.5, \"fixed\") AND DowTrend(0)@1d != \"DOWN\" AND DowTrend(0)@1w != \"DOWN\" OR RangeBreakout(\"down\", 20, 0.2, 1.5, \"fixed\") AND DowTrend(0)@1d != \"UP\" AND DowTrend(0)@1w != \"UP\""
+   },
+   "stages": {
+    "base_tf": "1h",
+    "text": "RangeBreakout(\"up\", 20, 0.2, 1.5, \"fixed\") AND DowTrend(0)@1d != \"DOWN\" AND DowTrend(0)@1w != \"DOWN\" OR RangeBreakout(\"down\", 20, 0.2, 1.5, \"fixed\") AND DowTrend(0)@1d != \"UP\" AND DowTrend(0)@1w != \"UP\""
+   }
+  },
+  "breakouts.weekly_52w_high": {
+   "resolve": {
+    "base_tf": "1w",
+    "direction": "long",
+    "matches": [
+     "0:4b48f21a4b7a02bf",
+     "1:bc9dea0b9d87cb52"
+    ],
+    "text": "NewHighBreakout(\"up\", 52, 1.5, 0.2)"
+   },
+   "stages": {
+    "base_tf": "1w",
+    "text": "NewHighBreakout(\"up\", 52, 1.5, 0.2)"
+   }
+  },
+  "breakouts_bk3.daily_50ma_breakout": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "both",
+    "matches": [
+     "4:72bf7aefbcff3b30",
+     "4:c7281af1f45eaa2b"
+    ],
+    "text": "MABreakout(\"up\", 50, \"sma\", 0.2) AND DowTrend(0)@1w != \"DOWN\" OR MABreakout(\"down\", 50, \"sma\", 0.2) AND DowTrend(0)@1w != \"UP\""
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "MABreakout(\"up\", 50, \"sma\", 0.2) AND DowTrend(0)@1w != \"DOWN\" OR MABreakout(\"down\", 50, \"sma\", 0.2) AND DowTrend(0)@1w != \"UP\""
+   }
+  },
+  "breakouts_bk3.daily_bb_squeeze": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "both",
+    "matches": [
+     "1:49cc019c7f8f0cef",
+     "3:316b004b29caeb86"
+    ],
+    "text": "SqueezeBreakout(\"up\", \"bollinger\", 20, 125, 1.5) AND DowTrend(0)@1w != \"DOWN\" OR SqueezeBreakout(\"down\", \"bollinger\", 20, 125, 1.5) AND DowTrend(0)@1w != \"UP\""
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "SqueezeBreakout(\"up\", \"bollinger\", 20, 125, 1.5) AND DowTrend(0)@1w != \"DOWN\" OR SqueezeBreakout(\"down\", \"bollinger\", 20, 125, 1.5) AND DowTrend(0)@1w != \"UP\""
+   }
+  },
+  "breakouts_bk3.daily_donchian_20": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "both",
+    "matches": [
+     "17:08a1dcf84da1533c",
+     "13:36a8351904ae34d3"
+    ],
+    "text": "DonchianBreakout(\"up\", 20, 0.2) AND DowTrend(0)@1w != \"DOWN\" OR DonchianBreakout(\"down\", 20, 0.2) AND DowTrend(0)@1w != \"UP\""
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "DonchianBreakout(\"up\", 20, 0.2) AND DowTrend(0)@1w != \"DOWN\" OR DonchianBreakout(\"down\", 20, 0.2) AND DowTrend(0)@1w != \"UP\""
+   }
+  },
+  "breakouts_bk3.daily_donchian_55": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "both",
+    "matches": [
+     "12:47ab5942a1767896",
+     "10:bab560fc87972c9e"
+    ],
+    "text": "DonchianBreakout(\"up\", 55, 0.2) AND DowTrend(0)@1w != \"DOWN\" OR DonchianBreakout(\"down\", 55, 0.2) AND DowTrend(0)@1w != \"UP\""
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "DonchianBreakout(\"up\", 55, 0.2) AND DowTrend(0)@1w != \"DOWN\" OR DonchianBreakout(\"down\", 55, 0.2) AND DowTrend(0)@1w != \"UP\""
+   }
+  },
+  "breakouts_bk3.daily_rsi_adx_regime": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "both",
+    "matches": [
+     "0:182a1c0c5b24b5c7",
+     "0:182a1c0c5b24b5c7"
+    ],
+    "text": "RegimeBreakout(\"up\", 10, 20, 20, 0.2) AND DowTrend(0)@1w != \"DOWN\" OR RegimeBreakout(\"down\", 10, 20, 20, 0.2) AND DowTrend(0)@1w != \"UP\""
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "RegimeBreakout(\"up\", 10, 20, 20, 0.2) AND DowTrend(0)@1w != \"DOWN\" OR RegimeBreakout(\"down\", 10, 20, 20, 0.2) AND DowTrend(0)@1w != \"UP\""
+   }
+  },
+  "breakouts_bk3.daily_vcp": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "long",
+    "matches": [
+     "0:182a1c0c5b24b5c7",
+     "0:182a1c0c5b24b5c7"
+    ],
+    "text": "VCPBreakout(\"up\", 2, 1, 1.5, 0.2, TRUE, TRUE) AND DowTrend(0)@1w != \"DOWN\""
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "VCPBreakout(\"up\", 2, 1, 1.5, 0.2, TRUE, TRUE) AND DowTrend(0)@1w != \"DOWN\""
+   }
+  },
+  "breakouts_bk3.daily_vcp.short": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "0:182a1c0c5b24b5c7",
+     "0:182a1c0c5b24b5c7"
+    ],
+    "text": "VCPBreakout(\"down\", 2, 1, 1.5, 0.2, TRUE, TRUE) AND DowTrend(0)@1w != \"UP\""
+   },
+   "stages": null
+  },
+  "breakouts_bk3.daily_vcp_watchlist": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "long",
+    "matches": [
+     "0:182a1c0c5b24b5c7",
+     "0:182a1c0c5b24b5c7"
+    ],
+    "text": "VCPReady(\"up\", 2, 1, 5, TRUE, TRUE) AND DowTrend(0)@1w != \"DOWN\""
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "VCPReady(\"up\", 2, 1, 5, TRUE, TRUE) AND DowTrend(0)@1w != \"DOWN\""
+   }
+  },
+  "breakouts_bk3.intraday_15m_ttm_squeeze": {
+   "resolve": {
+    "base_tf": "15m",
+    "direction": "both",
+    "matches": [
+     "6:34829db6b651a793",
+     "10:357639fb1f4994bc"
+    ],
+    "text": "SqueezeBreakout(\"up\", \"ttm\", 20, 125, 1.5) AND DowTrend(0)@1h != \"DOWN\" AND DowTrend(0)@1d != \"DOWN\" OR SqueezeBreakout(\"down\", \"ttm\", 20, 125, 1.5) AND DowTrend(0)@1h != \"UP\" AND DowTrend(0)@1d != \"UP\""
+   },
+   "stages": {
+    "base_tf": "15m",
+    "text": "SqueezeBreakout(\"up\", \"ttm\", 20, 125, 1.5) AND DowTrend(0)@1h != \"DOWN\" AND DowTrend(0)@1d != \"DOWN\" OR SqueezeBreakout(\"down\", \"ttm\", 20, 125, 1.5) AND DowTrend(0)@1h != \"UP\" AND DowTrend(0)@1d != \"UP\""
+   }
+  },
+  "breakouts_bk4.daily_flag": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "long",
+    "matches": [
+     "0:182a1c0c5b24b5c7",
+     "1:5d0c7fe4c82b91bf"
+    ],
+    "text": "PatternBreakout(\"up\", \"flag\", 1.5, 0.2) AND DowTrend(0)@1w != \"DOWN\""
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "PatternBreakout(\"up\", \"flag\", 1.5, 0.2) AND DowTrend(0)@1w != \"DOWN\""
+   }
+  },
+  "breakouts_bk4.daily_flag.short": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "0:182a1c0c5b24b5c7",
+     "0:182a1c0c5b24b5c7"
+    ],
+    "text": "PatternBreakout(\"down\", \"flag\", 1.5, 0.2) AND DowTrend(0)@1w != \"UP\""
+   },
+   "stages": null
+  },
+  "breakouts_bk4.daily_gap_base": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "long",
+    "matches": [
+     "1:d5a3f5abfc11ce20",
+     "1:f5226205d6ec1144"
+    ],
+    "text": "GapBreakout(\"up\", \"base\", 30) AND DowTrend(0)@1w != \"DOWN\""
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "GapBreakout(\"up\", \"base\", 30) AND DowTrend(0)@1w != \"DOWN\""
+   }
+  },
+  "breakouts_bk4.daily_range_retest": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "both",
+    "matches": [
+     "0:182a1c0c5b24b5c7",
+     "0:182a1c0c5b24b5c7"
+    ],
+    "text": "RetestEntry(\"up\", \"range\", 10, TRUE) AND DowTrend(0)@1w != \"DOWN\" OR RetestEntry(\"down\", \"range\", 10, TRUE) AND DowTrend(0)@1w != \"UP\""
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "RetestEntry(\"up\", \"range\", 10, TRUE) AND DowTrend(0)@1w != \"DOWN\" OR RetestEntry(\"down\", \"range\", 10, TRUE) AND DowTrend(0)@1w != \"UP\""
+   }
+  },
+  "breakouts_bk4.daily_trendline_break": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "both",
+    "matches": [
+     "17:4b8ac10f9e80dcf2",
+     "15:8637b2989fc60fd8"
+    ],
+    "text": "TrendlineBreakout(\"up\", \"line\", 2, 0.2) AND DowTrend(0)@1w != \"DOWN\" OR TrendlineBreakout(\"down\", \"line\", 2, 0.2) AND DowTrend(0)@1w != \"UP\""
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "TrendlineBreakout(\"up\", \"line\", 2, 0.2) AND DowTrend(0)@1w != \"DOWN\" OR TrendlineBreakout(\"down\", \"line\", 2, 0.2) AND DowTrend(0)@1w != \"UP\""
+   }
+  },
+  "breakouts_bk4.daily_triangle": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "both",
+    "matches": [
+     "4:3cd880d001523c17",
+     "2:02f6cf2698c48b1b"
+    ],
+    "text": "PatternBreakout(\"up\", \"triangle\", 1.5, 0.2) AND DowTrend(0)@1w != \"DOWN\" OR PatternBreakout(\"down\", \"triangle\", 1.5, 0.2) AND DowTrend(0)@1w != \"UP\""
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "PatternBreakout(\"up\", \"triangle\", 1.5, 0.2) AND DowTrend(0)@1w != \"DOWN\" OR PatternBreakout(\"down\", \"triangle\", 1.5, 0.2) AND DowTrend(0)@1w != \"UP\""
+   }
+  },
+  "breakouts_bk4.intraday_5m_gap_and_go": {
+   "resolve": {
+    "base_tf": "5m",
+    "direction": "both",
+    "matches": [
+     "2:5627729056125cc6",
+     "1:992bbb8c537ce84c"
+    ],
+    "text": "GapBreakout(\"up\", \"prev_day\", 30) AND DowTrend(0)@15m != \"DOWN\" AND DowTrend(0)@1h != \"DOWN\" OR GapBreakout(\"down\", \"prev_day\", 30) AND DowTrend(0)@15m != \"UP\" AND DowTrend(0)@1h != \"UP\""
+   },
+   "stages": {
+    "base_tf": "5m",
+    "text": "GapBreakout(\"up\", \"prev_day\", 30) AND DowTrend(0)@15m != \"DOWN\" AND DowTrend(0)@1h != \"DOWN\" OR GapBreakout(\"down\", \"prev_day\", 30) AND DowTrend(0)@15m != \"UP\" AND DowTrend(0)@1h != \"UP\""
+   }
+  },
+  "breakouts_bk4.swing_1h_channel_break": {
+   "resolve": {
+    "base_tf": "1h",
+    "direction": "both",
+    "matches": [
+     "0:2da42fb1d7bd8524",
+     "1:fe8e78e94e21f56e"
+    ],
+    "text": "TrendlineBreakout(\"up\", \"channel\", 2, 0.2) AND DowTrend(0)@1d != \"DOWN\" AND DowTrend(0)@1w != \"DOWN\" OR TrendlineBreakout(\"down\", \"channel\", 2, 0.2) AND DowTrend(0)@1d != \"UP\" AND DowTrend(0)@1w != \"UP\""
+   },
+   "stages": {
+    "base_tf": "1h",
+    "text": "TrendlineBreakout(\"up\", \"channel\", 2, 0.2) AND DowTrend(0)@1d != \"DOWN\" AND DowTrend(0)@1w != \"DOWN\" OR TrendlineBreakout(\"down\", \"channel\", 2, 0.2) AND DowTrend(0)@1d != \"UP\" AND DowTrend(0)@1w != \"UP\""
+   }
+  },
+  "breakouts_bk4.swing_1h_range_retest": {
+   "resolve": {
+    "base_tf": "1h",
+    "direction": "both",
+    "matches": [
+     "0:2da42fb1d7bd8524",
+     "1:347dc324d31d1ef3"
+    ],
+    "text": "RetestEntry(\"up\", \"range\", 10, TRUE) AND DowTrend(0)@1d != \"DOWN\" AND DowTrend(0)@1w != \"DOWN\" OR RetestEntry(\"down\", \"range\", 10, TRUE) AND DowTrend(0)@1d != \"UP\" AND DowTrend(0)@1w != \"UP\""
+   },
+   "stages": {
+    "base_tf": "1h",
+    "text": "RetestEntry(\"up\", \"range\", 10, TRUE) AND DowTrend(0)@1d != \"DOWN\" AND DowTrend(0)@1w != \"DOWN\" OR RetestEntry(\"down\", \"range\", 10, TRUE) AND DowTrend(0)@1d != \"UP\" AND DowTrend(0)@1w != \"UP\""
+   }
+  },
+  "fib_ew.cluster_down": {
+   "resolve": {
+    "base_tf": "1h",
+    "direction": "short",
+    "matches": [
+     "15:630e1980ad941d9c",
+     "16:c75397eaddf76381"
+    ],
+    "text": "FibEw(\"cluster_touch\", \"down\", retr_1=0.382, retr_2=0.5, retr_3=0.618, retr_4=0.786, proj_1=0.618, proj_2=1, proj_3=1.618, gold_1=0.382, gold_2=0.5, gold_3=0.618, band=0.5, band_mode=\"atr\", min_levels=3, min_sources=2, atr_n=14, degree=1)"
+   },
+   "stages": {
+    "base_tf": "1h",
+    "text": "FibEw(\"cluster_touch\", \"down\", retr_1=0.382, retr_2=0.5, retr_3=0.618, retr_4=0.786, proj_1=0.618, proj_2=1, proj_3=1.618, gold_1=0.382, gold_2=0.5, gold_3=0.618, band=0.5, band_mode=\"atr\", min_levels=3, min_sources=2, atr_n=14, degree=1)"
+   }
+  },
+  "fib_ew.cluster_up": {
+   "resolve": {
+    "base_tf": "1h",
+    "direction": "both",
+    "matches": [
+     "32:f8317463371edda0",
+     "30:b3e49cb0abce9e96"
+    ],
+    "text": "FibEw(\"cluster_touch\", \"up\", retr_1=0.382, retr_2=0.5, retr_3=0.618, retr_4=0.786, proj_1=0.618, proj_2=1, proj_3=1.618, gold_1=0.382, gold_2=0.5, gold_3=0.618, band=0.5, band_mode=\"atr\", min_levels=3, min_sources=2, atr_n=14, degree=1) OR FibEw(\"cluster_touch\", \"down\", retr_1=0.382, retr_2=0.5, retr_3=0.618, retr_4=0.786, proj_1=0.618, proj_2=1, proj_3=1.618, gold_1=0.382, gold_2=0.5, gold_3=0.618, band=0.5, band_mode=\"atr\", min_levels=3, min_sources=2, atr_n=14, degree=1)"
+   },
+   "stages": {
+    "base_tf": "1h",
+    "text": "FibEw(\"cluster_touch\", \"up\", retr_1=0.382, retr_2=0.5, retr_3=0.618, retr_4=0.786, proj_1=0.618, proj_2=1, proj_3=1.618, gold_1=0.382, gold_2=0.5, gold_3=0.618, band=0.5, band_mode=\"atr\", min_levels=3, min_sources=2, atr_n=14, degree=1) OR FibEw(\"cluster_touch\", \"down\", retr_1=0.382, retr_2=0.5, retr_3=0.618, retr_4=0.786, proj_1=0.618, proj_2=1, proj_3=1.618, gold_1=0.382, gold_2=0.5, gold_3=0.618, band=0.5, band_mode=\"atr\", min_levels=3, min_sources=2, atr_n=14, degree=1)"
+   }
+  },
+  "fib_ew.cluster_up.short": {
+   "resolve": {
+    "base_tf": "1h",
+    "direction": "short",
+    "matches": [
+     "15:630e1980ad941d9c",
+     "16:c75397eaddf76381"
+    ],
+    "text": "FibEw(\"cluster_touch\", \"down\", retr_1=0.382, retr_2=0.5, retr_3=0.618, retr_4=0.786, proj_1=0.618, proj_2=1, proj_3=1.618, gold_1=0.382, gold_2=0.5, gold_3=0.618, band=0.5, band_mode=\"atr\", min_levels=3, min_sources=2, atr_n=14, degree=1)"
+   },
+   "stages": {
+    "base_tf": "1h",
+    "text": "FibEw(\"cluster_touch\", \"down\", retr_1=0.382, retr_2=0.5, retr_3=0.618, retr_4=0.786, proj_1=0.618, proj_2=1, proj_3=1.618, gold_1=0.382, gold_2=0.5, gold_3=0.618, band=0.5, band_mode=\"atr\", min_levels=3, min_sources=2, atr_n=14, degree=1)"
+   }
+  },
+  "fib_ew.count_void": {
+   "resolve": {
+    "base_tf": "1h",
+    "direction": "both",
+    "matches": [
+     "21:c4db3f5ed190c5d2",
+     "23:1dd242e9c878f6be"
+    ],
+    "text": "FibEw(\"count_void\", \"any\", degree=1, void_on=\"close\")"
+   },
+   "stages": {
+    "base_tf": "1h",
+    "text": "FibEw(\"count_void\", \"any\", degree=1, void_on=\"close\")"
+   }
+  },
+  "fib_ew.diagonal_down_done": {
+   "resolve": {
+    "base_tf": "1h",
+    "direction": "both",
+    "matches": [
+     "4:3bda6f942dc2ef6d",
+     "2:d5bad5950e0b5b1b"
+    ],
+    "text": "FibEw(\"diagonal_complete\", \"down\", degree=1) OR FibEw(\"diagonal_complete\", \"up\", degree=1)"
+   },
+   "stages": {
+    "base_tf": "1h",
+    "text": "FibEw(\"diagonal_complete\", \"down\", degree=1) OR FibEw(\"diagonal_complete\", \"up\", degree=1)"
+   }
+  },
+  "fib_ew.diagonal_down_done.short": {
+   "resolve": {
+    "base_tf": "1h",
+    "direction": "short",
+    "matches": [
+     "3:e5f5259c05079da0",
+     "1:bc495064c14e6c77"
+    ],
+    "text": "FibEw(\"diagonal_complete\", \"up\", degree=1)"
+   },
+   "stages": {
+    "base_tf": "1h",
+    "text": "FibEw(\"diagonal_complete\", \"up\", degree=1)"
+   }
+  },
+  "fib_ew.diagonal_up_done": {
+   "resolve": {
+    "base_tf": "1h",
+    "direction": "short",
+    "matches": [
+     "3:e5f5259c05079da0",
+     "1:bc495064c14e6c77"
+    ],
+    "text": "FibEw(\"diagonal_complete\", \"up\", degree=1)"
+   },
+   "stages": {
+    "base_tf": "1h",
+    "text": "FibEw(\"diagonal_complete\", \"up\", degree=1)"
+   }
+  },
+  "fib_ew.impulse_down_done": {
+   "resolve": {
+    "base_tf": "1h",
+    "direction": "both",
+    "matches": [
+     "0:2da42fb1d7bd8524",
+     "0:2da42fb1d7bd8524"
+    ],
+    "text": "FibEw(\"impulse_complete\", \"down\", degree=1) OR FibEw(\"impulse_complete\", \"up\", degree=1)"
+   },
+   "stages": {
+    "base_tf": "1h",
+    "text": "FibEw(\"impulse_complete\", \"down\", degree=1) OR FibEw(\"impulse_complete\", \"up\", degree=1)"
+   }
+  },
+  "fib_ew.impulse_down_done.short": {
+   "resolve": {
+    "base_tf": "1h",
+    "direction": "short",
+    "matches": [
+     "0:2da42fb1d7bd8524",
+     "0:2da42fb1d7bd8524"
+    ],
+    "text": "FibEw(\"impulse_complete\", \"up\", degree=1)"
+   },
+   "stages": {
+    "base_tf": "1h",
+    "text": "FibEw(\"impulse_complete\", \"up\", degree=1)"
+   }
+  },
+  "fib_ew.impulse_up_done": {
+   "resolve": {
+    "base_tf": "1h",
+    "direction": "short",
+    "matches": [
+     "0:2da42fb1d7bd8524",
+     "0:2da42fb1d7bd8524"
+    ],
+    "text": "FibEw(\"impulse_complete\", \"up\", degree=1)"
+   },
+   "stages": {
+    "base_tf": "1h",
+    "text": "FibEw(\"impulse_complete\", \"up\", degree=1)"
+   }
+  },
+  "fib_ew.wave3_down": {
+   "resolve": {
+    "base_tf": "1h",
+    "direction": "short",
+    "matches": [
+     "5:80b3333975992dbd",
+     "2:195da252fbd94af4"
+    ],
+    "text": "FibEw(\"wave3_entry\", \"down\", degree=1, atr_n=14, break_k=0, expiry=20, w3_trigger=\"swing\", w2_zone=FALSE, w2_min=0.5, w2_max=0.786, w3_void=\"wave_1_start\")"
+   },
+   "stages": {
+    "base_tf": "1h",
+    "text": "FibEw(\"wave3_entry\", \"down\", degree=1, atr_n=14, break_k=0, expiry=20, w3_trigger=\"swing\", w2_zone=FALSE, w2_min=0.5, w2_max=0.786, w3_void=\"wave_1_start\")"
+   }
+  },
+  "fib_ew.wave3_up": {
+   "resolve": {
+    "base_tf": "1h",
+    "direction": "both",
+    "matches": [
+     "7:113cfa3254d27dae",
+     "5:76c5d2ac5ef3a62c"
+    ],
+    "text": "FibEw(\"wave3_entry\", \"up\", degree=1, atr_n=14, break_k=0, expiry=20, w3_trigger=\"swing\", w2_zone=FALSE, w2_min=0.5, w2_max=0.786, w3_void=\"wave_1_start\") OR FibEw(\"wave3_entry\", \"down\", degree=1, atr_n=14, break_k=0, expiry=20, w3_trigger=\"swing\", w2_zone=FALSE, w2_min=0.5, w2_max=0.786, w3_void=\"wave_1_start\")"
+   },
+   "stages": {
+    "base_tf": "1h",
+    "text": "FibEw(\"wave3_entry\", \"up\", degree=1, atr_n=14, break_k=0, expiry=20, w3_trigger=\"swing\", w2_zone=FALSE, w2_min=0.5, w2_max=0.786, w3_void=\"wave_1_start\") OR FibEw(\"wave3_entry\", \"down\", degree=1, atr_n=14, break_k=0, expiry=20, w3_trigger=\"swing\", w2_zone=FALSE, w2_min=0.5, w2_max=0.786, w3_void=\"wave_1_start\")"
+   }
+  },
+  "fib_ew.wave3_up.short": {
+   "resolve": {
+    "base_tf": "1h",
+    "direction": "short",
+    "matches": [
+     "5:80b3333975992dbd",
+     "2:195da252fbd94af4"
+    ],
+    "text": "FibEw(\"wave3_entry\", \"down\", degree=1, atr_n=14, break_k=0, expiry=20, w3_trigger=\"swing\", w2_zone=FALSE, w2_min=0.5, w2_max=0.786, w3_void=\"wave_1_start\")"
+   },
+   "stages": {
+    "base_tf": "1h",
+    "text": "FibEw(\"wave3_entry\", \"down\", degree=1, atr_n=14, break_k=0, expiry=20, w3_trigger=\"swing\", w2_zone=FALSE, w2_min=0.5, w2_max=0.786, w3_void=\"wave_1_start\")"
+   }
+  },
+  "fib_ew.zigzag_c_down": {
+   "resolve": {
+    "base_tf": "1h",
+    "direction": "short",
+    "matches": [
+     "0:2da42fb1d7bd8524",
+     "1:0fd12e4f017ce2c2"
+    ],
+    "text": "FibEw(\"zigzag_c_entry\", \"down\", degree=1, atr_n=14, break_k=0, expiry=20, zz_trigger=\"wave_iv\", c_zone=FALSE, c_min=0.618, c_max=1.618)"
+   },
+   "stages": {
+    "base_tf": "1h",
+    "text": "FibEw(\"zigzag_c_entry\", \"down\", degree=1, atr_n=14, break_k=0, expiry=20, zz_trigger=\"wave_iv\", c_zone=FALSE, c_min=0.618, c_max=1.618)"
+   }
+  },
+  "fib_ew.zigzag_c_up": {
+   "resolve": {
+    "base_tf": "1h",
+    "direction": "both",
+    "matches": [
+     "0:2da42fb1d7bd8524",
+     "1:0fd12e4f017ce2c2"
+    ],
+    "text": "FibEw(\"zigzag_c_entry\", \"up\", degree=1, atr_n=14, break_k=0, expiry=20, zz_trigger=\"wave_iv\", c_zone=FALSE, c_min=0.618, c_max=1.618) OR FibEw(\"zigzag_c_entry\", \"down\", degree=1, atr_n=14, break_k=0, expiry=20, zz_trigger=\"wave_iv\", c_zone=FALSE, c_min=0.618, c_max=1.618)"
+   },
+   "stages": {
+    "base_tf": "1h",
+    "text": "FibEw(\"zigzag_c_entry\", \"up\", degree=1, atr_n=14, break_k=0, expiry=20, zz_trigger=\"wave_iv\", c_zone=FALSE, c_min=0.618, c_max=1.618) OR FibEw(\"zigzag_c_entry\", \"down\", degree=1, atr_n=14, break_k=0, expiry=20, zz_trigger=\"wave_iv\", c_zone=FALSE, c_min=0.618, c_max=1.618)"
+   }
+  },
+  "fib_ew.zigzag_c_up.short": {
+   "resolve": {
+    "base_tf": "1h",
+    "direction": "short",
+    "matches": [
+     "0:2da42fb1d7bd8524",
+     "1:0fd12e4f017ce2c2"
+    ],
+    "text": "FibEw(\"zigzag_c_entry\", \"down\", degree=1, atr_n=14, break_k=0, expiry=20, zz_trigger=\"wave_iv\", c_zone=FALSE, c_min=0.618, c_max=1.618)"
+   },
+   "stages": {
+    "base_tf": "1h",
+    "text": "FibEw(\"zigzag_c_entry\", \"down\", degree=1, atr_n=14, break_k=0, expiry=20, zz_trigger=\"wave_iv\", c_zone=FALSE, c_min=0.618, c_max=1.618)"
+   }
+  },
+  "intraday.bottom_reversal": {
+   "resolve": {
+    "base_tf": "5m",
+    "direction": "long",
+    "matches": [
+     "207:ab11648d88c42e23",
+     "172:84139e958734d585"
+    ],
+    "text": "DayOpen() - SessionLow() >= $move_atr * ATR(14)[1] AND low - SessionLow() <= $near_atr * ATR(14)[1] AND (Pattern(\"hammer\") OR Pattern(\"bullish_engulfing\") OR Pattern(\"morning_star\"))"
+   },
+   "stages": {
+    "base_tf": "5m",
+    "text": "DayOpen() - SessionLow() >= $move_atr * ATR(14)[1] AND low - SessionLow() <= $near_atr * ATR(14)[1] AND (Pattern(\"hammer\") OR Pattern(\"bullish_engulfing\") OR Pattern(\"morning_star\"))"
+   }
+  },
+  "intraday.bottom_reversal.short": {
+   "resolve": {
+    "base_tf": "5m",
+    "direction": "short",
+    "matches": [
+     "192:5186385c799fd93b",
+     "187:6637ae3b8e842dab"
+    ],
+    "text": "SessionHigh() - DayOpen() >= $move_atr * ATR(14)[1] AND SessionHigh() - high <= $near_atr * ATR(14)[1] AND (Pattern(\"shooting_star\") OR Pattern(\"bearish_engulfing\") OR Pattern(\"evening_star\"))"
+   },
+   "stages": null
+  },
+  "intraday.circuit_watch": {
+   "resolve": {
+    "base_tf": "5m",
+    "direction": "both",
+    "matches": [
+     "ScreenRuntimeError",
+     "ScreenRuntimeError"
+    ],
+    "text": "BandDistancePct(\"upper\") <= $near_pct OR BandDistancePct(\"lower\") <= $near_pct"
+   },
+   "stages": {
+    "base_tf": "5m",
+    "text": "BandDistancePct(\"upper\") <= $near_pct OR BandDistancePct(\"lower\") <= $near_pct"
+   }
+  },
+  "intraday.gappers": {
+   "resolve": {
+    "base_tf": "5m",
+    "direction": "both",
+    "matches": [
+     "0:fc19b19971194257",
+     "0:fc19b19971194257"
+    ],
+    "text": "Abs(DayOpen() - PDC()) / PDC() * 100 >= 2 AND ($pre_vol <= 0 OR PreOpenVolume() >= $pre_vol) AND SMA(close * volume, 20)@1d >= $min_turnover AND ATR(14)@1d / close * 100 >= $min_atr_pct"
+   },
+   "stages": {
+    "base_tf": "5m",
+    "text": "Abs(DayOpen() - PDC()) / PDC() * 100 >= 2 AND ($pre_vol <= 0 OR PreOpenVolume() >= $pre_vol) AND SMA(close * volume, 20)@1d >= $min_turnover AND ATR(14)@1d / close * 100 >= $min_atr_pct"
+   }
+  },
+  "intraday.graded_levels": {
+   "resolve": {
+    "base_tf": "5m",
+    "direction": "both",
+    "matches": [
+     "1023:f4bdfb96b34ced76",
+     "1061:0193087eb3dcafde"
+    ],
+    "text": "LevelGrade(\"PDC\", \"grade\", $near, 400, 2, 200, 2) >= $min_grade AND Abs(close - PDC()) <= $near * ATR(14) OR LevelGrade(\"PDH\", \"grade\", $near, 400, 2, 200, 2) >= $min_grade AND Abs(close - PDH()) <= $near * ATR(14) OR LevelGrade(\"PDL\", \"grade\", $near, 400, 2, 200, 2) >= $min_grade AND Abs(close - PDL()) <= $near * ATR(14) OR LevelGrade(\"PREOPEN_HIGH\", \"grade\", $near, 400, 2, 200, 2) >= $min_grade AND Abs(close - PreOpenHigh()) <= $near * ATR(14) OR LevelGrade(\"PREOPEN_LOW\", \"grade\", $near, 400, 2, 200, 2) >= $min_grade AND Abs(close - PreOpenLow()) <= $near * ATR(14)"
+   },
+   "stages": {
+    "base_tf": "5m",
+    "text": "LevelGrade(\"PDC\", \"grade\", $near, 400, 2, 200, 2) >= $min_grade AND Abs(close - PDC()) <= $near * ATR(14) OR LevelGrade(\"PDH\", \"grade\", $near, 400, 2, 200, 2) >= $min_grade AND Abs(close - PDH()) <= $near * ATR(14) OR LevelGrade(\"PDL\", \"grade\", $near, 400, 2, 200, 2) >= $min_grade AND Abs(close - PDL()) <= $near * ATR(14) OR LevelGrade(\"PREOPEN_HIGH\", \"grade\", $near, 400, 2, 200, 2) >= $min_grade AND Abs(close - PreOpenHigh()) <= $near * ATR(14) OR LevelGrade(\"PREOPEN_LOW\", \"grade\", $near, 400, 2, 200, 2) >= $min_grade AND Abs(close - PreOpenLow()) <= $near * ATR(14)"
+   }
+  },
+  "intraday.key_levels": {
+   "resolve": {
+    "base_tf": "5m",
+    "direction": "both",
+    "matches": [
+     "3495:78c0e49529377481",
+     "3490:9c553a72036c5832"
+    ],
+    "text": "Abs(close - PDC()) / close * 100 <= $tol_pct OR Abs(close - PDH()) / close * 100 <= $tol_pct OR Abs(close - PDL()) / close * 100 <= $tol_pct OR Abs(close - Lag(high, 1)@1d) / close * 100 <= $tol_pct OR Abs(close - Lag(low, 1)@1d) / close * 100 <= $tol_pct OR Abs(close - PreOpenHigh()) / close * 100 <= $tol_pct OR Abs(close - PreOpenLow()) / close * 100 <= $tol_pct OR Abs(close - SMA(close, 50)@1d) / close * 100 <= $tol_pct OR Abs(close - SMA(close, 200)@1d) / close * 100 <= $tol_pct OR Abs(close - EMA(close, 9)) / close * 100 <= $tol_pct OR Abs(close - EMA(close, 20)) / close * 100 <= $tol_pct OR Abs(close - Max(high, 250)@1d) / close * 100 <= $tol_pct OR Abs(close - Min(low, 250)@1d) / close * 100 <= $tol_pct"
+   },
+   "stages": {
+    "base_tf": "5m",
+    "text": "Abs(close - PDC()) / close * 100 <= $tol_pct OR Abs(close - PDH()) / close * 100 <= $tol_pct OR Abs(close - PDL()) / close * 100 <= $tol_pct OR Abs(close - Lag(high, 1)@1d) / close * 100 <= $tol_pct OR Abs(close - Lag(low, 1)@1d) / close * 100 <= $tol_pct OR Abs(close - PreOpenHigh()) / close * 100 <= $tol_pct OR Abs(close - PreOpenLow()) / close * 100 <= $tol_pct OR Abs(close - SMA(close, 50)@1d) / close * 100 <= $tol_pct OR Abs(close - SMA(close, 200)@1d) / close * 100 <= $tol_pct OR Abs(close - EMA(close, 9)) / close * 100 <= $tol_pct OR Abs(close - EMA(close, 20)) / close * 100 <= $tol_pct OR Abs(close - Max(high, 250)@1d) / close * 100 <= $tol_pct OR Abs(close - Min(low, 250)@1d) / close * 100 <= $tol_pct"
+   }
+  },
+  "intraday.new_day_high": {
+   "resolve": {
+    "base_tf": "5m",
+    "direction": "both",
+    "matches": [
+     "0:fc19b19971194257",
+     "0:fc19b19971194257"
+    ],
+    "text": "DayExtremeBreak(\"up\", 4, TRUE, 15, 0.2) AND RelVolumeTOD(20, \"bar\") <= 20 AND RelVolumeTOD(20, \"cumulative\") >= 2 AND Max(high, 3) - Min(low, 3) >= $range_atr * ATR(14)[1] OR DayExtremeBreak(\"down\", 4, TRUE, 15, 0.2) AND RelVolumeTOD(20, \"bar\") <= 20 AND RelVolumeTOD(20, \"cumulative\") >= 2 AND Max(high, 3) - Min(low, 3) >= $range_atr * ATR(14)[1]"
+   },
+   "stages": {
+    "base_tf": "5m",
+    "text": "DayExtremeBreak(\"up\", 4, TRUE, 15, 0.2) AND RelVolumeTOD(20, \"bar\") <= 20 AND RelVolumeTOD(20, \"cumulative\") >= 2 AND Max(high, 3) - Min(low, 3) >= $range_atr * ATR(14)[1] OR DayExtremeBreak(\"down\", 4, TRUE, 15, 0.2) AND RelVolumeTOD(20, \"bar\") <= 20 AND RelVolumeTOD(20, \"cumulative\") >= 2 AND Max(high, 3) - Min(low, 3) >= $range_atr * ATR(14)[1]"
+   }
+  },
+  "intraday.new_day_high.short": {
+   "resolve": {
+    "base_tf": "5m",
+    "direction": "short",
+    "matches": [
+     "0:fc19b19971194257",
+     "0:fc19b19971194257"
+    ],
+    "text": "DayExtremeBreak(\"down\", 4, TRUE, 15, 0.2) AND RelVolumeTOD(20, \"bar\") <= 20 AND RelVolumeTOD(20, \"cumulative\") >= 2 AND Max(high, 3) - Min(low, 3) >= $range_atr * ATR(14)[1]"
+   },
+   "stages": {
+    "base_tf": "5m",
+    "text": "DayExtremeBreak(\"down\", 4, TRUE, 15, 0.2) AND RelVolumeTOD(20, \"bar\") <= 20 AND RelVolumeTOD(20, \"cumulative\") >= 2 AND Max(high, 3) - Min(low, 3) >= $range_atr * ATR(14)[1]"
+   }
+  },
+  "intraday.new_day_low": {
+   "resolve": {
+    "base_tf": "5m",
+    "direction": "short",
+    "matches": [
+     "0:fc19b19971194257",
+     "0:fc19b19971194257"
+    ],
+    "text": "DayExtremeBreak(\"down\", 4, TRUE, 15, 0.2) AND RelVolumeTOD(20, \"bar\") <= 20 AND RelVolumeTOD(20, \"cumulative\") >= 2 AND Max(high, 3) - Min(low, 3) >= $range_atr * ATR(14)[1]"
+   },
+   "stages": {
+    "base_tf": "5m",
+    "text": "DayExtremeBreak(\"down\", 4, TRUE, 15, 0.2) AND RelVolumeTOD(20, \"bar\") <= 20 AND RelVolumeTOD(20, \"cumulative\") >= 2 AND Max(high, 3) - Min(low, 3) >= $range_atr * ATR(14)[1]"
+   }
+  },
+  "intraday.rsi_extreme": {
+   "resolve": {
+    "base_tf": "1m",
+    "direction": "both",
+    "matches": [
+     "0:fc19b19971194257",
+     "0:fc19b19971194257"
+    ],
+    "text": "(RSI(14)@5m >= 70 OR RSI(14)@5m <= 30) AND close >= $pmin AND close <= $pmax AND ($min_vol <= 0 OR SessionVolume() >= $min_vol)"
+   },
+   "stages": {
+    "base_tf": "1m",
+    "text": "(RSI(14)@5m >= 70 OR RSI(14)@5m <= 30) AND close >= $pmin AND close <= $pmax AND ($min_vol <= 0 OR SessionVolume() >= $min_vol)"
+   }
+  },
+  "intraday.top_reversal": {
+   "resolve": {
+    "base_tf": "5m",
+    "direction": "short",
+    "matches": [
+     "192:5186385c799fd93b",
+     "187:6637ae3b8e842dab"
+    ],
+    "text": "SessionHigh() - DayOpen() >= $move_atr * ATR(14)[1] AND SessionHigh() - high <= $near_atr * ATR(14)[1] AND (Pattern(\"shooting_star\") OR Pattern(\"bearish_engulfing\") OR Pattern(\"evening_star\"))"
+   },
+   "stages": {
+    "base_tf": "5m",
+    "text": "SessionHigh() - DayOpen() >= $move_atr * ATR(14)[1] AND SessionHigh() - high <= $near_atr * ATR(14)[1] AND (Pattern(\"shooting_star\") OR Pattern(\"bearish_engulfing\") OR Pattern(\"evening_star\"))"
+   }
+  },
+  "intraday.turbo_breakdown": {
+   "resolve": {
+    "base_tf": "1m",
+    "direction": "short",
+    "matches": [
+     "5:dc2f22ac2cfa1d80",
+     "5:6fcfb81ff6eb954d"
+    ],
+    "text": "DayExtremeBreak(\"down\", 1.5, TRUE, 15, 0.2)"
+   },
+   "stages": {
+    "base_tf": "1m",
+    "text": "DayExtremeBreak(\"down\", 1.5, TRUE, 15, 0.2)"
+   }
+  },
+  "intraday.turbo_breakup": {
+   "resolve": {
+    "base_tf": "1m",
+    "direction": "both",
+    "matches": [
+     "13:299317f327599932",
+     "9:39b5bad086b94381"
+    ],
+    "text": "DayExtremeBreak(\"up\", 1.5, TRUE, 15, 0.2) OR DayExtremeBreak(\"down\", 1.5, TRUE, 15, 0.2)"
+   },
+   "stages": {
+    "base_tf": "1m",
+    "text": "DayExtremeBreak(\"up\", 1.5, TRUE, 15, 0.2) OR DayExtremeBreak(\"down\", 1.5, TRUE, 15, 0.2)"
+   }
+  },
+  "intraday.turbo_breakup.short": {
+   "resolve": {
+    "base_tf": "1m",
+    "direction": "short",
+    "matches": [
+     "5:dc2f22ac2cfa1d80",
+     "5:6fcfb81ff6eb954d"
+    ],
+    "text": "DayExtremeBreak(\"down\", 1.5, TRUE, 15, 0.2)"
+   },
+   "stages": {
+    "base_tf": "1m",
+    "text": "DayExtremeBreak(\"down\", 1.5, TRUE, 15, 0.2)"
+   }
+  },
+  "intraday.volume_surge": {
+   "resolve": {
+    "base_tf": "5m",
+    "direction": "both",
+    "matches": [
+     "1439:9619c9209efef0b4",
+     "1477:ab96ea2ae93febab"
+    ],
+    "text": "RelVolumeTOD(20, \"bar\") >= $v"
+   },
+   "stages": {
+    "base_tf": "5m",
+    "text": "RelVolumeTOD(20, \"bar\") >= $v"
+   }
+  },
+  "intraday.vwap_break": {
+   "resolve": {
+    "base_tf": "5m",
+    "direction": "long",
+    "matches": [
+     "35:f4fc18d592599f94",
+     "18:afcaef6e951dec77"
+    ],
+    "text": "CrossAbove(close, SessionVWAP()) AND RelVolumeTOD(20, \"bar\") >= 1.5"
+   },
+   "stages": {
+    "base_tf": "5m",
+    "text": "CrossAbove(close, SessionVWAP()) AND RelVolumeTOD(20, \"bar\") >= 1.5"
+   }
+  },
+  "intraday.vwap_break.short": {
+   "resolve": {
+    "base_tf": "5m",
+    "direction": "short",
+    "matches": [
+     "34:58e2266f9a617172",
+     "24:fe8c35eebfb7bdb4"
+    ],
+    "text": "CrossBelow(close, SessionVWAP()) AND RelVolumeTOD(20, \"bar\") >= 1.5"
+   },
+   "stages": null
+  },
+  "legends.connors_rsi2_pullback": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "long",
+    "matches": [
+     "17:176ef8473975ddae",
+     "34:313f61ef25246d31"
+    ],
+    "text": "close > SMA(close, 200) AND RSI(2) < 10"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "close > SMA(close, 200) AND RSI(2) < 10"
+   }
+  },
+  "legends.connors_rsi2_pullback.short": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "29:d913cc5b5c374fb8",
+     "24:071417e64fc5361b"
+    ],
+    "text": "close < SMA(close, 200) AND RSI(2) > 90"
+   },
+   "stages": null
+  },
+  "legends.crabel_nr7": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "both",
+    "matches": [
+     "97:d1a23142e4e9a675",
+     "96:d8207b3e6db50065"
+    ],
+    "text": "high - low < Min(high - low, 6)[1]"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "high - low < Min(high - low, 6)[1]"
+   }
+  },
+  "legends.crabel_opening_range_breakout": {
+   "resolve": {
+    "base_tf": "5m",
+    "direction": "long",
+    "matches": [
+     "35:851ab77b70cf8021",
+     "39:373266c29c845c30"
+    ],
+    "text": "close > ORHigh(30) AND close[1] <= ORHigh(30)[1] AND (1 < 1 OR FirstInSession(close > ORHigh(30) AND close[1] <= ORHigh(30)[1]))"
+   },
+   "stages": {
+    "base_tf": "5m",
+    "text": "close > ORHigh(30) AND close[1] <= ORHigh(30)[1] AND (1 < 1 OR FirstInSession(close > ORHigh(30) AND close[1] <= ORHigh(30)[1]))"
+   }
+  },
+  "legends.crabel_opening_range_breakout.short": {
+   "resolve": {
+    "base_tf": "5m",
+    "direction": "short",
+    "matches": [
+     "36:6eccb85615d35e10",
+     "33:80d6ffe7333abed7"
+    ],
+    "text": "close < ORLow(30) AND close[1] >= ORLow(30)[1] AND (1 < 1 OR FirstInSession(close < ORLow(30) AND close[1] >= ORLow(30)[1]))"
+   },
+   "stages": null
+  },
+  "legends.darvas_box_breakout": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "long",
+    "matches": [
+     "4:666b711050632df8",
+     "4:94afee1cd9103f30"
+    ],
+    "text": "close > Max(high, 20)[1] AND Min(low, 20)[1] >= 0.85 * Max(high, 20)[1] AND volume >= 1.5 * SMA(volume, 50)[1] AND close >= 0.9 * Max(high, 250)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "close > Max(high, 20)[1] AND Min(low, 20)[1] >= 0.85 * Max(high, 20)[1] AND volume >= 1.5 * SMA(volume, 50)[1] AND close >= 0.9 * Max(high, 250)"
+   }
+  },
+  "legends.darvas_box_breakout.short": {
+   "resolve": null,
+   "stages": null
+  },
+  "legends.graham_net_net": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "long",
+    "matches": [
+     "ScreenRuntimeError",
+     "ScreenRuntimeError"
+    ],
+    "text": "NCAVPerShare() > 0 AND close <= 0.67 * NCAVPerShare()"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "NCAVPerShare() > 0 AND close <= 0.67 * NCAVPerShare()"
+   }
+  },
+  "legends.graham_net_net.short": {
+   "resolve": null,
+   "stages": null
+  },
+  "legends.graham_number_value": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "long",
+    "matches": [
+     "ScreenRuntimeError",
+     "ScreenRuntimeError"
+    ],
+    "text": "close < 1 * GrahamNumber()"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "close < 1 * GrahamNumber()"
+   }
+  },
+  "legends.graham_number_value.short": {
+   "resolve": null,
+   "stages": null
+  },
+  "legends.greenblatt_yield_and_return": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "long",
+    "matches": [
+     "ScreenRuntimeError",
+     "ScreenRuntimeError"
+    ],
+    "text": "EarningsYield() > 0 AND ReturnOnCapital() > 0 AND PercentileRank(EarningsYield()) + PercentileRank(ReturnOnCapital()) >= 140"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "EarningsYield() > 0 AND ReturnOnCapital() > 0 AND PercentileRank(EarningsYield()) + PercentileRank(ReturnOnCapital()) >= 140"
+   }
+  },
+  "legends.greenblatt_yield_and_return.short": {
+   "resolve": null,
+   "stages": null
+  },
+  "legends.livermore_pivotal_breakout": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "long",
+    "matches": [
+     "2:fa86ccb99585e8cc",
+     "0:182a1c0c5b24b5c7"
+    ],
+    "text": "close > Max(high, 60)[1] AND Min(low, 60)[1] >= 0.75 * Max(high, 60)[1] AND close > Max(high, 250)[1] AND volume >= 1.5 * SMA(volume, 50)[1]"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "close > Max(high, 60)[1] AND Min(low, 60)[1] >= 0.75 * Max(high, 60)[1] AND close > Max(high, 250)[1] AND volume >= 1.5 * SMA(volume, 50)[1]"
+   }
+  },
+  "legends.livermore_pivotal_breakout.short": {
+   "resolve": null,
+   "stages": null
+  },
+  "legends.minervini_trend_template": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "long",
+    "matches": [
+     "ScreenRuntimeError",
+     "ScreenRuntimeError"
+    ],
+    "text": "close > SMA(close, 50) AND SMA(close, 50) > SMA(close, 150) AND SMA(close, 150) > SMA(close, 200) AND SMA(close, 200) > SMA(close, 200)[21] AND close >= 0.75 * Max(high, 250) AND close >= 1.3 * Min(low, 250) AND PercentileRank(PctChange(close, 250)) >= 70"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "close > SMA(close, 50) AND SMA(close, 50) > SMA(close, 150) AND SMA(close, 150) > SMA(close, 200) AND SMA(close, 200) > SMA(close, 200)[21] AND close >= 0.75 * Max(high, 250) AND close >= 1.3 * Min(low, 250) AND PercentileRank(PctChange(close, 250)) >= 70"
+   }
+  },
+  "legends.minervini_trend_template.short": {
+   "resolve": null,
+   "stages": null
+  },
+  "legends.oneil_growth_breakout": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "long",
+    "matches": [
+     "ScreenRuntimeError",
+     "ScreenRuntimeError"
+    ],
+    "text": "EPSGrowthYoY() >= 25 AND SalesGrowthYoY() >= 25 AND close > Max(high, 250)[1] AND volume >= 1.5 * SMA(volume, 50)[1]"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "EPSGrowthYoY() >= 25 AND SalesGrowthYoY() >= 25 AND close > Max(high, 250)[1] AND volume >= 1.5 * SMA(volume, 50)[1]"
+   }
+  },
+  "legends.oneil_growth_breakout.short": {
+   "resolve": null,
+   "stages": null
+  },
+  "legends.raschke_adx_pullback": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "long",
+    "matches": [
+     "16:fbc522729450217a",
+     "7:0c134b9af8384fa2"
+    ],
+    "text": "ADX(14) > 30 AND EMA(close, 20) > EMA(close, 20)[5] AND low <= EMA(close, 20) AND low[1] > EMA(close, 20)[1]"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "ADX(14) > 30 AND EMA(close, 20) > EMA(close, 20)[5] AND low <= EMA(close, 20) AND low[1] > EMA(close, 20)[1]"
+   }
+  },
+  "legends.raschke_adx_pullback.short": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "12:9c24a6d4485d2da8",
+     "9:5a84eac19751a950"
+    ],
+    "text": "ADX(14) > 30 AND EMA(close, 20) < EMA(close, 20)[5] AND high >= EMA(close, 20) AND high[1] < EMA(close, 20)[1]"
+   },
+   "stages": null
+  },
+  "legends.raschke_false_breakdown": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "long",
+    "matches": [
+     "12:48dc82cbeb14e09e",
+     "20:218b483071aa6b78"
+    ],
+    "text": "low < Min(low, 20)[1] AND Min(low, 3)[1] > Min(low, 20)[1] AND high > Min(low, 20)[1]"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "low < Min(low, 20)[1] AND Min(low, 3)[1] > Min(low, 20)[1] AND high > Min(low, 20)[1]"
+   }
+  },
+  "legends.raschke_false_breakdown.short": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "18:911324e251dc90ea",
+     "18:f93261d994a46024"
+    ],
+    "text": "high > Max(high, 20)[1] AND Max(high, 3)[1] < Max(high, 20)[1] AND low < Max(high, 20)[1]"
+   },
+   "stages": null
+  },
+  "legends.tudor_jones_200_day_regime": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "long",
+    "matches": [
+     "222:708a680889254041",
+     "240:87c8baed4bb7335e"
+    ],
+    "text": "close > SMA(close, 200)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "close > SMA(close, 200)"
+   }
+  },
+  "legends.tudor_jones_200_day_regime.short": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "279:b9d3f5d7d898b0b5",
+     "261:cd66535c3895ae11"
+    ],
+    "text": "close < SMA(close, 200)"
+   },
+   "stages": null
+  },
+  "legends.turtle_channel_breakout": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "long",
+    "matches": [
+     "85:68f73d4e955f71cd",
+     "93:9d2838415ea3a02f"
+    ],
+    "text": "high > Max(high, 20)[1]"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "high > Max(high, 20)[1]"
+   }
+  },
+  "legends.turtle_channel_breakout.short": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "95:eb30c0e2a02f04a9",
+     "118:edcece54b925e0d5"
+    ],
+    "text": "low < Min(low, 20)[1]"
+   },
+   "stages": null
+  },
+  "legends.weinstein_stage2_breakout": {
+   "resolve": {
+    "base_tf": "1w",
+    "direction": "long",
+    "matches": [
+     "0:4b48f21a4b7a02bf",
+     "2:9a9a3b7d3c77a8eb"
+    ],
+    "text": "close > SMA(close, 30) AND SMA(close, 30) >= SMA(close, 30)[1] AND SMA(close, 30) >= SMA(close, 30)[4] AND close > Max(high, 10)[1] AND volume >= 2 * SMA(volume, 4)[1]"
+   },
+   "stages": {
+    "base_tf": "1w",
+    "text": "close > SMA(close, 30) AND SMA(close, 30) >= SMA(close, 30)[1] AND SMA(close, 30) >= SMA(close, 30)[4] AND close > Max(high, 10)[1] AND volume >= 2 * SMA(volume, 4)[1]"
+   }
+  },
+  "legends.weinstein_stage2_breakout.short": {
+   "resolve": {
+    "base_tf": "1w",
+    "direction": "short",
+    "matches": [
+     "1:8c9f239ec1f5442b",
+     "1:a70a9844d9c653c4"
+    ],
+    "text": "close < SMA(close, 30) AND SMA(close, 30) <= SMA(close, 30)[1] AND SMA(close, 30) <= SMA(close, 30)[4] AND close < Min(low, 10)[1] AND volume >= 2 * SMA(volume, 4)[1]"
+   },
+   "stages": null
+  },
+  "legends.williams_volatility_breakout": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "long",
+    "matches": [
+     "320:ffe77c0bd9607f5e",
+     "327:0f6b5585ca71aad7"
+    ],
+    "text": "high >= open + 0.5 * (high[1] - low[1])"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "high >= open + 0.5 * (high[1] - low[1])"
+   }
+  },
+  "legends.williams_volatility_breakout.short": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "314:68f153fe38f4beed",
+     "314:21e29bc8b1dc5613"
+    ],
+    "text": "low <= open - 0.5 * (high[1] - low[1])"
+   },
+   "stages": null
+  },
+  "legends.wyckoff_range_spring": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "long",
+    "matches": [
+     "32:06ef7b368392df70",
+     "42:4ff4569ef344413e"
+    ],
+    "text": "Min(low, 40)[1] >= 0.8 * Max(high, 40)[1] AND low < Min(low, 40)[1] AND close > Min(low, 40)[1]"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "Min(low, 40)[1] >= 0.8 * Max(high, 40)[1] AND low < Min(low, 40)[1] AND close > Min(low, 40)[1]"
+   }
+  },
+  "legends.wyckoff_range_spring.short": {
+   "resolve": null,
+   "stages": null
+  },
+  "pa.baston_down": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "2:51500cc09d14fe09",
+     "2:5f22a0fe13dbfc21"
+    ],
+    "text": "PricePattern(\"baston\", \"down\", degree=0, atr_n=14, acc_k=2, hook_max=0.333, pen_tol=0.1, entry=\"turn\", expiry=30)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "PricePattern(\"baston\", \"down\", degree=0, atr_n=14, acc_k=2, hook_max=0.333, pen_tol=0.1, entry=\"turn\", expiry=30)"
+   }
+  },
+  "pa.baston_up": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "both",
+    "matches": [
+     "4:9901689601a0fa2f",
+     "3:db2fd1687e045891"
+    ],
+    "text": "PricePattern(\"baston\", \"up\", degree=0, atr_n=14, acc_k=2, hook_max=0.333, pen_tol=0.1, entry=\"turn\", expiry=30) OR PricePattern(\"baston\", \"down\", degree=0, atr_n=14, acc_k=2, hook_max=0.333, pen_tol=0.1, entry=\"turn\", expiry=30)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "PricePattern(\"baston\", \"up\", degree=0, atr_n=14, acc_k=2, hook_max=0.333, pen_tol=0.1, entry=\"turn\", expiry=30) OR PricePattern(\"baston\", \"down\", degree=0, atr_n=14, acc_k=2, hook_max=0.333, pen_tol=0.1, entry=\"turn\", expiry=30)"
+   }
+  },
+  "pa.baston_up.short": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "2:51500cc09d14fe09",
+     "2:5f22a0fe13dbfc21"
+    ],
+    "text": "PricePattern(\"baston\", \"down\", degree=0, atr_n=14, acc_k=2, hook_max=0.333, pen_tol=0.1, entry=\"turn\", expiry=30)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "PricePattern(\"baston\", \"down\", degree=0, atr_n=14, acc_k=2, hook_max=0.333, pen_tol=0.1, entry=\"turn\", expiry=30)"
+   }
+  },
+  "pa.climax_high": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "19:3eb1812bd4ae4da9",
+     "20:9cbf6bd28448f893"
+    ],
+    "text": "PricePattern(\"climax\", \"down\", degree=0, atr_n=14, climax_r=1, climax_speed=1.5)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "PricePattern(\"climax\", \"down\", degree=0, atr_n=14, climax_r=1, climax_speed=1.5)"
+   }
+  },
+  "pa.climax_low": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "both",
+    "matches": [
+     "36:e48e2e3714e718e9",
+     "37:1effebd307f7fa18"
+    ],
+    "text": "PricePattern(\"climax\", \"up\", degree=0, atr_n=14, climax_r=1, climax_speed=1.5) OR PricePattern(\"climax\", \"down\", degree=0, atr_n=14, climax_r=1, climax_speed=1.5)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "PricePattern(\"climax\", \"up\", degree=0, atr_n=14, climax_r=1, climax_speed=1.5) OR PricePattern(\"climax\", \"down\", degree=0, atr_n=14, climax_r=1, climax_speed=1.5)"
+   }
+  },
+  "pa.climax_low.short": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "19:3eb1812bd4ae4da9",
+     "20:9cbf6bd28448f893"
+    ],
+    "text": "PricePattern(\"climax\", \"down\", degree=0, atr_n=14, climax_r=1, climax_speed=1.5)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "PricePattern(\"climax\", \"down\", degree=0, atr_n=14, climax_r=1, climax_speed=1.5)"
+   }
+  },
+  "pa.cup_handle": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "both",
+    "matches": [
+     "0:182a1c0c5b24b5c7",
+     "1:fc94627354cfa4a5"
+    ],
+    "text": "PricePattern(\"cup_handle\", \"up\", degree=0, atr_n=14, cup_bars=15, rim_tol=0.1, handle_max=0.5, expiry=30, vol_confirm=FALSE, vol_k=1, avg_n=20) OR PricePattern(\"cup_handle\", \"down\", degree=0, atr_n=14, cup_bars=15, rim_tol=0.1, handle_max=0.5, expiry=30, vol_confirm=FALSE, vol_k=1, avg_n=20)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "PricePattern(\"cup_handle\", \"up\", degree=0, atr_n=14, cup_bars=15, rim_tol=0.1, handle_max=0.5, expiry=30, vol_confirm=FALSE, vol_k=1, avg_n=20) OR PricePattern(\"cup_handle\", \"down\", degree=0, atr_n=14, cup_bars=15, rim_tol=0.1, handle_max=0.5, expiry=30, vol_confirm=FALSE, vol_k=1, avg_n=20)"
+   }
+  },
+  "pa.cup_handle.short": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "0:182a1c0c5b24b5c7",
+     "1:fc94627354cfa4a5"
+    ],
+    "text": "PricePattern(\"cup_handle\", \"down\", degree=0, atr_n=14, cup_bars=15, rim_tol=0.1, handle_max=0.5, expiry=30, vol_confirm=FALSE, vol_k=1, avg_n=20)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "PricePattern(\"cup_handle\", \"down\", degree=0, atr_n=14, cup_bars=15, rim_tol=0.1, handle_max=0.5, expiry=30, vol_confirm=FALSE, vol_k=1, avg_n=20)"
+   }
+  },
+  "pa.double_high": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "3:a17b4e0c1276dc4b",
+     "6:67a3a38e223cd2d7"
+    ],
+    "text": "PricePattern(\"double\", \"down\", degree=0, atr_n=14, eq_tol=0.1)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "PricePattern(\"double\", \"down\", degree=0, atr_n=14, eq_tol=0.1)"
+   }
+  },
+  "pa.double_low": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "both",
+    "matches": [
+     "6:beef7db3d40d1b09",
+     "8:f719fd7acdf8c99c"
+    ],
+    "text": "PricePattern(\"double\", \"up\", degree=0, atr_n=14, eq_tol=0.1) OR PricePattern(\"double\", \"down\", degree=0, atr_n=14, eq_tol=0.1)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "PricePattern(\"double\", \"up\", degree=0, atr_n=14, eq_tol=0.1) OR PricePattern(\"double\", \"down\", degree=0, atr_n=14, eq_tol=0.1)"
+   }
+  },
+  "pa.double_low.short": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "3:a17b4e0c1276dc4b",
+     "6:67a3a38e223cd2d7"
+    ],
+    "text": "PricePattern(\"double\", \"down\", degree=0, atr_n=14, eq_tol=0.1)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "PricePattern(\"double\", \"down\", degree=0, atr_n=14, eq_tol=0.1)"
+   }
+  },
+  "pa.fault_high": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "24:5382c0dec94d7011",
+     "32:029972b6002dd0b2"
+    ],
+    "text": "PricePattern(\"fault\", \"down\", degree=0, atr_n=14, eq_tol=0.1)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "PricePattern(\"fault\", \"down\", degree=0, atr_n=14, eq_tol=0.1)"
+   }
+  },
+  "pa.fault_low": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "both",
+    "matches": [
+     "53:5bd1c1ceee0502cb",
+     "63:4390851b9caea0af"
+    ],
+    "text": "PricePattern(\"fault\", \"up\", degree=0, atr_n=14, eq_tol=0.1) OR PricePattern(\"fault\", \"down\", degree=0, atr_n=14, eq_tol=0.1)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "PricePattern(\"fault\", \"up\", degree=0, atr_n=14, eq_tol=0.1) OR PricePattern(\"fault\", \"down\", degree=0, atr_n=14, eq_tol=0.1)"
+   }
+  },
+  "pa.fault_low.short": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "24:5382c0dec94d7011",
+     "32:029972b6002dd0b2"
+    ],
+    "text": "PricePattern(\"fault\", \"down\", degree=0, atr_n=14, eq_tol=0.1)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "PricePattern(\"fault\", \"down\", degree=0, atr_n=14, eq_tol=0.1)"
+   }
+  },
+  "pa.hammer": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "both",
+    "matches": [
+     "12:53da3413a86c664c",
+     "12:913e2d4a33d1ec50"
+    ],
+    "text": "PricePattern(\"hammer\", \"up\", lower_mult=2, upper_mult=0.3, after_move=TRUE, fall_bars=5) OR PricePattern(\"hammer\", \"down\", lower_mult=2, upper_mult=0.3, after_move=TRUE, fall_bars=5)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "PricePattern(\"hammer\", \"up\", lower_mult=2, upper_mult=0.3, after_move=TRUE, fall_bars=5) OR PricePattern(\"hammer\", \"down\", lower_mult=2, upper_mult=0.3, after_move=TRUE, fall_bars=5)"
+   }
+  },
+  "pa.hammer.short": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "4:83a9cc1167d707f4",
+     "5:6c9941781943e4d5"
+    ],
+    "text": "PricePattern(\"hammer\", \"down\", lower_mult=2, upper_mult=0.3, after_move=TRUE, fall_bars=5)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "PricePattern(\"hammer\", \"down\", lower_mult=2, upper_mult=0.3, after_move=TRUE, fall_bars=5)"
+   }
+  },
+  "pa.head_shoulders": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "1:e795671155c4da78",
+     "4:a5e39344af8bfa0b"
+    ],
+    "text": "PricePattern(\"head_shoulders\", \"down\", degree=0, atr_n=14, shoulder_tol=0.5, expiry=30)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "PricePattern(\"head_shoulders\", \"down\", degree=0, atr_n=14, shoulder_tol=0.5, expiry=30)"
+   }
+  },
+  "pa.inside_bar": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "both",
+    "matches": [
+     "158:161e8664f677b9f9",
+     "145:506723924eb1f561"
+    ],
+    "text": "PricePattern(\"inside_bar\", \"any\")"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "PricePattern(\"inside_bar\", \"any\")"
+   }
+  },
+  "pa.inverse_head_shoulders": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "both",
+    "matches": [
+     "5:62ebc187366e6478",
+     "8:11db1fe21ae95fb6"
+    ],
+    "text": "PricePattern(\"head_shoulders\", \"up\", degree=0, atr_n=14, shoulder_tol=0.5, expiry=30) OR PricePattern(\"head_shoulders\", \"down\", degree=0, atr_n=14, shoulder_tol=0.5, expiry=30)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "PricePattern(\"head_shoulders\", \"up\", degree=0, atr_n=14, shoulder_tol=0.5, expiry=30) OR PricePattern(\"head_shoulders\", \"down\", degree=0, atr_n=14, shoulder_tol=0.5, expiry=30)"
+   }
+  },
+  "pa.inverse_head_shoulders.short": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "1:e795671155c4da78",
+     "4:a5e39344af8bfa0b"
+    ],
+    "text": "PricePattern(\"head_shoulders\", \"down\", degree=0, atr_n=14, shoulder_tol=0.5, expiry=30)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "PricePattern(\"head_shoulders\", \"down\", degree=0, atr_n=14, shoulder_tol=0.5, expiry=30)"
+   }
+  },
+  "pa.inverted_cup": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "0:182a1c0c5b24b5c7",
+     "1:fc94627354cfa4a5"
+    ],
+    "text": "PricePattern(\"cup_handle\", \"down\", degree=0, atr_n=14, cup_bars=15, rim_tol=0.1, handle_max=0.5, expiry=30, vol_confirm=FALSE, vol_k=1, avg_n=20)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "PricePattern(\"cup_handle\", \"down\", degree=0, atr_n=14, cup_bars=15, rim_tol=0.1, handle_max=0.5, expiry=30, vol_confirm=FALSE, vol_k=1, avg_n=20)"
+   }
+  },
+  "pa.missing_link_down": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "1:c101b816209418b0",
+     "3:22bae61347c0a2b3"
+    ],
+    "text": "PricePattern(\"missing_link\", \"down\", degree=0, atr_n=14, eq_tol=0.1, trap_max=0.2, trap_bars=5, climax_r=1, climax_speed=1.5, impulses=3, touches=3, touch_tol=0.25)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "PricePattern(\"missing_link\", \"down\", degree=0, atr_n=14, eq_tol=0.1, trap_max=0.2, trap_bars=5, climax_r=1, climax_speed=1.5, impulses=3, touches=3, touch_tol=0.25)"
+   }
+  },
+  "pa.missing_link_up": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "both",
+    "matches": [
+     "1:c101b816209418b0",
+     "3:22bae61347c0a2b3"
+    ],
+    "text": "PricePattern(\"missing_link\", \"up\", degree=0, atr_n=14, eq_tol=0.1, trap_max=0.2, trap_bars=5, climax_r=1, climax_speed=1.5, impulses=3, touches=3, touch_tol=0.25) OR PricePattern(\"missing_link\", \"down\", degree=0, atr_n=14, eq_tol=0.1, trap_max=0.2, trap_bars=5, climax_r=1, climax_speed=1.5, impulses=3, touches=3, touch_tol=0.25)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "PricePattern(\"missing_link\", \"up\", degree=0, atr_n=14, eq_tol=0.1, trap_max=0.2, trap_bars=5, climax_r=1, climax_speed=1.5, impulses=3, touches=3, touch_tol=0.25) OR PricePattern(\"missing_link\", \"down\", degree=0, atr_n=14, eq_tol=0.1, trap_max=0.2, trap_bars=5, climax_r=1, climax_speed=1.5, impulses=3, touches=3, touch_tol=0.25)"
+   }
+  },
+  "pa.missing_link_up.short": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "1:c101b816209418b0",
+     "3:22bae61347c0a2b3"
+    ],
+    "text": "PricePattern(\"missing_link\", \"down\", degree=0, atr_n=14, eq_tol=0.1, trap_max=0.2, trap_bars=5, climax_r=1, climax_speed=1.5, impulses=3, touches=3, touch_tol=0.25)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "PricePattern(\"missing_link\", \"down\", degree=0, atr_n=14, eq_tol=0.1, trap_max=0.2, trap_bars=5, climax_r=1, climax_speed=1.5, impulses=3, touches=3, touch_tol=0.25)"
+   }
+  },
+  "pa.outside_down": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "86:55641900c16c6280",
+     "78:0a399906afa726fa"
+    ],
+    "text": "PricePattern(\"outside_bar\", \"down\")"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "PricePattern(\"outside_bar\", \"down\")"
+   }
+  },
+  "pa.outside_up": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "both",
+    "matches": [
+     "150:342dcb7060f66702",
+     "133:993991b2d361849f"
+    ],
+    "text": "PricePattern(\"outside_bar\", \"up\") OR PricePattern(\"outside_bar\", \"down\")"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "PricePattern(\"outside_bar\", \"up\") OR PricePattern(\"outside_bar\", \"down\")"
+   }
+  },
+  "pa.outside_up.short": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "86:55641900c16c6280",
+     "78:0a399906afa726fa"
+    ],
+    "text": "PricePattern(\"outside_bar\", \"down\")"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "PricePattern(\"outside_bar\", \"down\")"
+   }
+  },
+  "pa.shooting_star": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "4:83a9cc1167d707f4",
+     "5:6c9941781943e4d5"
+    ],
+    "text": "PricePattern(\"hammer\", \"down\", lower_mult=2, upper_mult=0.3, after_move=TRUE, fall_bars=5)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "PricePattern(\"hammer\", \"down\", lower_mult=2, upper_mult=0.3, after_move=TRUE, fall_bars=5)"
+   }
+  },
+  "pa.trap_high": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "9:1a462606753503b3",
+     "4:ee3172d48649034c"
+    ],
+    "text": "PricePattern(\"trap\", \"down\", degree=0, atr_n=14, eq_tol=0.1, trap_max=0.2, trap_bars=5)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "PricePattern(\"trap\", \"down\", degree=0, atr_n=14, eq_tol=0.1, trap_max=0.2, trap_bars=5)"
+   }
+  },
+  "pa.trap_low": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "both",
+    "matches": [
+     "17:a2941206686feaa1",
+     "10:70a5557af3137137"
+    ],
+    "text": "PricePattern(\"trap\", \"up\", degree=0, atr_n=14, eq_tol=0.1, trap_max=0.2, trap_bars=5) OR PricePattern(\"trap\", \"down\", degree=0, atr_n=14, eq_tol=0.1, trap_max=0.2, trap_bars=5)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "PricePattern(\"trap\", \"up\", degree=0, atr_n=14, eq_tol=0.1, trap_max=0.2, trap_bars=5) OR PricePattern(\"trap\", \"down\", degree=0, atr_n=14, eq_tol=0.1, trap_max=0.2, trap_bars=5)"
+   }
+  },
+  "pa.trap_low.short": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "9:1a462606753503b3",
+     "4:ee3172d48649034c"
+    ],
+    "text": "PricePattern(\"trap\", \"down\", degree=0, atr_n=14, eq_tol=0.1, trap_max=0.2, trap_bars=5)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "PricePattern(\"trap\", \"down\", degree=0, atr_n=14, eq_tol=0.1, trap_max=0.2, trap_bars=5)"
+   }
+  },
+  "pa.trigger_down": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "54:5ab21401a32c72dd",
+     "54:a54b129c1166f7cb"
+    ],
+    "text": "PricePattern(\"trigger_candle\", \"down\", degree=0, atr_n=14, eq_tol=0.1, levels_n=6, at_tol=0.5, arrive_k=1, trigger=\"any\", tail_part=0.6, body_part=0.3)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "PricePattern(\"trigger_candle\", \"down\", degree=0, atr_n=14, eq_tol=0.1, levels_n=6, at_tol=0.5, arrive_k=1, trigger=\"any\", tail_part=0.6, body_part=0.3)"
+   }
+  },
+  "pa.trigger_up": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "both",
+    "matches": [
+     "106:35fca15a1c6e5a7d",
+     "95:721b36c215704fda"
+    ],
+    "text": "PricePattern(\"trigger_candle\", \"up\", degree=0, atr_n=14, eq_tol=0.1, levels_n=6, at_tol=0.5, arrive_k=1, trigger=\"any\", tail_part=0.6, body_part=0.3) OR PricePattern(\"trigger_candle\", \"down\", degree=0, atr_n=14, eq_tol=0.1, levels_n=6, at_tol=0.5, arrive_k=1, trigger=\"any\", tail_part=0.6, body_part=0.3)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "PricePattern(\"trigger_candle\", \"up\", degree=0, atr_n=14, eq_tol=0.1, levels_n=6, at_tol=0.5, arrive_k=1, trigger=\"any\", tail_part=0.6, body_part=0.3) OR PricePattern(\"trigger_candle\", \"down\", degree=0, atr_n=14, eq_tol=0.1, levels_n=6, at_tol=0.5, arrive_k=1, trigger=\"any\", tail_part=0.6, body_part=0.3)"
+   }
+  },
+  "pa.trigger_up.short": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "54:5ab21401a32c72dd",
+     "54:a54b129c1166f7cb"
+    ],
+    "text": "PricePattern(\"trigger_candle\", \"down\", degree=0, atr_n=14, eq_tol=0.1, levels_n=6, at_tol=0.5, arrive_k=1, trigger=\"any\", tail_part=0.6, body_part=0.3)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "PricePattern(\"trigger_candle\", \"down\", degree=0, atr_n=14, eq_tol=0.1, levels_n=6, at_tol=0.5, arrive_k=1, trigger=\"any\", tail_part=0.6, body_part=0.3)"
+   }
+  },
+  "pa.two_bar_down": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "4:c2f508a3d9fd01a2",
+     "0:182a1c0c5b24b5c7"
+    ],
+    "text": "PricePattern(\"two_bar_reversal\", \"down\", two_tol=0.2, reclaim=TRUE, tall_k=0, avg_n=20)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "PricePattern(\"two_bar_reversal\", \"down\", two_tol=0.2, reclaim=TRUE, tall_k=0, avg_n=20)"
+   }
+  },
+  "pa.two_bar_up": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "both",
+    "matches": [
+     "6:c68b4c6be1dd7d04",
+     "3:8313c7f098bf1961"
+    ],
+    "text": "PricePattern(\"two_bar_reversal\", \"up\", two_tol=0.2, reclaim=TRUE, tall_k=0, avg_n=20) OR PricePattern(\"two_bar_reversal\", \"down\", two_tol=0.2, reclaim=TRUE, tall_k=0, avg_n=20)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "PricePattern(\"two_bar_reversal\", \"up\", two_tol=0.2, reclaim=TRUE, tall_k=0, avg_n=20) OR PricePattern(\"two_bar_reversal\", \"down\", two_tol=0.2, reclaim=TRUE, tall_k=0, avg_n=20)"
+   }
+  },
+  "pa.two_bar_up.short": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "4:c2f508a3d9fd01a2",
+     "0:182a1c0c5b24b5c7"
+    ],
+    "text": "PricePattern(\"two_bar_reversal\", \"down\", two_tol=0.2, reclaim=TRUE, tall_k=0, avg_n=20)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "PricePattern(\"two_bar_reversal\", \"down\", two_tol=0.2, reclaim=TRUE, tall_k=0, avg_n=20)"
+   }
+  },
+  "starter.daily_trend": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "long",
+    "matches": [
+     "326:e0ca9c9a75f412e7",
+     "263:e1607069bb874a25"
+    ],
+    "text": "close@1d > EMA(close, 50)@1d"
+   },
+   "stages": null
+  },
+  "starter.daily_trend.short": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "325:d0fb033f4abf9987",
+     "388:7f10e67e932d0101"
+    ],
+    "text": "close@1d < EMA(close, 50)@1d"
+   },
+   "stages": null
+  },
+  "starter.momentum": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "long",
+    "matches": [
+     "194:a2af39d05562cec6",
+     "162:c61f5426a5684faf"
+    ],
+    "text": "RSI(14) > 60 AND close > EMA(close, 20)"
+   },
+   "stages": null
+  },
+  "starter.momentum.short": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "181:fc19af0e06adec53",
+     "227:52bd571599e01037"
+    ],
+    "text": "RSI(14) < 40 AND close < EMA(close, 20)"
+   },
+   "stages": null
+  },
+  "starter.oversold": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "long",
+    "matches": [
+     "81:b01ec37576faab97",
+     "102:3f3d246a3c02e2a8"
+    ],
+    "text": "RSI(14) <= 30"
+   },
+   "stages": null
+  },
+  "starter.oversold.short": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "57:dbb7b3ed0b012253",
+     "62:4bb338412370f64f"
+    ],
+    "text": "RSI(14) >= 70"
+   },
+   "stages": null
+  },
+  "supply_demand.compression": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "both",
+    "matches": [
+     "0:182a1c0c5b24b5c7",
+     "0:182a1c0c5b24b5c7"
+    ],
+    "text": "SDZoneCompression(\"demand\", avg_n=20, leg_mult=1, base_mult=0.7, out_mult=1.5, leg_body_pct=50, base_body_pct=50, base_max=5, out_ref=\"average\", edge=\"wick\", skip_flat_bars=TRUE, kind=\"base\", swing_left=10, confirm_within=10, engulf=TRUE, swap=FALSE, swap_mult=1.5, confirm_bars=3, confirm_body_pct=50, comp_bars=5, comp_steps=3, comp_mult=1, strong_out_mult=3, w_fresh=1, w_leg_out=1, w_base_time=1, w_htf=1, w_compression=1, htf=\"none\") OR SDZoneCompression(\"supply\", avg_n=20, leg_mult=1, base_mult=0.7, out_mult=1.5, leg_body_pct=50, base_body_pct=50, base_max=5, out_ref=\"average\", edge=\"wick\", skip_flat_bars=TRUE, kind=\"base\", swing_left=10, confirm_within=10, engulf=TRUE, swap=FALSE, swap_mult=1.5, confirm_bars=3, confirm_body_pct=50, comp_bars=5, comp_steps=3, comp_mult=1, strong_out_mult=3, w_fresh=1, w_leg_out=1, w_base_time=1, w_htf=1, w_compression=1, htf=\"none\")"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "SDZoneCompression(\"demand\", avg_n=20, leg_mult=1, base_mult=0.7, out_mult=1.5, leg_body_pct=50, base_body_pct=50, base_max=5, out_ref=\"average\", edge=\"wick\", skip_flat_bars=TRUE, kind=\"base\", swing_left=10, confirm_within=10, engulf=TRUE, swap=FALSE, swap_mult=1.5, confirm_bars=3, confirm_body_pct=50, comp_bars=5, comp_steps=3, comp_mult=1, strong_out_mult=3, w_fresh=1, w_leg_out=1, w_base_time=1, w_htf=1, w_compression=1, htf=\"none\") OR SDZoneCompression(\"supply\", avg_n=20, leg_mult=1, base_mult=0.7, out_mult=1.5, leg_body_pct=50, base_body_pct=50, base_max=5, out_ref=\"average\", edge=\"wick\", skip_flat_bars=TRUE, kind=\"base\", swing_left=10, confirm_within=10, engulf=TRUE, swap=FALSE, swap_mult=1.5, confirm_bars=3, confirm_body_pct=50, comp_bars=5, comp_steps=3, comp_mult=1, strong_out_mult=3, w_fresh=1, w_leg_out=1, w_base_time=1, w_htf=1, w_compression=1, htf=\"none\")"
+   }
+  },
+  "supply_demand.demand_enter": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "both",
+    "matches": [
+     "3:20fb1f9573657211",
+     "4:7b6831984a90c582"
+    ],
+    "text": "SDZoneEnter(\"demand\", avg_n=20, leg_mult=1, base_mult=0.7, out_mult=1.5, leg_body_pct=50, base_body_pct=50, base_max=5, out_ref=\"average\", edge=\"wick\", skip_flat_bars=TRUE, kind=\"base\", swing_left=10, confirm_within=10, engulf=TRUE, swap=FALSE, swap_mult=1.5) OR SDZoneEnter(\"supply\", avg_n=20, leg_mult=1, base_mult=0.7, out_mult=1.5, leg_body_pct=50, base_body_pct=50, base_max=5, out_ref=\"average\", edge=\"wick\", skip_flat_bars=TRUE, kind=\"base\", swing_left=10, confirm_within=10, engulf=TRUE, swap=FALSE, swap_mult=1.5)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "SDZoneEnter(\"demand\", avg_n=20, leg_mult=1, base_mult=0.7, out_mult=1.5, leg_body_pct=50, base_body_pct=50, base_max=5, out_ref=\"average\", edge=\"wick\", skip_flat_bars=TRUE, kind=\"base\", swing_left=10, confirm_within=10, engulf=TRUE, swap=FALSE, swap_mult=1.5) OR SDZoneEnter(\"supply\", avg_n=20, leg_mult=1, base_mult=0.7, out_mult=1.5, leg_body_pct=50, base_body_pct=50, base_max=5, out_ref=\"average\", edge=\"wick\", skip_flat_bars=TRUE, kind=\"base\", swing_left=10, confirm_within=10, engulf=TRUE, swap=FALSE, swap_mult=1.5)"
+   }
+  },
+  "supply_demand.demand_enter.short": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "2:3103651f477bab2f",
+     "3:35ba55ddef783f82"
+    ],
+    "text": "SDZoneEnter(\"supply\", avg_n=20, leg_mult=1, base_mult=0.7, out_mult=1.5, leg_body_pct=50, base_body_pct=50, base_max=5, out_ref=\"average\", edge=\"wick\", skip_flat_bars=TRUE, kind=\"base\", swing_left=10, confirm_within=10, engulf=TRUE, swap=FALSE, swap_mult=1.5)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "SDZoneEnter(\"supply\", avg_n=20, leg_mult=1, base_mult=0.7, out_mult=1.5, leg_body_pct=50, base_body_pct=50, base_max=5, out_ref=\"average\", edge=\"wick\", skip_flat_bars=TRUE, kind=\"base\", swing_left=10, confirm_within=10, engulf=TRUE, swap=FALSE, swap_mult=1.5)"
+   }
+  },
+  "supply_demand.htf_with": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "both",
+    "matches": [
+     "0:182a1c0c5b24b5c7",
+     "0:182a1c0c5b24b5c7"
+    ],
+    "text": "SDZoneHtfWith(\"demand\", \"fresh\", avg_n=20, leg_mult=1, base_mult=0.7, out_mult=1.5, leg_body_pct=50, base_body_pct=50, base_max=5, out_ref=\"average\", edge=\"wick\", skip_flat_bars=TRUE, kind=\"base\", swing_left=10, confirm_within=10, engulf=TRUE, swap=FALSE, swap_mult=1.5, confirm_bars=3, confirm_body_pct=50, comp_bars=5, comp_steps=3, comp_mult=1, strong_out_mult=3, w_fresh=1, w_leg_out=1, w_base_time=1, w_htf=1, w_compression=1, htf=\"1w\") OR SDZoneHtfWith(\"supply\", \"fresh\", avg_n=20, leg_mult=1, base_mult=0.7, out_mult=1.5, leg_body_pct=50, base_body_pct=50, base_max=5, out_ref=\"average\", edge=\"wick\", skip_flat_bars=TRUE, kind=\"base\", swing_left=10, confirm_within=10, engulf=TRUE, swap=FALSE, swap_mult=1.5, confirm_bars=3, confirm_body_pct=50, comp_bars=5, comp_steps=3, comp_mult=1, strong_out_mult=3, w_fresh=1, w_leg_out=1, w_base_time=1, w_htf=1, w_compression=1, htf=\"1w\")"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "SDZoneHtfWith(\"demand\", \"fresh\", avg_n=20, leg_mult=1, base_mult=0.7, out_mult=1.5, leg_body_pct=50, base_body_pct=50, base_max=5, out_ref=\"average\", edge=\"wick\", skip_flat_bars=TRUE, kind=\"base\", swing_left=10, confirm_within=10, engulf=TRUE, swap=FALSE, swap_mult=1.5, confirm_bars=3, confirm_body_pct=50, comp_bars=5, comp_steps=3, comp_mult=1, strong_out_mult=3, w_fresh=1, w_leg_out=1, w_base_time=1, w_htf=1, w_compression=1, htf=\"1w\") OR SDZoneHtfWith(\"supply\", \"fresh\", avg_n=20, leg_mult=1, base_mult=0.7, out_mult=1.5, leg_body_pct=50, base_body_pct=50, base_max=5, out_ref=\"average\", edge=\"wick\", skip_flat_bars=TRUE, kind=\"base\", swing_left=10, confirm_within=10, engulf=TRUE, swap=FALSE, swap_mult=1.5, confirm_bars=3, confirm_body_pct=50, comp_bars=5, comp_steps=3, comp_mult=1, strong_out_mult=3, w_fresh=1, w_leg_out=1, w_base_time=1, w_htf=1, w_compression=1, htf=\"1w\")"
+   }
+  },
+  "supply_demand.near_fresh_zone": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "both",
+    "matches": [
+     "6:d3253acd9ce86109",
+     "13:9c797c54e2b9d2e5"
+    ],
+    "text": "SDZoneDistancePct(\"demand\", \"fresh\", avg_n=20, leg_mult=1, base_mult=0.7, out_mult=1.5, leg_body_pct=50, base_body_pct=50, base_max=5, out_ref=\"average\", edge=\"wick\", skip_flat_bars=TRUE, kind=\"base\", swing_left=10, confirm_within=10, engulf=TRUE, swap=FALSE, swap_mult=1.5) <= $within_pct OR SDZoneDistancePct(\"supply\", \"fresh\", avg_n=20, leg_mult=1, base_mult=0.7, out_mult=1.5, leg_body_pct=50, base_body_pct=50, base_max=5, out_ref=\"average\", edge=\"wick\", skip_flat_bars=TRUE, kind=\"base\", swing_left=10, confirm_within=10, engulf=TRUE, swap=FALSE, swap_mult=1.5) <= $within_pct"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "SDZoneDistancePct(\"demand\", \"fresh\", avg_n=20, leg_mult=1, base_mult=0.7, out_mult=1.5, leg_body_pct=50, base_body_pct=50, base_max=5, out_ref=\"average\", edge=\"wick\", skip_flat_bars=TRUE, kind=\"base\", swing_left=10, confirm_within=10, engulf=TRUE, swap=FALSE, swap_mult=1.5) <= $within_pct OR SDZoneDistancePct(\"supply\", \"fresh\", avg_n=20, leg_mult=1, base_mult=0.7, out_mult=1.5, leg_body_pct=50, base_body_pct=50, base_max=5, out_ref=\"average\", edge=\"wick\", skip_flat_bars=TRUE, kind=\"base\", swing_left=10, confirm_within=10, engulf=TRUE, swap=FALSE, swap_mult=1.5) <= $within_pct"
+   }
+  },
+  "supply_demand.supply_enter": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "2:3103651f477bab2f",
+     "3:35ba55ddef783f82"
+    ],
+    "text": "SDZoneEnter(\"supply\", avg_n=20, leg_mult=1, base_mult=0.7, out_mult=1.5, leg_body_pct=50, base_body_pct=50, base_max=5, out_ref=\"average\", edge=\"wick\", skip_flat_bars=TRUE, kind=\"base\", swing_left=10, confirm_within=10, engulf=TRUE, swap=FALSE, swap_mult=1.5)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "SDZoneEnter(\"supply\", avg_n=20, leg_mult=1, base_mult=0.7, out_mult=1.5, leg_body_pct=50, base_body_pct=50, base_max=5, out_ref=\"average\", edge=\"wick\", skip_flat_bars=TRUE, kind=\"base\", swing_left=10, confirm_within=10, engulf=TRUE, swap=FALSE, swap_mult=1.5)"
+   }
+  },
+  "supply_demand.swap_retest": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "both",
+    "matches": [
+     "2:70668593e4813145",
+     "2:1e7d24d2992a10e8"
+    ],
+    "text": "SDZoneEntry(\"demand\", \"break_retest\", avg_n=20, leg_mult=1, base_mult=0.7, out_mult=1.5, leg_body_pct=50, base_body_pct=50, base_max=5, out_ref=\"average\", edge=\"wick\", skip_flat_bars=TRUE, kind=\"base\", swing_left=10, confirm_within=10, engulf=TRUE, swap=TRUE, swap_mult=1.5, confirm_bars=3, confirm_body_pct=50, comp_bars=5, comp_steps=3, comp_mult=1, strong_out_mult=3, w_fresh=1, w_leg_out=1, w_base_time=1, w_htf=1, w_compression=1, htf=\"none\") OR SDZoneEntry(\"supply\", \"break_retest\", avg_n=20, leg_mult=1, base_mult=0.7, out_mult=1.5, leg_body_pct=50, base_body_pct=50, base_max=5, out_ref=\"average\", edge=\"wick\", skip_flat_bars=TRUE, kind=\"base\", swing_left=10, confirm_within=10, engulf=TRUE, swap=TRUE, swap_mult=1.5, confirm_bars=3, confirm_body_pct=50, comp_bars=5, comp_steps=3, comp_mult=1, strong_out_mult=3, w_fresh=1, w_leg_out=1, w_base_time=1, w_htf=1, w_compression=1, htf=\"none\")"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "SDZoneEntry(\"demand\", \"break_retest\", avg_n=20, leg_mult=1, base_mult=0.7, out_mult=1.5, leg_body_pct=50, base_body_pct=50, base_max=5, out_ref=\"average\", edge=\"wick\", skip_flat_bars=TRUE, kind=\"base\", swing_left=10, confirm_within=10, engulf=TRUE, swap=TRUE, swap_mult=1.5, confirm_bars=3, confirm_body_pct=50, comp_bars=5, comp_steps=3, comp_mult=1, strong_out_mult=3, w_fresh=1, w_leg_out=1, w_base_time=1, w_htf=1, w_compression=1, htf=\"none\") OR SDZoneEntry(\"supply\", \"break_retest\", avg_n=20, leg_mult=1, base_mult=0.7, out_mult=1.5, leg_body_pct=50, base_body_pct=50, base_max=5, out_ref=\"average\", edge=\"wick\", skip_flat_bars=TRUE, kind=\"base\", swing_left=10, confirm_within=10, engulf=TRUE, swap=TRUE, swap_mult=1.5, confirm_bars=3, confirm_body_pct=50, comp_bars=5, comp_steps=3, comp_mult=1, strong_out_mult=3, w_fresh=1, w_leg_out=1, w_base_time=1, w_htf=1, w_compression=1, htf=\"none\")"
+   }
+  },
+  "supply_demand.zone_formed": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "both",
+    "matches": [
+     "4:d9afb9bfc54afd2a",
+     "4:e0de631e6384e5a9"
+    ],
+    "text": "SDZoneFormed(\"any\", avg_n=20, leg_mult=1, base_mult=0.7, out_mult=1.5, leg_body_pct=50, base_body_pct=50, base_max=5, out_ref=\"average\", edge=\"wick\", skip_flat_bars=TRUE, kind=\"base\", swing_left=10, confirm_within=10, engulf=TRUE, swap=FALSE, swap_mult=1.5)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "SDZoneFormed(\"any\", avg_n=20, leg_mult=1, base_mult=0.7, out_mult=1.5, leg_body_pct=50, base_body_pct=50, base_max=5, out_ref=\"average\", edge=\"wick\", skip_flat_bars=TRUE, kind=\"base\", swing_left=10, confirm_within=10, engulf=TRUE, swap=FALSE, swap_mult=1.5)"
+   }
+  },
+  "supply_demand.zone_reached": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "both",
+    "matches": [
+     "3:20fb1f9573657211",
+     "4:7b6831984a90c582"
+    ],
+    "text": "SDZoneEntry(\"demand\", \"touch\", avg_n=20, leg_mult=1, base_mult=0.7, out_mult=1.5, leg_body_pct=50, base_body_pct=50, base_max=5, out_ref=\"average\", edge=\"wick\", skip_flat_bars=TRUE, kind=\"base\", swing_left=10, confirm_within=10, engulf=TRUE, swap=FALSE, swap_mult=1.5, confirm_bars=3, confirm_body_pct=50, comp_bars=5, comp_steps=3, comp_mult=1, strong_out_mult=3, w_fresh=1, w_leg_out=1, w_base_time=1, w_htf=1, w_compression=1, htf=\"none\") OR SDZoneEntry(\"supply\", \"touch\", avg_n=20, leg_mult=1, base_mult=0.7, out_mult=1.5, leg_body_pct=50, base_body_pct=50, base_max=5, out_ref=\"average\", edge=\"wick\", skip_flat_bars=TRUE, kind=\"base\", swing_left=10, confirm_within=10, engulf=TRUE, swap=FALSE, swap_mult=1.5, confirm_bars=3, confirm_body_pct=50, comp_bars=5, comp_steps=3, comp_mult=1, strong_out_mult=3, w_fresh=1, w_leg_out=1, w_base_time=1, w_htf=1, w_compression=1, htf=\"none\")"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "SDZoneEntry(\"demand\", \"touch\", avg_n=20, leg_mult=1, base_mult=0.7, out_mult=1.5, leg_body_pct=50, base_body_pct=50, base_max=5, out_ref=\"average\", edge=\"wick\", skip_flat_bars=TRUE, kind=\"base\", swing_left=10, confirm_within=10, engulf=TRUE, swap=FALSE, swap_mult=1.5, confirm_bars=3, confirm_body_pct=50, comp_bars=5, comp_steps=3, comp_mult=1, strong_out_mult=3, w_fresh=1, w_leg_out=1, w_base_time=1, w_htf=1, w_compression=1, htf=\"none\") OR SDZoneEntry(\"supply\", \"touch\", avg_n=20, leg_mult=1, base_mult=0.7, out_mult=1.5, leg_body_pct=50, base_body_pct=50, base_max=5, out_ref=\"average\", edge=\"wick\", skip_flat_bars=TRUE, kind=\"base\", swing_left=10, confirm_within=10, engulf=TRUE, swap=FALSE, swap_mult=1.5, confirm_bars=3, confirm_body_pct=50, comp_bars=5, comp_steps=3, comp_mult=1, strong_out_mult=3, w_fresh=1, w_leg_out=1, w_base_time=1, w_htf=1, w_compression=1, htf=\"none\")"
+   }
+  },
+  "supply_demand.zone_score": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "both",
+    "matches": [
+     "77:a88ee9f7ca35bedc",
+     "72:4dc67f12d248d954"
+    ],
+    "text": "SDZoneScore(\"demand\", \"fresh\", avg_n=20, leg_mult=1, base_mult=0.7, out_mult=1.5, leg_body_pct=50, base_body_pct=50, base_max=5, out_ref=\"average\", edge=\"wick\", skip_flat_bars=TRUE, kind=\"base\", swing_left=10, confirm_within=10, engulf=TRUE, swap=FALSE, swap_mult=1.5, confirm_bars=3, confirm_body_pct=50, comp_bars=5, comp_steps=3, comp_mult=1, strong_out_mult=3, w_fresh=1, w_leg_out=1, w_base_time=1, w_htf=1, w_compression=1, htf=\"none\") >= $min_score OR SDZoneScore(\"supply\", \"fresh\", avg_n=20, leg_mult=1, base_mult=0.7, out_mult=1.5, leg_body_pct=50, base_body_pct=50, base_max=5, out_ref=\"average\", edge=\"wick\", skip_flat_bars=TRUE, kind=\"base\", swing_left=10, confirm_within=10, engulf=TRUE, swap=FALSE, swap_mult=1.5, confirm_bars=3, confirm_body_pct=50, comp_bars=5, comp_steps=3, comp_mult=1, strong_out_mult=3, w_fresh=1, w_leg_out=1, w_base_time=1, w_htf=1, w_compression=1, htf=\"none\") >= $min_score"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "SDZoneScore(\"demand\", \"fresh\", avg_n=20, leg_mult=1, base_mult=0.7, out_mult=1.5, leg_body_pct=50, base_body_pct=50, base_max=5, out_ref=\"average\", edge=\"wick\", skip_flat_bars=TRUE, kind=\"base\", swing_left=10, confirm_within=10, engulf=TRUE, swap=FALSE, swap_mult=1.5, confirm_bars=3, confirm_body_pct=50, comp_bars=5, comp_steps=3, comp_mult=1, strong_out_mult=3, w_fresh=1, w_leg_out=1, w_base_time=1, w_htf=1, w_compression=1, htf=\"none\") >= $min_score OR SDZoneScore(\"supply\", \"fresh\", avg_n=20, leg_mult=1, base_mult=0.7, out_mult=1.5, leg_body_pct=50, base_body_pct=50, base_max=5, out_ref=\"average\", edge=\"wick\", skip_flat_bars=TRUE, kind=\"base\", swing_left=10, confirm_within=10, engulf=TRUE, swap=FALSE, swap_mult=1.5, confirm_bars=3, confirm_body_pct=50, comp_bars=5, comp_steps=3, comp_mult=1, strong_out_mult=3, w_fresh=1, w_leg_out=1, w_base_time=1, w_htf=1, w_compression=1, htf=\"none\") >= $min_score"
+   }
+  },
+  "supply_demand.zone_violated": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "both",
+    "matches": [
+     "2:9edefd60c5d04195",
+     "4:7db1cba5121fe6d3"
+    ],
+    "text": "SDZoneViolated(\"demand\", avg_n=20, leg_mult=1, base_mult=0.7, out_mult=1.5, leg_body_pct=50, base_body_pct=50, base_max=5, out_ref=\"average\", edge=\"wick\", skip_flat_bars=TRUE, kind=\"base\", swing_left=10, confirm_within=10, engulf=TRUE, swap=FALSE, swap_mult=1.5) OR SDZoneViolated(\"supply\", avg_n=20, leg_mult=1, base_mult=0.7, out_mult=1.5, leg_body_pct=50, base_body_pct=50, base_max=5, out_ref=\"average\", edge=\"wick\", skip_flat_bars=TRUE, kind=\"base\", swing_left=10, confirm_within=10, engulf=TRUE, swap=FALSE, swap_mult=1.5)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "SDZoneViolated(\"demand\", avg_n=20, leg_mult=1, base_mult=0.7, out_mult=1.5, leg_body_pct=50, base_body_pct=50, base_max=5, out_ref=\"average\", edge=\"wick\", skip_flat_bars=TRUE, kind=\"base\", swing_left=10, confirm_within=10, engulf=TRUE, swap=FALSE, swap_mult=1.5) OR SDZoneViolated(\"supply\", avg_n=20, leg_mult=1, base_mult=0.7, out_mult=1.5, leg_body_pct=50, base_body_pct=50, base_max=5, out_ref=\"average\", edge=\"wick\", skip_flat_bars=TRUE, kind=\"base\", swing_left=10, confirm_within=10, engulf=TRUE, swap=FALSE, swap_mult=1.5)"
+   }
+  },
+  "vsa.absorption": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "long",
+    "matches": [
+     "3:130782725dc4e5e5",
+     "2:0f4c15ccb549c20a"
+    ],
+    "text": "VSA(\"absorption\", n=20, trend_bars=10, background=TRUE, confirm=FALSE, wide=1.3, vol_high=1.3, vol_ultra=2, new_bars=20, part=0.3333333333333333)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "VSA(\"absorption\", n=20, trend_bars=10, background=TRUE, confirm=FALSE, wide=1.3, vol_high=1.3, vol_ultra=2, new_bars=20, part=0.3333333333333333)"
+   }
+  },
+  "vsa.absorption.short": {
+   "resolve": null,
+   "stages": null
+  },
+  "vsa.buying_climax": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "0:182a1c0c5b24b5c7",
+     "0:182a1c0c5b24b5c7"
+    ],
+    "text": "VSA(\"buying_climax\", n=20, trend_bars=10, background=TRUE, confirm=FALSE, narrow=0.7, ultra=2, vol_ultra=2, new_bars=20, part=0.3333333333333333)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "VSA(\"buying_climax\", n=20, trend_bars=10, background=TRUE, confirm=FALSE, narrow=0.7, ultra=2, vol_ultra=2, new_bars=20, part=0.3333333333333333)"
+   }
+  },
+  "vsa.effort_vs_result": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "both",
+    "matches": [
+     "32:0b87dfb5613997f4",
+     "22:99682b8fea1c98c0"
+    ],
+    "text": "VSA(\"effort_vs_result\", n=20, trend_bars=10, background=TRUE, confirm=FALSE, narrow=0.7, wide=1.3, vol_high=1.3, prev=2, bg_bars=20)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "VSA(\"effort_vs_result\", n=20, trend_bars=10, background=TRUE, confirm=FALSE, narrow=0.7, wide=1.3, vol_high=1.3, prev=2, bg_bars=20)"
+   }
+  },
+  "vsa.failed_test": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "1:a507e9e2a01b8be4",
+     "1:63d812c3ddf1bf9b"
+    ],
+    "text": "VSA(\"failed_test\", n=20, trend_bars=10, background=TRUE, confirm=FALSE, area_bars=20, area_tol=0.25, vol_high=1.3, part=0.3333333333333333, bg_bars=20)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "VSA(\"failed_test\", n=20, trend_bars=10, background=TRUE, confirm=FALSE, area_bars=20, area_tol=0.25, vol_high=1.3, part=0.3333333333333333, bg_bars=20)"
+   }
+  },
+  "vsa.falling_pressure": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "long",
+    "matches": [
+     "6:f1dea83241361e35",
+     "8:a565427598e1396e"
+    ],
+    "text": "VSA(\"falling_pressure\", n=20, trend_bars=10, background=TRUE, confirm=FALSE, wide=1.3, vol_high=1.3, prev=2, new_bars=20, part=0.3333333333333333)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "VSA(\"falling_pressure\", n=20, trend_bars=10, background=TRUE, confirm=FALSE, wide=1.3, vol_high=1.3, prev=2, new_bars=20, part=0.3333333333333333)"
+   }
+  },
+  "vsa.falling_pressure.short": {
+   "resolve": null,
+   "stages": null
+  },
+  "vsa.no_demand": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "21:41bdfe0c817152a5",
+     "12:304f31a50eeba796"
+    ],
+    "text": "VSA(\"no_demand\", n=20, trend_bars=10, background=TRUE, confirm=FALSE, narrow=0.7, prev=2, bg_bars=20)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "VSA(\"no_demand\", n=20, trend_bars=10, background=TRUE, confirm=FALSE, narrow=0.7, prev=2, bg_bars=20)"
+   }
+  },
+  "vsa.no_supply": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "long",
+    "matches": [
+     "16:631641ff63e285d0",
+     "12:6fc14c1e1403e833"
+    ],
+    "text": "VSA(\"no_supply\", n=20, trend_bars=10, background=TRUE, confirm=FALSE, wide=1.3, part=0.3333333333333333, prev=2, bg_bars=20)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "VSA(\"no_supply\", n=20, trend_bars=10, background=TRUE, confirm=FALSE, wide=1.3, part=0.3333333333333333, prev=2, bg_bars=20)"
+   }
+  },
+  "vsa.no_supply.short": {
+   "resolve": null,
+   "stages": null
+  },
+  "vsa.reverse_up_thrust": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "long",
+    "matches": [
+     "0:182a1c0c5b24b5c7",
+     "2:7c10e0188611150b"
+    ],
+    "text": "VSA(\"reverse_up_thrust\", n=20, trend_bars=10, background=TRUE, confirm=FALSE, wide=1.3, new_bars=20, part=0.3333333333333333, vol_high=1.3)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "VSA(\"reverse_up_thrust\", n=20, trend_bars=10, background=TRUE, confirm=FALSE, wide=1.3, new_bars=20, part=0.3333333333333333, vol_high=1.3)"
+   }
+  },
+  "vsa.reverse_up_thrust.short": {
+   "resolve": null,
+   "stages": null
+  },
+  "vsa.selling_climax": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "long",
+    "matches": [
+     "0:182a1c0c5b24b5c7",
+     "0:182a1c0c5b24b5c7"
+    ],
+    "text": "VSA(\"selling_climax\", n=20, trend_bars=10, background=TRUE, confirm=FALSE, ultra=2, vol_ultra=2, part=0.3333333333333333)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "VSA(\"selling_climax\", n=20, trend_bars=10, background=TRUE, confirm=FALSE, ultra=2, vol_ultra=2, part=0.3333333333333333)"
+   }
+  },
+  "vsa.selling_climax.short": {
+   "resolve": null,
+   "stages": null
+  },
+  "vsa.shake_out": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "long",
+    "matches": [
+     "15:65e1103fc7e24836",
+     "4:712560a6b6956edd"
+    ],
+    "text": "VSA(\"shake_out\", n=20, trend_bars=10, background=TRUE, confirm=FALSE, wide=1.3, prev=2, shake_bars=5)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "VSA(\"shake_out\", n=20, trend_bars=10, background=TRUE, confirm=FALSE, wide=1.3, prev=2, shake_bars=5)"
+   }
+  },
+  "vsa.shake_out.short": {
+   "resolve": null,
+   "stages": null
+  },
+  "vsa.stopping_volume": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "long",
+    "matches": [
+     "3:5c3eba9be906c6e2",
+     "3:ef23b44eca940c35"
+    ],
+    "text": "VSA(\"stopping_volume\", n=20, trend_bars=10, background=TRUE, confirm=FALSE, vol_ultra=2, part=0.3333333333333333)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "VSA(\"stopping_volume\", n=20, trend_bars=10, background=TRUE, confirm=FALSE, vol_ultra=2, part=0.3333333333333333)"
+   }
+  },
+  "vsa.stopping_volume.short": {
+   "resolve": null,
+   "stages": null
+  },
+  "vsa.test": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "long",
+    "matches": [
+     "3:d79a31aa901c695d",
+     "2:c7ce3e81617b085f"
+    ],
+    "text": "VSA(\"test\", n=20, trend_bars=10, background=TRUE, confirm=FALSE, area_bars=20, area_tol=0.25, vol_high=1.3, part=0.3333333333333333, prev=2, bg_bars=20)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "VSA(\"test\", n=20, trend_bars=10, background=TRUE, confirm=FALSE, area_bars=20, area_tol=0.25, vol_high=1.3, part=0.3333333333333333, prev=2, bg_bars=20)"
+   }
+  },
+  "vsa.test.short": {
+   "resolve": null,
+   "stages": null
+  },
+  "vsa.up_thrust": {
+   "resolve": {
+    "base_tf": "1d",
+    "direction": "short",
+    "matches": [
+     "8:ee2881df5362d186",
+     "1:f358291e56eb0a05"
+    ],
+    "text": "VSA(\"up_thrust\", n=20, trend_bars=10, background=TRUE, confirm=FALSE, wide=1.3, new_bars=20, part=0.3333333333333333, vol_high=1.3)"
+   },
+   "stages": {
+    "base_tf": "1d",
+    "text": "VSA(\"up_thrust\", n=20, trend_bars=10, background=TRUE, confirm=FALSE, wide=1.3, new_bars=20, part=0.3333333333333333, vol_high=1.3)"
+   }
+  },
+  "wyckoff.automatic_reaction": {
+   "resolve": {
+    "base_tf": "1h",
+    "direction": "both",
+    "matches": [
+     "10:24f545a806608029",
+     "8:1243976ce0f40e9f"
+    ],
+    "text": "Wyckoff(\"ar\", \"any\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1)"
+   },
+   "stages": {
+    "base_tf": "1h",
+    "text": "Wyckoff(\"ar\", \"any\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1)"
+   }
+  },
+  "wyckoff.back_up_sos": {
+   "resolve": {
+    "base_tf": "1h",
+    "direction": "both",
+    "matches": [
+     "1:01a48766bf78104a",
+     "1:0286d10f150f1c82"
+    ],
+    "text": "Wyckoff(\"back_up\", \"strength\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1, b_vs_a=1, k_back=3, bu_bars=20, bu_zone=0.25, wide=1.3, prev=2) OR Wyckoff(\"back_up\", \"weakness\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1, b_vs_a=1, k_back=3, bu_bars=20, bu_zone=0.25, wide=1.3, prev=2)"
+   },
+   "stages": {
+    "base_tf": "1h",
+    "text": "Wyckoff(\"back_up\", \"strength\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1, b_vs_a=1, k_back=3, bu_bars=20, bu_zone=0.25, wide=1.3, prev=2) OR Wyckoff(\"back_up\", \"weakness\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1, b_vs_a=1, k_back=3, bu_bars=20, bu_zone=0.25, wide=1.3, prev=2)"
+   }
+  },
+  "wyckoff.back_up_sos.short": {
+   "resolve": {
+    "base_tf": "1h",
+    "direction": "short",
+    "matches": [
+     "1:01a48766bf78104a",
+     "1:0286d10f150f1c82"
+    ],
+    "text": "Wyckoff(\"back_up\", \"weakness\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1, b_vs_a=1, k_back=3, bu_bars=20, bu_zone=0.25, wide=1.3, prev=2)"
+   },
+   "stages": {
+    "base_tf": "1h",
+    "text": "Wyckoff(\"back_up\", \"weakness\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1, b_vs_a=1, k_back=3, bu_bars=20, bu_zone=0.25, wide=1.3, prev=2)"
+   }
+  },
+  "wyckoff.back_up_sow": {
+   "resolve": {
+    "base_tf": "1h",
+    "direction": "short",
+    "matches": [
+     "1:01a48766bf78104a",
+     "1:0286d10f150f1c82"
+    ],
+    "text": "Wyckoff(\"back_up\", \"weakness\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1, b_vs_a=1, k_back=3, bu_bars=20, bu_zone=0.25, wide=1.3, prev=2)"
+   },
+   "stages": {
+    "base_tf": "1h",
+    "text": "Wyckoff(\"back_up\", \"weakness\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1, b_vs_a=1, k_back=3, bu_bars=20, bu_zone=0.25, wide=1.3, prev=2)"
+   }
+  },
+  "wyckoff.climax": {
+   "resolve": {
+    "base_tf": "1h",
+    "direction": "both",
+    "matches": [
+     "12:26c3d6a0de179611",
+     "8:a2d0670bb776f279"
+    ],
+    "text": "Wyckoff(\"climax\", \"any\", n=20, ultra=2, vol_ultra=2, part=0.3333333333333333, trend_bars=10, background=TRUE)"
+   },
+   "stages": {
+    "base_tf": "1h",
+    "text": "Wyckoff(\"climax\", \"any\", n=20, ultra=2, vol_ultra=2, part=0.3333333333333333, trend_bars=10, background=TRUE)"
+   }
+  },
+  "wyckoff.lps_inside": {
+   "resolve": {
+    "base_tf": "1h",
+    "direction": "both",
+    "matches": [
+     "0:2da42fb1d7bd8524",
+     "0:2da42fb1d7bd8524"
+    ],
+    "text": "Wyckoff(\"last_point\", \"strength\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1, b_vs_a=1, k_back=3, mid_share=0.5) OR Wyckoff(\"last_point\", \"weakness\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1, b_vs_a=1, k_back=3, mid_share=0.5)"
+   },
+   "stages": {
+    "base_tf": "1h",
+    "text": "Wyckoff(\"last_point\", \"strength\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1, b_vs_a=1, k_back=3, mid_share=0.5) OR Wyckoff(\"last_point\", \"weakness\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1, b_vs_a=1, k_back=3, mid_share=0.5)"
+   }
+  },
+  "wyckoff.lps_inside.short": {
+   "resolve": {
+    "base_tf": "1h",
+    "direction": "short",
+    "matches": [
+     "0:2da42fb1d7bd8524",
+     "0:2da42fb1d7bd8524"
+    ],
+    "text": "Wyckoff(\"last_point\", \"weakness\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1, b_vs_a=1, k_back=3, mid_share=0.5)"
+   },
+   "stages": {
+    "base_tf": "1h",
+    "text": "Wyckoff(\"last_point\", \"weakness\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1, b_vs_a=1, k_back=3, mid_share=0.5)"
+   }
+  },
+  "wyckoff.lpsy_inside": {
+   "resolve": {
+    "base_tf": "1h",
+    "direction": "short",
+    "matches": [
+     "0:2da42fb1d7bd8524",
+     "0:2da42fb1d7bd8524"
+    ],
+    "text": "Wyckoff(\"last_point\", \"weakness\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1, b_vs_a=1, k_back=3, mid_share=0.5)"
+   },
+   "stages": {
+    "base_tf": "1h",
+    "text": "Wyckoff(\"last_point\", \"weakness\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1, b_vs_a=1, k_back=3, mid_share=0.5)"
+   }
+  },
+  "wyckoff.secondary_test": {
+   "resolve": {
+    "base_tf": "1h",
+    "direction": "both",
+    "matches": [
+     "3:34c058cea22016a3",
+     "2:eccfaf8265f4dd20"
+    ],
+    "text": "Wyckoff(\"st\", \"any\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1)"
+   },
+   "stages": {
+    "base_tf": "1h",
+    "text": "Wyckoff(\"st\", \"any\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1)"
+   }
+  },
+  "wyckoff.significant_bar": {
+   "resolve": {
+    "base_tf": "1h",
+    "direction": "both",
+    "matches": [
+     "55:916279d661c65ca9",
+     "67:e1cc8033af7ffd53"
+    ],
+    "text": "Wyckoff(\"significant_bar\", \"any\", n=20, wide=1.3, sig_vol=1, pivot=3, swing_k=1.5)"
+   },
+   "stages": {
+    "base_tf": "1h",
+    "text": "Wyckoff(\"significant_bar\", \"any\", n=20, wide=1.3, sig_vol=1, pivot=3, swing_k=1.5)"
+   }
+  },
+  "wyckoff.sos": {
+   "resolve": {
+    "base_tf": "1h",
+    "direction": "both",
+    "matches": [
+     "3:ced348fccad6ca67",
+     "2:a379eb0f2df4f7e9"
+    ],
+    "text": "Wyckoff(\"break\", \"strength\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1, b_vs_a=1, k_back=3) OR Wyckoff(\"break\", \"weakness\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1, b_vs_a=1, k_back=3)"
+   },
+   "stages": {
+    "base_tf": "1h",
+    "text": "Wyckoff(\"break\", \"strength\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1, b_vs_a=1, k_back=3) OR Wyckoff(\"break\", \"weakness\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1, b_vs_a=1, k_back=3)"
+   }
+  },
+  "wyckoff.sos.short": {
+   "resolve": {
+    "base_tf": "1h",
+    "direction": "short",
+    "matches": [
+     "2:6c0336952fdf663b",
+     "1:bae78e6ef1f90cf7"
+    ],
+    "text": "Wyckoff(\"break\", \"weakness\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1, b_vs_a=1, k_back=3)"
+   },
+   "stages": {
+    "base_tf": "1h",
+    "text": "Wyckoff(\"break\", \"weakness\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1, b_vs_a=1, k_back=3)"
+   }
+  },
+  "wyckoff.sow": {
+   "resolve": {
+    "base_tf": "1h",
+    "direction": "short",
+    "matches": [
+     "2:6c0336952fdf663b",
+     "1:bae78e6ef1f90cf7"
+    ],
+    "text": "Wyckoff(\"break\", \"weakness\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1, b_vs_a=1, k_back=3)"
+   },
+   "stages": {
+    "base_tf": "1h",
+    "text": "Wyckoff(\"break\", \"weakness\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1, b_vs_a=1, k_back=3)"
+   }
+  },
+  "wyckoff.spring": {
+   "resolve": {
+    "base_tf": "1h",
+    "direction": "both",
+    "matches": [
+     "5:fa979763ba6cc30f",
+     "1:0ab8f099a2e9526e"
+    ],
+    "text": "Wyckoff(\"shake\", \"strength\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1, b_vs_a=1, k_back=3, deep=0.5, wide=1.3, vol_high=1.3) OR Wyckoff(\"shake\", \"weakness\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1, b_vs_a=1, k_back=3, deep=0.5, wide=1.3, vol_high=1.3)"
+   },
+   "stages": {
+    "base_tf": "1h",
+    "text": "Wyckoff(\"shake\", \"strength\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1, b_vs_a=1, k_back=3, deep=0.5, wide=1.3, vol_high=1.3) OR Wyckoff(\"shake\", \"weakness\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1, b_vs_a=1, k_back=3, deep=0.5, wide=1.3, vol_high=1.3)"
+   }
+  },
+  "wyckoff.spring.short": {
+   "resolve": {
+    "base_tf": "1h",
+    "direction": "short",
+    "matches": [
+     "4:e797e0cc4471c76d",
+     "0:2da42fb1d7bd8524"
+    ],
+    "text": "Wyckoff(\"shake\", \"weakness\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1, b_vs_a=1, k_back=3, deep=0.5, wide=1.3, vol_high=1.3)"
+   },
+   "stages": {
+    "base_tf": "1h",
+    "text": "Wyckoff(\"shake\", \"weakness\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1, b_vs_a=1, k_back=3, deep=0.5, wide=1.3, vol_high=1.3)"
+   }
+  },
+  "wyckoff.spring_test": {
+   "resolve": {
+    "base_tf": "1h",
+    "direction": "both",
+    "matches": [
+     "0:2da42fb1d7bd8524",
+     "0:2da42fb1d7bd8524"
+    ],
+    "text": "Wyckoff(\"shake_test\", \"strength\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1, b_vs_a=1, k_back=3, test_bars=20, test_zone=0.5, narrow=0.7, wide=1.3, prev=2) OR Wyckoff(\"shake_test\", \"weakness\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1, b_vs_a=1, k_back=3, test_bars=20, test_zone=0.5, narrow=0.7, wide=1.3, prev=2)"
+   },
+   "stages": {
+    "base_tf": "1h",
+    "text": "Wyckoff(\"shake_test\", \"strength\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1, b_vs_a=1, k_back=3, test_bars=20, test_zone=0.5, narrow=0.7, wide=1.3, prev=2) OR Wyckoff(\"shake_test\", \"weakness\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1, b_vs_a=1, k_back=3, test_bars=20, test_zone=0.5, narrow=0.7, wide=1.3, prev=2)"
+   }
+  },
+  "wyckoff.spring_test.short": {
+   "resolve": {
+    "base_tf": "1h",
+    "direction": "short",
+    "matches": [
+     "0:2da42fb1d7bd8524",
+     "0:2da42fb1d7bd8524"
+    ],
+    "text": "Wyckoff(\"shake_test\", \"weakness\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1, b_vs_a=1, k_back=3, test_bars=20, test_zone=0.5, narrow=0.7, wide=1.3, prev=2)"
+   },
+   "stages": {
+    "base_tf": "1h",
+    "text": "Wyckoff(\"shake_test\", \"weakness\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1, b_vs_a=1, k_back=3, test_bars=20, test_zone=0.5, narrow=0.7, wide=1.3, prev=2)"
+   }
+  },
+  "wyckoff.utad": {
+   "resolve": {
+    "base_tf": "1h",
+    "direction": "short",
+    "matches": [
+     "4:e797e0cc4471c76d",
+     "0:2da42fb1d7bd8524"
+    ],
+    "text": "Wyckoff(\"shake\", \"weakness\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1, b_vs_a=1, k_back=3, deep=0.5, wide=1.3, vol_high=1.3)"
+   },
+   "stages": {
+    "base_tf": "1h",
+    "text": "Wyckoff(\"shake\", \"weakness\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1, b_vs_a=1, k_back=3, deep=0.5, wide=1.3, vol_high=1.3)"
+   }
+  },
+  "wyckoff.utad_test": {
+   "resolve": {
+    "base_tf": "1h",
+    "direction": "short",
+    "matches": [
+     "0:2da42fb1d7bd8524",
+     "0:2da42fb1d7bd8524"
+    ],
+    "text": "Wyckoff(\"shake_test\", \"weakness\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1, b_vs_a=1, k_back=3, test_bars=20, test_zone=0.5, narrow=0.7, wide=1.3, prev=2)"
+   },
+   "stages": {
+    "base_tf": "1h",
+    "text": "Wyckoff(\"shake_test\", \"weakness\", n=20, vol_ultra=2, ultra=2, trend_bars=10, background=TRUE, pivot=3, swing_k=1.5, a_bars=40, st_below=0.1, b_vs_a=1, k_back=3, test_bars=20, test_zone=0.5, narrow=0.7, wide=1.3, prev=2)"
+   }
+  }
+ }
+}

@@ -100,6 +100,13 @@
    "label": "Market internals",
    "definition": "Breadth, regime and sector rotation.",
    "user_built": false
+  },
+  {
+   "id": "value",
+   "code": "9",
+   "label": "Value (fundamentals)",
+   "definition": "Company value from the financial statements: assets, earnings and return on capital.",
+   "user_built": false
   }
  ],
  "tags": {
@@ -174,7 +181,78 @@
    }
   ]
  },
- "screens": [
+ "screens": [],
+ "matrix": {
+  "price_action": {
+   "breakout": 0,
+   "pullback": 0,
+   "reversal": 0,
+   "mean_reversion": 0,
+   "momentum": 0,
+   "options_volatility": 0,
+   "events_flow": 0,
+   "internals": 0,
+   "value": 0
+  },
+  "indicator": {
+   "breakout": 0,
+   "pullback": 0,
+   "reversal": 0,
+   "mean_reversion": 0,
+   "momentum": 0,
+   "options_volatility": 0,
+   "events_flow": 0,
+   "internals": 0,
+   "value": 0
+  },
+  "volume_flow": {
+   "breakout": 0,
+   "pullback": 0,
+   "reversal": 0,
+   "mean_reversion": 0,
+   "momentum": 0,
+   "options_volatility": 0,
+   "events_flow": 0,
+   "internals": 0,
+   "value": 0
+  },
+  "fundamental": {
+   "breakout": 0,
+   "pullback": 0,
+   "reversal": 0,
+   "mean_reversion": 0,
+   "momentum": 0,
+   "options_volatility": 0,
+   "events_flow": 0,
+   "internals": 0,
+   "value": 0
+  },
+  "legends": {
+   "breakout": 0,
+   "pullback": 0,
+   "reversal": 0,
+   "mean_reversion": 0,
+   "momentum": 0,
+   "options_volatility": 0,
+   "events_flow": 0,
+   "internals": 0,
+   "value": 0
+  },
+  "my_screens": {
+   "breakout": 0,
+   "pullback": 0,
+   "reversal": 0,
+   "mean_reversion": 0,
+   "momentum": 0,
+   "options_volatility": 0,
+   "events_flow": 0,
+   "internals": 0,
+   "value": 0
+  }
+ },
+ "total": 0,
+ "note": "Screens are filed by how they reason and what they look for. Filing is not a ranking and not advice.",
+ "examples": [
   {
    "id": "starter.momentum",
    "source": "starter",
@@ -241,69 +319,5 @@
    "evidence_ready": false,
    "fitness_available": false
   }
- ],
- "matrix": {
-  "price_action": {
-   "breakout": 0,
-   "pullback": 0,
-   "reversal": 0,
-   "mean_reversion": 0,
-   "momentum": 0,
-   "options_volatility": 0,
-   "events_flow": 0,
-   "internals": 0
-  },
-  "indicator": {
-   "breakout": 0,
-   "pullback": 1,
-   "reversal": 1,
-   "mean_reversion": 0,
-   "momentum": 1,
-   "options_volatility": 0,
-   "events_flow": 0,
-   "internals": 0
-  },
-  "volume_flow": {
-   "breakout": 0,
-   "pullback": 0,
-   "reversal": 0,
-   "mean_reversion": 0,
-   "momentum": 0,
-   "options_volatility": 0,
-   "events_flow": 0,
-   "internals": 0
-  },
-  "fundamental": {
-   "breakout": 0,
-   "pullback": 0,
-   "reversal": 0,
-   "mean_reversion": 0,
-   "momentum": 0,
-   "options_volatility": 0,
-   "events_flow": 0,
-   "internals": 0
-  },
-  "legends": {
-   "breakout": 0,
-   "pullback": 0,
-   "reversal": 0,
-   "mean_reversion": 0,
-   "momentum": 0,
-   "options_volatility": 0,
-   "events_flow": 0,
-   "internals": 0
-  },
-  "my_screens": {
-   "breakout": 0,
-   "pullback": 0,
-   "reversal": 0,
-   "mean_reversion": 0,
-   "momentum": 0,
-   "options_volatility": 0,
-   "events_flow": 0,
-   "internals": 0
-  }
- },
- "total": 3,
- "note": "Screens are filed by how they reason and what they look for. Filing is not a ranking and not advice."
+ ]
 }

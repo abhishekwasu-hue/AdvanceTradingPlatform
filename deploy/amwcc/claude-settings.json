@@ -1,0 +1,29 @@
+{
+  "permissions": {
+    "defaultMode": "dontAsk",
+    "denyInsteadOfPrompting": true,
+    "disableBypassPermissionsMode": "disable",
+    "blockReadsOutsideWorkingDirectories": true,
+    "blockWritesOutsideWorkingDirectories": true,
+    "additionalDirectories": ["/home/amwcc/.claude/skills/amw-a1-chart-analysis"],
+    "allow": ["Read", "Write", "Bash(python3 *)"],
+    "deny": [
+      "WebFetch",
+      "WebSearch",
+      "Bash(curl *)",
+      "Bash(wget *)",
+      "Bash(git *)",
+      "Bash(ssh *)",
+      "Bash(scp *)",
+      "Bash(nc *)",
+      "Bash(pip *)",
+      "Bash(npm *)",
+      "Bash(sudo *)",
+      "Read(~/.claude/.credentials.json)",
+      "Read(//opt/atp/**)",
+      "Edit(~/.claude/**)"
+    ]
+  },
+  "autoUpdatesChannel": "stable",
+  "cleanupPeriodDays": 14
+}

@@ -49,7 +49,10 @@ for (const size of [{ name: "1440", width: 1440, height: 900, mobile: false }, {
       await expect(on.getByText("Pick a chart timeframe to use or test it.")).toBeVisible();
       await expect(on.getByRole("button", { name: /Use on the trading bot/ })).toBeDisabled();
       await expect(on.getByRole("button", { name: /Test it first/ })).toBeDisabled();
-      await expect(on.getByRole("link")).toHaveCount(0);
+      // TPL-SCR-2 Step 5: the only links before a pick are "Scan for this setup" per side (no timeframe in them)
+      await expect(on.getByRole("link")).toHaveCount(2);
+      await expect(on.getByRole("link", { name: /Scan for this setup \(upward\)/ })).toHaveAttribute("href", "/screener?template=D2&side=long");
+      await expect(on.getByRole("link", { name: /Scan for this setup \(downward\)/ })).toHaveAttribute("href", "/screener?template=D2&side=short");
       for (const tf of ["15-minute", "Daily"]) await expect(on.getByRole("button", { name: tf, exact: true })).toHaveAttribute("aria-pressed", "false");
       await on.getByRole("button", { name: "Daily", exact: true }).click();
       await expect(on.getByRole("button", { name: "Daily", exact: true })).toHaveAttribute("aria-pressed", "true");

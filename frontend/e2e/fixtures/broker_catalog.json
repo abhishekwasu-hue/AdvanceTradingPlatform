@@ -528,50 +528,50 @@
    "info": "From **1 Apr 2026** (SEBI): API orders must come from a registered **static IP**, and brokers may turn **market orders** into limit orders.",
    "steps": [
     {
-     "text": "Sign up or sign in on **SmartAPI**.",
-     "url": "https://smartapi.angelone.in/signin",
+     "text": "Open **SmartAPI** and click **Login for Smart API** to sign in or sign up.",
+     "url": "https://smartapi.angelone.in/",
      "gives": null,
      "copy": null,
      "where": "broker"
     },
     {
      "text": "Click **+ ADD APP**.",
-     "url": "https://smartapi.angelone.in/signin",
+     "url": "https://smartapi.angelone.in/",
      "gives": null,
      "copy": null,
      "where": "broker"
     },
     {
      "text": "Enter an **App Name**.",
-     "url": "https://smartapi.angelone.in/signin",
+     "url": "https://smartapi.angelone.in/",
      "gives": null,
      "copy": null,
      "where": "broker"
     },
     {
      "text": "Enter a **Redirect URL** (any address you own; AiAlgoDesk does not use it).",
-     "url": "https://smartapi.angelone.in/signin",
+     "url": "https://smartapi.angelone.in/",
      "gives": null,
      "copy": null,
      "where": "broker"
     },
     {
      "text": "Enter AiAlgoDesk's **static IP** as the **Primary Static IP**.",
-     "url": "https://smartapi.angelone.in/signin",
+     "url": "https://smartapi.angelone.in/",
      "gives": null,
      "copy": "static_ip",
      "where": "broker"
     },
     {
      "text": "Click **Add**.",
-     "url": "https://smartapi.angelone.in/signin",
+     "url": "https://smartapi.angelone.in/",
      "gives": null,
      "copy": null,
      "where": "broker"
     },
     {
      "text": "Copy the app's **API Key**.",
-     "url": "https://smartapi.angelone.in/signin",
+     "url": "https://smartapi.angelone.in/",
      "gives": "api_key",
      "copy": null,
      "where": "broker"

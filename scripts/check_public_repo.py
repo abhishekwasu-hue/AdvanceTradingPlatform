@@ -222,7 +222,7 @@ ALLOWED_TEST_DATA: Dict[str, str] = {
     # TPL-SCR-2 Step 2: each library screen id as main resolved it, with its matches on the synthetic bars (synthetic)
     "backend/tests/fixtures/tpl_scr2_screens_before.json": "69b903c77d1ee57c45f2423f97d7510a630dc9bb382b227e90b77255dcc4813d",
     # P2b: P2a's broker catalog (static, public broker names and how-to steps; no account data). BRK-1: guides + logins.
-    "frontend/e2e/fixtures/broker_catalog.json": "13899d944e2006c2024e111362f4d27fd111e704873b043932934c3d9b437d8a",
+    "frontend/e2e/fixtures/broker_catalog.json": "79642546a834c8bd768a787000036e9c807a3241807388a637eaf71ce5aa5e8a",
     "frontend/e2e/fixtures/drafts.json": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
     "frontend/e2e/fixtures/interview_plan.json": "3b582f587c25dfe0f99ab25fafb34f77d458e1910cbaba5747c964997fbdb42c",
     "frontend/e2e/fixtures/interview_start.json": "b702f8734442fd26183eb52ae508de6e55edfc0df57ee406c75776cc1ecc4453",

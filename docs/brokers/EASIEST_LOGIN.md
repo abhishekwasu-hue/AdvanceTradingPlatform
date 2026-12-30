@@ -206,8 +206,8 @@ Sources (checked 2026-11-02):
   docs say "All the market orders will be converted into limit orders by AngelOne as per the MPP limits".
 
 Guide:
-1. Open https://smartapi.angelone.in/signup to register, or https://smartapi.angelone.in/signin if you already have an
-   account.
+1. Open https://smartapi.angelone.in/ and click **Login for Smart API** to sign in or sign up (Angel One removed the old
+   /signin and /signup pages: its site shows "404 Page Not Found" there, checked 30 Dec).
 2. Click **+ ADD APP**.
 3. Enter the **App Name**.
 4. Enter the **Redirect URL** (any URL you own; the TOTP login does not use it).

@@ -4,9 +4,27 @@ The proof that must be accepted before the default `vision_backend` changes from
 The runner is `backend/scripts/amw_cc_proof.py`; it runs inside the ATP worker container (the container that has the
 Claude job folders `/var/lib/amwcc/jobs` mounted). Setup and the one-time Claude login: `docs/deploy/AMW_CC_RUNBOOK.md`.
 
+## The whole proof in ONE command (owner 30 Dec)
+
+As root, in the background (closing the page does not stop it):
+
+```
+nohup sh -c 'W=$(docker ps --format "{{.Names}}" | grep -m1 worker); docker exec $W python scripts/amw_cc_proof.py all' > /tmp/amwcc-proof.log 2>&1 &
+```
+
+Order: check -> FULL (only if today's FULL is still free) -> CHECK -> REVISE (real Claude reads, before any drill) -> the
+three drills (as FULL reads, or as break reads when the FULL cap is used) -> BREAK (a Claude FULL read that also ends the
+drills' engine-read state) -> usage. What cannot run on his caps is printed as "not run" with the reason. Result, any time:
+
+```
+sed -n '/===== AMW-CC PROOF/,/===== end =====/p' /tmp/amwcc-proof.log | tail -n 70; tail -n 3 /tmp/amwcc-proof.log
+```
+
+The steps below remain for running one part on its own.
+
 Safety of the runner:
-- PAPER only. It refuses to run while LIVE is open for the owner's organisation or the vision bot's own mode is LIVE, and
-  it never changes either. It never changes any setting (caps included).
+- PAPER only: it refuses to run while the vision bot's own mode is LIVE. The account LIVE switch is only reported (owner
+  30 Dec): the vision bot's orders follow its own mode, never that switch. It never changes any setting (caps included).
 - Reads go through the existing queue and worker, so the Telegram cards, Approve, the plan store and the vision auto-trade
   (in its own PAPER mode) behave exactly as for any read. Only the job carries `backend = claude_code` (and a `drill`).
 - Caps: a mode whose daily cap is reached is reported as "not run" (the owner's caps setting decides). A failed read (the

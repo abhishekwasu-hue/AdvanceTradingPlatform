@@ -15,8 +15,8 @@ Claude plan) instead of the API key. The owner runs it in the ATP worker contain
 * usage  - today's claude_code reads and minutes (from the job folders' meta.json).
 Every subcommand ends with one summary block to paste back.
 
-PAPER only: it refuses to run while LIVE is open for the owner's organisation (account LIVE switch) or the vision bot's
-own mode is LIVE; it never changes either, nor any other setting (caps included: a capped mode is reported, not run).
+PAPER only: it refuses to run while the vision bot's own mode is LIVE (owner 30 Dec: the account LIVE switch is not
+touched and does not stop the proof - the vision bot's orders follow its own mode, never that switch, auto.py); it never changes either, nor any other setting (caps included: a capped mode is reported, not run).
 Nothing here places, blocks or changes an order. Exit codes: 0 done, 1 a step failed, 2 not configured / refused.
 """
 from __future__ import annotations
@@ -53,7 +53,8 @@ def _p(text: str = "") -> None:
 
 # ------------------------------------------------------------------ context
 async def _context(s: Any) -> dict:
-    """The owner, his settings and the private package; refuses when LIVE is open or the private Claude backend is missing."""
+    """The owner, his settings and the private package; refuses when the vision bot's own mode is LIVE or the private Claude
+    backend is missing. The account LIVE switch is only reported (owner 30 Dec, option A)."""
     from app.amw_a1.chart import stored_settings
     from app.amw_vision import auto as A
     from app.amw_vision import live as L
@@ -63,8 +64,7 @@ async def _context(s: Any) -> dict:
     if who is None:
         raise Refused("the owner account / the amw_vision flag is not on for the owner's organisation")
     tid, user = who
-    if await live_switch.live_allowed(s, tid):
-        raise Refused("LIVE is open for the owner's organisation - this proof runs in PAPER only (no change made)")
+    account_live = bool(await live_switch.live_allowed(s, tid))      # reported only; never changed
     raw = await stored_settings(s, tid) or {}
     auto_mode = A.parse_auto(raw).mode
     if auto_mode == A.LIVE:
@@ -72,7 +72,8 @@ async def _context(s: Any) -> dict:
     P = L.private()
     if P is None or getattr(P, "cc", None) is None:
         raise Refused("the private package with the Claude Code backend is not installed in this container")
-    return {"tid": tid, "user": user, "raw": raw, "ls": S.parse_live(raw), "P": P, "auto_mode": auto_mode}
+    return {"tid": tid, "user": user, "raw": raw, "ls": S.parse_live(raw), "P": P, "auto_mode": auto_mode,
+            "account_live": account_live}
 
 
 def _cc_settings(ls: Any) -> Any:
@@ -259,7 +260,7 @@ async def cmd_reads(factory: Any, ctx: dict, args: Any) -> int:
         r = await _one(factory, ctx, name, args)
         _p(_line(r))
         got.append(r)
-    _summary("reads", [f"backend {BACKEND} · vision mode {ctx['auto_mode']} · account LIVE off"] + [_line(r) for r in got])
+    _summary("reads", [f"backend {BACKEND} · vision mode {ctx['auto_mode']} (orders) · account LIVE {'on' if ctx['account_live'] else 'off'} (not used by the vision bot)"] + [_line(r) for r in got])
     return 0 if all(r.get("status") == "done" for r in got) else 1
 
 
@@ -336,6 +337,62 @@ async def cmd_check(factory: Any, ctx: dict, args: Any) -> int:
     return rc
 
 
+DEFAULT_CORRECTION = "Recheck the wave count on the lower timeframe and confirm the area before keeping the plan"
+
+
+async def _status(factory: Any, ctx: dict) -> dict:
+    """Today's read counts against his caps, whether a plan exists and the engine-read state (read only)."""
+    from app.amw_vision import fallback as FB
+    from app.amw_vision import live_store as S
+    now = datetime.now(UTC)
+    async with factory() as s:
+        day = await S.day(s, _today(now))
+        plan = await S.current_plan(s)
+        outage = await FB.state(s)
+        full_left = await _capped(s, ctx["ls"], "FULL", False, now) is None
+        break_left = await _capped(s, ctx["ls"], "FULL", True, now) is None
+    return {"used": dict(day.get("used") or {}), "plan": plan is not None, "outage": outage,
+            "full_left": full_left, "break_left": break_left}
+
+
+async def cmd_all(factory: Any, ctx: dict, args: Any) -> int:
+    """Owner 30 Dec: the whole proof in ONE command. Order chosen so every part runs on his live caps:
+    check -> FULL (only if today's FULL is still free) -> CHECK -> REVISE (real Claude reads, before any drill) ->
+    the three drills (as FULL reads, or as break reads when the FULL cap is used) -> BREAK (a Claude FULL read that also
+    ends the drills' engine-read state) -> usage. What cannot run is reported with its reason; no setting is changed."""
+    if await cmd_check(factory, ctx, args) != 0:
+        _p("amw-cc proof: the check failed - nothing else was run")
+        return 1
+    st = await _status(factory, ctx)
+    _p(f"today: used {st['used']} · caps {ctx['ls'].caps} · break cap {ctx['ls'].break_cap} · plan "
+       f"{'yes' if st['plan'] else 'none'} · engine stands in: {'yes' if st['outage'] else 'no'} · vision mode "
+       f"{ctx['auto_mode']} · account LIVE {'on' if ctx['account_live'] else 'off'} (not used by the vision bot)")
+    args.correction = (getattr(args, "correction", None) or DEFAULT_CORRECTION).strip()
+    lines: list[str] = []
+    order = (["FULL"] if st["full_left"] else []) + ["CHECK", "REVISE"]
+    if not st["full_left"]:
+        lines.append(f"FULL    not run: the day's FULL cap is reached ({ctx['ls'].caps.get('FULL', 0)}); the BREAK read below is the FULL read")
+    for name in order:
+        r = await _one(factory, ctx, name, args)
+        _p(_line(r))
+        lines.append(_line(r))
+    st = await _status(factory, ctx)
+    drill_as = "FULL" if st["full_left"] else "BREAK"
+    for kind in ("signout", "timeout", "corrupt"):
+        r = await _one(factory, ctx, drill_as, args, drill=kind)
+        ok = "key" in r and bool(r.get("failure")) and "engine" in str(r.get("plan"))
+        ln = f"drill {kind} ({drill_as}): " + ("engine read stood in" if ok else "check Telegram") + " | " + _line(r)
+        _p(ln)
+        lines.append(ln)
+    r = await _one(factory, ctx, "BREAK", args)
+    _p(_line(r))
+    lines.append(_line(r))
+    _summary("all", [f"backend {BACKEND} · vision mode {ctx['auto_mode']} (orders) · account LIVE "
+                     f"{'on' if ctx['account_live'] else 'off'} (not used by the vision bot) · REVISE text: {args.correction}"]
+             + lines)
+    return await cmd_usage(factory, ctx, args)
+
+
 # ------------------------------------------------------------------ main
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="AMW-CC proof (order 15 section 7): Claude Code reads in PAPER.")
@@ -349,6 +406,8 @@ def build_parser() -> argparse.ArgumentParser:
     d.add_argument("--kind", required=True, choices=("signout", "timeout", "corrupt"))
     d.add_argument("--mode", default="FULL", choices=("FULL", "CHECK"))
     sub.add_parser("usage", help="today's claude_code reads and minutes")
+    a = sub.add_parser("all", help="the whole proof in one command (check, reads, drills, BREAK, usage)")
+    a.add_argument("--correction", help="his correction text for the REVISE read (a plain default if not given)")
     return ap
 
 
@@ -358,7 +417,7 @@ async def main(argv: list[str] | None = None) -> int:
     try:
         async with _session_factory() as s:
             ctx = await _context(s)
-        fn = {"check": cmd_check, "reads": cmd_reads, "drill": cmd_drill, "usage": cmd_usage}[args.cmd]
+        fn = {"check": cmd_check, "reads": cmd_reads, "drill": cmd_drill, "usage": cmd_usage, "all": cmd_all}[args.cmd]
         return await fn(_session_factory, ctx, args)
     except Refused as exc:
         _p(f"amw-cc proof: refused - {exc}")

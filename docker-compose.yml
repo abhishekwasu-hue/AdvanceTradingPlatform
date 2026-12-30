@@ -55,6 +55,9 @@ services:
       REDIS_URL: redis://redis:6379/0
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-*}
       METRICS_TOKEN: ${METRICS_TOKEN:-}
+      # The server's public IP shown in the broker connect guides ("AiAlgoDesk's static IP") and on the compliance page.
+      # Display / readiness only; LIVE gating stays with STATIC_IP_REQUIRED_FOR_LIVE (not passed: off).
+      SERVER_EGRESS_IP: ${SERVER_EGRESS_IP:-}
       ALGO_ID_REQUIRED_FOR_LIVE: ${ALGO_ID_REQUIRED_FOR_LIVE:-false}
       ORDER_MARKET_PROTECTION_PCT: ${ORDER_MARKET_PROTECTION_PCT:-}
       LIVE_STRICT_WING_FILL: ${LIVE_STRICT_WING_FILL:-false}
@@ -173,6 +176,7 @@ services:
     command: ["python", "-m", "app.workers.trading_worker"]
     environment:
       ENVIRONMENT: ${ENVIRONMENT:-development}
+      SERVER_EGRESS_IP: ${SERVER_EGRESS_IP:-}             # readiness (display only, as for the backend)
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-atp_user}:${POSTGRES_PASSWORD:-atp_dev_password}@postgres:5432/${POSTGRES_DB:-advance_trading_platform}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-only-insecure-secret-change-me}
       SECRETS_ENCRYPTION_KEY: ${SECRETS_ENCRYPTION_KEY:-}

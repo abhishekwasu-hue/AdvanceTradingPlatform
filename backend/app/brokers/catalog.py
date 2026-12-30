@@ -236,7 +236,9 @@ _ANGEL_ONE = Guide(warnings=(
     _STATIC_IP_ORDERS.format(name="Angel One"),
     _TOTP_SECRET_WARNING,
 ), steps=_steps(
-    Step("Sign up or sign in on **SmartAPI**.", "https://smartapi.angelone.in/signin"),
+    # Angel One removed /signin (its site shows "404 Page Not Found" there, checked 30 Dec): the login is the
+    # "Login for Smart API" button on the SmartAPI home page, which opens the sign-in box on that page.
+    Step("Open **SmartAPI** and click **Login for Smart API** to sign in or sign up.", "https://smartapi.angelone.in/"),
     Step("Click **+ ADD APP**."),
     Step("Enter an **App Name**."),
     Step("Enter a **Redirect URL** (any address you own; AiAlgoDesk does not use it)."),

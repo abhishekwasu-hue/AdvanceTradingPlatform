@@ -115,11 +115,41 @@ export function visionChanges(form: VisionForm, s: VisionAuto): Record<string, u
   return out;
 }
 
+/** AMW-CC (order 15): which analysis engine answers the vision reads (owner only). */
+export type VisionBackend = "claude_code" | "api" | "engine";
+export type VisionEngine = {
+  vision_backend: VisionBackend; cc_model: string; cc_max_turns: number; cc_time_limit_min: number; cc_keep_days: number;
+};
+export type VisionEngineCard =
+  | { available: false; reason: string }
+  | { available: true; settings: VisionEngine; can_edit: boolean };
+export type VisionEngineForm = {
+  vision_backend: VisionBackend; cc_model: string; cc_max_turns: string; cc_time_limit_min: string; cc_keep_days: string;
+};
+
+export function engineFormOf(s: VisionEngine): VisionEngineForm {
+  return { vision_backend: s.vision_backend, cc_model: s.cc_model, cc_max_turns: String(s.cc_max_turns),
+    cc_time_limit_min: String(s.cc_time_limit_min), cc_keep_days: String(s.cc_keep_days) };
+}
+
+/** Only the changed values; numbers are sent as typed (the server checks them). */
+export function engineChanges(form: VisionEngineForm, s: VisionEngine): Record<string, unknown> {
+  const base = engineFormOf(s);
+  const out: Record<string, unknown> = {};
+  (Object.keys(form) as (keyof VisionEngineForm)[]).forEach((k) => {
+    if (form[k].trim() !== base[k]) out[k] = form[k].trim();
+  });
+  return out;
+}
+
 export const amwBotApi = {
   read: () => request<BotPage>("/amw-a1-bot"),
   visionAuto: () => request<VisionAutoCard>("/amw-a1-bot/vision-auto"),
   saveVisionAuto: (values: Record<string, unknown>) =>
     request<VisionAutoCard>("/amw-a1-bot/vision-auto", { method: "PUT", body: JSON.stringify({ values }) }),
+  visionEngine: () => request<VisionEngineCard>("/amw-a1-bot/vision-engine"),
+  saveVisionEngine: (values: Record<string, unknown>) =>
+    request<VisionEngineCard>("/amw-a1-bot/vision-engine", { method: "PUT", body: JSON.stringify({ values }) }),
   save: (values: Partial<BotSettings>) =>
     request<BotPage>("/amw-a1-bot/settings", { method: "PUT", body: JSON.stringify({ values }) }),
 };

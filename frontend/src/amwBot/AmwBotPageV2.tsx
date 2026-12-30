@@ -17,6 +17,7 @@ import {
   type BotPage, type BotSignal, type BotTrade, type Choice, type FieldErrors, type FormValues,
 } from "./model";
 import VisionAutoCardV2 from "./VisionAutoCardV2";
+import VisionEngineCardV2 from "./VisionEngineCardV2";
 
 /**
  * AMW-BOT B6: the AMW A1 bot page (`/deployments/amw-a1`, v2 only), in the Trading bot area. Numbers first:
@@ -363,6 +364,7 @@ export function AmwBotBody({ page, failed, onSaved }: { page: BotPage | null; fa
       </div>
       <TradesCard trades={page.trades} />
       <VisionAutoCardV2 />
+      <VisionEngineCardV2 />
     </div>
   );
 }

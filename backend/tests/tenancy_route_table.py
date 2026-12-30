@@ -1179,6 +1179,8 @@ ROUTE_TABLE: Dict[Tuple[str, str], str] = {
     # a fresh authenticator check.
     ("GET", "/api/amw-a1-bot/vision-auto"): "member",
     ("PUT", "/api/amw-a1-bot/vision-auto"): "owner",
+    ("GET", "/api/amw-a1-bot/vision-engine"): "member",    # AMW-CC: the platform owner's org only (403 otherwise)
+    ("PUT", "/api/amw-a1-bot/vision-engine"): "owner",
     ("GET", "/api/runner/device/rules"): ("public: the runner pulls its user's own saved rules - signed by the device like "
                                           "the heartbeat; only that device's own user's strategies, deployments and settings"),
     ("GET", "/api/runner/device/reference"): ("public: the runner pulls the F&O ban list and its user's own symbols' contracts - "

@@ -27,8 +27,9 @@ def _dump(path: Path, obj: Any) -> None:
     path.write_text(json.dumps(obj, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
 
 
-async def _context(session: Any, now: datetime) -> tuple[Any, Any, Any, str | None]:
-    """(owner user, broker adapter, anthropic client, problem)."""
+async def _context(session: Any, now: datetime, *, with_client: bool = True) -> tuple[Any, Any, Any, str | None]:
+    """(owner user, broker adapter, anthropic client, problem). `with_client` False (AMW-CC: the Claude Code / engine
+    backends): no Anthropic key is read and the client is None; the user and the broker adapter are the same."""
     from app.ai import byok
     from app.brokers.token_lifecycle import build_adapter
     from app.market_lake.intraday_history import owner_session
@@ -40,6 +41,8 @@ async def _context(session: Any, now: datetime) -> tuple[Any, Any, Any, str | No
     if got is None:
         return None, None, None, "the owner has no usable broker session now (log in to the broker first)"
     user, record = got
+    if not with_client:
+        return user, build_adapter(record), None, None
     key = await byok.get_key(session, user, PROVIDER)
     if key is None:
         return user, None, None, "the owner has no Anthropic key connected (AI settings)"

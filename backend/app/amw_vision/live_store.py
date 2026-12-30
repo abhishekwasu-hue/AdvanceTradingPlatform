@@ -12,7 +12,8 @@ Keys (one row each):
 - `live_days`       the IST days with a message (the first 3 are labelled VISION LIVE TEST)
 - `cb:<nonce>`      one Telegram button (one-time nonce + HMAC, the chat it was sent to, expiry, used_at)
 Settings (the AMW A1 runner settings' `vision` sub-dict, as parse_vision): caps {full, revise, check}, typical_move,
-effort_check, correct_window_minutes.
+effort_check, correct_window_minutes; AMW-CC (order 15): vision_backend (claude_code | api | engine, owner org only),
+cc_model, cc_max_turns, cc_time_limit_min, cc_keep_days.
 """
 from __future__ import annotations
 
@@ -20,6 +21,7 @@ import base64
 import hashlib
 import hmac
 import json
+import logging
 import secrets
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
@@ -30,6 +32,8 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.amw_vision.supply import VISION_KEY
+
+logger = logging.getLogger(__name__)
 
 NAME = "amw_vision_live"
 MODES = ("FULL", "REVISE", "CHECK")
@@ -55,6 +59,16 @@ CALLBACK_PREFIX = "av:"           # Telegram callback_data of the vision buttons
 CALLBACK_DAYS = 3                 # a button older than this answers "expired"
 QUEUE_KEEP_DAYS = 7
 APPROVED, NOT_REVIEWED, BROKEN = "APPROVED", "NOT_REVIEWED", "BROKEN"
+# AMW-CC (owner order 15): which backend answers a read. `api` = today's path (the default until the owner accepts the proof);
+# `claude_code` = Claude Code on the VPS with the owner's Claude plan; `engine` = the engine read only (no AI). Owner org only.
+CLAUDE_CODE, API, ENGINE = "claude_code", "api", "engine"
+BACKENDS = (CLAUDE_CODE, API, ENGINE)
+DEFAULT_BACKEND = API
+DEFAULT_CC_MODEL = "opus"          # owner setting (Opus)
+DEFAULT_CC_MAX_TURNS = 40          # provisional
+DEFAULT_CC_TIME_LIMIT_MIN = 15     # provisional (order section 3)
+DEFAULT_CC_KEEP_DAYS = 14          # provisional (order section 4)
+CC_MODEL_CHARS = frozenset("abcdefghijklmnopqrstuvwxyz0123456789-.[]")
 
 
 # ------------------------------------------------------------------ settings
@@ -78,6 +92,11 @@ class LiveSettings:
     patterns: Mapping[str, Any] = field(default_factory=dict)    # addendum 7: candle-pattern thresholds (patterns.Thresholds)
     review_on: bool = True          # owner 11 Dec (prompt v2.9 0b): every read reviewed before Telegram; `review` false = off
     sr_tolerance_pct: float = DEFAULT_SR_TOLERANCE_PCT           # owner 11 Dec (8f): "S/R tolerance %" (provisional 0.1)
+    backend: str = DEFAULT_BACKEND                               # AMW-CC: `vision_backend` (owner org only, backend_for)
+    cc_model: str = DEFAULT_CC_MODEL                             # AMW-CC: the Claude Code model
+    cc_max_turns: int = DEFAULT_CC_MAX_TURNS                     # AMW-CC: max turns of one `claude -p` run
+    cc_time_limit_min: int = DEFAULT_CC_TIME_LIMIT_MIN           # AMW-CC: time limit of one run (minutes)
+    cc_keep_days: int = DEFAULT_CC_KEEP_DAYS                     # AMW-CC: job folders kept this many days
 
 
 def parse_live(raw: Any) -> LiveSettings:
@@ -113,7 +132,52 @@ def parse_live(raw: Any) -> LiveSettings:
                         max(1, int(_num_or(v.get("break_confirm_bars"), DEFAULT_CONFIRM_BARS, low=1))),
                         dict(v["patterns"]) if isinstance(v.get("patterns"), Mapping) else {},
                         not _off(v.get("review")),
-                        float(_num_or(v.get("sr_tolerance_pct"), DEFAULT_SR_TOLERANCE_PCT, low=0, strict=True)))
+                        float(_num_or(v.get("sr_tolerance_pct"), DEFAULT_SR_TOLERANCE_PCT, low=0, strict=True)),
+                        _backend(v.get("vision_backend")), _cc_model(v.get("cc_model")),
+                        _whole_or(v.get("cc_max_turns"), DEFAULT_CC_MAX_TURNS),
+                        _whole_or(v.get("cc_time_limit_min"), DEFAULT_CC_TIME_LIMIT_MIN),
+                        _whole_or(v.get("cc_keep_days"), DEFAULT_CC_KEEP_DAYS))
+
+
+def _backend(x: Any) -> str:
+    """The stored `vision_backend` when it is one of BACKENDS, else the default (`api`)."""
+    b = str(x or "").strip().lower()
+    return b if b in BACKENDS else DEFAULT_BACKEND
+
+
+def _cc_model(x: Any) -> str:
+    """A model name (an alias such as `opus` or a model id: lower-case letters, digits, - . [ ]), else the default."""
+    m = str(x or "").strip().lower()
+    return m if m and len(m) <= 64 and set(m) <= CC_MODEL_CHARS else DEFAULT_CC_MODEL
+
+
+def _whole_or(x: Any, default: int) -> int:
+    """A whole number >= 1 from the stored value (bool refused), else the default."""
+    if isinstance(x, bool):
+        return default
+    f = _num_or(x, float(default), low=1)
+    return int(f) if f == int(f) else default
+
+
+def backend_for(ls: LiveSettings, owner_org: bool) -> str:
+    """AMW-CC owner-only guard (order section 6): `claude_code` / `engine` run only for the owner's organisation (the Claude
+    plan login is the owner's own); any other organisation always gets `api`, and the refusal is logged."""
+    b = ls.backend if ls.backend in BACKENDS else DEFAULT_BACKEND
+    if b != API and not owner_org:
+        logger.warning("vision live: backend %s refused for an organisation that is not the owner's - api", b)
+        return API
+    return b
+
+
+def refused_backend(values: Any, owner_org: bool) -> str | None:
+    """The settings write guard: the reason when `values` (an AMW A1 runner row) stores a `vision_backend` other than `api`
+    for an organisation that is not the owner's; None when the row may be stored."""
+    v = values.get(VISION_KEY) if isinstance(values, Mapping) else None
+    if not isinstance(v, Mapping) or "vision_backend" not in v or owner_org:
+        return None
+    if str(v.get("vision_backend") or "").strip().lower() in ("", API):
+        return None
+    return "the analysis engine can be changed for the owner's organisation only"
 
 
 def _off(x: Any) -> bool:
@@ -653,4 +717,5 @@ async def claim_button(session: AsyncSession, tenant_id: int, data: str, chat_id
 __all__ = ["NAME", "MODES", "JOB_MODES", "TYPES", "LOCAL", "count_pattern", "pattern_line", "count_entry", "entry_line", "DEFAULT_CAPS", "LiveSettings", "parse_live", "get", "put", "cas", "rows", "current_plan",
            "save_plan", "check_status", "approve", "mark_fired", "mark_broken", "set_pending", "resolve_pending", "save_correction", "correction", "history",
            "day", "count_read", "save_review", "reviews", "over_cap", "capped", "shown_caps", "caps_line", "enqueue", "claim_next", "finish", "recover_and_prune",
-           "mint_button", "claim_button", "CALLBACK_PREFIX", "APPROVED", "NOT_REVIEWED", "BROKEN", "parse_at"]
+           "mint_button", "claim_button", "CALLBACK_PREFIX", "APPROVED", "NOT_REVIEWED", "BROKEN", "parse_at",
+           "BACKENDS", "CLAUDE_CODE", "API", "ENGINE", "DEFAULT_BACKEND", "backend_for", "refused_backend"]

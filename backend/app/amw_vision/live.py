@@ -58,7 +58,11 @@ def private() -> SimpleNamespace | None:
         from atp_private.amw_vision import telegram as ptg
     except ImportError:
         return None
-    return SimpleNamespace(run=prun, live=plive, tg=ptg)
+    try:                                     # AMW-CC (order 15): the Claude Code backend; None in an older private package
+        from atp_private.amw_vision import claude_code as pcc
+    except ImportError:
+        pcc = None
+    return SimpleNamespace(run=prun, live=plive, tg=ptg, cc=pcc)
 
 
 # ------------------------------------------------------------------ who / where
@@ -214,6 +218,12 @@ async def tick(session_factory: Callable, now: datetime | None = None) -> str | 
             return "no GIFT snapshot"
         from app.amw_a1.chart import stored_settings
         ls = S.parse_live(await stored_settings(s, tid) or {})
+        try:                                               # AMW-CC: old Claude Code job folders go (once a day, cheap)
+            from app.amw_vision import cc_backend as CC
+            await CC.maybe_prune(s, now, ls)
+        except Exception as exc:  # noqa: BLE001 - the retention never stops the watcher
+            await s.rollback()
+            logger.warning("vision live: Claude Code job folder prune failed (%s)", exc.__class__.__name__)
         hh, mm = (int(x) for x in ls.full_at.split(":"))
         if t < MARKET_CLOSE and t >= time(hh, mm) and w.get("full_day") != today.isoformat():
             # addendum 4: the day's FULL read at 08:00 IST (replaces the read after the close), with GIFT Nifty's open;
@@ -815,21 +825,37 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
                               f"run ({trigger}).", "capped")
         if mode in ("REVISE", "CHECK", S.LOCAL) and plan is None:
             return await note(f"No plan yet - the {mode} read did not run; a FULL read runs after the close.", "skipped")
-        user, adapter, client, problem = await _context(s, now)
-        if problem and user is not None and client is None:   # no AI key connected: the AI is unavailable (auth)
-            return await FB.fallback(s, P, tid=tid, user=user, token=token, chat=chat, mode=mode, job=job, key=key, plan=plan,
-                                     kind="auth", reason=problem, now=now, label=await label(s, now), raw=raw)
-        if problem:
-            return await note(f"Vision {mode} read did not run: {problem}.", "skipped")
-        allowed, why = await byok.byok_allowed(s, user.id, PROVIDER, now=now, estimate_usd=EST_READ_USD)
-        if not allowed and why in (byok.REASON_DAILY_CAP, byok.REASON_MONTHLY_CAP):
-            # owner 8 Dec / 9 Dec (fix 1, 7): the vision reads are limited by the vision caps (FULL 1 / REVISE 3 / CHECK 4 a
-            # day, or none while his caps are off) - never by the own-key spend cap (default $1 a day < one read); the
-            # spend is still metered and shown on every message (OPEN_QUESTIONS VL-Q1)
-            logger.info("vision live %s read: own-key %s - the vision caps limit these reads", mode, why)
-            allowed = True
-        if not allowed:
-            return await note(f"Vision {mode} read did not run: {why}.", "skipped")
+        # AMW-CC (order 15), the ONE seam: which backend answers this read. The job's own `backend` (the proof) is honoured
+        # for the owner only - run_job runs for the owner's organisation only (`who`), and backend_for guards it again.
+        over = job.get("backend")
+        backend = S.backend_for(dataclasses.replace(ls, backend=over) if over in S.BACKENDS else ls, True)
+        if backend == S.CLAUDE_CODE and getattr(P, "cc", None) is None:   # never the API in its place
+            logger.warning("vision live %s read skipped: Claude Code backend not installed", mode)
+            return await note(f"Vision {mode} read did not run: Claude Code backend not installed.", "skipped")
+        if backend != S.API:                               # no Anthropic key and no own-key spend check for these
+            user, adapter, client, problem = await _context(s, now, with_client=False)
+            if problem:
+                return await note(f"Vision {mode} read did not run: {problem}.", "skipped")
+            if backend == S.ENGINE:                        # the engine read only (no AI)
+                return await FB.fallback(s, P, tid=tid, user=user, token=token, chat=chat, mode=mode, job=job, key=key,
+                                         plan=plan, kind="engine", reason="vision_backend = engine", now=now,
+                                         label=await label(s, now), raw=raw)
+        else:
+            user, adapter, client, problem = await _context(s, now)
+            if problem and user is not None and client is None:   # no AI key connected: the AI is unavailable (auth)
+                return await FB.fallback(s, P, tid=tid, user=user, token=token, chat=chat, mode=mode, job=job, key=key,
+                                         plan=plan, kind="auth", reason=problem, now=now, label=await label(s, now), raw=raw)
+            if problem:
+                return await note(f"Vision {mode} read did not run: {problem}.", "skipped")
+            allowed, why = await byok.byok_allowed(s, user.id, PROVIDER, now=now, estimate_usd=EST_READ_USD)
+            if not allowed and why in (byok.REASON_DAILY_CAP, byok.REASON_MONTHLY_CAP):
+                # owner 8 Dec / 9 Dec (fix 1, 7): the vision reads are limited by the vision caps (FULL 1 / REVISE 3 / CHECK 4
+                # a day, or none while his caps are off) - never by the own-key spend cap (default $1 a day < one read); the
+                # spend is still metered and shown on every message (OPEN_QUESTIONS VL-Q1)
+                logger.info("vision live %s read: own-key %s - the vision caps limit these reads", mode, why)
+                allowed = True
+            if not allowed:
+                return await note(f"Vision {mode} read did not run: {why}.", "skipped")
         candles, as_of, notes = await D.candles(s, user, adapter, INSTRUMENT, now)
         if not candles:
             return await note(f"Vision {mode} read did not run: no closed NIFTY bars ({'; '.join(notes[:2])}).", "skipped")
@@ -856,15 +882,34 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
             else:
                 logger.info("vision live: this private package takes no break event - a plain FULL read runs")
         await s.commit()                                    # no transaction held open through a read of several minutes
-        res = await asyncio.to_thread(P.run.read, INSTRUMENT, candles, as_of, **kw)
+        from app.amw_vision import cc_backend as CC
+        if backend == S.CLAUDE_CODE:                        # AMW-CC: Claude Code on the VPS (the owner's Claude plan)
+            ccs = CC.settings_of(ls)
+            ckw = {k: v for k, v in kw.items() if k != "client"}
+
+            def model_read() -> dict:
+                return P.cc.read(INSTRUMENT, candles, as_of, read_id=key, cc=ccs, drill=job.get("drill"), **ckw)
+        else:
+            def model_read() -> dict:
+                return P.run.read(INSTRUMENT, candles, as_of, **kw)
+
+        async def meter(r: dict) -> None:                   # the own-key meter is the API key's only (AMW-CC: not the plan)
+            if backend == S.API:
+                await _meter(s, user, mode, trigger, r)
+        res = await asyncio.to_thread(model_read)
         kind = FB.error_kind(res)
         if kind in FB.TRANSIENT:                           # AMW-FALLBACK: a busy / unreachable AI gets one retry
             logger.warning("vision live %s read: %s (%s) - one retry", mode, kind, FB.reason_of(res))
-            await _meter(s, user, mode, trigger, res)
+            await meter(res)
             await asyncio.sleep(FB.RETRY_PAUSE_SECONDS)
-            res = await asyncio.to_thread(P.run.read, INSTRUMENT, candles, as_of, **kw)
+            res = await asyncio.to_thread(model_read)
             kind = FB.error_kind(res)
-        await _meter(s, user, mode, trigger, res)
+        await meter(res)
+        if backend == S.CLAUDE_CODE:                        # AMW-CC: duration, turns, usage, skill version, job folder
+            try:
+                await CC.record(s, key, res)
+            except Exception:  # noqa: BLE001 - the record never costs the read
+                logger.exception("vision live: the Claude Code run record failed")
         counted = S.LOCAL if mode == S.LOCAL else (S.BREAK if brk is not None else mode)
         day = await S.count_read(s, today, counted, float(res.get("cost_usd") or 0.0), float(res.get("seconds") or 0.0),
                                  uses_cap=bool(res.get("ok"))) if res.get("calls") else day   # owner 11 Dec: a failed read keeps the cap
@@ -878,7 +923,9 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
         if res.get("ok") and outage is not None:           # the first read that works again: "AI read is back"
             await FB.recovered(s, P, token=token, chat=chat, now=now)
         rv = res.get("review") if isinstance(res.get("review"), dict) else None
-        if rv is not None and _takes(P.tg.cost_text, "review_usd"):   # owner 11 Dec: "read $x + review $y"
+        if backend == S.CLAUDE_CODE:                        # AMW-CC: "Claude plan: n reads, m min" - no $ cost
+            cost_line = CC.cost_line(res, day, ls)
+        elif rv is not None and _takes(P.tg.cost_text, "review_usd"):   # owner 11 Dec: "read $x + review $y"
             cost_line = P.tg.cost_text(float(res.get("cost_usd") or 0.0), day["cost"], dict(day["used"]), S.shown_caps(ls),
                                        review_usd=float(rv.get("cost_usd") or 0.0))
         else:
@@ -985,7 +1032,9 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
 async def total_line(s: Any, P: SimpleNamespace, token: str, chat: str, today: Any, ls: S.LiveSettings) -> None:
     """The one daily cost total line, after the close."""
     d = await S.day(s, today)
-    text = f"Vision today: {d['reads']} reads, total ${d['cost']:.2f} · {S.caps_line(d['used'], S.shown_caps(ls))}"
+    from app.amw_vision import cc_backend as CC
+    text = CC.total_text(d, ls) or (f"Vision today: {d['reads']} reads, total ${d['cost']:.2f} · "   # AMW-CC: plan minutes
+                                    f"{S.caps_line(d['used'], S.shown_caps(ls))}")
     who = await owner(s)
     if who is not None:                                    # auto-trade: the day's vision trades + the track record
         from app.amw_vision import auto as A

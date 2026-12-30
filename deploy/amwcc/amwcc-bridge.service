@@ -1,0 +1,26 @@
+# AMW-CC (owner order 15): the host bridge between the ATP worker (Docker) and Claude Code (user amwcc).
+# Installed by deploy/amwcc/setup.sh as /etc/systemd/system/amwcc-bridge.service. Runs AS amwcc - no root, no sudo.
+[Unit]
+Description=AMW A1 Claude Code bridge (ATP worker job folders -> claude -p as amwcc)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=amwcc
+Group=amwcc
+SupplementaryGroups=amwjobs
+UMask=0007
+ExecStart=/usr/bin/python3 -I /usr/local/lib/amwcc/amwcc-bridge.py
+Restart=always
+RestartSec=5
+# Hardening: the runs never see ATP's folder, the deploy user's home, root's home or the Docker socket.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+InaccessiblePaths=-/opt/atp -/home/atp -/root -/run/docker.sock -/var/run/docker.sock
+MemoryMax=2G
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

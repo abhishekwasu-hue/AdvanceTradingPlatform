@@ -151,6 +151,8 @@ def test_an_old_tick_is_never_used_a_fresh_quote_is_read_at_once():
 
 
 def test_an_armed_exit_with_only_an_old_price_is_not_judged_and_the_user_is_told_at_once(monkeypatch):
+    from app.core import config
+    monkeypatch.setattr(config, "STALE_NOTICE_AFTER_SECONDS", 0)          # owner 30 Dec: the wait is tested in test_cx_group_exits
     t = _org()
     short, hedge = _spread(t, "SZA")
     row = _arm(t, [short, hedge], measure=gx.MTM_INR, sl_value=2500.0)

@@ -448,25 +448,43 @@ def mark_stale(row: GroupExitRecord, legs: list[dict[str, Any]], now: datetime) 
         return
     since = state.get("since") if state.get("legs") else None
     row.stale_json = json.dumps({"since": since or _now(now).isoformat(), "legs": legs, "notified": bool(state.get("notified")),
-                                 "notified_at": state.get("notified_at"), "judged": False})
+                                 "notified_at": state.get("notified_at"), "judged": False,
+                                 "closed": bool(state.get("closed")) and bool(since)})
 
 
-def stale_notice_due(row: GroupExitRecord, now: datetime) -> bool:
-    """SLIP-ZERO 2a: True at once when a leg has no fresh price (the exit is not judged then - never a silent wait), and
-    again only after EXIT_ALERT_COOLDOWN_SECONDS while it lasts (marks it told)."""
-    from app.core.config import EXIT_ALERT_COOLDOWN_SECONDS
+def stale_notice_due(row: GroupExitRecord, now: datetime, *, market_open: bool = True) -> bool:
+    """SLIP-ZERO 2a + owner 30 Dec: a leg with no fresh price is never judged (no silent judging on an old price), and the
+    user is told once the price has been missing STALE_NOTICE_AFTER_SECONDS, then again only after
+    EXIT_ALERT_COOLDOWN_SECONDS while it lasts (marks it told). While the leg's market is closed no fresh price is
+    expected: nothing is told, and the wait starts again from the next open."""
+    from app.core.config import EXIT_ALERT_COOLDOWN_SECONDS, STALE_NOTICE_AFTER_SECONDS
     state = stale_state(row)
     if not state.get("legs"):
         return False
+    if not market_open or state.get("closed"):
+        state["since"], state["closed"] = _now(now).isoformat(), not market_open   # the wait starts at the open
+        row.stale_json = json.dumps(state)
+        return False
+    if (_now(now) - _at(state.get("since"), now)).total_seconds() < STALE_NOTICE_AFTER_SECONDS:
+        return False
     told = state.get("notified_at")
-    if told:
-        at = datetime.fromisoformat(str(told))
-        at = at if at.tzinfo else at.replace(tzinfo=UTC)
-        if (_now(now) - at).total_seconds() < EXIT_ALERT_COOLDOWN_SECONDS:
-            return False
+    if told and (_now(now) - _at(told, now)).total_seconds() < EXIT_ALERT_COOLDOWN_SECONDS:
+        return False
     state["notified"], state["notified_at"] = True, _now(now).isoformat()
     row.stale_json = json.dumps(state)
     return True
+
+
+def _at(value: Any, now: datetime) -> datetime:
+    if not value:
+        return _now(now)
+    at = datetime.fromisoformat(str(value))
+    return at if at.tzinfo else at.replace(tzinfo=UTC)
+
+
+def stale_minutes(row: GroupExitRecord, now: datetime) -> int:
+    """Whole minutes the price has been missing (for the notice text)."""
+    return max(1, int((_now(now) - _at(stale_state(row).get("since"), now)).total_seconds() // 60))
 
 
 def stale_words(row: GroupExitRecord) -> str:
@@ -871,7 +889,7 @@ __all__ = ["ARMED", "FIRING", "DONE", "CANCELLED", "MTM_INR", "NET_PREMIUM", "SP
            "SL", "TARGET", "GroupExitAsk", "GroupExitError", "is_short", "leg_view", "legs_of", "trade_ids", "mtm",
            "net_premium", "side_for", "reached", "decide", "describe", "view", "ask_errors", "create", "cancel",
            "list_for_user", "by_ref", "add_log", "trail", "STUCK_ALERT_PASSES", "distance", "all_open_ids",
-           "current_value", "edit", "last_traded", "mark_stale", "stale_notice_due", "stale_words",
+           "current_value", "edit", "last_traded", "mark_stale", "stale_minutes", "stale_notice_due", "stale_words",
            "exit_short_action", "stale_state", "TRAIL_NONE", "TRAIL", "LOCK", "LOCK_TRAIL", "BREAK_EVEN", "LOCKING", "TRAIL_KINDS", "trail_spec", "trailing_on",
            "favour", "stop_side", "first_stop", "stop_now", "trailed_stop", "apply_trail", "trail_words", "trail_errors",
            "trail_json_of", "trail_seen", "mark_seen", "better"]

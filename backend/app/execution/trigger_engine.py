@@ -1112,6 +1112,30 @@ async def _close_group_legs_now(session: AsyncSession, row: GroupExitRecord, rea
                             critical=True, action=action)
 
 
+_holidays_seen: dict[tuple[str, Any], set] = {}
+
+
+async def _legs_market_open(session: AsyncSession, row: GroupExitRecord, now: datetime) -> bool:
+    """Owner 30 Dec: is the market of any leg of this combined exit open now (the app's calendar, holidays included)?
+    Closed: no fresh price is expected, so "no fresh price" is not news. A calendar error counts as open (told, as before)."""
+    from app.market_data.calendar import family_holidays, session_family, session_status, to_ist
+    families = {session_family(str(leg.get("exchange") or "NSE")) for leg in gx.legs_of(row)} or {"NSE"}
+    day = to_ist(now).date()
+    try:
+        for family in sorted(families):
+            key = (family, day)
+            if key not in _holidays_seen:                  # the holiday list is read once a day per family, not every tick
+                if len(_holidays_seen) > 32:
+                    _holidays_seen.clear()
+                _holidays_seen[key] = await family_holidays(session, family)
+            if session_status(now, _holidays_seen[key], family).is_open:
+                return True
+        return False
+    except Exception:  # noqa: BLE001 - a calendar problem never hides the notice
+        logger.exception("Trigger engine: market hours for combined exit %s not read", row.id)
+        return True
+
+
 async def run_group_exits(session: AsyncSession, tenant_id: int, reader: _Prices, *, candles: CandleFn | None = None,
                           broker: BrokerInterface | None = None, now: datetime | None = None,
                           report: EngineReport | None = None, paper_only: bool = False) -> EngineReport:
@@ -1143,10 +1167,12 @@ async def run_group_exits(session: AsyncSession, tenant_id: int, reader: _Prices
                 kind = await _group_reading(row, gx.legs_of(row), reader, candles, now, exits, last_traded, info)
                 if gx.trailing_on(row):
                     await _save_trail(session, row, before)
-                if gx.stale_notice_due(row, now):
+                if gx.stale_state(row).get("legs") and gx.stale_notice_due(
+                        row, now, market_open=await _legs_market_open(session, row, now)):
                     await _group_notify(session, row, "Combined exit: a leg has no fresh price",
-                                        gx.stale_words(row) + " Your combined exit is never judged on an old price: it was not "
-                                        "checked on this reading and is checked again on the next fresh price.",
+                                        gx.stale_words(row) + f" No fresh price for {gx.stale_minutes(row, now)} min. Your "
+                                        "combined exit is never judged on an old price: it was not checked on this reading "
+                                        "and is checked again on the next fresh price.",
                                         warning=True)
                 await session.commit()                     # the reading the exit was judged on
                 if kind is None or not await _claim_group(session, row, kind, now, info, prior):

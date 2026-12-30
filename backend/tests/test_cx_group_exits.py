@@ -216,10 +216,12 @@ def _notices(t, title):
     return _run(go())
 
 
-def test_a_hedge_with_no_fresh_price_is_never_judged_on_its_old_last_traded_price(closes):
+def test_a_hedge_with_no_fresh_price_is_never_judged_on_its_old_last_traded_price(closes, monkeypatch):
     """SLIP-ZERO 2a (owner order; supersedes CX-F1's judging): the hedge has no quote this pass and its last traded price
     is 2 minutes old - the exit is NOT judged on it (no fire), the leg is shown stale and the user is told at once. A
     last traded price at most TRIGGER_TICK_MAX_AGE_SECONDS old still counts (it is a fresh reading)."""
+    from app.core import config
+    monkeypatch.setattr(config, "STALE_NOTICE_AFTER_SECONDS", 0)          # told on the first pass (the wait is tested below)
     t = _org()
     short, hedge = _spread(t, "CXC")
     _mark(hedge, 45.0, _utc(NOW - timedelta(minutes=2)))
@@ -252,6 +254,7 @@ def test_a_leg_without_any_traded_price_is_not_judged_at_its_entry(closes):
 def test_a_stale_leg_is_told_at_once_then_once_per_cooldown_and_cleared_when_fresh(closes, monkeypatch):
     from app.core import config
     monkeypatch.setattr(config, "EXIT_ALERT_COOLDOWN_SECONDS", 1800)
+    monkeypatch.setattr(config, "STALE_NOTICE_AFTER_SECONDS", 0)
     t = _org()
     short, hedge = _spread(t, "CXS")
     _mark(hedge, 41.0, _utc(NOW - timedelta(minutes=1)))
@@ -268,6 +271,46 @@ def test_a_stale_leg_is_told_at_once_then_once_per_cooldown_and_cleared_when_fre
     assert len(_notices(t, title)) == 1
     _pass(t, {"CXSSHORT": 101.0}, now=NOW + timedelta(seconds=1801))
     assert len(_notices(t, title)) == 2 and closes == []
+
+
+def test_owner_30_dec_a_missing_price_is_told_only_after_five_minutes(closes, monkeypatch):
+    """Owner 30 Dec: a gap of a few seconds is not news - told once the price has been missing STALE_NOTICE_AFTER_SECONDS
+    (default 300), with the minutes in the text; never judged on the old price meanwhile."""
+    from app.core import config
+    monkeypatch.setattr(config, "STALE_NOTICE_AFTER_SECONDS", 300)
+    monkeypatch.setattr(config, "EXIT_ALERT_COOLDOWN_SECONDS", 1800)
+    t = _org()
+    short, hedge = _spread(t, "CXW")
+    _mark(hedge, 41.0, _utc(NOW - timedelta(minutes=1)))
+    row = _arm(t, [short, hedge], measure=gx.MTM_INR, sl_value=5000.0)
+    title = "Combined exit: a leg has no fresh price"
+    _pass(t, {"CXWSHORT": 101.0}, now=NOW)
+    _pass(t, {"CXWSHORT": 101.0}, now=NOW + timedelta(seconds=299))
+    assert _notices(t, title) == [] and gx.view(_get(GroupExitRecord, row.id))["stale"][0]["symbol"] == "CXWHEDGE"
+    _pass(t, {"CXWSHORT": 101.0}, now=NOW + timedelta(seconds=300))
+    told = _notices(t, title)
+    assert len(told) == 1 and "No fresh price for 5 min" in told[0].message and "never judged on an old price" in told[0].message
+    assert closes == []
+
+
+def test_owner_30_dec_nothing_is_told_while_the_legs_market_is_closed_and_the_wait_restarts_at_the_open(closes, monkeypatch):
+    """Owner 30 Dec (a NIFTY combined exit told at 17:12 IST, after the close): no fresh price is expected while the
+    leg's market is closed - nothing is told, however long; the next session starts a fresh wait."""
+    from app.core import config
+    monkeypatch.setattr(config, "STALE_NOTICE_AFTER_SECONDS", 300)
+    t = _org()
+    short, hedge = _spread(t, "CXN")
+    row = _arm(t, [short, hedge], measure=gx.MTM_INR, sl_value=5000.0)
+    title = "Combined exit: a leg has no fresh price"
+    closed = NOW.replace(hour=17, minute=12)                   # same day, after the close (IST)
+    for minutes in (0, 10, 60, 180):
+        _pass(t, {"CXNSHORT": 101.0}, now=closed + timedelta(minutes=minutes))
+    assert _notices(t, title) == [] and _get(GroupExitRecord, row.id).status == gx.ARMED and closes == []
+    reopen = NOW + timedelta(days=3)                            # Friday -> Monday, same clock time: open again
+    _pass(t, {"CXNSHORT": 101.0}, now=reopen)
+    assert _notices(t, title) == []                            # the wait starts at the open, not at the close
+    _pass(t, {"CXNSHORT": 101.0}, now=reopen + timedelta(seconds=300))
+    assert len(_notices(t, title)) == 1
 
 
 def test_a_spot_level_needs_no_leg_price(closes):

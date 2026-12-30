@@ -38,8 +38,8 @@ def _owner(monkeypatch, *, live=False, mode="PAPER", cc=True):
 
 
 @pytest.mark.parametrize(("live", "mode", "cc", "why"), [
-    (True, "PAPER", True, "LIVE is open"),
     (False, "LIVE", True, "vision bot's own mode is LIVE"),
+    (True, "LIVE", True, "vision bot's own mode is LIVE"),
     (False, "PAPER", False, "not installed"),
 ])
 def test_refuses_outside_paper_or_without_the_backend(monkeypatch, live, mode, cc, why):
@@ -110,3 +110,60 @@ def test_usage_counts_todays_job_folders(monkeypatch, tmp_path, capsys):
     rc = _run(X.cmd_usage(_session_factory, {"ls": S.parse_live({})}, NS()))
     out = capsys.readouterr().out
     assert rc == 0 and "Claude plan today: 2 reads, 4.0 min, 6 turns, 1 failed" in out
+
+
+def test_account_live_switch_on_with_vision_paper_runs_and_is_only_reported(monkeypatch):
+    """Owner 30 Dec (option A): the account LIVE switch is not touched and does not stop the proof; the vision bot's
+    orders follow its own mode (PAPER here), never that switch."""
+    _owner(monkeypatch, live=True, mode="PAPER")
+
+    async def go():
+        async with _session_factory() as s:
+            return await X._context(s)
+    ctx = _run(go())
+    assert ctx["auto_mode"] == "PAPER" and ctx["account_live"] is True
+
+
+@pytest.mark.parametrize(("full_left", "first", "drill_as"), [(True, ["FULL", "CHECK", "REVISE"], "BREAK"),   # the FULL read used the day's FULL
+                                                                (False, ["CHECK", "REVISE"], "BREAK")])
+def test_all_runs_reads_before_drills_and_ends_with_break(monkeypatch, full_left, first, drill_as):
+    """Owner 30 Dec: one command. FULL only when today's FULL is free; CHECK / REVISE before any drill; drills as FULL
+    or break reads; BREAK last (it ends the drills' engine-read state); a default REVISE text when none is given."""
+    calls: list[tuple[str, str | None]] = []
+
+    async def check(f, c, a):
+        return 0
+
+    async def one(f, c, name, a, *, drill=None):
+        calls.append((name, drill))
+        return {"read": name, "status": "done", "note": None}
+
+    state = {"n": 0}
+
+    async def status(f, c):
+        state["n"] += 1
+        return {"used": {}, "plan": True, "outage": None, "full_left": full_left and state["n"] == 1, "break_left": True}
+
+    async def usage(f, c, a):
+        return 0
+    monkeypatch.setattr(X, "cmd_check", check)
+    monkeypatch.setattr(X, "_one", one)
+    monkeypatch.setattr(X, "_status", status)
+    monkeypatch.setattr(X, "cmd_usage", usage)
+    ctx = {"ls": NS(caps={"FULL": 1}, break_cap=3), "auto_mode": "PAPER", "account_live": True}
+    args = NS(correction=None)
+    assert _run(X.cmd_all(None, ctx, args)) == 0
+    assert [n for n, d in calls if d is None][:-1] == first and calls[-1] == ("BREAK", None)
+    assert [(n, d) for n, d in calls if d] == [(drill_as, k) for k in ("signout", "timeout", "corrupt")]
+    assert args.correction == X.DEFAULT_CORRECTION
+
+
+def test_all_stops_when_the_check_fails(monkeypatch):
+    async def check(f, c, a):
+        return 1
+
+    async def one(*a, **k):
+        raise AssertionError("no read after a failed check")
+    monkeypatch.setattr(X, "cmd_check", check)
+    monkeypatch.setattr(X, "_one", one)
+    assert _run(X.cmd_all(None, {}, NS(correction=None))) == 1

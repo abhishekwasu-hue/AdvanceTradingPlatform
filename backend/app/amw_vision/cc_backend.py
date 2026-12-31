@@ -61,6 +61,13 @@ def settings_of(ls: Any) -> Any:
                         keep_days=_positive(_field(ls, "cc_keep_days"), DEFAULTS["cc_keep_days"]))
 
 
+def job_folder(key: str) -> str:
+    """The Claude Code job folder name for a queue row key. Row keys are "q:<stamp>"; the private runner takes only a plain
+    folder name (letters, digits, ".", "_", "-"), so the ":" becomes "-" (VPS 31 Dec: every read stopped with ValueError)."""
+    name = "".join(c if c.isalnum() or c in "._-" else "-" for c in str(key)).lstrip("._-")
+    return name[:128] or "read"
+
+
 def _minutes(seconds: Any) -> str:
     try:
         m = float(seconds or 0.0) / 60.0

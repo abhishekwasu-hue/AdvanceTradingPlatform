@@ -167,3 +167,28 @@ def test_all_stops_when_the_check_fails(monkeypatch):
     monkeypatch.setattr(X, "cmd_check", check)
     monkeypatch.setattr(X, "_one", one)
     assert _run(X.cmd_all(None, {}, NS(correction=None))) == 1
+
+
+def test_check_folder_is_group_writable_even_under_umask_022(monkeypatch, tmp_path):
+    """VPS 31 Dec: the check's job folder came out 2750 (mkdir's mode is cut by the container's umask), so the bridge
+    (group amwjobs) could not write its claim and the worker reported 'Claude bridge not running'. It must be 2770."""
+    seen = {}
+
+    class Client:
+        runs: list = []
+
+        def __init__(self, job, s):
+            seen["mode"] = os.stat(job).st_mode & 0o7777
+            raise _Err("stop here")
+
+    class _Err(Exception):
+        reason, reset_at = "stop here", None
+    cc = NS(JobClient=Client, ClaudeCodeError=_Err, skill_version=lambda s: None)
+    monkeypatch.setattr(X, "_cc_settings", lambda ls: NS(jobs_root=str(tmp_path), model="opus", via="bridge"))
+    old = os.umask(0o022)
+    try:
+        with pytest.raises(_Err):
+            _run(X.cmd_check(None, {"P": NS(cc=cc), "ls": None}, NS()))
+    finally:
+        os.umask(old)
+    assert seen["mode"] == 0o2770

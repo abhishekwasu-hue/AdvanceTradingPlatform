@@ -315,6 +315,7 @@ async def cmd_check(factory: Any, ctx: dict, args: Any) -> int:
     _p(hb)
     job = root / f"check-{datetime.now(UTC).strftime('%Y%m%dT%H%M%S')}"
     job.mkdir(mode=0o2770)
+    os.chmod(job, 0o2770)     # mkdir's mode is cut by the umask: the bridge (group amwjobs) must be able to write its claim
     req = {"model": s.model, "max_tokens": 1024,
            "system": [{"type": "text", "text": "Connection check of the AMW A1 reader on the VPS."}],
            "messages": [{"role": "user", "content": [{"type": "text", "text":

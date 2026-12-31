@@ -185,11 +185,23 @@ def test_claude_code_backend_calls_the_private_read_without_client_and_never_byo
     key, status = _full({"drill": "corrupt"})
     assert status == "done" and reads == [] and len(cc_reads) == 1
     inst, kw = cc_reads[0]
-    assert inst == "NIFTY" and "client" not in kw and kw["read_id"] == key and kw["drill"] == "corrupt"
+    assert inst == "NIFTY" and "client" not in kw and kw["read_id"] == key.replace(":", "-") and kw["drill"] == "corrupt"
     assert kw["cc"].model == "opus" and kw["mode"] == "FULL" and "data" in kw and "settings" in kw
     assert seen["ctx"] == [False] and seen["byok"] == 0 and seen["meter"] == 0 and seen["record"] == [key]
     _, _, tkw = P.tg.calls[0]
     assert tkw["cost_line"].startswith("Claude plan:") and "$" not in tkw["cost_line"]
+
+
+def test_vps_31_dec_the_job_folder_name_is_one_the_private_runner_accepts():
+    import re
+
+    from app.amw_vision import cc_backend as CC
+
+    plain = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")    # the private runner's read_id rule
+    for key in ("q:20261231T160700123456ab12", "q:x", ":::", "q:" + "9" * 300):
+        name = CC.job_folder(key)
+        assert plain.match(name) and ".." not in name, (key, name)
+    assert CC.job_folder("q:20261231T160700123456ab12") == "q-20261231T160700123456ab12"
 
 
 def test_job_backend_override_is_honoured_for_the_owner(monkeypatch):

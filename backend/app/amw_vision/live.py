@@ -888,7 +888,7 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
             ckw = {k: v for k, v in kw.items() if k != "client"}
 
             def model_read() -> dict:
-                return P.cc.read(INSTRUMENT, candles, as_of, read_id=key, cc=ccs, drill=job.get("drill"), **ckw)
+                return P.cc.read(INSTRUMENT, candles, as_of, read_id=CC.job_folder(key), cc=ccs, drill=job.get("drill"), **ckw)
         else:
             def model_read() -> dict:
                 return P.run.read(INSTRUMENT, candles, as_of, **kw)

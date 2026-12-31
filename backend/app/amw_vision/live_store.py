@@ -595,7 +595,11 @@ def over_cap(used: Mapping[str, int], caps: Mapping[str, int], mode: str) -> boo
 
 
 def capped(ls: LiveSettings, used: Mapping[str, int], mode: str) -> bool:
-    """The cap stops a read only while the owner has the caps ON (`caps_on`); off = counted and shown, never stopped."""
+    """The cap stops a read only while the owner has the caps ON (`caps_on`); off = counted and shown, never stopped.
+    Owner 31 Dec: a FULL read answered by Claude Code (his Claude plan, no API credits) has no daily limit; the API caps,
+    and the CHECK / REVISE / break caps, stay. Only the owner can save `claude_code` (owner-only route and guard)."""
+    if mode == "FULL" and ls.backend == CLAUDE_CODE:
+        return False
     return bool(ls.caps_on) and over_cap(used, ls.caps, mode)
 
 

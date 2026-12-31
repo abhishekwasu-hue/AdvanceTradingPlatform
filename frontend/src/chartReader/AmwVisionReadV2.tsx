@@ -126,3 +126,43 @@ export default function AmwVisionReadV2({ on }: { on: boolean }) {
     </section>
   );
 }
+
+export const VISION_SYMBOLS = ["NIFTY", "NIFTY 50", "NIFTY50"];
+
+/** Is this the symbol the AI analyst reads (NIFTY)? */
+export function isVisionSymbol(symbol: string | null | undefined): boolean {
+  return VISION_SYMBOLS.includes(String(symbol ?? "").trim().toUpperCase());
+}
+
+/**
+ * Owner 31 Dec: the chart's "Read this chart" also asks the owner's AI analyst for ONE FULL read of NIFTY (the same
+ * queue as "Ask for a fresh AI read"; it runs on his chosen chart reading - Claude on his plan when he picked it - and
+ * the report goes to his Telegram). Asks only for NIFTY, with the flag on, and when the server answers `on` (owner
+ * account); otherwise nothing is asked and null comes back. Returns the queue's one line.
+ */
+export async function askVisionOnPress(symbol: string | null | undefined, flagOn: boolean): Promise<string | null> {
+  if (!flagOn || !isVisionSymbol(symbol)) return null;
+  const plan = await visionPlanApi.layer(VISION_SYMBOL);
+  if (!isVisionPlanReply(plan) || !plan.on) return null;
+  const r = await visionReadApi.read();
+  return `${guardText(String(r.text ?? ""))}${r.ok ? ` ${VISION_TELEGRAM}` : ""}`;
+}
+
+/** The chart page's hook: asks once each time `pressed` turns on (see askVisionOnPress); null while off. */
+export function useVisionReadOnPress(symbol: string | null | undefined, pressed: boolean, flagOn: boolean): string | null {
+  const [said, setSaid] = useState<string | null>(null);
+  const was = useRef(false);
+  useEffect(() => {
+    const turnedOn = pressed && !was.current;
+    was.current = pressed;
+    if (!pressed) { setSaid(null); return; }
+    if (!turnedOn) return;
+    let live = true;
+    askVisionOnPress(symbol, flagOn).then(
+      (text) => { if (live && text) setSaid(text); },
+      () => { /* the chart's own reading still shows; the AI read is asked for again on the next press */ },
+    );
+    return () => { live = false; };
+  }, [symbol, pressed, flagOn]);
+  return said;
+}

@@ -53,6 +53,7 @@ import { useMarketStatus } from "./useMarketStatus";
 import { useTradesLayer } from "./useTradesLayer";
 import { OI_PROFILE_LAYER_ID, useProfileLayers, VOLUME_PROFILE_LAYER_ID } from "./profileLayer";
 import { ReadChartPanel, useReadChart } from "./ReadChartV2";
+import { VISION_FLAG, useVisionReadOnPress } from "../chartReader/AmwVisionReadV2";
 import { DEFAULT_PA_OPTIONS, PA_LAYER_ID, PaBar, usePaLayer, type PaOptions } from "./paLayer";
 import { readTimeframe } from "./readChart";
 import { WatchlistPanel } from "./WatchlistPanel";
@@ -286,6 +287,7 @@ export default function ChartsPageV2({ embed }: Partial<PageProps> & { embed?: C
   const readTf = readTimeframe(timeframe);
   const [reading, setReading] = useState(false);
   const read = useReadChart(engine, `${exchange}:${symbol}`, readTf, readOn && reading && tab === "chart" && !hubView);
+  const visionSaid = useVisionReadOnPress(symbol, readOn && reading && tab === "chart" && !hubView, features.on(VISION_FLAG));   // owner 31 Dec
   // CT-1 C10: inside the shell, Read this chart and Analyze a chart live in the top bar's one Ask AI (src/shell/askAiEntry.tsx);
   // the page hands it the symbol, the timeframe and the reading's switch. Outside the shell the toolbar keeps its buttons.
   const shellAsk = useHasAskAiEntry() && !embed;      // embedded: the toolbar keeps Read this chart (the host owns Ask AI)
@@ -507,6 +509,7 @@ export default function ChartsPageV2({ embed }: Partial<PageProps> & { embed?: C
             {fibEwOn && !fs.on && <FibEwBar state={fibEw} show={fibEwShow} onShow={setFibEwShow} />}
             {paOn && !fs.on && <PaBar state={paLayer} options={paOptions} onChange={setPaOptions} />}
             {readOn && readTf && reading && !fs.on && <ReadChartPanel state={read} onHide={shellAsk ? () => setReading(false) : undefined} />}
+            {visionSaid && reading && !fs.on && <p className="mt-space-2 break-words text-t12 text-fg-muted" role="status" data-testid="read-chart-vision-said">{visionSaid}</p>}
             {(data.error || data.note || tradesNote || emNote || profileNote || data.loadingOlder || drawingText) && (
               // In the Terminal the panel's height is fixed: the notes lie over the chart's foot, so the chart never shrinks
               // under a drawing being placed (its points would move).

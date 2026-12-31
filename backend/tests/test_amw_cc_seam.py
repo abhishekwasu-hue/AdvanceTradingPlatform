@@ -30,6 +30,16 @@ def test_parse_live_defaults_and_the_new_fields():
     assert S.parse_live({"vision": {"cc_max_turns": 2.5}}).cc_max_turns == 40
 
 
+def test_owner_31_dec_a_claude_code_full_read_has_no_daily_limit_the_rest_keep_theirs():
+    used = {"FULL": 5, "REVISE": 3, "CHECK": 4, "BREAK": 3}
+    cc = S.parse_live({"vision": {"vision_backend": "claude_code"}})
+    api = S.parse_live({})
+    assert cc.caps_on and not S.capped(cc, used, "FULL")                   # Claude plan: FULL never stopped
+    assert S.capped(cc, used, "REVISE") and S.capped(cc, used, "CHECK") and S.break_capped(cc, used)
+    assert S.capped(api, used, "FULL")                                     # API credits: the FULL cap stays
+    assert not S.capped(S.parse_live({"vision": {"vision_backend": "engine"}}), {"FULL": 0}, "FULL")
+
+
 def test_backend_for_refuses_claude_code_and_engine_outside_the_owner_org(caplog):
     for b in S.BACKENDS:
         ls = S.parse_live({"vision": {"vision_backend": b}})

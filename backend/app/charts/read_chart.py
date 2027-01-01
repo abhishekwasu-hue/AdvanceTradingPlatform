@@ -55,6 +55,17 @@ DIRECTION_WORDS = {"up": "up", "up (weak)": "up, weakening", "down": "down", "do
 EVENT_WORDS = {"BOS": "a break of structure", "CHOCH": "a change of character", "REVERSAL_CONFIRMED": "a confirmed reversal",
                "RECOVERY": "a recovery", "RANGE_START": "a range forming", "RANGE_EXIT_UP": "a move out of the range",
                "RANGE_EXIT_DOWN": "a move out of the range", "INIT_TREND": "the first trend", "INIT_RANGE": "the first range"}
+# Owner 1 Jan ("I did not understand 'weakening' / 'change of character up' - put it in simple language"): the chart's
+# structure sentence in plain words. The short EVENT_WORDS stay for the other surfaces.
+PLAIN_DIRECTION = {"up": "rising (higher highs and higher lows)", "up (weak)": "rising, but the rise is losing strength",
+                   "down": "falling (lower highs and lower lows)", "down (weak)": "falling, but the fall is losing strength",
+                   "range": "moving sideways in a range", "none": "no clear direction yet"}
+PLAIN_EVENT = {("BOS", "up"): "price made a new high, so the rise continues",
+               ("BOS", "down"): "price made a new low, so the fall continues",
+               ("CHOCH", "up"): "price broke above its last swing high - the first sign the fall may be ending (not a confirmed turn yet)",
+               ("CHOCH", "down"): "price broke below its last swing low - the first sign the rise may be ending (not a confirmed turn yet)",
+               ("REVERSAL_CONFIRMED", "up"): "the turn up is confirmed", ("REVERSAL_CONFIRMED", "down"): "the turn down is confirmed",
+               ("RANGE_EXIT_UP", "up"): "price moved up out of the range", ("RANGE_EXIT_DOWN", "down"): "price moved down out of the range"}
 STATE_WORDS = {"fresh": "untouched since it formed", "tested": "price has come back to it",
                "flipped": "price closed through it and held beyond; it now acts on the other side"}
 TREND_WORDS = {"UP": "up", "DOWN": "down", "RANGE": "a range", "NEUTRAL": "not clear", "UNKNOWN": "not clear"}
@@ -90,11 +101,13 @@ def structure_part(layer: Mapping[str, Any], tf: str) -> Dict[str, Any]:
     state = layer.get("structure_state") or {}
     direction = str(state.get("direction") or "none")
     last = state.get("last_event") or None
-    words = f"Structure on the {TF_WORDS.get(tf, tf)} chart: {DIRECTION_WORDS.get(direction, direction)}"
+    words = f"Structure on the {TF_WORDS.get(tf, tf)} chart: {PLAIN_DIRECTION.get(direction, DIRECTION_WORDS.get(direction, direction))}"
     if last:
-        words += f"; the last event was {EVENT_WORDS.get(str(last.get('type')), 'a structure event')}"
-        if last.get("direction") in ("up", "down"):
-            words += f" {last['direction']}"
+        kind, way = str(last.get("type")), last.get("direction")
+        plain = PLAIN_EVENT.get((kind, way))
+        if plain is None:
+            plain = EVENT_WORDS.get(kind, "a structure event") + (f" {way}" if way in ("up", "down") else "")
+        words += f". Latest: {plain}"
     prot = state.get("protected")
     side = "low" if direction.startswith("up") else "high" if direction.startswith("down") else None
     return {"direction": direction, "words": _words_of(words + "."),

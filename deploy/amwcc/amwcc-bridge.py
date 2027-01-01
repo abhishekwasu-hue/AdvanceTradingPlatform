@@ -20,6 +20,7 @@ import signal
 import stat
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -236,6 +237,15 @@ def heartbeat(root: Path) -> None:
         os.close(fd)
 
 
+def beat_forever(root: Path, stop: threading.Event, every_s: float = 10.0) -> None:
+    """Owner 1 Jan (the 08:00 read's review stopped with "bridge not running"): the heartbeat runs in its own thread, so it
+    stays fresh WHILE a job runs. Before, it was written only between jobs: after a read longer than ATP's 60 s heartbeat age,
+    the read's next call (the review) found it stale and stopped at once."""
+    while not stop.is_set():
+        heartbeat(root)
+        stop.wait(every_s)
+
+
 def main() -> int:
     os.umask(0o007)
     try:
@@ -247,16 +257,15 @@ def main() -> int:
     recover(JOBS_ROOT)
     stop = {"now": False}
     signal.signal(signal.SIGTERM, lambda *_: stop.update(now=True))
-    last_beat = 0.0
+    beating = threading.Event()
+    threading.Thread(target=beat_forever, args=(JOBS_ROOT, beating), name="heartbeat", daemon=True).start()
     while not stop["now"]:
-        if time.monotonic() - last_beat >= 10:
-            heartbeat(JOBS_ROOT)
-            last_beat = time.monotonic()
         for job in _jobs(JOBS_ROOT):
             if stop["now"]:
                 break
             run_job(job, tools=tools, tools_error=tools_error)
         time.sleep(POLL_S)
+    beating.set()
     log("amwcc-bridge: stopped")
     return 0
 

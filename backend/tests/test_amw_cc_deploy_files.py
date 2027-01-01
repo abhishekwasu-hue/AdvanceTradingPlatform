@@ -321,3 +321,22 @@ SECRETISH = re.compile(r"sk-ant-|sk-[A-Za-z0-9]{20,}|BEGIN [A-Z ]*PRIVATE KEY|gh
 def test_no_secret_looking_strings(path):
     hits = [m.group(0) for m in SECRETISH.finditer(path.read_text())]
     assert not hits, hits
+
+
+def test_owner_1_jan_the_heartbeat_stays_fresh_while_a_long_job_runs(tmp_path):
+    """The 08:00 read ran 343 s; its review call then found the heartbeat 343 s old ("bridge not running"). The heartbeat
+    now beats in its own thread, independent of the job loop."""
+    import threading
+    import time as _t
+    stop = threading.Event()
+    th = threading.Thread(target=B.beat_forever, args=(tmp_path, stop, 0.05), daemon=True)
+    th.start()
+    _t.sleep(0.02)
+    first = (tmp_path / B.HEARTBEAT).stat().st_mtime_ns
+    _t.sleep(0.2)                                   # the main loop would be busy in a job here
+    assert (tmp_path / B.HEARTBEAT).stat().st_mtime_ns > first
+    stop.set()
+    th.join(1)
+    assert not th.is_alive()
+    src = (CC / "amwcc-bridge.py").read_text()
+    assert "target=beat_forever" in src and "last_beat" not in src

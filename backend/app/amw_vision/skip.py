@@ -6,6 +6,9 @@ ALL of these must hold for a skip (any one false -> the FULL read runs and the l
    line, the plan invalidation or the deciding level since the plan was made);
 2. the previous close AND the GIFT implied open lie inside the plan's levels: no plan level, zone distal line or drawn line
    (at its value now) lies between the plan's reference price and either of them (GIFT not available: the close alone);
+   AMW-SCN S2: and never a skip when GIFT is available but its implied open is not known ("no snapshot"), or when the GIFT
+   move (its last price against its own previous close) is larger than the owner's `preopen_gap_points` (0 = provisional:
+   the distance from the previous close to the nearest plan level, zone distal line or drawn line);
 3. T1 (the first projection) not reached;
 4. no plan's own bar window (plans[].bar_window) has passed;
 5. the plan's age in sessions, today's included, <= the owner's max age;
@@ -136,8 +139,11 @@ def _crossed_item(fired: Sequence[Any]) -> str | None:
 
 def decide(plan: Mapping[str, Any] | None, layer: Mapping[str, Any] | None, *, now: datetime, holidays: Iterable[date],
            prev_close: float | None, implied_open: float | None, max_age: int, after_expiry: bool,
-           expiry_yesterday: bool) -> dict:
-    """{"skip": bool, "failed": the first condition that does not hold (None on a skip), "age": n, "max": max_age}."""
+           expiry_yesterday: bool, gift_available: bool = False, gift_change: float | None = None,
+           gap_points: int = 0) -> dict:
+    """{"skip": bool, "failed": the first condition that does not hold (None on a skip), "age": n, "max": max_age}.
+    `gift_available`: a GIFT quote was obtained; `gift_change`: GIFT last - its own previous close (None = not known);
+    `gap_points`: the owner's pre-open gap (0 = the distance from the previous close to the nearest plan level)."""
     hol = list(holidays)
     out = {"skip": False, "failed": None, "age": None, "max": max_age}
 
@@ -166,6 +172,18 @@ def decide(plan: Mapping[str, Any] | None, layer: Mapping[str, Any] | None, *, n
         hit = next((what for x, what in sorted(items, key=lambda it: abs(it[0] - ref)) if lo < x < hi), None)
         if hit:
             return fail(f"{name} {W._num(p)} is beyond the {hit}")
+    if gift_available and implied_open is None:                                          # 2 (AMW-SCN S2 a)
+        return fail("GIFT implied open not known (no snapshot)")
+    if gift_change is not None:                                                          # 2 (AMW-SCN S2 b)
+        owner = gap_points > 0
+        near = min((abs(x - prev_close) for x, _ in items), default=None)
+        limit = float(gap_points) if owner else near
+        if limit is None:
+            return fail(f"GIFT move {W._num(round(gift_change, 2))} points: the pre-open gap is not known (no plan level)")
+        if abs(gift_change) > limit:
+            what = "" if owner else " (the previous close to the nearest plan level)"
+            return fail(f"GIFT move {W._num(round(gift_change, 2))} points is larger than the pre-open gap "
+                        f"{W._num(round(limit, 2))}{what}")
     if "c" in (plan.get("fired") or []):                                                                # 3
         return fail("T1 reached")
     q = ((plan.get("json") or {}).get("q") or {}) if isinstance(plan.get("json"), Mapping) else {}       # 4
@@ -200,10 +218,23 @@ def skip_line(d: Mapping[str, Any]) -> str:
     return f"FULL read runs - {d.get('failed')}.{note}"
 
 
+def inputs_text(prev_close: float | None, gift: float | None, implied_open: float | None, gift_change: float | None,
+                gap_points: int) -> str:
+    """AMW-SCN S2: the 08:00 decision's inputs for the log line (a value not known is said, never made up)."""
+    def n(x: float | None, missing: str) -> str:
+        return W._num(x) if x is not None else missing
+    gift_text = n(gift, "not available")
+    implied_text = n(implied_open, "no snapshot" if gift is not None else "not available")
+    change = f"{gift_change:+.2f}".rstrip("0").rstrip(".") if gift_change is not None else "not known"
+    gap = str(gap_points) if gap_points > 0 else "0 (nearest plan level)"
+    return (f"prev close {n(prev_close, 'not known')}, GIFT {gift_text}, implied open {implied_text}, "
+            f"GIFT change {change}, pre-open gap {gap}")
+
+
 def expiry_was(day: date, known: Sequence[Any]) -> bool:
     """`day` is one of the known expiries (ISO texts or dates)."""
     return any((k if isinstance(k, date) else date.fromisoformat(str(k)[:10])) == day for k in known if k)
 
 
-__all__ = ["decide", "skip_line", "window_of", "bars_after", "sessions_age", "previous_session", "expiry_was",
+__all__ = ["decide", "skip_line", "inputs_text", "window_of", "bars_after", "sessions_age", "previous_session", "expiry_was",
            "DEFAULT_MAX_AGE"]

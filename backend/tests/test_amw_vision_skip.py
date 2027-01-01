@@ -243,3 +243,119 @@ def test_a_crashed_read_is_told_and_the_queue_goes_on(monkeypatch):
     notes = [c[1][2] for c in P.tg.calls if c[0] == "send_note"]
     assert notes == ["Vision CHECK read stopped (RuntimeError) - the current plan and the watcher go on. Tap Re-read now "
                      "for a new read."]
+
+
+# ------------------------------------------------------------------ AMW-SCN S2: the pre-open GIFT review
+def test_gift_available_without_an_implied_open_never_skips():
+    d = _decide(implied_open=None, gift_available=True)
+    assert d["failed"] == "GIFT implied open not known (no snapshot)"
+    assert SK.skip_line(d) == "FULL read runs - GIFT implied open not known (no snapshot)."
+    assert _decide(implied_open=None, gift_available=False)["skip"] is True          # no GIFT at all: the close alone
+    assert _decide(prev_close=141.0, implied_open=None, gift_available=True)["failed"].startswith("previous close 141")
+
+
+def test_a_gift_move_bigger_than_the_pre_open_gap_never_skips():
+    # provisional (setting 0): the previous close 128 to the nearest plan level 140 = 12 points
+    assert _decide(gift_available=True, gift_change=-12.0)["skip"] is True
+    d = _decide(gift_available=True, gift_change=-12.5)
+    assert d["failed"] == ("GIFT move -12.5 points is larger than the pre-open gap 12 (the previous close to the nearest "
+                           "plan level)")
+    assert _decide(gift_available=True, gift_change=13.0)["skip"] is False
+    # the owner's setting replaces the provisional distance
+    assert _decide(gift_available=True, gift_change=-40.0, gap_points=50)["skip"] is True
+    assert _decide(gift_available=True, gift_change=-60.0, gap_points=50)["failed"] == (
+        "GIFT move -60 points is larger than the pre-open gap 50")
+    # the move not known: not checked (the caller says so on Telegram)
+    assert _decide(gift_available=True, gift_change=None)["skip"] is True
+    # a plan with no level at all: the provisional gap is not known -> the FULL read runs
+    bare = _plan(levels={})
+    assert _decide(bare, gift_available=True, gift_change=1.0)["failed"] == (
+        "GIFT move 1 points: the pre-open gap is not known (no plan level)")
+
+
+def test_the_new_rules_sit_after_condition_2_and_before_3():
+    assert _decide(_plan(fired=["c"]), gift_available=True, gift_change=-99.0)["failed"].startswith("GIFT move")
+    assert _decide(prev_close=141.0, gift_available=True, gift_change=-99.0)["failed"].startswith("previous close")
+
+
+def test_preopen_gap_setting_parse():
+    assert S.parse_live({}).preopen_gap_points == 0
+    assert S.parse_live({"vision": {"preopen_gap_points": 80}}).preopen_gap_points == 80
+    assert S.parse_live({"vision": {"preopen_gap_points": "120"}}).preopen_gap_points == 120
+    for bad in (-1, 5001, 12.5, True, "x", None):
+        assert S.parse_live({"vision": {"preopen_gap_points": bad}}).preopen_gap_points == 0
+
+
+def test_preopen_gap_setting_validation():
+    import pytest
+
+    from app.amw_bot import vision_engine as VE
+    assert VE.validate({"preopen_gap_points": 0}) == {"preopen_gap_points": 0}
+    assert VE.validate({"preopen_gap_points": "5000"}) == {"preopen_gap_points": 5000}
+    for bad in (-1, 5001, 2.5, True, "x"):
+        with pytest.raises(VE.CardError) as e:
+            VE.validate({"preopen_gap_points": bad})
+        assert e.value.field == "preopen_gap_points"
+    assert VE.shown(S.parse_live({"vision": {"preopen_gap_points": 70}}))["preopen_gap_points"] == 70
+
+
+def test_inputs_text_names_every_value_or_says_it_is_missing():
+    assert SK.inputs_text(128.0, 26100.5, 131.0, -42.0, 0) == (
+        "prev close 128, GIFT 26,100.5, implied open 131, GIFT change -42, pre-open gap 0 (nearest plan level)")
+    assert SK.inputs_text(128.0, 26100.5, None, None, 80) == (
+        "prev close 128, GIFT 26,100.5, implied open no snapshot, GIFT change not known, pre-open gap 80")
+    assert SK.inputs_text(None, None, None, None, 0).startswith("prev close not known, GIFT not available, implied open not available")
+
+
+def _gift_env(monkeypatch, price, broker_prev, snap):
+    async def gift(s, user):
+        return price, "t", broker_prev
+
+    async def before(s, day):
+        return snap
+    monkeypatch.setattr("app.amw_vision.supply.gift_price", gift)
+    monkeypatch.setattr(S, "gift_before", before)
+
+
+def test_tick_gift_quote_without_a_snapshot_runs_the_full_read(monkeypatch, caplog):
+    import logging
+    P = fake_private()
+    _tick_env(monkeypatch, P, 128.0)
+    _gift_env(monkeypatch, 26000.0, 26050.0, None)                      # a quote, no snapshot at the previous close
+    with caplog.at_level(logging.INFO, logger="app.amw_vision.live"):
+        did, _, queue, _ = _tick_at_0800({})
+    assert did == "pre-open FULL queued" and [q["mode"] for q in queue] == ["FULL"]
+    assert [c[1][2] for c in P.tg.calls if c[0] == "send_note"] == [
+        "FULL read runs - GIFT implied open not known (no snapshot)."]
+    logged = [r.getMessage() for r in caplog.records if "08:00 decision" in r.getMessage()]
+    assert logged == ["vision live 08:00 decision: FULL read runs - GIFT implied open not known (no snapshot). "
+                      "[prev close 128, GIFT 26,000, implied open no snapshot, GIFT change -50, pre-open gap 0 (nearest plan level)]"]
+
+
+def test_tick_big_gift_move_runs_the_full_read(monkeypatch):
+    P = fake_private()
+    _tick_env(monkeypatch, P, 128.0)
+    _gift_env(monkeypatch, 26000.0, 26050.0, {"price": 26001.0, "at": "x"})   # implied open 127, move -50 > 12
+    did, _, queue, _ = _tick_at_0800({})
+    assert did == "pre-open FULL queued"
+    assert [c[1][2] for c in P.tg.calls if c[0] == "send_note"] == [
+        "FULL read runs - GIFT move -50 points is larger than the pre-open gap 12 (the previous close to the nearest plan level)."]
+
+
+def test_tick_small_gift_move_skips(monkeypatch):
+    P = fake_private()
+    _tick_env(monkeypatch, P, 128.0)
+    _gift_env(monkeypatch, 26000.0, 25995.0, {"price": 26001.0, "at": "x"})   # move +5 <= 12, implied open 127
+    assert _tick_at_0800({})[0] == "pre-open FULL skipped"
+    assert [c[1][2] for c in P.tg.calls if c[0] == "send_note"] == [
+        "FULL skipped - price inside the plan (age 2/3). Watching triggers."]
+
+
+def test_tick_gift_previous_close_missing_is_said(monkeypatch):
+    P = fake_private()
+    _tick_env(monkeypatch, P, 128.0)
+    _gift_env(monkeypatch, 26000.0, None, {"price": 26001.0, "at": "x"})
+    assert _tick_at_0800({})[0] == "pre-open FULL skipped"
+    assert [c[1][2] for c in P.tg.calls if c[0] == "send_note"] == [
+        "FULL skipped - price inside the plan (age 2/3). Watching triggers. "
+        "(GIFT previous close not known - the GIFT move was not checked.)"]

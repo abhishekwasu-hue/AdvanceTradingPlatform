@@ -242,7 +242,7 @@ async def tick(session_factory: Callable, now: datetime | None = None) -> str | 
                 logger.warning("vision live: the 08:00 skip check failed (%s) - the FULL read runs", exc.__class__.__name__)
                 d = {"skip": False, "failed": "the skip check could not run"}
             line = SK.skip_line(d)
-            logger.info("vision live 08:00 decision: %s", line)
+            logger.info("vision live 08:00 decision: %s [%s]", line, d.get("inputs") or "inputs not gathered")
             if d["skip"]:
                 await S.count_skip(s, today)
                 await s.commit()
@@ -313,9 +313,16 @@ async def _full_decision(s: Any, who: tuple[int, Any], plan: dict | None, ls: S.
     if prev_close is None and isinstance(w.get("last_price"), (int, float)):
         prev_close = float(w["last_price"])
     implied = None
+    gift_last: float | None = None
+    gift_change: float | None = None
     if prev_close is not None:
         try:
-            price, at, _ = await D.gift_price(s, user)
+            price, at, broker_prev = await D.gift_price(s, user)
+            gift_last = price
+            # AMW-SCN S2: the GIFT move against its own previous close = the quote's price - the broker's previous close of
+            # the same quote; the broker gives no previous close (or no price) -> None (not known; never made up)
+            if price is not None and broker_prev is not None:
+                gift_change = round(price - broker_prev, 2)
             implied = D.gift_input(price, at, await S.gift_before(s, W.ist(now).date()), prev_close).get("implied_open")
         except Exception as exc:  # noqa: BLE001 - GIFT not available: the previous close alone (addendum 5)
             logger.info("vision live: GIFT not available for the 08:00 decision (%s)", exc.__class__.__name__)
@@ -334,9 +341,13 @@ async def _full_decision(s: Any, who: tuple[int, Any], plan: dict | None, ls: S.
     await S.put(s, "watch", {**w, "expiries": [k for k in known if k >= prev.isoformat()]})  # kept: the master drops old ones
     layer = await S.layer_of(s, plan.get("id"))
     d = SK.decide(plan, layer, now=now, holidays=hol, prev_close=prev_close, implied_open=implied,
-                  max_age=ls.plan_max_age, after_expiry=ls.full_after_expiry, expiry_yesterday=SK.expiry_was(prev, known))
-    if implied is None and prev_close is not None:          # owner 9 Dec: a missing piece is said on Telegram
+                  max_age=ls.plan_max_age, after_expiry=ls.full_after_expiry, expiry_yesterday=SK.expiry_was(prev, known),
+                  gift_available=gift_last is not None, gift_change=gift_change, gap_points=ls.preopen_gap_points)
+    if gift_last is None and prev_close is not None:        # owner 9 Dec: a missing piece is said on Telegram
         d["note"] = "GIFT not available - checked with the previous close alone"
+    elif gift_last is not None and gift_change is None and prev_close is not None:   # AMW-SCN S2: said, never made up
+        d["note"] = "GIFT previous close not known - the GIFT move was not checked"
+    d["inputs"] = SK.inputs_text(prev_close, gift_last, implied, gift_change, ls.preopen_gap_points)
     return d
 
 

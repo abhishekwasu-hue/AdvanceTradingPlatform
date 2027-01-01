@@ -13,7 +13,7 @@ Keys (one row each):
 - `cb:<nonce>`      one Telegram button (one-time nonce + HMAC, the chat it was sent to, expiry, used_at)
 Settings (the AMW A1 runner settings' `vision` sub-dict, as parse_vision): caps {full, revise, check}, typical_move,
 effort_check, correct_window_minutes; AMW-CC (order 15): vision_backend (claude_code | api | engine, owner org only),
-cc_model, cc_max_turns, cc_time_limit_min, cc_keep_days.
+cc_model, cc_max_turns, cc_time_limit_min, cc_keep_days; AMW-SCN S2: preopen_gap_points.
 """
 from __future__ import annotations
 
@@ -68,6 +68,10 @@ DEFAULT_CC_MODEL = "opus"          # owner setting (Opus)
 DEFAULT_CC_MAX_TURNS = 40          # provisional
 DEFAULT_CC_TIME_LIMIT_MIN = 15     # provisional (order section 3)
 DEFAULT_CC_KEEP_DAYS = 14          # provisional (order section 4)
+# AMW-SCN S2: the 08:00 FULL read always runs when GIFT moved more than this (points, against its own previous close);
+# 0 = provisional: the distance from the previous close to the nearest plan level (computed by skip.decide)
+DEFAULT_PREOPEN_GAP_POINTS = 0
+PREOPEN_GAP_MAX = 5000
 CC_MODEL_CHARS = frozenset("abcdefghijklmnopqrstuvwxyz0123456789-.[]")
 
 
@@ -97,6 +101,7 @@ class LiveSettings:
     cc_max_turns: int = DEFAULT_CC_MAX_TURNS                     # AMW-CC: max turns of one `claude -p` run
     cc_time_limit_min: int = DEFAULT_CC_TIME_LIMIT_MIN           # AMW-CC: time limit of one run (minutes)
     cc_keep_days: int = DEFAULT_CC_KEEP_DAYS                     # AMW-CC: job folders kept this many days
+    preopen_gap_points: int = DEFAULT_PREOPEN_GAP_POINTS         # AMW-SCN S2: 0 = the nearest plan level's distance
 
 
 def parse_live(raw: Any) -> LiveSettings:
@@ -136,7 +141,8 @@ def parse_live(raw: Any) -> LiveSettings:
                         _backend(v.get("vision_backend")), _cc_model(v.get("cc_model")),
                         _whole_or(v.get("cc_max_turns"), DEFAULT_CC_MAX_TURNS),
                         _whole_or(v.get("cc_time_limit_min"), DEFAULT_CC_TIME_LIMIT_MIN),
-                        _whole_or(v.get("cc_keep_days"), DEFAULT_CC_KEEP_DAYS))
+                        _whole_or(v.get("cc_keep_days"), DEFAULT_CC_KEEP_DAYS),
+                        _gap_points(v.get("preopen_gap_points")))
 
 
 def _backend(x: Any) -> str:
@@ -157,6 +163,14 @@ def _whole_or(x: Any, default: int) -> int:
         return default
     f = _num_or(x, float(default), low=1)
     return int(f) if f == int(f) else default
+
+
+def _gap_points(x: Any) -> int:
+    """AMW-SCN S2: a whole number 0..PREOPEN_GAP_MAX from the stored `preopen_gap_points` (bool refused), else the default."""
+    if isinstance(x, bool):
+        return DEFAULT_PREOPEN_GAP_POINTS
+    f = _num_or(x, float(DEFAULT_PREOPEN_GAP_POINTS), low=0)
+    return int(f) if f == int(f) and f <= PREOPEN_GAP_MAX else DEFAULT_PREOPEN_GAP_POINTS
 
 
 def backend_for(ls: LiveSettings, owner_org: bool) -> str:

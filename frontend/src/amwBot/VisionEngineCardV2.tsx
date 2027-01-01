@@ -116,6 +116,11 @@ export function VisionEngineForm({ card, onSaved }: { card: Extract<VisionEngine
               value={form.cc_keep_days} onChange={(v) => set("cc_keep_days", v)} disabled={locked} error={errors.cc_keep_days} />
           </div>
           <p className="text-t12 text-fg-muted">These apply to Claude Code only. When a Claude read cannot finish, the built-in reader reads instead and Telegram says why; the API key is never used in its place.</p>
+          <div className="grid grid-cols-1 gap-space-3 border-t border-subtle pt-space-3 sm:grid-cols-3">
+            <Num id="preopen_gap_points" label="Pre-open gap (points)"
+              hint="0 = the distance from the previous close to the nearest plan level. A bigger GIFT move always runs the 08:00 read."
+              value={form.preopen_gap_points} onChange={(v) => set("preopen_gap_points", v)} disabled={locked} error={errors.preopen_gap_points} />
+          </div>
         </div>
       </Details>
       <div className="mt-space-4 flex flex-wrap items-center gap-space-3">

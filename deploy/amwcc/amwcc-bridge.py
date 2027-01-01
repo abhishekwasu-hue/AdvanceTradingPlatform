@@ -2,7 +2,7 @@
 """AMW-CC (owner order 15) host bridge: the ATP worker runs in Docker, Claude Code runs on the host as the user amwcc.
 
 The worker (JobClient, CCSettings.via = "bridge") writes `<jobs_root>/<read_id>/run.request.json`:
-    {"prompt": str, "model": "opus" | "sonnet" | "haiku", "max_turns": int, "time_limit_s": int, "drill": null | "signout" | "timeout"}
+    {"prompt": str, "model": "opus" | "sonnet" | "haiku", "max_turns": int, "time_limit_s": int, "drill": null | "signout" | "timeout" | "corrupt"}
 This service (systemd unit amwcc-bridge, running AS amwcc - no root) picks it up, builds the claude argv ITSELF (the
 request never carries argv or tool flags; the tool lists come from the root-owned /etc/amwcc/tools.json that setup.sh
 extracts from atp_private.amw_vision.claude_code ALLOWED_TOOLS / DISALLOWED_TOOLS), runs
@@ -30,7 +30,7 @@ RUNNER = os.environ.get("AMWCC_RUNNER", "/usr/local/bin/amwcc-run")
 REQUEST, RESULT, CLAIM = "run.request.json", "run.result.json", "run.claimed"
 HEARTBEAT = ".bridge.json"              # in the jobs root: {"pid", "ts"} - lets ATP tell "bridge down" from "slow run"
 MODELS = ("opus", "sonnet", "haiku")
-DRILLS = (None, "signout", "timeout")
+DRILLS = (None, "signout", "timeout", "corrupt")   # "corrupt" runs normally: the worker spoils the answer afterwards
 MAX_TURNS = 80                          # the bridge's own ceilings: a request above them is clamped, never trusted
 MAX_TIME_S = 3600
 MIN_TIME_S = 5

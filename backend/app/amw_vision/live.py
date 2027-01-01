@@ -392,12 +392,21 @@ async def _watch(s: Any, tid: int, now: datetime, w: dict) -> str:
     first_tick = w.get("gap_day") != today.isoformat() and bool(bars)
     prev = w.get("last_price") if w.get("last_day") and w.get("last_day") != today.isoformat() else None
     prev = prev if prev is not None else plan.get("ref_close")
-    evs = W.events(plan, bars_1m=bars, ltp=ltp, now=now, prev_close=prev, first_tick=first_tick)
+    scn = bool(W.scenarios_of(plan.get("levels")))
+    switched: list[str] = []
+    if scn:                                  # AMW-SCN S3: the scenario set first (code, no AI); it replaces b / d below
+        switched = await _scenarios(s, tid, plan, bars, now)
+        plan = await S.current_plan(s) or plan
+    seen = {**plan, "fired": [*(plan.get("fired") or []), "b", "d"]} if scn else plan   # the scenario SLs decide the break
+    gone = plan.get("status") == S.BROKEN                  # no scenario left: nothing more to watch on this plan
+    evs = [] if gone else W.events(seen, bars_1m=bars, ltp=ltp, now=now, prev_close=prev, first_tick=first_tick)
     w = {**(await S.get(s, "watch") or {}), "last_price": ltp if ltp is not None else w.get("last_price"),
          "last_day": today.isoformat()}
     if first_tick:
         w["gap_day"] = today.isoformat()
     await S.put(s, "watch", w)
+    if gone:
+        return ",".join(switched)
     for ev in evs:
         if ev["event"] in BREAKS:
             await _on_break(s, tid, plan, ev, now)
@@ -417,7 +426,133 @@ async def _watch(s: Any, tid: int, now: datetime, w: dict) -> str:
     pats = await _patterns(s, tid, plan["id"], bars, now, judged)
     from app.amw_vision import fallback as FB
     eng = await FB.engine_tick(s, tid, plan, bars, now)    # AMW-FALLBACK: the engine reads each closed bar during the outage
-    return ",".join([*(e["event"] for e in evs), *(j for j in judged if j), *pats, *([eng] if eng else [])]) or "watching"
+    return ",".join([*switched, *(e["event"] for e in evs), *(j for j in judged if j), *pats, *([eng] if eng else [])]) \
+        or "watching"
+
+
+# ------------------------------------------------------------------ AMW-SCN S3: the instant scenario switch (code, no AI)
+BREAK_CAP_SETTING = "Break reads per day"
+NO_ACTIVE = "No active plan - re-read running"
+
+
+def _session_open(plan: dict, bars: list) -> float | None:
+    """The session's first open when the session opened after the plan was made (a plan read after the open saw it)."""
+    if not bars:
+        return None
+    first = min(bars, key=lambda b: b["t"])
+    t = W.ist(first["t"])
+    if (t.hour, t.minute) != (MARKET_OPEN.hour, MARKET_OPEN.minute):
+        return None
+    made = W.ist(plan["created_at"]) if plan.get("created_at") else None
+    return float(first["open"]) if made is None or made < t else None
+
+
+def _scn(levels: Any, sid: str | None) -> dict | None:
+    return next((x for x in W.scenarios_of(levels) if x["id"] == sid), None) if sid else None
+
+
+def scenario_line(sc: dict) -> str:
+    """One scenario in the card: area, trigger, SL, T1 / T2 (only the values it has)."""
+    n = W._num
+    parts = []
+    lo, hi = W._f(sc.get("low")), W._f(sc.get("high"))
+    if lo is not None and hi is not None:
+        parts.append(f"Area {n(min(lo, hi))}-{n(max(lo, hi))}")
+    if sc.get("trigger"):
+        parts.append(f"trigger {str(sc['trigger'])[:120]}")
+    for k, word in (("sl", "SL"), ("t1", "T1"), ("t2", "T2")):
+        v = W._f(sc.get(k))
+        if v is not None:
+            parts.append(f"{word} {n(v)}")
+    return ", ".join(parts)
+
+
+def switch_text(levels: Any, sw: dict, *, queued: bool, capped: bool) -> str:
+    """The plain card text of one switch (the private package's switch_html where it has one)."""
+    new = _scn(levels, sw.get("active"))
+    head = (f"Scenario {sw['broken']} broken at {W._num(float(sw['price']))} ({sw['why']})" if sw.get("broken")
+            else f"Scenario {sw['active']} activated at {W._num(float(sw['price']))} ({sw['why']})")
+    lines = []
+    if new is not None:
+        lines.append(f"{head} -> scenario {new['id']} active: {scenario_line(new)}"
+                     if sw.get("broken") else f"{head}: {scenario_line(new)}")
+        if new.get("members"):
+            lines.append(f"Members: {str(new['members'])[:200]}")
+    else:
+        lines.append(f"{head} -> {NO_ACTIVE if queued else 'No active plan'}")
+    if capped:
+        lines.append(f"Break reads for today are used up (setting: {BREAK_CAP_SETTING}).")
+    elif queued and new is not None:
+        lines.append(f"Break read queued - it confirms or replaces scenario {new['id']}.")
+    return "\n".join(lines)
+
+
+def _plain(html_text: str) -> str:
+    import html
+    import re
+    return html.unescape(re.sub(r"<[^>]+>", "", html_text))
+
+
+async def _scenarios(s: Any, tid: int, plan: dict, bars: list, now: datetime) -> list[str]:
+    """AMW-SCN S3 (contract 3): the scenario switches due now -> the plan row (active, scenarios_broken; no scenario left:
+    BROKEN), ONE Telegram card (the last switch, with Approve while the plan is not approved) and, when a scenario broke,
+    the BREAK read within the owner's break cap (cap used: the card says so and names the setting)."""
+    lv = plan.get("levels") or {}
+    sws = W.scenario_switches(plan, bars_1m=bars, now=now, session_open=_session_open(plan, bars))
+    if not sws:
+        return []
+    last = sws[-1]
+    state = {**plan, "active": last["active"],
+             "scenarios_broken": [*(plan.get("scenarios_broken") or []), *({"id": x["broken"]} for x in sws if x["broken"])]}
+    exhausted = last["active"] is None and not W.scenarios_left(lv, state)
+    old, new = _scn(lv, W.active_of(lv, plan)), _scn(lv, last["active"])
+    keep = new is not None and (old is None or W.scenario_side(old) == W.scenario_side(new))
+    got = await S.switch_scenario(s, plan["id"], sws, exhausted=exhausted, keep_approval=keep, at=now)
+    if got is None:
+        return []
+    await s.commit()
+    if exhausted:                                          # no scenario left: the plan void (auto-trade point 4), as b
+        await _void_exit(s, tid, f"scenario {last.get('broken')} broken - no active plan")
+    broke = next((x for x in reversed(sws) if x.get("broken")), None)
+    queued = capped = False
+    if broke is not None:
+        ev = {"event": "s", "kind": "scenario", "level": W._f((_scn(lv, broke["broken"]) or {}).get("sl")),
+              "close": broke["price"], "what": f"scenario {broke['broken']} SL", "item": f"scenario:{broke['broken']}",
+              "text": f"Scenario {broke['broken']} broken ({broke['why']})",
+              "scenario": {"broken": broke["broken"], "active": last["active"], "why": broke["why"],
+                           "price": broke["price"], "broken_all": [x["broken"] for x in sws if x.get("broken")]}}
+        queued, capped = await _queue_break(s, tid, got, ev, f"{ev['text']} - re-reading", now)
+    await _switch_card(s, tid, got, last, queued=queued, capped=capped, now=now)
+    return [f"scenario {x['broken'] or '-'}>{x['active'] or 'none'}" for x in sws]
+
+
+async def _switch_card(s: Any, tid: int, plan: dict, sw: dict, *, queued: bool, capped: bool, now: datetime) -> None:
+    if not await tg_ok(s, tid, "reads"):
+        return
+    P, target = private(), await telegram_target(s, tid)
+    if P is None or target is None:
+        logger.info("vision live: no Telegram for the scenario switch %s", sw)
+        return
+    token, chat = target
+    lv = plan.get("levels") or {}
+    text = switch_text(lv, sw, queued=queued, capped=capped)
+    fn = getattr(P.tg, "switch_html", None)
+    if callable(fn) and sw.get("broken") and (sw.get("active") or queued):   # the private card; else the plain one
+        try:
+            got = fn(sw.get("broken"), sw.get("active"), sw.get("price"), sw.get("why"), lv)
+            if isinstance(got, str) and got.strip():
+                tail = [ln for ln in text.split("\n")[1:] if ln.startswith(("Break read", "Break reads"))]
+                text = "\n".join([_plain(got).strip(), *tail])
+        except Exception:  # noqa: BLE001 - the plain card goes instead
+            logger.exception("vision live: switch_html failed - the plain card is sent")
+    lab = await label(s, now)
+    if sw.get("active") is None:
+        names: tuple[str, ...] = ("vision",)
+    else:
+        names = ("correct", "vision") if plan.get("approved") else ("approve", "correct", "vision")
+    kb = await keyboard(s, tid, plan["id"], chat, names, now)
+    await s.commit()
+    await send(P.tg.send_note, token, chat, "\n".join(x for x in (lab, text) if x), keyboard=kb)
 
 
 async def _patterns(s: Any, tid: int, plan_id: str, bars: list, now: datetime, judged: list) -> list[str]:
@@ -552,14 +687,27 @@ async def _break_read(s: Any, tid: int, plan: dict, ev: dict, line: str, now: da
     from app.amw_a1.chart import stored_settings
     ls = S.parse_live(await stored_settings(s, tid) or {})
     day = await S.day(s, W.ist(now).date())
-    if S.break_capped(ls, day["used"]):
+    queued, _ = await _queue_break(s, tid, plan, ev, line, now, mode)
+    if not queued:
         await _tell(s, tid, f"{line.split(' - ')[0]}. Daily cap reached: break reads {_breaks(day)}/{ls.break_cap} - "
                             "no automatic read; tap Vision for a CHECK read.", ("vision",))
         return
+    await _tell(s, tid, line)
+
+
+async def _queue_break(s: Any, tid: int, plan: dict, ev: dict, line: str, now: datetime, mode: str = "FULL") -> tuple[bool, bool]:
+    """The break read queued within the owner's break cap (no Telegram here): (queued, capped)."""
+    from app.amw_a1.chart import stored_settings
+    ls = S.parse_live(await stored_settings(s, tid) or {})
+    day = await S.day(s, W.ist(now).date())
+    if S.break_capped(ls, day["used"]):
+        return False, True
     brk = {k: ev.get(k) for k in ("event", "kind", "level", "close", "what", "text", "item")}
+    if ev.get("scenario"):                                 # AMW-SCN S4: what broke and what is live now
+        brk["scenario"] = dict(ev["scenario"])
     await S.enqueue(s, mode, trigger=line, event=ev["event"], plan_id=plan["id"], now=now, brk=brk)
     await s.commit()
-    await _tell(s, tid, line)
+    return True, False
 
 
 async def _judge(s: Any, tid: int, plan_id: str, bars: list, now: datetime) -> list[str]:

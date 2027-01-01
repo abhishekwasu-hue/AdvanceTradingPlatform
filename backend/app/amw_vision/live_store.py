@@ -23,7 +23,7 @@ import hmac
 import json
 import logging
 import secrets
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -314,6 +314,8 @@ async def save_plan(session: AsyncSession, *, obj: Any, mode: str, levels: Mappi
             "created_at": _iso(now), "ref_close": ref_close, "levels": dict(levels or {}), "broken": None, "fired": []}
     if source:
         plan["source"] = source
+    if isinstance(levels, Mapping) and isinstance(levels.get("scenarios"), list) and levels.get("scenarios"):
+        plan.update(active=levels.get("active"), scenarios_broken=[])    # AMW-SCN (contract 3): the scenario live now
     if isinstance(update, Mapping) and update.get("id"):
         plan.update(id=update["id"], fired=list(update.get("fired") or []))
         if update.get("approved") and not side_changed(update.get("levels"), levels):
@@ -437,6 +439,34 @@ async def mark_broken(session: AsyncSession, plan_id: str, event: str, kind: str
         return {**p, "status": BROKEN, "broken": {"kind": kind, "level": level, "at": _iso(at)},
                 "fired": [*(p.get("fired") or []), event]}
     return await cas(session, "plan", change) is not None
+
+
+async def switch_scenario(session: AsyncSession, plan_id: str, switches: Sequence[Mapping[str, Any]], *, exhausted: bool,
+                          keep_approval: bool, at: datetime) -> dict | None:
+    """AMW-SCN S3 (contract 3): the watcher's scenario switches on the plan row - `active` = the last switch's, each broken
+    scenario appended to `scenarios_broken` ({"id", "at", "price", "why"}, append-only), `scenario_at` = the last switch's
+    bar. The approval stays only when the trade side did not change (`keep_approval`, as side_changed). `exhausted` (no
+    scenario left): the plan is BROKEN. None when the plan changed or was broken meanwhile."""
+    if not switches:
+        return None
+    last = switches[-1]
+
+    def change(p):
+        if not isinstance(p, dict) or p.get("id") != plan_id or p.get("status") == BROKEN:
+            return None
+        if p.get("scenario_at") and str(p["scenario_at"]) >= str(last["at"]):
+            return None                                   # another writer stored these bars already
+        done = {b.get("id") for b in p.get("scenarios_broken") or [] if isinstance(b, dict)}
+        add = [{"id": x["broken"], "at": x["at"], "price": x.get("price"), "why": x.get("why")} for x in switches
+               if x.get("broken") and x["broken"] not in done]
+        out = {**p, "active": last.get("active"), "scenarios_broken": [*(p.get("scenarios_broken") or []), *add],
+               "scenario_at": last["at"]}
+        if not keep_approval and p.get("approved"):
+            out.update(status=NOT_REVIEWED, approved=False, approved_at=None)
+        if exhausted:
+            out.update(status=BROKEN, broken={"kind": "scenario", "level": last.get("price"), "at": _iso(at)})
+        return out
+    return await cas(session, "plan", change)
 
 
 # ------------------------------------------------------------------ corrections

@@ -327,3 +327,42 @@ describe("Vision plan layer: classic trend lines, channels and S/R (prompt v2.9,
     expect([plan.lines[0].color, plan.lines[0].dash]).toEqual([VP.structure, "solid"]);
   });
 });
+
+// --- AMW-SCN S5: the scenario set (made-up prices) -------------------------------------------------------------------------------
+import { scenarioView } from "./visionPlanLayer";
+
+describe("Vision plan layer: scenarios (AMW-SCN S5)", () => {
+  const zones: VisionDraw["zones"] = [
+    { kind: "demand", proximal: 1120, distal: 1110, from_time: iso(3), role: "demand", scenario: "A" },   // above the last close
+    { kind: "demand", proximal: 1030, distal: 1020, from_time: iso(3), role: "demand", scenario: "B" },
+    { kind: "supply", proximal: 1100, distal: 1110, from_time: iso(3), role: "supply", scenario: "C" }];
+  const draw: VisionDraw = { ...DRAW, labels: [], lines: [], zones, levels: [{ kind: "sl", price: 1105 }, { kind: "t1", price: 1150 }, { kind: "decides", price: 1080 }] };
+  const reply = (active: string | null, broken: string[]): VisionPlanReply => ({ ...PLAN, areas: [], draw, active, broken,
+    live: active === "B" ? { id: "B", side: "buyer", low: 1020, high: 1030, sl: 1015, t1: 1060, t2: 1070 } : null });
+  const tags = (p: ReturnType<typeof visionPlan>) => p!.labels.filter((l) => l.kind === "edge").map((l) => l.text);
+
+  it("a broken scenario's area is muted with 'broken', never a live area; the active scenario's SL / T1 / T2 are live", () => {
+    const plan = visionPlan(draw, CANDLES, VP, undefined, scenarioView(reply("B", ["A"])))!;
+    expect(plan.rects.map((r) => [r.low, r.high, r.color, r.alpha])).toEqual([
+      [1020, 1030, VP.zone_demand, 0.14], [1100, 1110, VP.key, 0.07], [1110, 1120, VP.key, 0.07]]);
+    expect(tags(plan)).toEqual(["D 1,020-1,030", "S 1,100-1,110", "D 1,110-1,120 broken", "Decides 1,080", "SL 1,015", "T1 1,060", "T2 1,070"]);
+  });
+
+  it("no active scenario: no live area and no SL / T1 / T2", () => {
+    const plan = visionPlan(draw, CANDLES, VP, undefined, scenarioView(reply(null, ["A", "B"])))!;
+    expect(plan.rects.every((r) => r.color === VP.key)).toBe(true);
+    expect(tags(plan)).toEqual(["D 1,020-1,030 broken", "S 1,100-1,110", "D 1,110-1,120 broken", "Decides 1,080"]);
+  });
+
+  it("a plan without a scenario set draws as before", () => {
+    expect(scenarioView({ ...PLAN })).toBeNull();
+    const plain = visionPlan(draw, CANDLES, VP)!;
+    expect(tags(plain)).toEqual(["D 1,020-1,030", "S 1,100-1,110", "SL 1,105", "T1 1,150", "Decides 1,080"]);
+  });
+
+  it("the plan-level bands (no drawing): a broken scenario area is muted", () => {
+    const d = visionDrawing({ ...PLAN, areas: [{ plan: 0, side: "buyer", low: 1000, high: 1010, scenario: "A" },
+      { plan: 1, side: "buyer", low: 980, high: 990, scenario: "B" }], active: "B", broken: ["A"] }, PALETTE)!;
+    expect(d.bands.map((b) => [b.color, b.muted ?? null])).toEqual([[PALETTE.key, "broken"], [PALETTE.zone_demand, null]]);
+  });
+});

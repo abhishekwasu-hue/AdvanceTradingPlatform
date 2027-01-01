@@ -33,7 +33,9 @@ export const REFRESH_MS = 3 * 60_000;
 const NIFTY = new Set(["NIFTY", "NIFTY 50", "NIFTY50"]);
 
 export type VisionStatus = "NOT_REVIEWED" | "APPROVED" | "BROKEN";
-export interface VisionArea { plan: number | string | null; side: "buyer" | "seller" | null; low: number; high: number }
+export interface VisionArea { plan: number | string | null; side: "buyer" | "seller" | null; low: number; high: number;
+  /** AMW-SCN S5: the scenario whose area this is (a plan with a scenario set only). */
+  scenario?: string | null }
 export interface VisionPrice { plan: number | string | null; price: number }
 export interface VisionDrawLabel { time: string; end?: string; at: "high" | "low"; text: string; degree: string; price: number; tf?: string }
 /** Prompt v2.9 (owner 11 Dec): an Elliott wave line or a classic trend / channel line (kept apart; a line that is both is
@@ -41,7 +43,10 @@ export interface VisionDrawLabel { time: string; end?: string; at: "high" | "low
 export type VisionLineFamily = "elliott" | "trendline" | "channel_upper" | "channel_lower";
 export interface VisionDrawLine { t1: string; p1: number; t2: string; p2: number; extend: boolean; kind: string; value_at_last_bar: number | null;
   family?: VisionLineFamily; touches?: number | null; valid?: boolean }
-export interface VisionDrawZone { kind: "plan_area" | "demand" | "supply" | "rez"; proximal: number; distal: number; from_time: string | null; role: "demand" | "supply" | null }
+export interface VisionDrawZone { kind: "plan_area" | "demand" | "supply" | "rez"; proximal: number; distal: number; from_time: string | null; role: "demand" | "supply" | null;
+  scenario?: string | null }
+/** AMW-SCN S5: the scenario live now (its area, SL, T1, T2). */
+export interface VisionLiveScenario { id: string; side: "buyer" | "seller" | null; low: number | null; high: number | null; sl: number | null; t1: number | null; t2: number | null }
 export type VisionLevelKind = "sl" | "t1" | "t2" | "t3" | "invalid" | "decides" | "exp_open" | "level" | "support" | "resistance"
   | "trigger";                                     // TG-GRADE: the plan of record's trigger
 export interface VisionDrawLevel { kind: VisionLevelKind; price: number; touches?: number }
@@ -54,7 +59,25 @@ export interface VisionPlanReply {
   draw?: VisionDraw | null;
   /** AMW-FALLBACK: "engine" while the AI read is not available (the engine read of record), with its tag. */
   source?: "vision" | "engine"; tag?: string | null;
+  /** AMW-SCN S5 (a plan with a scenario set only): the active scenario id (null = no active plan), the broken ones, and the
+   * active scenario's levels. */
+  active?: string | null; broken?: string[]; live?: VisionLiveScenario | null;
 }
+
+/** AMW-SCN S5: the scenario view of a reply, or null when the plan has no scenario set (drawn as before). */
+export interface ScenarioView { active: string | null; broken: ReadonlySet<string>; live: VisionLiveScenario | null }
+export function scenarioView(r: VisionPlanReply | null): ScenarioView | null {
+  if (!r || !Array.isArray(r.broken)) return null;
+  return { active: r.active ?? null, broken: new Set(r.broken), live: r.live ?? null };
+}
+/** A scenario area that is not the live one: broken (muted, tag + " broken") or waiting (muted). Never a live area. */
+export function scenarioMuted(sid: string | null | undefined, v: ScenarioView | null): "broken" | "waiting" | null {
+  if (!v || !sid) return null;
+  if (v.broken.has(sid)) return "broken";
+  return sid === v.active ? null : "waiting";
+}
+export const BROKEN_WORD = " broken";
+export const MUTED_ALPHA_SHARE = 0.5;
 
 /** AMW-FALLBACK: the tag of the engine read of record (the server sends the same words). */
 export const ENGINE_TAG = "ENGINE READ (AI unavailable)";
@@ -114,7 +137,7 @@ export function madeAt(iso: string | null | undefined): string | null {
 
 // --- the plan in data coordinates (pure) ------------------------------------------------------------------------------------
 
-export interface PlanBand { low: number; high: number; color: string; side: "buyer" | "seller" | null }
+export interface PlanBand { low: number; high: number; color: string; side: "buyer" | "seller" | null; muted?: "broken" | "waiting" }
 export interface PlanLevelLine { price: number; color: string; dash: "solid" | "dashed"; text: string; kind: "invalid" | "decides" | "both" | "next" }
 export interface VisionDrawing { bands: PlanBand[]; lines: PlanLevelLine[] }
 
@@ -122,10 +145,12 @@ export function visionDrawing(r: VisionPlanReply | null, palette: Pick<AmwPalett
   price: (p: number) => string = (p) => levelText(p, true)): VisionDrawing | null {
   if (!hasPlan(r)) return null;
   const ok = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
-  const bands = (r.areas ?? []).filter((a) => ok(a.low) && ok(a.high)).map((a) => ({
-    low: Math.min(a.low, a.high), high: Math.max(a.low, a.high), side: a.side,
-    color: a.side === "seller" ? palette.zone_supply : a.side === "buyer" ? palette.zone_demand : palette.key,
-  }));
+  const view = scenarioView(r);
+  const bands = (r.areas ?? []).filter((a) => ok(a.low) && ok(a.high)).map((a) => {
+    const muted = scenarioMuted(a.scenario, view);                   // AMW-SCN S5: only the active scenario's area is live
+    return { low: Math.min(a.low, a.high), high: Math.max(a.low, a.high), side: a.side, ...(muted ? { muted } : {}),
+      color: muted ? palette.key : a.side === "seller" ? palette.zone_supply : a.side === "buyer" ? palette.zone_demand : palette.key };
+  });
   const lines: PlanLevelLine[] = [];
   const inv = ok(r.invalidation) ? r.invalidation : null, dec = ok(r.deciding) ? r.deciding : null;
   if (inv !== null && dec !== null && inv === dec) {
@@ -189,7 +214,8 @@ export function visionShapes(d: VisionDrawing, c: Converters): Shape[] {
     const yh = c.y(b.high), yl = c.y(b.low);
     if (yh == null || yl == null) continue;
     const top = Math.min(yh, yl), height = Math.max(1, Math.abs(yl - yh));
-    out.push({ type: "rect", x: 0, y: top, w: c.width, h: height, fill: withAlpha(b.color, BAND_ALPHA), stroke: withAlpha(b.color, 0.45) });
+    const a = b.muted ? MUTED_ALPHA_SHARE : 1;
+    out.push({ type: "rect", x: 0, y: top, w: c.width, h: height, fill: withAlpha(b.color, BAND_ALPHA * a), stroke: withAlpha(b.color, 0.45 * a) });
   }
   for (const l of d.lines) {
     const y = c.y(l.price);
@@ -274,7 +300,7 @@ type Bar = Pick<ChartBar, "timestamp" | "high" | "low">;
 
 /** The read's drawing of this timeframe as the AMW reading renderer's plan (data coordinates). Pure. */
 export function visionPlan(d: VisionDraw | null | undefined, candles: readonly Bar[], palette: VisionPalette,
-  price: (p: number) => string = (p) => levelText(p, true)): AmwPlan | null {
+  price: (p: number) => string = (p) => levelText(p, true), view: ScenarioView | null = null): AmwPlan | null {
   if (!d) return null;
   const bars = candles.map((c) => ({ t: secs(c.timestamp), high: c.high, low: c.low })).filter((b) => Number.isFinite(b.t))
     .sort((a, b) => a.t - b.t);
@@ -302,17 +328,24 @@ export function visionPlan(d: VisionDraw | null | undefined, candles: readonly B
                   pivot: { time: bars[i].t, high: bars[i].high, low: bars[i].low } });
   }
   const rects: PlanRect[] = [];
-  for (const z of nearestZones(d.zones ?? [], lastClose)) {
+  // AMW-SCN S5: a broken scenario's area is drawn muted with " broken" (never as a live area), even where ZONE-LTP would
+  // hide it; a scenario area that is not the active one is muted; with no active scenario there is no live scenario area
+  const shown = nearestZones(d.zones ?? [], lastClose);
+  for (const z of d.zones ?? []) if (scenarioMuted(z.scenario, view) === "broken" && !shown.includes(z)) shown.push(z);
+  for (const z of shown) {
     const low = Math.min(z.proximal, z.distal), high = Math.max(z.proximal, z.distal);
     const role = z.kind === "demand" || z.kind === "supply" ? z.kind : z.role;
+    const muted = scenarioMuted(z.scenario, view);
     // ZONE-LTP: a demand area wholly above the last close, or a supply area wholly below it, is not drawn
-    if ((role === "demand" || role === "supply") && !onOwnSide(role === "demand" ? "D" : "S", low, high, lastClose)) continue;
-    const color = role === "supply" ? palette.zone_supply : role === "demand" ? palette.zone_demand : palette.key;
+    if (!muted && (role === "demand" || role === "supply") && !onOwnSide(role === "demand" ? "D" : "S", low, high, lastClose)) continue;
+    const color = muted ? palette.key : role === "supply" ? palette.zone_supply : role === "demand" ? palette.zone_demand : palette.key;
     const i = z.from_time ? at(secs(z.from_time)) : 0;
-    rects.push({ t1: bars[Math.max(0, i)].t, t2: "edge", low, high, color, alpha: AMW_POLICY.zoneAlpha });
+    rects.push({ t1: bars[Math.max(0, i)].t, t2: "edge", low, high, color,
+                 alpha: muted ? AMW_POLICY.zoneAlpha * MUTED_ALPHA_SHARE : AMW_POLICY.zoneAlpha });
     const word = z.kind === "demand" ? "D" : z.kind === "supply" ? "S" : "Area";
     // addendum 6: the refined entry zone keeps the read's own tag "REZ <proximal>-<distal>"
-    const tag = z.kind === "rez" ? `REZ ${price(z.proximal)}-${price(z.distal)}` : `${word} ${price(low)}-${price(high)}`;
+    const tag = (z.kind === "rez" ? `REZ ${price(z.proximal)}-${price(z.distal)}` : `${word} ${price(low)}-${price(high)}`)
+      + (muted === "broken" ? BROKEN_WORD : "");
     labels.push({ text: tag, tier: TIER.core, kind: "edge", time: 0, price: (low + high) / 2,
                   position: "above", color, scale: 1, bold: false });
   }
@@ -334,7 +367,15 @@ export function visionPlan(d: VisionDraw | null | undefined, candles: readonly B
     labels.push({ text: classicTag(ln, atLast, price) ?? `Line ${price(atLast)}`, tier: TIER.core, kind: "edge", time: 0, price: atLast,
                   position: "above", color, scale: 1, bold: false });
   }
-  for (const lv of d.levels ?? []) {
+  // AMW-SCN S5: the active scenario's SL / T1 / T2 are the live levels (none while no scenario is active)
+  const planLevels = view
+    ? [...(d.levels ?? []).filter((lv) => lv.kind !== "sl" && lv.kind !== "t1" && lv.kind !== "t2"),
+       ...(["sl", "t1", "t2"] as const).flatMap((k) => {
+         const p = view.live?.[k];
+         return typeof p === "number" && Number.isFinite(p) ? [{ kind: k, price: p } as VisionDrawLevel] : [];
+       })]
+    : d.levels ?? [];
+  for (const lv of planLevels) {
     const up = Number.isFinite(lastClose) ? lv.price >= lastClose : true;
     const color = lv.kind === "sl" || lv.kind === "invalid" ? palette.invalid : lv.kind === "decides" ? palette.trade_stop
       : lv.kind === "exp_open" || lv.kind === "trigger" ? palette.trade_entry : lv.kind === "level" ? palette.key : up ? palette.zone_demand : palette.zone_supply;
@@ -419,7 +460,8 @@ export function useVisionPlanLayer(args: { engine: LightweightEngine | null; sym
   const data = useMemo(() => {
     if (!active || !palette) return null;
     // the read's own drawing where it drew this timeframe; the plan levels otherwise (as before)
-    const drawn = hasPlan(reply) && reply.draw ? visionDrawData(visionPlan(reply.draw, candles ?? [], palette)) : null;
+    const drawn = hasPlan(reply) && reply.draw
+      ? visionDrawData(visionPlan(reply.draw, candles ?? [], palette, undefined, scenarioView(reply))) : null;
     return drawn ?? visionLayerData(visionDrawing(reply, palette));
   }, [active, palette, reply, candles]);
   useEffect(() => {

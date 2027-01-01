@@ -13,6 +13,9 @@ GET /api/charts/layers/vision-plan?symbol=NIFTY
     A higher timeframe's labels also come on a lower one, on the lower-timeframe candle inside that period holding the
     same high / low (outside the read's lower-timeframe table: the period, `end`, for the chart to place); a lower
     timeframe's labels never on a higher one. The model's own texts are never sent (the chart writes the short tags).
+  * AMW-SCN S5 (a plan with a scenario set): "active" (the scenario id live now, None = no active plan), "broken" (ids),
+    "live" (the active scenario's area, SL, T1, T2) and per area / drawn zone its "scenario" id where the price range is a
+    scenario's area. Without a scenario set: none of these keys.
   * No new AI read: nothing here reads a chart or calls a model. Nothing here places, blocks or changes an order.
 """
 from __future__ import annotations
@@ -103,6 +106,47 @@ def areas_of(levels: Mapping[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
+SCENARIO_IDS = ("A", "B", "C")
+
+
+def _scenarios(levels: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """AMW-SCN S5: the plan's scenario set as the chart needs it (id, side, area, SL, T1, T2); [] = no scenario set."""
+    out = []
+    for x in _list(levels.get("scenarios"))[:3]:
+        sid = str(x.get("id") or "")
+        if sid not in SCENARIO_IDS:
+            continue
+        lo, hi = _num(x.get("low")), _num(x.get("high"))
+        out.append({"id": sid, "side": _side(x.get("side")), "low": min(lo, hi) if lo is not None and hi is not None else None,
+                    "high": max(lo, hi) if lo is not None and hi is not None else None,
+                    **{k: _num(x.get(k)) for k in ("sl", "t1", "t2")}})
+    return out
+
+
+def scenario_at(scs: list[dict[str, Any]], lo: float | None, hi: float | None) -> str | None:
+    """The scenario whose area is this price range (the same low / high), or None."""
+    if lo is None or hi is None:
+        return None
+    a, b = min(lo, hi), max(lo, hi)
+    return next((x["id"] for x in scs if x["low"] is not None and x["high"] is not None
+                 and _same(x["low"], a) and _same(x["high"], b)), None)
+
+
+def scenario_state(plan: Mapping[str, Any], levels: Mapping[str, Any]) -> dict[str, Any] | None:
+    """{"active": id | None, "broken": [ids], "live": the active scenario (its area, SL, T1, T2) | None, "scenarios"} of a plan
+    with a scenario set (contract 3-4: the plan row's `active`, else the read's); None without one."""
+    scs = _scenarios(levels)
+    if not scs:
+        return None
+    ids = {x["id"] for x in scs}
+    act = plan.get("active") if "active" in plan else levels.get("active")
+    act = act if act in ids else None
+    broken = [str(b.get("id")) for b in _list(plan.get("scenarios_broken")) if b.get("id") in ids]
+    if act in broken:
+        act = None
+    return {"active": act, "broken": broken, "live": next((x for x in scs if x["id"] == act), None), "scenarios": scs}
+
+
 def prices_of(items: Any, *, first_per_plan: bool) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     seen: set[Any] = set()
@@ -123,18 +167,38 @@ def answer(plan: Mapping[str, Any] | None) -> dict[str, Any]:
     status = plan.get("status") if plan.get("status") in STATUSES else "NOT_REVIEWED"
     created = plan.get("created_at")
     engine = plan.get("source") == "engine"          # AMW-FALLBACK: the engine read of record while the AI is unavailable
-    return {
+    scn = scenario_state(plan, levels or {})
+    areas = areas_of(levels)
+    if scn is not None:                              # AMW-SCN S5: each area's scenario; the active / broken scenarios
+        for a in areas:
+            a["scenario"] = scenario_at(scn["scenarios"], a["low"], a["high"])
+    out = {
         "on": True, "reason": None,
         "source": "engine" if engine else "vision", "tag": ENGINE_TAG if engine else None,
         "status": status, "approved": plan.get("approved") is True,
         "created_at": created if isinstance(created, str) and len(created) <= 40 else None,
         "mode": plan.get("mode") if plan.get("mode") in MODES else None,
-        "areas": areas_of(levels),
+        "areas": areas,
         "invalidation": _num(levels.get("invalidation")),
         "deciding": _num(levels.get("deciding")),
         "next": prices_of(levels.get("projections"), first_per_plan=True),
         "plan_inval": prices_of(levels.get("plan_inval"), first_per_plan=False),
     }
+    if scn is not None:
+        out.update(active=scn["active"], broken=scn["broken"], live=scn["live"])
+    return out
+
+
+def mark_zones(draw: dict[str, Any] | None, plan: Mapping[str, Any]) -> dict[str, Any] | None:
+    """AMW-SCN S5: each drawn zone whose range is a scenario's area carries that scenario's id."""
+    got = plan.get("levels")
+    levels: Mapping[str, Any] = got if isinstance(got, Mapping) else {}
+    scs = _scenarios(levels)
+    if draw is None or not scs:
+        return draw
+    for z in draw.get("zones") or []:
+        z["scenario"] = scenario_at(scs, z.get("proximal"), z.get("distal"))
+    return draw
 
 
 def norm_tf(tf: str | None) -> str | None:
@@ -314,7 +378,7 @@ async def layer(session: AsyncSession, user: User, symbol: str, tf: str | None =
     out = answer(plan)
     if plan and norm_tf(tf):
         tfs = (stored or {}).get("tfs")
-        out["draw"] = draw_of(tfs, norm_tf(tf)) if isinstance(tfs, Mapping) else None
+        out["draw"] = mark_zones(draw_of(tfs, norm_tf(tf)), plan) if isinstance(tfs, Mapping) else None
     return out
 
 
@@ -327,4 +391,5 @@ async def vision_plan_layer(symbol: str = Query(..., min_length=1, max_length=60
 
 
 __all__ = ["router", "OFF", "NIFTY_ONLY", "NO_PLAN", "NOT_NOW", "answer", "areas_of", "prices_of", "layer", "draw_of",
-           "mapped_labels", "norm_tf"]
+           "mapped_labels", "norm_tf",
+           "scenario_state", "scenario_at", "mark_zones"]

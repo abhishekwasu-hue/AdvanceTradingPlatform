@@ -227,3 +227,32 @@ def test_only_the_newest_break_read_waits():
             return k1, k2, rows
     k1, k2, rows = _run(go())
     assert k1 == k2 and [(r["trigger"], r["break"]["what"]) for r in rows] == [("BREAK confirmed: B", "B")]
+
+
+def test_amw_scn_a_scenario_break_read_starts_from_the_stored_plan(monkeypatch):
+    reads = []
+    P = fake_private(read_result={"ok": True, "json": {"q": {"plans": []}}, "calls": 1, "cost_usd": 0.0, "seconds": 1.0,
+                                  "charts": []}, reads=reads)
+
+    def read(inst, candles, as_of, *, mode="FULL", break_event=None, plan=None, **kw):
+        reads.append({"mode": mode, "break_event": break_event, "plan": plan})
+        return {"ok": True, "json": {"q": {"plans": []}}, "calls": 1, "cost_usd": 0.0, "seconds": 1.0, "charts": []}
+    P.run.read = read
+    _runner(monkeypatch, P)
+
+    async def go():
+        now = datetime.now(UTC)
+        async with _session_factory() as s:
+            await S.save_plan(s, obj={"q": {"plans": [{"scenario": "A"}]}}, mode="FULL", levels=ZONES, ref_close=125.0,
+                              now=now)
+            await s.commit()
+            held = await S.current_plan(s)
+            for brk in ({"event": "s", "text": "Scenario A broken", "scenario": {"broken": "A", "active": "B"}},
+                        {"event": "z", "text": "z: a zone break"}):
+                await S.enqueue(s, "FULL", trigger=brk["text"], event=brk["event"], plan_id=None, now=now, brk=brk)
+                await s.commit()
+                await L.drain(_session_factory)
+            return held
+    held = _run(go())
+    assert [r["break_event"].get("scenario", {}).get("broken") for r in reads] == ["A", None]
+    assert reads[0]["plan"] == held["json"] and reads[1]["plan"] is None

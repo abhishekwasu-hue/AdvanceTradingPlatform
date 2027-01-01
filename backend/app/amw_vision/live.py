@@ -1027,6 +1027,8 @@ async def run_job(session_factory: Callable, key: str, job: dict, now: datetime 
         if brk is not None:                                 # addendum 3: the break as input, at the owner's break effort
             if _takes(P.run.read, "break_event"):
                 kw["break_event"], kw["effort"] = brk, ls.effort_break
+                if isinstance(brk, dict) and brk.get("scenario") and plan:   # AMW-SCN S4: re-plan from the stored set
+                    kw["plan"] = plan.get("json")
             else:
                 logger.info("vision live: this private package takes no break event - a plain FULL read runs")
         await s.commit()                                    # no transaction held open through a read of several minutes

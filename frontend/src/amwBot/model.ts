@@ -119,17 +119,20 @@ export function visionChanges(form: VisionForm, s: VisionAuto): Record<string, u
 export type VisionBackend = "claude_code" | "api" | "engine";
 export type VisionEngine = {
   vision_backend: VisionBackend; cc_model: string; cc_max_turns: number; cc_time_limit_min: number; cc_keep_days: number;
+  preopen_gap_points: number;
 };
 export type VisionEngineCard =
   | { available: false; reason: string }
   | { available: true; settings: VisionEngine; can_edit: boolean };
 export type VisionEngineForm = {
   vision_backend: VisionBackend; cc_model: string; cc_max_turns: string; cc_time_limit_min: string; cc_keep_days: string;
+  preopen_gap_points: string;
 };
 
 export function engineFormOf(s: VisionEngine): VisionEngineForm {
   return { vision_backend: s.vision_backend, cc_model: s.cc_model, cc_max_turns: String(s.cc_max_turns),
-    cc_time_limit_min: String(s.cc_time_limit_min), cc_keep_days: String(s.cc_keep_days) };
+    cc_time_limit_min: String(s.cc_time_limit_min), cc_keep_days: String(s.cc_keep_days),
+    preopen_gap_points: String(s.preopen_gap_points ?? 0) };
 }
 
 /** Only the changed values; numbers are sent as typed (the server checks them). */

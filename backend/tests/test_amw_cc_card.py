@@ -24,12 +24,16 @@ def test_engine_card_route_owner_saves_where_parse_live_reads_others_are_refused
     url = f"{URL}/vision-engine"
     body = client.get(url, headers=_h(token)).json()
     assert body == {"available": True, "can_edit": True, "settings": {"vision_backend": "api", "cc_model": "opus",
-                    "cc_max_turns": 40, "cc_time_limit_min": 15, "cc_keep_days": 14}}
+                    "cc_max_turns": 40, "cc_time_limit_min": 15, "cc_keep_days": 14,
+                    "preopen_gap_points": 0}}
     out = client.put(url, headers=_h(token), json={"values": {"vision_backend": "claude_code", "cc_time_limit_min": 20}})
     assert out.status_code == 200, out.text
     ls = S.parse_live(_stored()[str(tenant_id)])
     assert ls.backend == "claude_code" and ls.cc_time_limit_min == 20 and _stored()[str(tenant_id)]["bot"]["on"] is True
     assert client.put(url, headers=_h(token), json={"values": {"cc_max_turns": 999}}).status_code == 422
+    assert client.put(url, headers=_h(token), json={"values": {"preopen_gap_points": 80}}).status_code == 200
+    assert S.parse_live(_stored()[str(tenant_id)]).preopen_gap_points == 80             # AMW-SCN S2
+    assert client.put(url, headers=_h(token), json={"values": {"preopen_gap_points": 5001}}).status_code == 422
 
     async def other_tid(session):
         return tenant_id + 1                                             # the same request, not the owner's organisation

@@ -3,7 +3,8 @@ at the top of the `vision` sub-dict of the owner's AMW A1 runner row (`app.amw_v
 
 * `vision_backend`: claude_code (Claude Code on the server with the owner's Claude plan) | api (the Anthropic API key) |
   engine (the engine read only). Default api (today's value) until the owner accepts the proof.
-* Advanced: cc_model, cc_max_turns, cc_time_limit_min, cc_keep_days. Operational values (how the server runs it, users,
+* Advanced: cc_model, cc_max_turns, cc_time_limit_min, cc_keep_days; AMW-SCN S2: preopen_gap_points (0 = the distance
+  from the previous close to the nearest plan level). Operational values (how the server runs it, users,
   folders) are never shown or stored here.
 * The platform owner only (the Claude plan login is his own); everyone else: not available. The settings write
   (`engine_runner.save_settings`) refuses a non-API backend for any other organisation too.
@@ -22,9 +23,10 @@ from app.db.models import User
 
 EVENT = "vision_engine_settings"
 NOT_OWNER = "The analysis engine is the owner's setting only."
-KEYS = ("vision_backend", "cc_model", "cc_max_turns", "cc_time_limit_min", "cc_keep_days")
+KEYS = ("vision_backend", "cc_model", "cc_max_turns", "cc_time_limit_min", "cc_keep_days", "preopen_gap_points")
 MODELS = ("opus", "sonnet")
-LIMITS = {"cc_max_turns": (1, 200), "cc_time_limit_min": (1, 60), "cc_keep_days": (1, 365)}
+LIMITS = {"cc_max_turns": (1, 200), "cc_time_limit_min": (1, 60), "cc_keep_days": (1, 365),
+          "preopen_gap_points": (0, S.PREOPEN_GAP_MAX)}
 
 
 class CardError(Exception):
@@ -65,7 +67,8 @@ def validate(values: Mapping[str, Any]) -> dict[str, Any]:
 
 def shown(ls: S.LiveSettings) -> dict[str, Any]:
     return {"vision_backend": ls.backend, "cc_model": ls.cc_model, "cc_max_turns": ls.cc_max_turns,
-            "cc_time_limit_min": ls.cc_time_limit_min, "cc_keep_days": ls.cc_keep_days}
+            "cc_time_limit_min": ls.cc_time_limit_min, "cc_keep_days": ls.cc_keep_days,
+            "preopen_gap_points": ls.preopen_gap_points}
 
 
 async def _row(session: AsyncSession, tenant_id: int) -> dict[str, Any] | None:

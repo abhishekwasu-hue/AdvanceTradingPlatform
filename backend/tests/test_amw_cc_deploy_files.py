@@ -139,11 +139,14 @@ def test_bridge_accepts_a_good_request_and_clamps_turns_and_time():
     r = B.parse_request(_req(max_turns=999, time_limit_s=99999))
     assert r["max_turns"] == B.MAX_TURNS and r["time_limit_s"] == B.MAX_TIME_S
     assert B.parse_request(_req(drill="timeout"))["time_limit_s"] == B.DRILL_TIMEOUT_S
+    # VPS 1 Jan: the proof's "corrupt" drill was refused; it is an ordinary run (the worker spoils the answer afterwards)
+    corrupt = B.parse_request(_req(drill="corrupt"))
+    assert corrupt["drill"] == "corrupt" and corrupt["time_limit_s"] == 900
     assert B.parse_request(_req(time_limit_s=1))["time_limit_s"] == B.MIN_TIME_S
 
 
 @pytest.mark.parametrize("bad", [
-    b"not json", b"[]", _req(model="claude-opus-x"), _req(model=None), _req(drill="corrupt"), _req(drill="rm"),
+    b"not json", b"[]", _req(model="claude-opus-x"), _req(model=None), _req(drill="rm"),
     _req(prompt=""), _req(prompt=5), _req(prompt="x" * (B.MAX_PROMPT + 1)), _req(max_turns=0), _req(max_turns="40"),
     _req(max_turns=True), _req(time_limit_s=-1), _req(time_limit_s=1.5),
     json.dumps({"prompt": "x", "model": "opus", "max_turns": 1, "time_limit_s": 9, "drill": None,

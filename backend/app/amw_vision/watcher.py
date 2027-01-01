@@ -17,6 +17,10 @@ its own timeframe: all of `confirm_bars` beyond -> CONFIRMED, a close back insid
 and is looked at again only on later bars). A gap beyond a plan level is a d event (the plan invalidation / deciding level:
 kind "invalidation" / "deciding"); a gap beyond a drawn zone / REZ / line is judged by the first bar's close (a z / l).
 
+AMW-SCN S3 (a plan with a scenario set, levels["scenarios"]): `scenario_switches` - the active scenario is BROKEN when a
+CLOSED bar of its activation timeframe (default 15m) closes beyond its SL against its side, or the session open is beyond
+it; the next scenario whose own activation is met (open_* by the session open, close_* by a closed bar) becomes active.
+
 "Beyond" / "reached" are measured from the plan's reference price (`ref_close`, the last close the read saw): a level
 below it is crossed downwards, a level above it upwards. Nothing here decides a trade or touches an order.
 """
@@ -377,7 +381,168 @@ def trigger_event(trig: Any, since: Sequence[Mapping[str, Any]], now: datetime, 
     return None
 
 
-__all__ = ["touch_zones", "watched_line", "closed_15m", "closed_bars", "confirm", "pattern_events", "entered", "reached", "beyond", "gap_level", "events", "trigger_event", "bar_dict", "ist", "break_items", "line_at"]
+# ------------------------------------------------------------------ AMW-SCN S3: the scenario set (code, no AI)
+SCENARIO_TF = "15m"                                   # contract 3: the default activation / break timeframe
+SCENARIO_TF_MINUTES = {"5m": 5, "15m": 15, "1h": 60}  # 1d: the watcher runs in the session; a daily close is not seen here
+OPEN_WHEN = ("open_below", "open_above")
+CLOSE_WHEN = ("close_below", "close_above")
+
+
+def scenarios_of(levels: Mapping[str, Any] | None) -> list[dict]:
+    """The plan's scenario set (plan_levels "scenarios", order A, B, C); [] = no scenario set (the plan as before)."""
+    got = (levels or {}).get("scenarios") if isinstance(levels, Mapping) else None
+    return [dict(x) for x in got if isinstance(x, Mapping) and x.get("id")][:3] if isinstance(got, list) else []
+
+
+def scenario_side(sc: Mapping[str, Any]) -> str | None:
+    """"buy" / "sell": the scenario's side; without one, the side of its SL against its area (SL below = buy)."""
+    side = str(sc.get("side") or "").strip().lower()
+    if side in ("buy", "sell"):
+        return side
+    sl, lo, hi = _f(sc.get("sl")), _f(sc.get("low")), _f(sc.get("high"))
+    if sl is None or lo is None or hi is None:
+        return None
+    return "buy" if sl < min(lo, hi) else "sell" if sl > max(lo, hi) else None
+
+
+def _activation(sc: Mapping[str, Any]) -> Mapping[str, Any]:
+    a = sc.get("activation")
+    return a if isinstance(a, Mapping) else {}
+
+
+def scenario_tf(sc: Mapping[str, Any]) -> str:
+    tf = str(_activation(sc).get("tf") or "")
+    return tf if tf in SCENARIO_TF_MINUTES or tf == "1d" else SCENARIO_TF
+
+
+def active_of(levels: Mapping[str, Any] | None, plan: Mapping[str, Any] | None) -> str | None:
+    """The scenario live now: the plan row's own `active` once set (None = no active plan), else the read's levels["active"]."""
+    if isinstance(plan, Mapping) and "active" in plan:
+        return plan.get("active")
+    return (levels or {}).get("active") if isinstance(levels, Mapping) else None
+
+
+def broken_ids(plan: Mapping[str, Any] | None) -> list[str]:
+    return [str(b.get("id")) for b in (plan or {}).get("scenarios_broken") or [] if isinstance(b, Mapping) and b.get("id")]
+
+
+def _against(side: str | None, sl: float | None, price: float) -> bool:
+    """The price is beyond the SL against the side (buy: below it; sell: above it)."""
+    if sl is None or side not in ("buy", "sell"):
+        return False
+    return price < sl if side == "buy" else price > sl
+
+
+def _activated(sc: Mapping[str, Any], bar: Mapping[str, Any] | None, tf: str | None, session_open: float | None) -> float | None:
+    """The price that meets the scenario's own activation (open_* by the session open, close_* by a closed bar of its tf),
+    or None. "now" and a missing activation never activate a later scenario."""
+    a = _activation(sc)
+    when, price = str(a.get("when") or ""), _f(a.get("price"))
+    if sc.get("none") or price is None:
+        return None
+    if when in OPEN_WHEN and session_open is not None:
+        return session_open if (session_open < price if when == "open_below" else session_open > price) else None
+    if when in CLOSE_WHEN and bar is not None and tf == scenario_tf(sc):
+        c = float(bar["close"])
+        return c if (c < price if when == "close_below" else c > price) else None
+    return None
+
+
+def scenarios_left(levels: Mapping[str, Any] | None, plan: Mapping[str, Any] | None) -> list[str]:
+    """The scenarios that can still become active: not broken, not active, not "none", with a watchable activation."""
+    gone, act = set(broken_ids(plan)), active_of(levels, plan)
+    out = []
+    for sc in scenarios_of(levels):
+        a = _activation(sc)
+        if sc["id"] in gone or sc["id"] == act or sc.get("none") or _f(a.get("price")) is None \
+                or a.get("when") not in (*OPEN_WHEN, *CLOSE_WHEN):
+            continue
+        out.append(str(sc["id"]))
+    return out
+
+
+def scenario_switch(levels: Mapping[str, Any], plan: Mapping[str, Any], bar: Mapping[str, Any] | None, tf: str | None,
+                    session_open: float | None = None) -> dict | None:
+    """AMW-SCN S3 (contract 3), one step on one CLOSED bar of `tf` (or the session open alone: bar None): the active
+    scenario is BROKEN when the session open or the bar's close is beyond its SL against its side; the next scenario in
+    order whose own activation the same bar / open meets becomes active (else None). With no active scenario, a remaining
+    scenario whose activation is met becomes active ("broken": None). {"broken", "price", "why", "active", "tf"} or None."""
+    scs = scenarios_of(levels)
+    if not scs:
+        return None
+    gone = set(broken_ids(plan))
+    act = active_of(levels, plan)
+    cur = next((x for x in scs if x["id"] == act and x["id"] not in gone), None)
+
+    def pick(skip: set) -> tuple[str | None, float | None]:
+        for x in scs:
+            if x["id"] in skip or x.get("none"):
+                continue
+            p = _activated(x, bar, tf, session_open)
+            if p is not None:
+                return str(x["id"]), p
+        return None, None
+    if cur is not None:
+        sl, side = _f(cur.get("sl")), scenario_side(cur)
+        if session_open is not None and _against(side, sl, session_open):
+            price, why = session_open, f"the open {_num(session_open)} beyond the SL {_num(sl or 0.0)}"
+        elif bar is not None and tf == scenario_tf(cur) and _against(side, sl, float(bar["close"])):
+            price, why = float(bar["close"]), f"closed {tf} bar {_num(float(bar['close']))} beyond the SL {_num(sl or 0.0)}"
+        else:
+            return None
+        nxt, _ = pick(gone | {cur["id"]})
+        return {"broken": str(cur["id"]), "price": price, "why": why, "active": nxt, "tf": tf}
+    nxt, p = pick(gone | ({act} if act else set()))
+    if nxt is None or p is None:
+        return None
+    src = f"the open {_num(p)}" if bar is None else f"closed {tf} bar {_num(p)}"
+    return {"broken": None, "price": p, "why": f"{src} met scenario {nxt}'s activation", "active": nxt, "tf": tf}
+
+
+def scenario_switches(plan: Mapping[str, Any], *, bars_1m: Sequence[Mapping[str, Any]], now: datetime,
+                      session_open: float | None = None) -> list[dict]:
+    """Every scenario switch due now on `plan`, in bar order (each applied before the next bar is looked at): the session
+    open first (only when given: the open came after the plan), then each CLOSED bar of the scenarios' timeframes that ended
+    after the plan was made and after its last switch (`plan["scenario_at"]`). No look-ahead. Each switch + "at" (ISO)."""
+    lv = plan.get("levels") or {}
+    scs = scenarios_of(lv)
+    if not scs:
+        return []
+    created = ist(plan["created_at"]) if plan.get("created_at") else None
+    since = ist(plan["scenario_at"]) if plan.get("scenario_at") else None
+    state: dict = {"active": active_of(lv, plan), "scenarios_broken": [{"id": i} for i in broken_ids(plan)]}
+    out: list[dict] = []
+
+    def step(bar: Mapping[str, Any] | None, tf: str | None, so: float | None, at: datetime) -> None:
+        for _ in range(len(scs) + 1):            # the same bar may break the scenario it just made active
+            r = scenario_switch(lv, state, bar, tf, so)
+            if r is None:
+                return
+            out.append({**r, "at": at.isoformat()})
+            if r["broken"]:
+                state["scenarios_broken"].append({"id": r["broken"]})
+            state["active"] = r["active"]
+            if r["active"] is None:
+                return
+    rows = sorted(bars_1m, key=lambda b: b["t"])
+    if session_open is not None and rows and (since is None or since < rows[0]["t"]):
+        step(None, None, session_open, rows[0]["t"])
+    tfs = sorted({scenario_tf(x) for x in scs if scenario_tf(x) in SCENARIO_TF_MINUTES}, key=lambda t: SCENARIO_TF_MINUTES[t])
+    due = []
+    for tf in tfs:
+        m = SCENARIO_TF_MINUTES[tf]
+        for b in closed_bars(rows, now, m):
+            end = b["t"] + timedelta(minutes=m)
+            if (created is not None and end <= created) or (since is not None and end <= since):
+                continue
+            due.append((end, m, tf, b))
+    for end, _m, tf, b in sorted(due, key=lambda x: (x[0], x[1])):
+        step(b, tf, None, end)
+    return out
+
+
+__all__ = ["touch_zones", "watched_line", "closed_15m", "closed_bars", "confirm", "pattern_events", "entered", "reached", "beyond", "gap_level", "events", "trigger_event", "bar_dict", "ist", "break_items", "line_at",
+           "scenario_switch", "scenario_switches", "scenarios_of", "scenarios_left", "scenario_side", "active_of", "broken_ids"]
 
 
 def pattern_events(plan: Mapping[str, Any], *, bars_1m: Sequence[Mapping[str, Any]], now: datetime, thresholds: Any = None,

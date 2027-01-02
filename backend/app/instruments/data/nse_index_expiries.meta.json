@@ -1,9 +1,9 @@
 {
  "source": "NSE F&O bhavcopy (legacy EXPIRY_DT until 2024-07-05, UDiFF XpryDt from 2024-07-08)",
  "coverage_start": "2016-01-01",
- "coverage_end": "2026-10-07",
- "weeks_sampled": 564,
- "expiry_days_checked": 875,
+ "coverage_end": "2027-01-01",
+ "weeks_sampled": 576,
+ "expiry_days_checked": 888,
  "symbols": [
   "NIFTY",
   "BANKNIFTY",
@@ -11,7 +11,7 @@
   "MIDCPNIFTY",
   "NIFTYNXT50"
  ],
- "rows": 1364,
+ "rows": 1388,
  "dropped": [
   {
    "symbol": "BANKNIFTY",
@@ -281,6 +281,11 @@
   {
    "symbol": "NIFTY",
    "expiry": "2026-06-25",
+   "reason": "not in that day's bhavcopy"
+  },
+  {
+   "symbol": "NIFTY",
+   "expiry": "2026-12-31",
    "reason": "not in that day's bhavcopy"
   },
   {
@@ -566,6 +571,11 @@
    "to": "2026-06-30"
   },
   {
+   "symbol": "NIFTY",
+   "from": "2026-12-31",
+   "to": "2026-12-29"
+  },
+  {
    "symbol": "NIFTYNXT50",
    "from": "2025-01-31",
    "to": "2025-01-30"
@@ -582,11 +592,6 @@
   }
  ],
  "delisted": [
-  {
-   "symbol": "NIFTY",
-   "expiry": "2026-12-31",
-   "first_seen": "2022-01-03"
-  },
   {
    "symbol": "NIFTY",
    "expiry": "2027-06-24",
@@ -618,6 +623,6 @@
    "first_seen": "2024-12-30"
   }
  ],
- "files_read": 1434,
+ "files_read": 5,
  "forbidden": 0
 }
